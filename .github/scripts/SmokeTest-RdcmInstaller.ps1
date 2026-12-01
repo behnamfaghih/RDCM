@@ -2,7 +2,11 @@
 # This is NOT a replacement for the manual real-RDP and upgrade/rollback release checklist.
 param(
     [Parameter(Mandatory = $true)]
-    [string] $InstallerPath
+    [string] $InstallerPath,
+
+    [Parameter(Mandatory = $true)]
+    [ValidatePattern('^\d+\.\d+\.\d+$')]
+    [string] $ExpectedVersion
 )
 
 Set-StrictMode -Version Latest
@@ -10,7 +14,7 @@ $ErrorActionPreference = 'Stop'
 
 $installer = (Resolve-Path -LiteralPath $InstallerPath).Path
 $msiName = [IO.Path]::GetFileName($installer)
-if ($msiName -ne 'RDCM-1.0.0-win-x64.msi') {
+if ($msiName -ne "RDCM-$ExpectedVersion-win-x64.msi") {
     throw "Unexpected MSI filename: $msiName"
 }
 
@@ -22,7 +26,7 @@ $view.Execute()
 $row = $view.Fetch()
 $version = if ($null -ne $row) { [string] $row.StringData(1) } else { '' }
 $view.Close()
-if ($version -ne '1.0.0') { throw "MSI ProductVersion mismatch: expected 1.0.0, found '$version'" }
+if ($version -ne $ExpectedVersion) { throw "MSI ProductVersion mismatch: expected $ExpectedVersion, found '$version'" }
 Write-Host "Installer ProductVersion: $version"
 
 # Avoid accidentally modifying another installation on a shared/self-hosted machine.
@@ -56,7 +60,7 @@ try {
         throw "MSI install reported success, but RDCM.exe was not installed"
     }
     $fileVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe).FileVersion
-    if ($fileVersion -notlike '1.0.0*') {
+    if ($fileVersion -ne "$ExpectedVersion.0") {
         throw "Installed RDCM.exe version mismatch: $fileVersion"
     }
     Write-Host "Installed RDCM.exe: $fileVersion"

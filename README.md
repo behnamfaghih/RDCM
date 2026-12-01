@@ -12,6 +12,8 @@ RDCM is a Windows WPF manager for saved Remote Desktop (RDP) connection profiles
 
 RDCM's original source code is available under the [MIT License](LICENSE). The Windows Remote Desktop components supplied by Windows and the WiX installer toolchain retain their own terms. See the [v1.0.0 stable release notes](docs/releases/v1.0.0.md) for automated test evidence, maintainer-reported manual validation, download verification and the unsigned-installer limitation.
 
+The current source version is 1.1.0 for internal validation. [Candidate release notes](docs/releases/v1.1.0.md)
+
 ## Install
 
 The [v1.0.0 stable release](https://github.com/behnamfaghih/RDCM/releases/tag/v1.0.0) provides a CI-built Windows installer. Download `RDCM-<version>-win-x64.msi` together with its matching SHA-256 checksum from the release assets. The project maintainer reports completing manual checks of the **GitHub-downloaded installer**; see the [release notes](docs/releases/v1.0.0.md) for the separately recorded automated evidence and the remaining limitation: **the installer is unsigned**. RDCM installs for your Windows account only, without administrator rights, into `%LOCALAPPDATA%\Programs\RDCM`, and adds **RDCM - Remote Connection Manager** to the Start menu (no desktop shortcut) and to **Settings > Apps > Installed apps**. Nothing else on the computer changes: no services, firewall rules, saved credentials, or policies.

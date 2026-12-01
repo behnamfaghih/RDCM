@@ -2011,6 +2011,39 @@ void RunDpiTests()
         Assert(parsed.Format == 0 && parsed.Dpi == 0);
     });
 
+    Run("window placement: explicit legacy format migrates once and round-trips without changing profiles", () =>
+    {
+        var directory = Directory.CreateTempSubdirectory("rdcm-placement-");
+        try
+        {
+            var profilePath = Path.Combine(directory.FullName, "connections.json");
+            var settingsPath = Path.Combine(directory.FullName, "settings.json");
+            const string profiles = "[]";
+            File.WriteAllText(profilePath, profiles);
+            File.WriteAllText(settingsPath, """
+                {"Appearance":"Dark","MainWindow":{"Format":1,"Left":2275,"Top":-1750,"Width":1575,"Height":980}}
+                """);
+            var store = new AppSettingsStore(settingsPath);
+            var monitors = MixedDpiMonitors();
+            var systemDpi = new Dpi(168);
+            var settings = store.Load();
+            Assert(settings.MainWindow is { Format: 1 });
+            settings.MainWindow = WindowPlacementSettings.Validate(settings.MainWindow, monitors, systemDpi);
+            Assert(settings.MainWindow is { Format: 2, Dpi: 96, Left: 1300, Top: -1000, Width: 900, Height: 560 });
+            store.Save(settings);
+
+            var reopened = store.Load();
+            Assert(reopened.Appearance == "Dark");
+            Assert(WindowPlacementSettings.Validate(reopened.MainWindow, monitors, systemDpi) is
+                { Format: 2, Dpi: 96, Left: 1300, Top: -1000, Width: 900, Height: 560 });
+            Assert(File.ReadAllText(profilePath) == profiles);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    });
+
     Run("window placement: a missing monitor, a changed primary monitor, or corrupt values never place the window off-screen", () =>
     {
         // Saved on the 100% monitor, which is now disconnected.
@@ -2021,8 +2054,11 @@ void RunDpiTests()
         // 100% monitor, so the window keeps its apparent size there.
         IReadOnlyList<MonitorDescription> swapped = [Monitor(0, 0, 1920, 1080, 96, primary: true, taskbar: 48), Monitor(0, 1080, 2560, 1600, 168, taskbar: 84)];
         Assert(WindowPlacementSettings.Validate(Placement(200, 150, 1575, 980, format: 2, dpi: 168), swapped, new Dpi(96)) is { Left: 200, Top: 150, Width: 900, Height: 560, Dpi: 96 });
-        // An implausible DPI is treated as a legacy value and still validated against the monitors.
-        Assert(WindowPlacementSettings.Validate(Placement(200, 150, 1575, 980, format: 2, dpi: 5000), MixedDpiMonitors(), new Dpi(168)) is { Left: 200, Width: 1575 });
+        // Unknown and corrupt placements have no reliable coordinate system.
+        Assert(WindowPlacementSettings.Validate(Placement(200, 150, 1575, 980, format: 3, dpi: 168), MixedDpiMonitors(), new Dpi(168)) is null);
+        Assert(WindowPlacementSettings.Validate(Placement(200, 150, 1575, 980, format: -1), MixedDpiMonitors(), new Dpi(168)) is null);
+        Assert(WindowPlacementSettings.Validate(Placement(200, 150, 1575, 980, format: 2, dpi: 5000), MixedDpiMonitors(), new Dpi(168)) is null);
+        Assert(WindowPlacementSettings.Validate(Placement(200, 150, 1575, 980, format: 2), MixedDpiMonitors(), new Dpi(168)) is null);
         Assert(WindowPlacementSettings.Validate(Placement(int.MaxValue, 0, 900, 560, format: 2, dpi: 96), MixedDpiMonitors(), new Dpi(168)) is null);
         // The settings store drops a corrupt placement entirely.
         var settings = new AppSettings { MainWindow = Placement(0, 0, -5, 10, format: 2, dpi: 96) };
@@ -2091,6 +2127,106 @@ void RunDpiTests()
                 {
                     System.Runtime.InteropServices.Marshal.FinalReleaseComObject(control);
                 }
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (failure is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+    });
+
+
+    Run("command palette: stays centred over its owner and inside the work area on every monitor", () =>
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            static void Pump()
+            {
+                var frame = new System.Windows.Threading.DispatcherFrame();
+                System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(
+                    System.Windows.Threading.DispatcherPriority.ApplicationIdle, () => frame.Continue = false);
+                System.Windows.Threading.Dispatcher.PushFrame(frame);
+            }
+
+            var anchor = new System.Windows.Controls.Border();
+            var owner = new System.Windows.Window
+            {
+                Content = anchor,
+                Width = 900,
+                Height = 300,
+                ShowActivated = false,
+                ShowInTaskbar = false
+            };
+            try
+            {
+                owner.Show();
+                var ownerHandle = new System.Windows.Interop.WindowInteropHelper(owner).Handle;
+                var items = Enumerable.Range(1, 20)
+                    .Select(index => new PaletteItem(PaletteItemKind.Command, $"Test command {index}", null, "", "Test",
+                        null, () => { }, [], true))
+                    .ToArray();
+
+                foreach (var monitor in MonitorLayout.GetMonitors().OrderBy(monitor => monitor.IsPrimary))
+                {
+                    var area = monitor.WorkArea;
+                    TestWindows.MoveWithoutResizing(ownerHandle, area.Left + 20, area.Top + 20);
+                    Pump();
+                    Assert(MonitorLayout.GetWindowDpi(ownerHandle) == monitor.Dpi);
+                    var ownerSize = TestWindows.Bounds(ownerHandle).Size;
+                    var nearRight = area.Right - ownerSize.Width * 3 / 5;
+                    var nearBottom = area.Bottom - ownerSize.Height - 20;
+
+                    foreach (var (left, top) in new[] { (area.Left + 20, area.Top + 20), (nearRight, nearBottom) })
+                    {
+                        TestWindows.MoveWithoutResizing(ownerHandle, left, top);
+                        Pump();
+                        var target = anchor.PointToScreen(new System.Windows.Point(anchor.ActualWidth / 2, 8));
+                        var palette = new CommandPalette(items, 0) { Owner = owner, ShowActivated = false };
+                        try
+                        {
+                            palette.PlaceOver(anchor);
+                            palette.Show();
+                            Pump();
+
+                            var handle = new System.Windows.Interop.WindowInteropHelper(palette).Handle;
+                            var query = (System.Windows.Controls.TextBox)palette.FindName("QueryBox");
+                            var initialHeight = TestWindows.Bounds(handle).Height;
+                            foreach (var text in new[] { "", "no matching command", "" })
+                            {
+                                query.Text = text;
+                                Pump();
+                                var bounds = TestWindows.Bounds(handle);
+                                var expectedLeft = Math.Clamp((int)Math.Round(target.X) - bounds.Width / 2,
+                                    area.Left, Math.Max(area.Left, area.Right - bounds.Width));
+                                var expectedTop = Math.Clamp((int)Math.Round(target.Y),
+                                    area.Top, Math.Max(area.Top, area.Bottom - bounds.Height));
+                                if (!area.Contains(bounds) || Math.Abs(bounds.Left - expectedLeft) > 1 ||
+                                    Math.Abs(bounds.Top - expectedTop) > 1 || MonitorLayout.GetWindowDpi(handle) != monitor.Dpi)
+                                {
+                                    throw new InvalidOperationException(
+                                        $"At {monitor.Dpi}, work area {area}, palette {bounds}, expected ({expectedLeft}, {expectedTop}).");
+                                }
+                                Assert(text.Length == 0 ? bounds.Height == initialHeight : bounds.Height < initialHeight);
+                            }
+                        }
+                        finally
+                        {
+                            palette.Close();
+                        }
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                failure = exception;
+            }
+            finally
+            {
+                owner.Close();
             }
         });
         thread.SetApartmentState(ApartmentState.STA);

@@ -145,6 +145,28 @@ public static class MonitorLayout
         return (info.Work.ToRectangle(), GetWindowDpi(hwnd) ?? GetSystemDpi());
     }
 
+    /// <summary>Positions a window by its top centre in physical screen pixels, within the monitor work area.</summary>
+    internal static void PositionAtTopCenter(System.Windows.Window window, Rectangle workArea, System.Windows.Point topCenter)
+    {
+        var handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+        if (handle == IntPtr.Zero || !GetWindowRect(handle, out var rect))
+        {
+            return;
+        }
+
+        var width = rect.Right - rect.Left;
+        var height = rect.Bottom - rect.Top;
+        var left = Math.Clamp((int)Math.Round(topCenter.X) - width / 2,
+            workArea.Left, Math.Max(workArea.Left, workArea.Right - width));
+        var top = Math.Clamp((int)Math.Round(topCenter.Y),
+            workArea.Top, Math.Max(workArea.Top, workArea.Bottom - height));
+        if (left != rect.Left || top != rect.Top)
+        {
+            SetWindowPos(handle, IntPtr.Zero, left, top, 0, 0, SwpNoSize | SwpNoZOrder | SwpNoActivate);
+        }
+    }
+
+
     private const int MonitorDpiTypeEffective = 0;
     private const uint MonitorInfoPrimary = 1;
     private const uint MonitorDefaultToPrimary = 1;

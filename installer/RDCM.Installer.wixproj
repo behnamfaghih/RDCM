@@ -81,14 +81,20 @@
     <_RdcmVerify>"$(SignToolPath)" verify /pa</_RdcmVerify>
   </PropertyGroup>
 
-  <Target Name="SignRdcmBinaries" AfterTargets="PublishRdcm" Condition="'$(SigningCertificateThumbprint)' != ''">
+  <Target Name="ValidateRdcmSigning" BeforeTargets="PublishRdcm"
+          Condition="'$(SignOutput)' == 'true' or '$(SigningCertificateThumbprint)' != ''">
+    <Error Condition="'$(SigningCertificateThumbprint)' == ''" Text="Signing needs -p:SigningCertificateThumbprint=&lt;certificate thumbprint&gt;." />
     <Error Condition="'$(TimestampUrl)' == ''" Text="Signing needs -p:TimestampUrl=&lt;RFC 3161 timestamp server URL&gt;, so the signatures stay valid after the certificate expires." />
+    <Error Condition="'$(SignOutput)' != 'true'" Text="Signing the RDCM binaries also requires signing the MSI. Remove the SignOutput override." />
+  </Target>
+
+  <Target Name="SignRdcmBinaries" AfterTargets="PublishRdcm" Condition="'$(SigningCertificateThumbprint)' != ''">
     <Exec Command="$(_RdcmSign) &quot;$(RdcmPublishDir)RDCM.exe&quot; &quot;$(RdcmPublishDir)RDCM.dll&quot;" />
     <Exec Condition="'$(SkipSignatureVerification)' != 'true'" Command="$(_RdcmVerify) &quot;$(RdcmPublishDir)RDCM.exe&quot; &quot;$(RdcmPublishDir)RDCM.dll&quot;" />
   </Target>
 
   <!-- WiX Toolset signing hook: signs the built MSI. -->
-  <Target Name="SignMsi" Condition="'$(SigningCertificateThumbprint)' != ''">
+  <Target Name="SignMsi" DependsOnTargets="ValidateRdcmSigning" Condition="'$(SignOutput)' == 'true'">
     <Exec Command="$(_RdcmSign) /d &quot;$(Product)&quot; &quot;%(SignMsi.FullPath)&quot;" />
     <Exec Condition="'$(SkipSignatureVerification)' != 'true'" Command="$(_RdcmVerify) &quot;%(SignMsi.FullPath)&quot;" />
   </Target>

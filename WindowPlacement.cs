@@ -11,7 +11,7 @@ namespace RDCM;
 /// <see cref="Format"/> 2 (written by per-monitor DPI aware builds): physical screen pixels, with <see cref="Dpi"/> the
 /// window's DPI when it was saved. Format 0 (no Format value; written by earlier, system DPI aware builds): coordinates
 /// in the system-DPI space Windows showed those builds, where each monitor appears scaled by system DPI / monitor DPI.
-/// Both load; format 2 is always saved.
+/// Formats 0 and 1 are legacy coordinates. Format 2 is always saved.
 /// </para>
 /// </summary>
 public sealed class WindowPlacementSettings
@@ -29,10 +29,10 @@ public sealed class WindowPlacementSettings
     public int Height { get; set; }
     public bool Maximized { get; set; }
 
-    /// <summary>Coordinate format; see the class remarks. 0 when the file was written by a system DPI aware build.</summary>
+    /// <summary>Coordinate format. An omitted value is treated as legacy.</summary>
     public int Format { get; set; }
 
-    /// <summary>DPI of the window when it was saved (format 2); 0 when unknown.</summary>
+    /// <summary>DPI of the window when it was saved. Required for format 2.</summary>
     public int Dpi { get; set; }
 
     internal bool HasPlausibleSize =>
@@ -48,12 +48,14 @@ public sealed class WindowPlacementSettings
     public static WindowPlacementSettings? Validate(
         WindowPlacementSettings? saved, IReadOnlyList<MonitorDescription> monitors, RDCM.Dpi systemDpi)
     {
-        if (saved is null || !saved.HasPlausibleSize || monitors.Count == 0)
+        if (saved is null || !saved.HasPlausibleSize || monitors.Count == 0 ||
+            saved.Format is < 0 or > CurrentFormat ||
+            (saved.Format == CurrentFormat && !RDCM.Dpi.IsPlausible(saved.Dpi)))
         {
             return null;
         }
 
-        var (bounds, savedDpi) = saved.Format >= CurrentFormat && RDCM.Dpi.IsPlausible(saved.Dpi)
+        var (bounds, savedDpi) = saved.Format == CurrentFormat
             ? (new Rectangle(saved.Left, saved.Top, saved.Width, saved.Height), new RDCM.Dpi(saved.Dpi))
             : FromSystemDpiCoordinates(saved, monitors, systemDpi);
 
