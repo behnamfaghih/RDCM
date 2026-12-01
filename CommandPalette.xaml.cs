@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Threading;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using ListBoxItem = System.Windows.Controls.ListBoxItem;
 using Point = System.Windows.Point;
@@ -40,16 +42,23 @@ public partial class CommandPalette : Window
     /// <summary>Anchors the palette near the top centre of the owner's client area, like other Windows launchers.</summary>
     public void PlaceOver(FrameworkElement anchor)
     {
-        var source = PresentationSource.FromVisual(anchor);
-        if (source?.CompositionTarget is null)
+        if (PresentationSource.FromVisual(anchor) is not HwndSource source ||
+            MonitorLayout.GetWorkAreaForWindow(source.Handle) is not { } monitor)
         {
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             return;
         }
-        var topLeft = source.CompositionTarget.TransformFromDevice.Transform(anchor.PointToScreen(new Point(0, 0)));
+
         Width = Math.Min(Width, Math.Max(360, anchor.ActualWidth - 48));
-        Left = topLeft.X + (anchor.ActualWidth - Width) / 2;
-        Top = topLeft.Y + 8;
+        MaxWidth = monitor.Dpi.ToLogical(monitor.WorkArea.Width);
+        MaxHeight = monitor.Dpi.ToLogical(monitor.WorkArea.Height);
+        var topCenter = anchor.PointToScreen(new Point(anchor.ActualWidth / 2, 8));
+
+        // Move the HWND onto the owner's monitor before measuring, then clamp the sized window.
+        void Position() => MonitorLayout.PositionAtTopCenter(this, monitor.WorkArea, topCenter);
+        SourceInitialized += (_, _) => Position();
+        Loaded += (_, _) => Position();
+        SizeChanged += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, Position);
     }
 
     private void UpdateResults()
