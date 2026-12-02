@@ -204,13 +204,15 @@
                                                             <Expander.Header>
                                                                 <DockPanel>
                                                                     <TextBlock DockPanel.Dock="Right" Text="{Binding ItemCount}"
-                                                                               FontSize="{StaticResource FontSizeCaption}" Margin="8,0,0,0" />
-                                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
-                                                                               FontSize="{StaticResource FontSizeCaption}"
+                                                                               Style="{StaticResource CaptionText}"
+                                                                               VerticalAlignment="Center" Margin="8,0,0,0" />
+                                                                    <TextBlock Text="{Binding Name}" Style="{StaticResource BodyStrongText}"
+                                                                               Foreground="{DynamicResource PrimaryText}"
+                                                                               FontSize="{StaticResource FontSizeBody}"
                                                                                TextTrimming="CharacterEllipsis" />
                                                                 </DockPanel>
                                                             </Expander.Header>
-                                                            <ItemsPresenter />
+                                                            <ItemsPresenter Margin="12,0,0,0" />
                                                         </Expander>
                                                     </ControlTemplate>
                                                 </Setter.Value>
@@ -265,7 +267,7 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition x:Name="InlineAddressColumn" Width="Auto" MaxWidth="120" />
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
@@ -286,7 +288,7 @@
                                         </StackPanel>
                                         <TextBlock x:Name="InlineAddress" Grid.Column="2" Text="{Binding Address}"
                                                    Style="{StaticResource CaptionText}" TextTrimming="CharacterEllipsis"
-                                                   MaxWidth="120" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                   Margin="8,0,0,0" VerticalAlignment="Center"
                                                    Visibility="Collapsed" />
                                         <Button x:Name="FavoriteButton" Grid.Column="3" Style="{StaticResource RowFavoriteButton}"
                                                 Margin="6,0,0,0" VerticalAlignment="Center" Click="RowFavorite_Click">
@@ -316,6 +318,7 @@
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding DataContext.IsCompactList, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
                                             <Setter TargetName="Subtitle" Property="Visibility" Value="Collapsed" />
+                                            <Setter TargetName="InlineAddressColumn" Property="Width" Value="*" />
                                             <Setter TargetName="InlineAddress" Property="Visibility" Value="Visible" />
                                             <Setter TargetName="RowGlyph" Property="FontSize" Value="14" />
                                             <Setter TargetName="RowGlyph" Property="VerticalAlignment" Value="Center" />
