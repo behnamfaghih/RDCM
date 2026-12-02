@@ -24,9 +24,9 @@ Requirements: 64-bit Windows 10 or 11 with the built-in Remote Desktop client (`
 - **Repair**: in Control Panel > **Programs and Features**, right-click RDCM and choose **Repair** to restore missing or damaged program files.
 - **Uninstall**: **Settings > Apps > Installed apps > RDCM - Remote Connection Manager > Uninstall** removes the program files, the shortcut, and the installer's own registry key (`HKCU\Software\RDCM\Installer`).
 
-Your connection profiles and preferences (`%LOCALAPPDATA%\RDCM`: `connections.json`, its `.bak` backup, and `settings.json`) are never created, changed, or deleted by installing, upgrading, repairing, or uninstalling, so a reinstall picks them up again. Delete that folder yourself to remove them.
+The installer leaves all data under `%LOCALAPPDATA%\RDCM` in place, including profiles, preferences, templates, and recovery points. Before upgrading, export your profiles and keep a separate backup of that directory. Older RDCM versions can discard resource restrictions when saving. See the [1.2.0 upgrade and recovery notes](docs/releases/v1.2.0.md#upgrade-and-recovery).
 
-A build that isn't code-signed shows a Windows SmartScreen warning when opened. Only choose **More info > Run anyway** for an MSI you got from a source you trust.
+RDCM 1.2.0 is unsigned. Windows may show an Unknown Publisher or SmartScreen warning. Download the MSI from the official GitHub release and compare its SHA-256 with the published checksum. Keep Windows security protections enabled.
 
 ## Build and run from source
 
@@ -46,7 +46,13 @@ The MSI is written to `installer\bin\x64\Release\RDCM-<version>-win-x64.msi`.
 
 ## Profiles and credentials
 
-Profiles are stored as JSON in `%LOCALAPPDATA%\RDCM\connections.json`. They include the host, port, username, group, and notes. Passwords are not stored; the embedded Remote Desktop control prompts for credentials as needed.
+Profiles are stored as JSON in `%LOCALAPPDATA%\RDCM\connections.json`. They include the host, port, username, group, notes, and any explicit local resource preferences. The embedded Remote Desktop control uses Windows Security for sign-in. RDCM never stores passwords.
+
+**Import** previews additions, skipped rows, and explicit resource preferences before you apply a change. **Restore** previews additions, replacements, and removals from a verified recovery point. RDCM keeps the latest five regular recovery points and preserves a separate checkpoint before its first 1.2.0 write to an existing profile file.
+
+Use **Go to… → Quick Connect** or **Ctrl+Shift+N** for a temporary session. It stays out of saved profiles, Favourites, Recents, and exports. **Manage connection templates…** lets you reuse a port and group. New profiles receive copies of those values and can be edited independently.
+
+Use **Local resources** in the profile editor to set clipboard, drive, printer, or microphone preferences. The session's **Security** button shows what RDCM requested, what the control reported, and any observed Windows policy. Client read-back leaves remote availability and negotiated NLA unverified. Manual Reconnect uses the latest saved profile.
 
 Each workspace tab owns a separate embedded RDP control and session. A session keeps the endpoint snapshot used when it was started even if its saved profile is edited or removed. Editing an active profile offers the choice to keep the existing endpoint or explicitly reconnect with the new profile. Removing a profile can preserve active sessions or disconnect them with explicit confirmation. Exiting with active sessions also requires confirmation.
 
@@ -70,11 +76,11 @@ If a remote desktop looks blurred after a move, check the session status: "Conne
 
 The window is organised as a command bar (profile commands, import/export, **Go to…**, keyboard shortcuts, appearance), the connections sidebar, the session workspace, and a status bar. Each connection row and session tab shows a session indicator: green when connected, amber while connecting, red when the connection failed, and hollow when disconnected. The session toolbar collapses its labels to icons when the workspace is narrow.
 
-The native Remote Desktop surface is shown only once a session is connected. While connecting, disconnecting, or after a session ends, the tab shows a status panel instead (WPF cannot draw over the native window). **Cancel** or **Disconnect** is always safe: cancelling an attempt, including clicking **Cancel** in the Windows Security sign-in window, is reported as "Connection cancelled", not as an error. Genuine failures are classified from the control's documented disconnect codes (for example "Couldn't find the remote computer", "Sign-in failed", or "Security check failed"), show the reason reported by Remote Desktop with a suggested next step, and offer **Try again**, **Close tab**, and **Copy details**. Copy details puts the error codes, RDCM and Windows versions, and the message on the clipboard for a support request, with connection, computer, and user names replaced by placeholders and a non-default port number left out. When a session in a background tab fails or is ended by the remote computer, the status bar says so. The connection lifecycle is implemented in `RdpConnectionController`, driven by the control's native events with a polling watchdog as a fallback.
+The native Remote Desktop surface is shown only once a session is connected. While connecting, disconnecting, or after a session ends, the tab shows a status panel instead (WPF cannot draw over the native window). **Cancel** or **Disconnect** is always safe: cancelling an attempt, including clicking **Cancel** in the Windows Security sign-in window, is reported as "Connection cancelled", not as an error. Genuine failures are classified from the control's documented disconnect codes (for example "Couldn't find the remote computer", "Sign-in failed", or "Security check failed"), show the reason reported by Remote Desktop with a suggested next step, and offer **Try again**, **Close tab**, and **Copy details**. Copy details puts the error codes, versions, and normalized security settings on the clipboard for a support request. It omits connection identifiers and native free-form text. When a session in a background tab fails or is ended by the remote computer, the status bar says so. The connection lifecycle is implemented in `RdpConnectionController`, driven by the control's native events with a polling watchdog as a fallback.
 
 When Remote Desktop needs credentials it shows its own Windows Security sign-in window; Windows disables RDCM's window until that sign-in window closes, and the tab says it is waiting for you. RDCM never releases a session while that window is open (doing so blocks inside the Remote Desktop control): if a tab or RDCM itself is closed during sign-in — for example by assistive technology or when Windows signs out — RDCM cancels the sign-in and finishes closing once the sign-in window has gone. Remote Desktop asks for credentials again on every new connection, including a reconnect from the same tab; RDCM never stores passwords.
 
-RDCM asks Remote Desktop to warn when it can't verify the remote computer's identity. A Windows policy ("Configure server authentication for client") can override that request; when the setting in effect is weaker than requested, for example a policy that always connects, the session toolbar shows **Server identity not verified** with an explanation, the change is announced once, and **Copy details** includes a "Server authentication" line.
+RDCM asks Remote Desktop to warn when it can't verify the remote computer's identity. Windows policy can override that request. The session toolbar shows **Identity off** when verification is disabled and **Identity unknown** when RDCM cannot confirm the effective setting. Open **Security** to inspect the request, policy, and native read-back.
 
 If the network drops, Remote Desktop restores the session by itself (by default up to five attempts). The tab keeps the remote desktop in place and its status says "Connection interrupted · reconnecting (attempt n of m)"; no new sign-in is needed and no Recent entry is added. If the attempts run out, the tab reports **Connection lost** with the number of attempts. While Remote Desktop is reconnecting it ignores requests to disconnect, so **Disconnect** (or **Reconnect**) during that time replaces the tab's Remote Desktop control: the reconnecting control is released at once (as closing the tab does) and a fresh, disconnected one takes its place in the same tab, usually within a quarter of a second. Nothing from the released control can change the session afterwards, the tab and its display settings stay as they were, keyboard focus moves back to RDCM, and **Reconnect** connects again with the fresh control (Remote Desktop asks for credentials again). The control is never released while its Windows Security window is open; in that case RDCM waits for the window to close first. If no fresh control can be created, the tab says so and offers **Try again** and **Close tab**.
 
@@ -89,6 +95,7 @@ The **command palette** (`Ctrl+Shift+P`, or **Go to…** in the command bar) is 
 Keyboard shortcuts (press `F1` for the full list, generated from the same command registry that handles the keys):
 
 - `Ctrl+Shift+P`: Command palette
+- `Ctrl+Shift+N`: Private Quick Connect
 - `Ctrl+N`: New profile
 - `Ctrl+F`: Focus profile search (shows the sidebar if hidden); `Down` moves from search into the list
 - `Escape`: Clear search
@@ -127,7 +134,7 @@ These tests do not contact an RDP host. They cover profile validation, immutable
    dotnet build .\installer\RDCM.Installer.wixproj -c Release -p:SigningCertificateThumbprint=<SHA-1 thumbprint> -p:TimestampUrl=<RFC 3161 timestamp URL>
    ```
 
-   `RDCM.exe` and `RDCM.dll` are signed before they are packaged, then the MSI is signed, each with SHA-256 and a timestamp (so signatures stay valid after the certificate expires), and each signature is checked with `signtool verify /pa`. `signtool.exe` comes from the Windows SDK; pass `-p:SignToolPath=<path>` if it isn't on `PATH`. Publicly trusted code-signing keys must be kept on a hardware token or in a cloud signing service (for example Azure Artifact Signing); the certificate then appears in the current user's certificate store through its provider. New certificates, including EV, start without SmartScreen reputation; it builds up as signed releases are downloaded.
+   `RDCM.exe` and `RDCM.dll` are signed before packaging, then the MSI is signed. The optional pipeline uses SHA-256, RFC 3161 timestamping, and `signtool verify /pa`. `signtool.exe` comes from the Windows SDK. Pass `-p:SignToolPath=<path>` if it isn't on `PATH`. Signing is optional for RDCM releases.
 4. **Test the MSI** before publishing it: a clean install, an upgrade from the previous release with profiles present, uninstall (profiles kept) and reinstall, an older version being refused, an upgrade while RDCM is running, and a connection to a real server from the installed build.
 5. **Publish** the MSI with its SHA-256 hash.
 

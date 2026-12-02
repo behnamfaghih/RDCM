@@ -45,9 +45,9 @@
       one, depending on which XAML files changed, and a release must not depend on what was built before.
     -->
     <MSBuild Projects="..\RDCM.csproj" Targets="Clean;Publish"
-             Properties="Configuration=$(Configuration);RuntimeIdentifier=win-x64;SelfContained=false;ContinuousIntegrationBuild=true;PublishDir=$(RdcmPublishDir)" />
+             Properties="Configuration=$(Configuration);RuntimeIdentifier=win-x64;SelfContained=false;ContinuousIntegrationBuild=true;DebugType=None;DebugSymbols=false;PublishDir=$(RdcmPublishDir)" />
     <ItemGroup>
-      <_PublishedFile Include="$(RdcmPublishDir)**\*" Exclude="$(RdcmPublishDir)**\*.pdb" />
+      <_PublishedFile Include="$(RdcmPublishDir)**\*" />
       <_PublishedName Include="@(_PublishedFile->'%(RecursiveDir)%(Filename)%(Extension)')" />
       <_UnexpectedFile Include="@(_PublishedName)" Exclude="@(RdcmShippedFile)" />
       <_MissingFile Include="@(RdcmShippedFile)" Exclude="@(_PublishedName)" />

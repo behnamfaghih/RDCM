@@ -4,7 +4,7 @@
 
   * Installs for the current user only: %LOCALAPPDATA%\Programs\RDCM, a Start menu shortcut, and an Add/Remove Programs
     entry. No administrator rights, services, firewall rules, credentials, or policy changes.
-  * User data (%LOCALAPPDATA%\RDCM: connections.json, connections.json.bak, settings.json) is never authored here, so
+  * User data under %LOCALAPPDATA%\RDCM is never authored here, so
     install, upgrade, repair, and uninstall never create, change, or delete it.
   * Upgrades are major upgrades; installing an older version over a newer one is blocked.
   * Requires the .NET 10 Desktop Runtime (x64), which is checked before anything is installed.
@@ -39,7 +39,7 @@
       that is dropped in a later version simply loses its component (it is then removed with the previous version).
     -->
     <MajorUpgrade AllowSameVersionUpgrades="yes" Schedule="afterInstallFinalize"
-                  DowngradeErrorMessage="A newer version of [ProductName] is already installed, so this older version can't be installed. To use this version, first uninstall RDCM from Settings &gt; Apps &gt; Installed apps. Your connections and settings are not removed by uninstalling." />
+                  DowngradeErrorMessage="A newer version of [ProductName] is already installed. Keep using the newer version. Export your profiles from that version before any rollback. Older versions can discard profile settings." />
 
     <MediaTemplate EmbedCab="yes" />
 
