@@ -119,6 +119,9 @@ Run("profile store saves, recovers a backup, and preserves corrupt source", () =
     }
 });
 
+// MainWindow applies its theme through Application.Windows, so run its layout check on the
+// dispatcher that creates the shared WPF application before the isolated control checks.
+Run("sidebar: grouped rows are indented in both densities and recent rows are flush", SidebarLayoutChecks.Verify);
 RunLifecycleTests();
 RunPreferenceTests();
 RunDpiTests();
