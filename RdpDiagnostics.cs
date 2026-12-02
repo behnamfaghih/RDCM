@@ -161,15 +161,28 @@ public static class RdpDiagnosticReport
         if (snapshot.ServerAuthentication is { } serverAuthentication)
         {
             builder.AppendLine($"Server authentication: {serverAuthentication.Describe()}");
+            builder.AppendLine($"Server authentication requested: {SecurityDetails.Level(serverAuthentication.Requested)}");
+            builder.AppendLine($"Control read-back: {SecurityDetails.Level(serverAuthentication.ControlSetting)}");
+            builder.AppendLine($"Authentication policy source: {serverAuthentication.Source}");
+        }
+        if (snapshot.Security is { } security)
+        {
+            builder.AppendLine($"CredSSP support requested: Yes; control read-back: {security.Native.CredSspSetting?.ToString() ?? "Unknown"}");
+            builder.AppendLine("NLA negotiation: Unknown");
+            builder.AppendLine($"Saved credential delegation policy: {security.Native.Policy.SavedDelegation}");
+            builder.AppendLine($"Password saving policy: {security.Native.Policy.PasswordSaving}");
+            foreach (var resource in security.Native.Resources)
+            {
+                builder.AppendLine($"{resource.Name}: requested {resource.Requested}; control {resource.DescribeControl()}");
+            }
         }
         builder.AppendLine($"User name provided: {(string.IsNullOrWhiteSpace(identity.Username) ? "No" : "Yes")}");
-        builder.AppendLine($"Message: {Redact(snapshot.Message, identity)}");
-        if (!string.IsNullOrWhiteSpace(snapshot.Detail) && snapshot.Detail != snapshot.Message)
+        if (snapshot.Failure is { } classified)
         {
-            builder.AppendLine($"Details: {Redact(snapshot.Detail, identity)}");
+            builder.AppendLine($"Summary: {RdpFailureClassifier.Describe(classified.Category, snapshot.EndReason, identity.Port).Title}");
         }
         builder.AppendLine();
-        builder.Append("Connection, computer, and user names are replaced with <connection>, <host>, and <user>.");
+        builder.Append("Includes normalized settings and error codes. Native free-form text and connection identifiers are omitted.");
         return builder.ToString();
     }
 

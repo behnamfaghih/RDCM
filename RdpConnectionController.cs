@@ -26,7 +26,8 @@ public sealed record RdpSessionSnapshot(
     RdpFailureInfo? Failure = null,
     bool NativeDialogOpen = false,
     ServerAuthenticationStatus? ServerAuthentication = null,
-    AutoReconnectProgress? AutoReconnect = null);
+    AutoReconnectProgress? AutoReconnect = null,
+    RdpSecurityPosture? Security = null);
 
 /// <summary>
 /// Native auto-reconnect progress from IMsTscAxEvents::OnAutoReconnecting2. <see cref="Attempt"/> and
@@ -63,6 +64,8 @@ public interface IRdpNativeClient
 
     /// <summary>Configures and starts a connection; returns the server authentication actually in effect.</summary>
     ServerAuthenticationStatus BeginConnect(SessionIdentity identity);
+    NativeSecurityObservation? SecurityObservation => null;
+    RdpAuthenticationType? ReadConnectedAuthenticationType() => null;
     void RequestDisconnect();
     RdpDisconnectInfo DescribeDisconnect(int reason);
 
@@ -121,6 +124,8 @@ public sealed class RdpConnectionController
     private string? _detail;
     private RdpFailureInfo? _failure;
     private ServerAuthenticationStatus? _serverAuthentication;
+    private Guid _attemptId;
+    private RdpSecurityPosture? _security;
     private AutoReconnectProgress? _autoReconnect;
     private long _sequence;
     private RdpSessionSnapshot _published;
@@ -154,8 +159,9 @@ public sealed class RdpConnectionController
     {
         _client = client;
         _clock = clock ?? (() => Environment.TickCount64);
-        _log = log ?? ((_, _) => { });
         _model = new RdpSessionModel(identity);
+        _log = (message, exception) => log?.Invoke(exception is null ? message
+            : $"{message} Error 0x{(exception.InnerException ?? exception).HResult:X8}.", null);
         _published = CreateSnapshot(0);
     }
 
@@ -688,6 +694,8 @@ public sealed class RdpConnectionController
         ResetPhase();
         // The previous attempt's server authentication no longer applies.
         _serverAuthentication = null;
+        _attemptId = Guid.NewGuid();
+        _security = null;
         _autoReconnect = null;
         _signInPromptShownThisAttempt = false;
         _nativeAutoReconnecting = false;
@@ -705,6 +713,11 @@ public sealed class RdpConnectionController
         try
         {
             _serverAuthentication = _client.BeginConnect(Identity);
+            if (_client.SecurityObservation is { } observation)
+            {
+                _security = new(_attemptId, observation,
+                    State == RdpSessionState.Connected ? _client.ReadConnectedAuthenticationType() : null);
+            }
             if (_serverAuthentication.IsWeakened)
             {
                 _log($"Session {Identity.SessionId}: server authentication requested {_serverAuthentication.Requested}, " +
@@ -713,6 +726,11 @@ public sealed class RdpConnectionController
         }
         catch (RdpClientException exception)
         {
+            if (_client.SecurityObservation is { } observation)
+            {
+                _serverAuthentication = observation.IdentitySetting;
+                _security = new(_attemptId, observation, null);
+            }
             _log($"Session {Identity.SessionId} could not start connecting.", exception);
             _awaitingNativeStart = false;
             if (State == RdpSessionState.Connecting)
@@ -845,6 +863,8 @@ public sealed class RdpConnectionController
 
     private bool TryReplaceControl()
     {
+        _serverAuthentication = null;
+        _security = null;
         try
         {
             if (_client.ReplaceControl())
@@ -869,6 +889,10 @@ public sealed class RdpConnectionController
     private void MarkConnected()
     {
         _model.TransitionTo(RdpSessionState.Connected);
+        if (_security is not null)
+        {
+            _security = _security with { AuthenticationType = _client.ReadConnectedAuthenticationType() };
+        }
         _connectedThisAttempt = true;
         _nativeActive = true;
         _autoReconnect = null;
@@ -989,7 +1013,7 @@ public sealed class RdpConnectionController
         if (current.State == State && current.EndReason == _endReason && current.Message == _message &&
             current.Detail == _detail && current.Identity == Identity && current.Failure == _failure &&
             current.NativeDialogOpen == NativeDialogOpen && current.ServerAuthentication == _serverAuthentication &&
-            current.AutoReconnect == PublishedAutoReconnect)
+            current.AutoReconnect == PublishedAutoReconnect && current.Security == PublishedSecurity)
         {
             return;
         }
@@ -1000,7 +1024,10 @@ public sealed class RdpConnectionController
     private AutoReconnectProgress? PublishedAutoReconnect =>
         State == RdpSessionState.AutoReconnecting ? _autoReconnect : null;
 
+    private RdpSecurityPosture? PublishedSecurity => State == RdpSessionState.Connected || _security?.AuthenticationType is null
+        ? _security : _security with { AuthenticationType = null };
+
     private RdpSessionSnapshot CreateSnapshot(long sequence) =>
         new(sequence, State, _endReason, _message, _detail, Identity, _failure, NativeDialogOpen, _serverAuthentication,
-            PublishedAutoReconnect);
+            PublishedAutoReconnect, PublishedSecurity);
 }

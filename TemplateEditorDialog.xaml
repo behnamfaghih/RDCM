@@ -1,0 +1,31 @@
+<Window x:Class="RDCM.TemplateEditorDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="450" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Style="{StaticResource AppWindowStyle}">
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,20,24,24">
+                <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
+                           Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
+                <Label Content="_Template name" Target="{Binding ElementName=TemplateNameBox}" Margin="0,12,0,4" />
+                <TextBox x:Name="TemplateNameBox" AutomationProperties.Name="Template name" />
+                <Label Content="_Port" Target="{Binding ElementName=TemplatePortBox}" Margin="0,12,0,4" />
+                <TextBox x:Name="TemplatePortBox" AutomationProperties.Name="Template port" />
+                <Label Content="_Group" Target="{Binding ElementName=TemplateGroupBox}" Margin="0,12,0,4" />
+                <TextBox x:Name="TemplateGroupBox" AutomationProperties.Name="Template group" />
+                <TextBlock x:Name="TemplateErrorText" Style="{StaticResource FieldErrorText}" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+        </ScrollViewer>
+        <Border Grid.Row="1" Padding="24,14" Background="{DynamicResource HeaderBackground}"
+                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="TemplateSaveButton" Content="Save template" Click="Save_Click" IsDefault="True"
+                        Style="{StaticResource AccentButton}" MinWidth="114" />
+                <Button Content="Cancel" IsCancel="True" Margin="8,0,0,0" MinWidth="96" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

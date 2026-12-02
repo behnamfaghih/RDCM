@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Text.Json.Serialization;
 
 namespace RDCM;
 
@@ -13,20 +14,22 @@ public sealed class ConnectionProfile
     public string Group { get; set; } = "General";
     public string Notes { get; set; } = "";
 
-    public string Address
-    {
-        get
-        {
-            var host = Host.Trim();
-            var unwrappedHost = host.StartsWith('[') && host.EndsWith(']') ? host[1..^1] : host;
-            if (IPAddress.TryParse(unwrappedHost, out var address) &&
-                address.AddressFamily == AddressFamily.InterNetworkV6)
-            {
-                host = $"[{unwrappedHost}]";
-            }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RdpLocalResources? LocalResources { get; set; }
 
-            return Port == 3389 ? host : $"{host}:{Port}";
+    public string Address => FormatAddress(Host, Port);
+
+    internal static string FormatAddress(string computer, int port)
+    {
+        var host = computer.Trim();
+        var unwrappedHost = host.StartsWith('[') && host.EndsWith(']') ? host[1..^1] : host;
+        if (IPAddress.TryParse(unwrappedHost, out var address) &&
+            address.AddressFamily == AddressFamily.InterNetworkV6)
+        {
+            host = $"[{unwrappedHost}]";
         }
+
+        return port == 3389 ? host : $"{host}:{port}";
     }
 
     public static bool IsValidHost(string? host)

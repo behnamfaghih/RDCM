@@ -26,11 +26,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private readonly ProfileStore _store;
     private readonly AppSettingsStore _settingsStore;
+    private readonly TemplateStore _templateStore;
     private readonly ListCollectionView _profileView;
     private readonly List<StartupNotice> _startupNotices = [];
     private AppSettings _settings = new();
 
-    public ObservableCollection<ConnectionProfile> Profiles { get; } = [];
+    private readonly ProfileCollection _profiles = [];
+    public ObservableCollection<ConnectionProfile> Profiles => _profiles;
     public ObservableCollection<WorkspaceTab> Tabs { get; } = [];
     public ICollectionView ProfileView => _profileView;
 
@@ -49,6 +51,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         _store = store;
         _settingsStore = settingsStore;
+        _templateStore = new TemplateStore(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(store.FilePath))!, "templates.json"));
         InitializeComponent();
         ThemeManager.TrackWindow(this);
         LoadSettings();
@@ -213,7 +216,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void Add_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new ProfileDialog(existingProfiles: Profiles.ToList()) { Owner = this };
+        var dialog = new ProfileDialog(existingProfiles: Profiles.ToList(), templates: TemplatesForNewProfile()) { Owner = this };
         if (dialog.ShowDialog() != true)
         {
             return;
@@ -291,9 +294,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             }
             foreach (var tab in reconnectTargets)
             {
-                var identity = SessionIdentity.Capture(current);
-                tab.ProfileChanged = false;
-                tab.Session.ReconnectWithIdentity(identity);
+                ReconnectTab(tab);
             }
         }
         else if (activeTabs.Count > 0)
@@ -426,7 +427,23 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
-        var identity = SessionIdentity.Capture(profile);
+        OpenTab(SessionIdentity.Capture(profile));
+    }
+
+    private void OpenQuickConnect(QuickConnectEndpoint endpoint)
+    {
+        var existing = Tabs.FirstOrDefault(tab => !tab.PendingClose && tab.Identity.MatchesQuickConnect(endpoint));
+        if (existing is not null)
+        {
+            WorkspaceTabs.SelectedItem = existing.Container;
+            existing.Container.Focus();
+            return;
+        }
+        OpenTab(SessionIdentity.ForQuickConnect(endpoint));
+    }
+
+    private void OpenTab(SessionIdentity identity)
+    {
         var session = new EmbeddedRdpControl(identity);
         var windowsFormsHost = new SessionHost
         {
@@ -566,10 +583,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             _allowClose = true;
             Dispatcher.BeginInvoke(Close, System.Windows.Threading.DispatcherPriority.Background);
         }
-        if (snapshot.State == RdpSessionState.Connected && previousState is not (RdpSessionState.Connected or RdpSessionState.AutoReconnecting))
+        if (snapshot.Identity.ProfileId is Guid profileId && snapshot.State == RdpSessionState.Connected &&
+            previousState is not (RdpSessionState.Connected or RdpSessionState.AutoReconnecting))
         {
             // A session restored by auto-reconnect isn't a new connection.
-            RecordRecentConnection(snapshot.Identity.ProfileId);
+            RecordRecentConnection(profileId);
         }
         if (WorkspaceTabs.SelectedItem == tab.Container)
         {
@@ -584,9 +602,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         if (snapshot.ServerAuthentication is { IsWeakened: true } weakened && weakened != previousServerAuthentication)
         {
-            StatusText.Text = weakened.Source == ServerAuthenticationSource.MachinePolicy
-                ? $"{tab.Identity.Name}: server identity isn't verified because a policy on this PC turns that check off"
-                : $"{tab.Identity.Name}: server identity isn't verified";
+            StatusText.Text = weakened.Effective == ServerAuthenticationMode.Off
+                ? "Server identity verification is off. Open Security for details."
+                : "Server identity enforcement could not be confirmed. Open Security for details.";
         }
     }
 
@@ -703,6 +721,20 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         if (sender is Button { Tag: WorkspaceTab tab })
         {
+            ReconnectTab(tab);
+        }
+    }
+
+    private void ReconnectTab(WorkspaceTab tab)
+    {
+        var saved = tab.Identity.ProfileId is Guid id ? Profiles.FirstOrDefault(profile => profile.Id == id) : null;
+        if (saved is not null)
+        {
+            tab.ProfileChanged = false;
+            tab.Session.ReconnectWithIdentity(SessionIdentity.Capture(saved));
+        }
+        else
+        {
             tab.Session.ReconnectSession();
         }
     }
@@ -721,7 +753,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var focus = CreateMenuItem("Focus remote desktop", $"Focus {tab.Identity.Name} remote desktop",
             "\uE7F4", null, (_, _) => tab.Session.FocusRemoteDesktop());
         var reconnect = CreateMenuItem("Reconnect", $"Reconnect {tab.Identity.Name} session",
-            "\uE72C", null, (_, _) => tab.Session.ReconnectSession());
+            "\uE72C", null, (_, _) => ReconnectTab(tab));
         var disconnect = CreateMenuItem("Disconnect", $"Disconnect {tab.Identity.Name} session",
             "\uE73B", null, (_, _) => tab.Session.DisconnectSession());
         menu.Items.Add(focus);
@@ -801,7 +833,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void UpdateSessionIndicators()
     {
         SessionIndicators = Tabs
-            .GroupBy(tab => tab.Identity.ProfileId)
+            .Where(tab => tab.Identity.ProfileId.HasValue)
+            .GroupBy(tab => tab.Identity.ProfileId.GetValueOrDefault())
             .ToDictionary(group => group.Key,
                 group => SessionIndicator.Combine(group.Select(tab => tab.Snapshot?.State ?? RdpSessionState.Created)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SessionIndicators)));
@@ -1059,6 +1092,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             _store.Save(Profiles);
             return true;
         }
+        catch (ProfileSourceChangedException exception)
+        {
+            ChoiceDialog.ShowMessage(this, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or JsonException)
+        {
+            ChoiceDialog.ShowMessage(this, "Couldn't verify a recovery copy",
+                "Your changes were kept off disk. Check the profile recovery files before saving again.", ChoiceDialogKind.Warning);
+        }
         catch (IOException exception)
         {
             ShowError("Couldn't save connections",
@@ -1083,7 +1125,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         Port = source.Port,
         Username = source.Username,
         Group = source.Group,
-        Notes = source.Notes
+        Notes = source.Notes,
+        LocalResources = source.LocalResources
     };
 
     private static void CopyProfile(ConnectionProfile source, ConnectionProfile target)
@@ -1094,6 +1137,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         target.Username = source.Username;
         target.Group = source.Group;
         target.Notes = source.Notes;
+        target.LocalResources = source.LocalResources;
     }
 
     private void Window_Closing(object? sender, CancelEventArgs e)

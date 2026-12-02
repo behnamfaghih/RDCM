@@ -228,7 +228,7 @@ public sealed class EmbeddedRdpControl : Panel
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             // Never let a managed exception escape into the ActiveX control.
-            AppLog.Error("Handling a Remote Desktop event failed.", exception);
+            AppLog.Error($"Handling a Remote Desktop event failed (0x{exception.HResult:X8}).");
         }
     }
 
@@ -249,7 +249,7 @@ public sealed class EmbeddedRdpControl : Panel
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            AppLog.Error("Deciding whether Remote Desktop may keep reconnecting failed; it is asked to stop.", exception);
+            AppLog.Error($"Deciding whether Remote Desktop may keep reconnecting failed (0x{exception.HResult:X8}).");
             return false;
         }
         finally
@@ -270,7 +270,8 @@ public sealed class EmbeddedRdpControl : Panel
     }
 
     private void LogControl(string message, Exception? exception) =>
-        AppLog.Warning($"Session {_controller.Identity.SessionId}: {message}", exception);
+        AppLog.Warning(exception is null ? $"Session {_controller.Identity.SessionId}: {message}" :
+            $"Session {_controller.Identity.SessionId}: {message} Error 0x{exception.HResult:X8}.");
 
     /// <summary>
     /// Runs a pending replacement or reconnect outside native callbacks. Background priority: the accepted state (for
@@ -340,7 +341,7 @@ public sealed class EmbeddedRdpControl : Panel
 
     private void ReportDisplayError(string message, Exception exception, bool notifyUser)
     {
-        AppLog.Warning($"Display change failed: {message}", exception);
+        AppLog.Warning($"Display change failed (0x{exception.HResult:X8}).");
         _controller.UpdateConnectedMessage(message);
         // Always raised: the settings went back to the last confirmed ones, so the toolbar must show them again even
         // when the user isn't told again.
@@ -388,6 +389,8 @@ public sealed class EmbeddedRdpControl : Panel
         private ConnectionPointCookie? _cookie;
 
         public int Generation { get; } = generation;
+        internal RdpLocalResources ResourceOverrides = RdpLocalResources.Defaults;
+        internal IReadOnlyList<RdpResourceObservation>? InitialResources;
 
         /// <summary>The session may use it: its window exists and its start has been processed.</summary>
         [System.ComponentModel.Browsable(false)]
@@ -445,7 +448,7 @@ public sealed class EmbeddedRdpControl : Panel
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
-                AppLog.Warning("Remote Desktop events are unavailable; falling back to state polling.", exception);
+                AppLog.Warning($"Remote Desktop events are unavailable (0x{exception.HResult:X8}). Using state polling.");
                 owner._controller.NativeEventsAvailable = false;
             }
         }
@@ -509,6 +512,8 @@ public sealed class EmbeddedRdpControl : Panel
     /// <summary>Adapts the ActiveX automation interface; translates native failures to <see cref="RdpClientException"/>.</summary>
     private sealed class NativeClient(EmbeddedRdpControl owner) : IRdpNativeClient
     {
+        public NativeSecurityObservation? SecurityObservation { get; private set; }
+
         public bool IsReady => !owner._disposed && owner._slot.Current is { Started: true, IsHandleCreated: true } native
                                && native.GetOcx() is not null;
 
@@ -517,8 +522,24 @@ public sealed class EmbeddedRdpControl : Panel
         public int ReadConnectionState() =>
             Invoke(client => (int)client.Connected, "Couldn't read the connection state");
 
-        public ServerAuthenticationStatus BeginConnect(SessionIdentity identity) => Invoke(client =>
+        public RdpAuthenticationType? ReadConnectedAuthenticationType() =>
+            TryRead(() =>
+            {
+                dynamic? control = owner._slot.Current?.GetOcx();
+                var value = (uint)control!.AdvancedSettings9.AuthenticationType;
+                return value <= 3 ? (RdpAuthenticationType?)value : null;
+            });
+
+        public ServerAuthenticationStatus BeginConnect(SessionIdentity identity)
         {
+            SecurityObservation = null;
+            return Invoke(client => Connect((object)client, identity), "Remote Desktop couldn't start the connection");
+        }
+
+        private ServerAuthenticationStatus Connect(dynamic client, SessionIdentity identity)
+        {
+            var instance = owner._slot.Current!;
+            dynamic advanced = client.AdvancedSettings9;
             client.Server = identity.Host.Trim().TrimStart('[').TrimEnd(']');
             client.UserName = identity.Username.Trim();
             // From the session area and preferences as they are now: a fresh control after a move uses the current
@@ -532,30 +553,86 @@ public sealed class EmbeddedRdpControl : Panel
             }
             catch (Exception exception) when (exception is InvalidCastException or COMException or ArgumentException)
             {
-                AppLog.Warning("The remote scaling couldn't be set before connecting; it is sent once the session is connected.", exception);
+                AppLog.Warning($"The remote scaling couldn't be set before connecting (0x{exception.HResult:X8}).");
                 owner._display.OnConnectScaleUnavailable();
             }
             AppLog.Information($"Connecting with a {display.DesktopWidth} × {display.DesktopHeight} remote desktop; " +
                                $"desktop scale {display.DesktopScaleFactor}%, device scale {display.DeviceScaleFactor}%.");
-            client.AdvancedSettings9.RDPPort = identity.Port;
-            client.AdvancedSettings9.EnableCredSspSupport = true;
+            advanced.RDPPort = identity.Port;
+            advanced.EnableCredSspSupport = true;
             // The control returns S_FALSE (not an error) when a policy overrides this, so read back what applies.
-            client.AdvancedSettings9.AuthenticationLevel = (uint)ServerAuthentication.RequestedMode;
-            int? readBack;
-            try
+            advanced.AuthenticationLevel = (uint)ServerAuthentication.RequestedMode;
+            var readBack = TryRead(() => (int?)(uint)advanced.AuthenticationLevel);
+            var credSsp = TryRead(() => (bool?)advanced.EnableCredSspSupport);
+            var policy = WindowsRdpPolicy.Read();
+            var status = ServerAuthentication.Evaluate(ServerAuthentication.RequestedMode, readBack, policy.ServerIdentity);
+            SecurityObservation = new(instance.Generation, credSsp, policy, [], status);
+
+            int? Read(RdpResource resource) => ReadResource((object)client, (object)advanced, resource);
+            bool Write(RdpResource resource, bool value) => WriteResource((object)advanced, resource, value);
+            var requested = identity.LocalResources ?? RdpLocalResources.Defaults;
+            if (!requested.IsValid)
             {
-                readBack = (int)(uint)client.AdvancedSettings9.AuthenticationLevel;
+                throw new RdpClientException("This profile contains an unsupported local resource setting. Edit the profile before connecting.");
             }
-            catch (Exception exception) when (exception is COMException or RuntimeBinderException or InvalidCastException)
-            {
-                AppLog.Warning("The server authentication level couldn't be read back.", exception);
-                readBack = null;
-            }
-            client.AdvancedSettings9.SmartSizing = true;
-            var status = ServerAuthentication.Evaluate(ServerAuthentication.RequestedMode, readBack, ServerAuthentication.ReadMachinePolicy());
+            var previous = instance.ResourceOverrides;
+            var firstAttempt = instance.InitialResources is null;
+            var initial = instance.InitialResources ??= RdpRedirection.Apply(null, Read, Write);
+            // Remember touched properties even if a later property prevents this attempt.
+            instance.ResourceOverrides = previous.TrackOverrides(requested);
+            var resources = firstAttempt && requested == RdpLocalResources.Defaults
+                ? initial
+                : RdpRedirection.Apply(requested, Read, Write, previous, initial);
+            instance.ResourceOverrides = requested;
+            SecurityObservation = new(instance.Generation, credSsp, policy, resources, status);
+            advanced.SmartSizing = true;
             client.Connect();
             return status;
-        }, "Remote Desktop couldn't start the connection");
+        }
+
+        private static T? TryRead<T>(Func<T?> action) where T : struct
+        {
+            try { return action(); }
+            catch (Exception exception) when (IsNativeFailure(exception) || exception is OverflowException)
+            {
+                return null;
+            }
+        }
+
+        private static int? ReadResource(dynamic client, dynamic advanced, RdpResource resource) => TryRead<int>(() => resource switch
+        {
+            RdpResource.Clipboard => (bool)advanced.RedirectClipboard ? 1 : 0,
+            RdpResource.Drives => (bool)advanced.RedirectDrives ? 1 : 0,
+            RdpResource.Printers => (bool)advanced.RedirectPrinters ? 1 : 0,
+            RdpResource.Microphone => (bool)advanced.AudioCaptureRedirectionMode ? 1 : 0,
+            RdpResource.SmartCards => (bool)advanced.RedirectSmartCards ? 1 : 0,
+            RdpResource.RemoteAudio => (int)(uint)advanced.AudioRedirectionMode,
+            RdpResource.Ports => (bool)advanced.RedirectPorts ? 1 : 0,
+            RdpResource.Devices => (bool)advanced.RedirectDevices ? 1 : 0,
+            RdpResource.PosDevices => (bool)advanced.RedirectPOSDevices ? 1 : 0,
+            RdpResource.Keyboard => (int)client.SecuredSettings2.KeyboardHookMode,
+            _ => null
+        });
+
+        private static bool WriteResource(dynamic advanced, RdpResource resource, bool value)
+        {
+            try
+            {
+                switch (resource)
+                {
+                    case RdpResource.Clipboard: advanced.RedirectClipboard = value; break;
+                    case RdpResource.Drives: advanced.RedirectDrives = value; break;
+                    case RdpResource.Printers: advanced.RedirectPrinters = value; break;
+                    case RdpResource.Microphone: advanced.AudioCaptureRedirectionMode = value; break;
+                    default: return false;
+                }
+                return true;
+            }
+            catch (Exception exception) when (IsNativeFailure(exception))
+            {
+                return false;
+            }
+        }
 
         public void RequestDisconnect() => Invoke(client =>
         {
@@ -573,7 +650,7 @@ public sealed class EmbeddedRdpControl : Panel
             }
             catch (Exception exception) when (IsNativeFailure(exception))
             {
-                AppLog.Warning($"No description is available for disconnect reason {reason}.", exception);
+                AppLog.Warning($"No description is available for disconnect reason {reason} (0x{exception.HResult:X8}).");
                 return new RdpDisconnectInfo(0, null);
             }
         }

@@ -36,6 +36,10 @@ public static class ProfileValidation
         {
             return new("notes", "Notes cannot contain line breaks.");
         }
+        if (profile.LocalResources is { IsValid: false })
+        {
+            return new("resources", "This profile contains an unsupported local resource setting.");
+        }
         if (existingProfiles.Any(existing => existing.Id != profile.Id &&
                 string.Equals(existing.Name?.Trim(), profile.Name.Trim(), StringComparison.OrdinalIgnoreCase)))
         {
@@ -46,10 +50,13 @@ public static class ProfileValidation
     }
 
     /// <summary>A distinct name for a copy: "Name (copy)", then "Name (copy 2)", and so on.</summary>
-    public static string CopyName(string name, IEnumerable<ConnectionProfile> existingProfiles)
+    public static string CopyName(string name, IEnumerable<ConnectionProfile> existingProfiles) =>
+        CopyName(name, existingProfiles.Select(profile => profile.Name));
+
+    internal static string CopyName(string name, IEnumerable<string> names)
     {
-        var taken = existingProfiles
-            .Select(existing => existing.Name?.Trim())
+        var taken = names
+            .Select(existing => existing?.Trim())
             .OfType<string>()
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var baseName = name.Trim();

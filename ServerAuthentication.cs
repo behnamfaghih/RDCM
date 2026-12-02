@@ -1,6 +1,3 @@
-using System.IO;
-using Microsoft.Win32;
-
 namespace RDCM;
 
 /// <summary>
@@ -35,18 +32,21 @@ public enum ServerAuthenticationSource
 public sealed record ServerAuthenticationStatus(
     ServerAuthenticationMode Requested,
     ServerAuthenticationMode? Effective,
-    ServerAuthenticationSource Source)
+    ServerAuthenticationSource Source,
+    ServerAuthenticationMode? ControlSetting = null,
+    ServerAuthenticationMode? PolicySetting = null,
+    PolicyReadState PolicyState = PolicyReadState.NotConfigured)
 {
     /// <summary>Server identity checks are weaker than requested (or couldn't be confirmed).</summary>
     public bool IsWeakened => Effective is not { } effective || Strength(effective) < Strength(Requested);
 
     public string Describe() => Effective switch
     {
-        null => "Unknown: Remote Desktop didn't report the server authentication level",
+        null => "Unknown: the effective server authentication level could not be confirmed",
         ServerAuthenticationMode.Off when Source == ServerAuthenticationSource.MachinePolicy =>
             "Off: a policy on this PC connects even if the server's identity can't be verified",
-        ServerAuthenticationMode.Off => "Off: Remote Desktop won't verify the server's identity",
-        ServerAuthenticationMode.Required => "Required: connects only to a verified server",
+        ServerAuthenticationMode.Off => "Off: server identity verification is not enforced",
+        ServerAuthenticationMode.Required => "Required: the control requires successful server authentication",
         _ => "Warn: asks before connecting to a server whose identity can't be verified"
     };
 
@@ -63,40 +63,25 @@ public static class ServerAuthentication
     /// <summary>RDCM asks Remote Desktop to verify the server and to warn the user when it can't.</summary>
     public const ServerAuthenticationMode RequestedMode = ServerAuthenticationMode.WarnIfUnverified;
 
-    /// <summary>Registry location of the "Configure server authentication for client" policy (TerminalServer.admx).</summary>
-    public const string PolicyKey = @"SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services";
-    public const string PolicyValue = "AuthenticationLevel";
+    public static ServerAuthenticationStatus Evaluate(ServerAuthenticationMode requested, int? controlReadBack, int? machinePolicy) =>
+        Evaluate(requested, controlReadBack, PolicyDword.From(machinePolicy, 2));
 
-    /// <summary>
-    /// Combines the requested level, the policy, and the control's read-back. A configured policy overrides the
-    /// application (the control then rejects the requested value with S_FALSE and reports the policy's level).
-    /// </summary>
-    public static ServerAuthenticationStatus Evaluate(ServerAuthenticationMode requested, int? controlReadBack, int? machinePolicy)
+    /// <summary>Reports configuration evidence. A disagreement does not establish the enforced level.</summary>
+    public static ServerAuthenticationStatus Evaluate(ServerAuthenticationMode requested, int? controlReadBack, PolicyDword machinePolicy)
     {
-        if (ToMode(machinePolicy) is { } policy)
+        var control = ToMode(controlReadBack);
+        var policy = ToMode(machinePolicy.Value);
+        if (machinePolicy.State == PolicyReadState.Configured && policy.HasValue)
         {
-            return new(requested, policy, ServerAuthenticationSource.MachinePolicy);
+            return new(requested, control == policy ? policy : null, ServerAuthenticationSource.MachinePolicy,
+                control, policy, machinePolicy.State);
         }
-        if (ToMode(controlReadBack) is { } effective)
-        {
-            return new(requested, effective,
-                effective == requested ? ServerAuthenticationSource.Application : ServerAuthenticationSource.Unexplained);
-        }
-        return new(requested, null, ServerAuthenticationSource.Unexplained);
-    }
-
-    public static int? ReadMachinePolicy()
-    {
-        try
-        {
-            using var key = Registry.LocalMachine.OpenSubKey(PolicyKey);
-            return key?.GetValue(PolicyValue) is int value ? value : null;
-        }
-        catch (Exception exception) when (exception is System.Security.SecurityException or UnauthorizedAccessException or IOException)
-        {
-            AppLog.Warning("The server authentication policy couldn't be read.", exception);
-            return null;
-        }
+        // A weak setting is actionable even if policy cannot be read. Uncertainty cannot imply enforcement.
+        var effective = machinePolicy.State == PolicyReadState.NotConfigured || control == ServerAuthenticationMode.Off
+            ? control : null;
+        var source = machinePolicy.State == PolicyReadState.NotConfigured && effective == requested
+            ? ServerAuthenticationSource.Application : ServerAuthenticationSource.Unexplained;
+        return new(requested, effective, source, control, null, machinePolicy.State);
     }
 
     private static ServerAuthenticationMode? ToMode(int? value) => value is 0 or 1 or 2 ? (ServerAuthenticationMode)value : null;

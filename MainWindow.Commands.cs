@@ -37,6 +37,17 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
+            Id = "connection.quick", Title = "Quick Connect…", Category = ConnectionsCategory, Icon = "\uE768",
+            Shortcut = new(Key.N, ModifierKeys.Control | ModifierKeys.Shift), AllowInTextInput = false,
+            Keywords = "temporary private unsaved connection", Execute = ShowQuickConnect
+        });
+        _commands.Add(new AppCommand
+        {
+            Id = "connection.templates", Title = "Manage connection templates…", Category = ConnectionsCategory, Icon = "\uE8B7",
+            Keywords = "defaults reusable port group", Execute = ShowTemplates
+        });
+        _commands.Add(new AppCommand
+        {
             Id = "connection.connect", Title = "Connect to selected connection", Category = ConnectionsCategory,
             Icon = "\uE768", Shortcut = new(Key.Enter, ModifierKeys.Control), ShortcutText = "Enter or Ctrl+Enter",
             ShowInPalette = false, CanExecute = () => SelectedProfile is not null,
@@ -79,6 +90,11 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
+            Id = "connection.restore", Title = "Restore connection profiles…", Category = ConnectionsCategory, Icon = "\uE81C",
+            Keywords = "backup recover undo import recovery point", Execute = () => RestoreProfiles_Click(this, new RoutedEventArgs())
+        });
+        _commands.Add(new AppCommand
+        {
             Id = "connection.clearsearch", Title = "Clear connection search", Category = ConnectionsCategory,
             ShortcutText = "Esc", ShowInPalette = false
         });
@@ -116,7 +132,7 @@ public partial class MainWindow
         {
             Id = "session.reconnect", Title = "Reconnect current session", Category = SessionsCategory, Icon = "\uE72C",
             Keywords = "retry refresh", CanExecute = () => CurrentTab is { PendingClose: false } tab && CanReconnect(tab.Snapshot?.State ?? RdpSessionState.Created),
-            Execute = () => CurrentTab?.Session.ReconnectSession()
+            Execute = () => { if (CurrentTab is { } tab) ReconnectTab(tab); }
         });
         _commands.Add(new AppCommand
         {
@@ -222,6 +238,15 @@ public partial class MainWindow
         }
         command.Execute();
         e.Handled = true;
+    }
+
+    private void ShowQuickConnect()
+    {
+        var dialog = new QuickConnectDialog { Owner = this };
+        if (dialog.ShowDialog() == true)
+        {
+            OpenQuickConnect(dialog.Endpoint);
+        }
     }
 
     private static bool IsInsideSessionHost(DependencyObject? element) => SessionKeyRouting.IsFromSessionHost(element);

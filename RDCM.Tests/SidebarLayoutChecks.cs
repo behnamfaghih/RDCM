@@ -10,14 +10,19 @@ using Point = System.Windows.Point;
 
 internal static class SidebarLayoutChecks
 {
-    public static void Verify()
+    public static void RunOnDispatcher(Action checks)
     {
         ExceptionDispatchInfo? failure = null;
         var thread = new Thread(() =>
         {
             try
             {
-                VerifyOnDispatcher();
+                var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                app.Resources.MergedDictionaries.Add(new ResourceDictionary
+                {
+                    Source = new Uri("pack://application:,,,/RDCM;component/Themes/Controls.xaml")
+                });
+                checks();
             }
             catch (Exception exception)
             {
@@ -30,14 +35,9 @@ internal static class SidebarLayoutChecks
         failure?.Throw();
     }
 
-    private static void VerifyOnDispatcher()
+    public static void Verify()
     {
         var directory = Directory.CreateTempSubdirectory("rdcm-sidebar-");
-        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        app.Resources.MergedDictionaries.Add(new ResourceDictionary
-        {
-            Source = new Uri("pack://application:,,,/RDCM;component/Themes/Controls.xaml")
-        });
         MainWindow? window = null;
         try
         {

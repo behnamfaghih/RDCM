@@ -26,6 +26,25 @@
                          local:UiAssist.Placeholder="e.g. Build server" />
                 <TextBlock x:Name="NameError" Style="{StaticResource FieldErrorText}" />
 
+                <StackPanel x:Name="TemplatePanel" Visibility="Collapsed" Margin="0,16,0,0">
+                    <Label Content="_Template (optional)" Target="{Binding ElementName=ProfileTemplateBox}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox x:Name="ProfileTemplateBox" DisplayMemberPath="Name" AutomationProperties.Name="Connection template, optional"
+                                  SelectionChanged="ProfileTemplate_SelectionChanged" />
+                        <Button x:Name="CopyTemplateButton" Grid.Column="1" Content="Copy defaults" Click="CopyTemplate_Click"
+                                IsEnabled="False" Margin="8,0,0,0" MinHeight="28"
+                                AutomationProperties.Name="Copy selected template defaults" />
+                    </Grid>
+                    <TextBlock Text="Copies port and group into this new profile." Style="{StaticResource CaptionText}"
+                               TextWrapping="Wrap" Margin="0,6,0,0" />
+                    <TextBlock x:Name="ProfileTemplateValues" Style="{StaticResource CaptionText}" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite" Margin="0,6,0,0" />
+                </StackPanel>
+
                 <Grid Margin="0,16,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -72,13 +91,31 @@
                          AutomationProperties.Name="Notes (optional)"
                          local:UiAssist.Placeholder="Optional" />
                 <TextBlock x:Name="NotesError" Style="{StaticResource FieldErrorText}" />
+
+                <Expander x:Name="LocalResourcesExpander" Header="Local resources" Margin="0,16,0,0"
+                          AutomationProperties.Name="Local resources for this connection">
+                    <StackPanel Margin="0,8,0,0">
+                        <TextBlock Style="{StaticResource CaptionText}" TextWrapping="Wrap"
+                                   Text="Default uses the Remote Desktop control's settings. Allow for local drives can expose files to the remote session. Remote policy can limit access." />
+                        <Label Content="Clipboard" Target="{Binding ElementName=ClipboardPreference}" Margin="0,8,0,0" />
+                        <ComboBox x:Name="ClipboardPreference" AutomationProperties.Name="Clipboard redirection" />
+                        <Label Content="Local drives" Target="{Binding ElementName=DrivePreference}" Margin="0,8,0,0" />
+                        <ComboBox x:Name="DrivePreference" AutomationProperties.Name="All local drive redirection" />
+                        <Label Content="Printers" Target="{Binding ElementName=PrinterPreference}" Margin="0,8,0,0" />
+                        <ComboBox x:Name="PrinterPreference" AutomationProperties.Name="Printer redirection" />
+                        <Label Content="Microphone" Target="{Binding ElementName=MicrophonePreference}" Margin="0,8,0,0" />
+                        <ComboBox x:Name="MicrophonePreference" AutomationProperties.Name="Microphone redirection" />
+                        <TextBlock x:Name="ResourcesError" Style="{StaticResource FieldErrorText}" TextWrapping="Wrap"
+                                   AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                </Expander>
             </StackPanel>
         </ScrollViewer>
 
         <Border Grid.Row="1" Background="{DynamicResource HeaderBackground}"
                 BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="24,14">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="Save" IsDefault="True" Click="Save_Click" Style="{StaticResource AccentButton}"
+                <Button x:Name="SaveProfileButton" Content="Save" IsDefault="True" Click="Save_Click" Style="{StaticResource AccentButton}"
                         MinWidth="96" ToolTip="Save without connecting (Enter)"
                         AutomationProperties.Name="Save profile without connecting" />
                 <Button Content="Save &amp; connect" Click="SaveAndConnect_Click" MinWidth="96" Margin="8,0,0,0"

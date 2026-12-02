@@ -60,6 +60,10 @@
                         Content="Export" Click="Export_Click" Margin="2,0,0,0"
                         ToolTip="Export all profiles to a JSON file"
                         AutomationProperties.Name="Export connection profiles" />
+                <Button x:Name="RestoreProfilesButton" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE81C;"
+                        Content="Restore" Click="RestoreProfiles_Click" Margin="2,0,0,0"
+                        ToolTip="Review and restore a profile recovery point"
+                        AutomationProperties.Name="Restore connection profiles" />
 
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,2,0">
                     <Button x:Name="CommandPaletteButton" Style="{StaticResource SubtleButton}"

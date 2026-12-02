@@ -1,3 +1,6 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
@@ -8,97 +11,157 @@ namespace RDCM;
 
 public partial class MainWindow
 {
+    private IReadOnlyList<ConnectionTemplate> TemplatesForNewProfile()
+    {
+        try { return _templateStore.Load(); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
+        {
+            StatusText.Text = "Connection templates are unavailable. You can still create a profile.";
+            return [];
+        }
+    }
+
+    private void ShowTemplates()
+    {
+        try
+        {
+            var dialog = new TemplateManagerDialog(_templateStore, _templateStore.Load()) { Owner = this };
+            dialog.ShowDialog();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
+        {
+            ChoiceDialog.ShowMessage(this, "Templates unavailable", TemplateManagerDialog.TemplateError(exception), ChoiceDialogKind.Warning);
+        }
+    }
+
     private void Import_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog
+        var picker = new Microsoft.Win32.OpenFileDialog
         {
             Title = "Import RDCM profiles",
             Filter = "RDCM profile JSON (*.json)|*.json|All files (*.*)|*.*",
             CheckFileExists = true
         };
-        if (dialog.ShowDialog(this) != true)
+        if (picker.ShowDialog(this) != true)
         {
             return;
         }
 
-        List<ConnectionProfile> imported;
         try
         {
-            var size = new FileInfo(dialog.FileName).Length;
-            if (size > ProfileStore.MaxImportBytes)
+            var plan = _store.PreviewImport(Profiles, picker.FileName);
+            var preview = new ProfileReviewDialog(plan) { Owner = this };
+            if (preview.ShowDialog() == true)
             {
-                ChoiceDialog.ShowMessage(this, "Import failed",
-                    $"The selected file is too large to be an RDCM profile export ({size / (1024.0 * 1024.0):0.#} MB). Choose an export smaller than {ProfileStore.MaxImportBytes / (1024 * 1024)} MB.",
-                    ChoiceDialogKind.Warning, $"File: {dialog.FileName}");
-                return;
+                ApplyReviewedProfileChange(plan);
             }
-            imported = ProfileStore.Deserialize(File.ReadAllText(dialog.FileName));
         }
-        catch (JsonException exception)
+        catch (ProfileSourceChangedException exception)
         {
-            AppLog.Warning("Import file is not a valid profile export.", exception);
-            ChoiceDialog.ShowMessage(this, "Import failed", "The selected file isn't a valid RDCM profile export.",
-                ChoiceDialogKind.Warning, $"{exception.Message}{Environment.NewLine}File: {dialog.FileName}");
-            return;
+            ChoiceDialog.ShowMessage(this, "Import unavailable", exception.Message, ChoiceDialogKind.Warning);
         }
-        catch (IOException exception)
+        catch (InvalidDataException exception)
         {
-            ShowError("Import failed", "The selected file couldn't be read.", exception, $"File: {dialog.FileName}");
-            return;
+            ChoiceDialog.ShowMessage(this, "Import unavailable", exception.Message, ChoiceDialogKind.Warning);
         }
-        catch (UnauthorizedAccessException exception)
+        catch (JsonException)
         {
-            ShowError("Import failed", "Access to the selected file was denied.", exception, $"File: {dialog.FileName}");
-            return;
+            ChoiceDialog.ShowMessage(this, "Import unavailable",
+                "The selected file is not a valid RDCM profile export.", ChoiceDialogKind.Warning);
         }
-
-        var existingIds = Profiles.Select(profile => profile.Id).ToHashSet();
-        var existingNames = Profiles.Select(profile => profile.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var accepted = new List<ConnectionProfile>();
-        var skipped = 0;
-        foreach (var profile in imported)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            if (!IsUsableProfile(profile) || existingIds.Contains(profile.Id) ||
-                existingNames.Contains(profile.Name.Trim()))
-            {
-                skipped++;
-                continue;
-            }
-
-            if (string.IsNullOrWhiteSpace(profile.Group))
-            {
-                profile.Group = "Ungrouped";
-            }
-            existingIds.Add(profile.Id);
-            existingNames.Add(profile.Name.Trim());
-            accepted.Add(profile);
+            ChoiceDialog.ShowMessage(this, "Import unavailable",
+                "The selected file or the current profiles could not be read. Check file access and try again.",
+                ChoiceDialogKind.Warning);
         }
-
-        if (accepted.Count == 0)
-        {
-            StatusText.Text = imported.Count == 0
-                ? "The selected export contains no profiles."
-                : $"Nothing imported; {skipped} invalid or duplicate profile(s) were skipped.";
-            return;
-        }
-
-        foreach (var profile in accepted)
-        {
-            Profiles.Add(profile);
-        }
-        if (!SaveProfiles())
-        {
-            foreach (var profile in accepted)
-            {
-                Profiles.Remove(profile);
-            }
-            return;
-        }
-
-        RefreshProfileView();
-        UpdateConnectionCount();
-        StatusText.Text = $"Imported {accepted.Count} profile(s); skipped {skipped}.";
     }
+
+    private void RestoreProfiles_Click(object sender, RoutedEventArgs e)
+    {
+        IReadOnlyList<ProfileRecoveryPoint> points;
+        try
+        {
+            points = _store.GetRecoveryPoints();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            ChoiceDialog.ShowMessage(this, "Restore unavailable",
+                "RDCM could not read the recovery point folder. Check file access and try again.", ChoiceDialogKind.Warning);
+            return;
+        }
+        if (points.Count == 0)
+        {
+            ChoiceDialog.ShowMessage(this, "Restore connection profiles",
+                "There are no recovery points yet. RDCM creates one when you apply a reviewed import.",
+                ChoiceDialogKind.Information);
+            return;
+        }
+
+        var preview = new ProfileReviewDialog(points, point => _store.PreviewRestore(Profiles, point)) { Owner = this };
+        if (preview.ShowDialog() == true && preview.Plan is { } plan)
+        {
+            ApplyReviewedProfileChange(plan);
+        }
+    }
+
+    private void ApplyReviewedProfileChange(ProfileChangePlan plan)
+    {
+        try
+        {
+            _store.Apply(plan);
+        }
+        catch (ProfileSourceChangedException exception)
+        {
+            ChoiceDialog.ShowMessage(this, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+            return;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+        {
+            ChoiceDialog.ShowMessage(this, "Profile change could not be saved",
+                "RDCM could not save the profiles and their recovery point. Check file access and free disk space, then try again.",
+                ChoiceDialogKind.Error);
+            return;
+        }
+
+        var selectedId = SelectedProfile?.Id;
+        var updatedProfiles = plan.IsRestore ? plan.After : Profiles.Concat(plan.After.Skip(plan.Before.Count)).ToArray();
+        _profiles.ReplaceAll(updatedProfiles);
+
+        _profilesLoaded = true;
+        StatusText.Text = plan.IsRestore
+            ? "Profiles restored. A new recovery point was saved."
+            : $"Imported {plan.After.Count - plan.Before.Count} profile(s). A recovery point was saved.";
+        if (plan.IsRestore)
+        {
+            SavePreferences();
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FavoriteIds)));
+            UpdateRecentRanks();
+        }
+        UpdateConnectionCount();
+        if (selectedId is not null)
+        {
+            ConnectionsList.SelectedItem = Profiles.FirstOrDefault(profile => profile.Id == selectedId);
+        }
+        UpdateSelectionCommands();
+    }
+
+    private sealed class ProfileCollection : ObservableCollection<ConnectionProfile>
+    {
+        public void ReplaceAll(IReadOnlyList<ConnectionProfile> profiles)
+        {
+            CheckReentrancy();
+            Items.Clear();
+            foreach (var profile in profiles)
+            {
+                Items.Add(profile);
+            }
+            OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
+            OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
+            OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+        }
+    }
+
 
     private void Export_Click(object sender, RoutedEventArgs e)
     {

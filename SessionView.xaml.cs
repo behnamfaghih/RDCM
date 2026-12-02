@@ -226,17 +226,22 @@ public partial class SessionView : System.Windows.Controls.UserControl
     // Never hidden while it applies: Remote Desktop won't warn if the server isn't the intended computer.
     private void ApplyServerAuthentication(ServerAuthenticationStatus? status)
     {
-        var weakened = status?.IsWeakened == true;
-        ServerIdentityChip.Visibility = weakened ? Visibility.Visible : Visibility.Collapsed;
-        if (!weakened)
+        var off = status?.Effective == ServerAuthenticationMode.Off;
+        var unknown = status is { Effective: null };
+        SecurityButton.Content = off ? "Identity off" : unknown ? "Identity unknown" : "Security";
+        SecurityButton.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, off ? "WarningBrush" : "PrimaryText");
+        var label = off ? "Server identity not enforced. Open connection security details" :
+            unknown ? "Server identity enforcement unknown. Open connection security details" : "Open connection security details";
+        AutomationProperties.SetName(SecurityButton, label);
+        AutomationProperties.SetHelpText(SecurityButton, status?.Describe() ?? "Security setting unknown for this attempt.");
+    }
+
+    private void Security_Click(object sender, RoutedEventArgs e)
+    {
+        if (_snapshot is { } snapshot)
         {
-            return;
+            new SecurityDetailsDialog(snapshot) { Owner = Window.GetWindow(this) }.ShowDialog();
         }
-        var explanation = status!.Source == ServerAuthenticationSource.MachinePolicy
-            ? "A policy on this PC (\"Configure server authentication for client\") lets Remote Desktop connect even when it can't verify the server's identity, so you won't be warned if this isn't the computer you intended. Ask your administrator if you need server authentication."
-            : "Remote Desktop didn't apply RDCM's request to verify the server's identity, so you might not be warned if this isn't the computer you intended.";
-        ServerIdentityChip.ToolTip = explanation;
-        AutomationProperties.SetHelpText(ServerIdentityChip, explanation);
     }
 
     private void PanelCopyButton_Click(object sender, RoutedEventArgs e)
@@ -309,6 +314,5 @@ public partial class SessionView : System.Windows.Controls.UserControl
         ReconnectButton.Content = compact ? null : "Reconnect";
         DisconnectButton.Content = compact ? null : "Disconnect";
         ProfileChangedText.Visibility = width < NarrowWidth ? Visibility.Collapsed : Visibility.Visible;
-        ServerIdentityText.Visibility = width < NarrowWidth ? Visibility.Collapsed : Visibility.Visible;
     }
 }

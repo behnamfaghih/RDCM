@@ -1,0 +1,67 @@
+<Window x:Class="RDCM.ProfileReviewDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Review profile changes"
+        Width="650" Height="520" MinWidth="430" MinHeight="330"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Style="{StaticResource AppWindowStyle}">
+    <Grid Background="{DynamicResource WindowBackground}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Margin="24,20,24,12">
+            <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
+                       Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
+            <TextBlock x:Name="DescriptionText" Style="{StaticResource CaptionText}"
+                       TextWrapping="Wrap" Margin="0,6,0,0" />
+            <StackPanel x:Name="RecoveryPicker" Visibility="Collapsed" Margin="0,12,0,0">
+                <Label x:Name="RecoveryLabel" Content="_Recovery point" Target="{Binding ElementName=RecoveryPoints}" />
+                <ComboBox x:Name="RecoveryPoints" DisplayMemberPath="DisplayName"
+                          AutomationProperties.LabeledBy="{Binding ElementName=RecoveryLabel}"
+                          SelectionChanged="RecoveryPoints_SelectionChanged" />
+            </StackPanel>
+            <TextBlock x:Name="SummaryText" Style="{StaticResource BodyStrongText}" TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Polite" Margin="0,12,0,0" />
+        </StackPanel>
+
+        <ListBox x:Name="ChangeRows" Grid.Row="1" Margin="24,0,24,14" Padding="2"
+                 AutomationProperties.Name="Connection changes"
+                 AutomationProperties.HelpText="Use the arrow keys to review each connection and its reason."
+                 KeyboardNavigation.TabNavigation="Once"
+                 ScrollViewer.CanContentScroll="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem" BasedOn="{StaticResource NavListItem}">
+                    <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+                </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="88" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Action}" Style="{StaticResource BodyStrongText}" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="{Binding Profile}" Style="{StaticResource BodyStrongText}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Reason}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <Border Grid.Row="2" Padding="24,14" Background="{DynamicResource HeaderBackground}"
+                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="ApplyButton" Click="Apply_Click" Style="{StaticResource AccentButton}"
+                        IsEnabled="False" MinWidth="132" />
+                <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" MinWidth="96" Margin="8,0,0,0" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

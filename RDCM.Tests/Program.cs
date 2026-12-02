@@ -119,9 +119,21 @@ Run("profile store saves, recovers a backup, and preserves corrupt source", () =
     }
 });
 
-// MainWindow applies its theme through Application.Windows, so run its layout check on the
-// dispatcher that creates the shared WPF application before the isolated control checks.
-Run("sidebar: grouped rows are indented in both densities and recent rows are flush", SidebarLayoutChecks.Verify);
+// Run MainWindow checks on the dispatcher that owns the shared WPF application and its theme.
+SidebarLayoutChecks.RunOnDispatcher(() =>
+{
+    Run("sidebar: grouped rows are indented in both densities and recent rows are flush", SidebarLayoutChecks.Verify);
+    Run("security UI: warning button opens accessible details and displays unknown NLA", SecurityChecks.Desktop);
+    Run("security native: a saved block and Quick Connect defaults reach the real ActiveX control", SecurityChecks.NativeResources);
+    Run("quick connect UI: palette, shortcut, validation, temporary tab and restart", ProductivityChecks.QuickConnectUi);
+    Run("templates UI: manage, preview, copy into a new profile and preserve saved values", ProductivityChecks.TemplatesUi);
+    Run("productivity scale: 0, 50 and 500 templates with 1,200 searchable profiles", ProductivityChecks.Performance);
+    Run("profile restore: the toolbar preview can cancel or apply to the list, disk, and preferences",
+        ProfileRecoveryChecks.VerifyRestoreEntryPoint);
+});
+SecurityChecks.RunAll(Run);
+ProfileRecoveryChecks.RunAll(Run);
+ProductivityChecks.RunAll(Run);
 RunLifecycleTests();
 RunPreferenceTests();
 RunDpiTests();
@@ -314,7 +326,8 @@ void RunFeatureTests()
         Assert(report.Contains("Time: 2026-01-02 03:04:05 UTC") && report.Contains("RDCM version: 1.0.0"));
         Assert(report.Contains("Category: AddressNotFound") && report.Contains("Disconnect reason: 260 (0x104)"));
         Assert(report.Contains("Port: custom (number omitted)") && !report.Contains("3390") && report.Contains("User name provided: Yes"));
-        Assert(report.Contains("computer \"<host>\"") && !report.Contains("\"db\"") && !report.Contains("jsmith") && !report.Contains("Payroll"));
+        Assert(report.Contains("Summary: Couldn't find the remote computer") &&
+            !report.Contains("\"db\"") && !report.Contains("jsmith") && !report.Contains("Payroll"));
         var defaultPort = RdpDiagnosticReport.Build(snapshot with { Identity = local }, DateTimeOffset.UnixEpoch, "1.0.0", "Windows 11");
         Assert(defaultPort.Contains("Port: default") && !defaultPort.Contains("3389"));
     });
@@ -326,13 +339,13 @@ void RunFeatureTests()
         var policyOff = ServerAuthentication.Evaluate(warn, controlReadBack: 0, machinePolicy: 0);
         Assert(policyOff is { Effective: ServerAuthenticationMode.Off, Source: ServerAuthenticationSource.MachinePolicy, IsWeakened: true });
         Assert(policyOff.Describe().Contains("policy"));
-        Assert(ServerAuthentication.Evaluate(warn, 0, machinePolicy: 1) is { Effective: ServerAuthenticationMode.Required, IsWeakened: false });
-        Assert(ServerAuthentication.Evaluate(warn, 0, machinePolicy: 2) is { Effective: ServerAuthenticationMode.WarnIfUnverified, IsWeakened: false });
+        Assert(ServerAuthentication.Evaluate(warn, 1, machinePolicy: 1) is { Effective: ServerAuthenticationMode.Required, IsWeakened: false });
+        Assert(ServerAuthentication.Evaluate(warn, 0, machinePolicy: 2) is { Effective: null, IsWeakened: true });
         Assert(ServerAuthentication.Evaluate(warn, 2, machinePolicy: null) is { Source: ServerAuthenticationSource.Application, IsWeakened: false });
         Assert(ServerAuthentication.Evaluate(warn, 0, machinePolicy: null) is { Source: ServerAuthenticationSource.Unexplained, IsWeakened: true });
         Assert(ServerAuthentication.Evaluate(warn, null, machinePolicy: null) is { Effective: null, IsWeakened: true });
         // An out-of-range policy value isn't a documented setting, so the control's read-back decides.
-        Assert(ServerAuthentication.Evaluate(warn, 2, machinePolicy: 7) is { Source: ServerAuthenticationSource.Application, IsWeakened: false });
+        Assert(ServerAuthentication.Evaluate(warn, 2, machinePolicy: 7) is { Effective: null, IsWeakened: true });
     });
 
     Run("server authentication: each attempt publishes what applies, and diagnostics include it", () =>
@@ -2498,6 +2511,9 @@ static void AssertThrowsAny(Action action, params Type[] accepted)
 /// <summary>Scriptable stand-in for the Remote Desktop ActiveX control.</summary>
 sealed class FakeRdpClient : IRdpNativeClient
 {
+    public NativeSecurityObservation? SecurityObservation { get; set; }
+    public RdpAuthenticationType? AuthenticationType { get; set; }
+    public RdpAuthenticationType? ReadConnectedAuthenticationType() => AuthenticationType;
     public bool IsReady { get; set; } = true;
     public int State { get; set; } = RdpConnectionController.NativeNotConnected;
     public bool ThrowOnDisconnect { get; set; }

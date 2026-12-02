@@ -1,0 +1,202 @@
+using System.Globalization;
+using System.IO;
+using System.Text.Json;
+
+namespace RDCM;
+
+public sealed class ProfileSourceChangedException : InvalidOperationException
+{
+    public ProfileSourceChangedException()
+        : base("The saved connections changed outside RDCM. Reopen RDCM before applying this change.")
+    {
+    }
+}
+
+public sealed record ProfileRecoveryPoint(string FilePath, DateTimeOffset CreatedAt)
+{
+    public bool IsUpgradeCheckpoint { get; init; }
+    public string DisplayName => (IsUpgradeCheckpoint ? "Before 1.2.0 profile changes · " : "") +
+        CreatedAt.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.CurrentCulture);
+}
+
+public sealed partial class ProfileStore
+{
+    public const int MaxRecoveryPoints = 5;
+    private const string RecoveryTimestamp = "yyyyMMdd'T'HHmmssfffffff'Z'";
+    private string RecoveryDirectory => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(FilePath))!, "profile-recovery");
+    private string UpgradeDirectory => Path.Combine(RecoveryDirectory, "before-1.2.0");
+
+    public static List<ConnectionProfile> ReadImport(string path)
+    {
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (file.Length > MaxImportBytes)
+        {
+            throw new InvalidDataException($"Choose a profile export no larger than {MaxImportBytes / (1024 * 1024)} MiB.");
+        }
+        using var reader = new StreamReader(file);
+        return Deserialize(reader.ReadToEnd());
+    }
+
+    public IReadOnlyList<ProfileRecoveryPoint> GetRecoveryPoints() =>
+        EnumerateRecoveryPoints(RecoveryDirectory).Take(MaxRecoveryPoints)
+            .Concat(EnumerateRecoveryPoints(UpgradeDirectory).Take(1).Select(point => point with { IsUpgradeCheckpoint = true })).ToArray();
+
+    public ProfileChangePlan PreviewImport(IReadOnlyList<ConnectionProfile> current, string path) =>
+        BindToSource(ProfileChangePlan.Import(current, ReadImport(path)));
+
+    public ProfileChangePlan PreviewRestore(IReadOnlyList<ConnectionProfile> current, ProfileRecoveryPoint point) =>
+        BindToSource(ProfileChangePlan.Restore(current, ReadRecoveryPoint(point)));
+
+    private ProfileChangePlan BindToSource(ProfileChangePlan plan)
+    {
+        EnsureCurrentSource();
+        plan.SourceStore = this;
+        plan.SourceRevision = (_primaryRevision, _backupRevision);
+        return plan;
+    }
+
+    private static IEnumerable<ProfileRecoveryPoint> EnumerateRecoveryPoints(string directory)
+    {
+        try
+        {
+            return Directory.GetFiles(directory, "*.json")
+                .Select(path => ParseRecoveryPoint(path, out _))
+                .OfType<ProfileRecoveryPoint>()
+                .OrderByDescending(point => point.CreatedAt);
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return [];
+        }
+    }
+
+    public List<ConnectionProfile> ReadRecoveryPoint(ProfileRecoveryPoint point)
+    {
+        var path = Path.GetFullPath(point.FilePath);
+        var directory = Path.GetDirectoryName(path);
+        if ((!string.Equals(directory, RecoveryDirectory, StringComparison.OrdinalIgnoreCase) &&
+             !string.Equals(directory, UpgradeDirectory, StringComparison.OrdinalIgnoreCase)) ||
+            ParseRecoveryPoint(path, out var expectedRevision) is null)
+        {
+            throw new InvalidDataException("Choose a recovery point created by this RDCM profile store.");
+        }
+        var data = File.ReadAllBytes(path);
+        if (Revision(data) != expectedRevision)
+        {
+            throw new InvalidDataException("The recovery point failed its integrity check.");
+        }
+        return DeserializeBytes(data);
+    }
+
+    /// <summary>Applies a reviewed plan only after a verified recovery point has been written.</summary>
+    public ProfileRecoveryPoint Apply(ProfileChangePlan plan)
+    {
+        if (!plan.CanApply)
+        {
+            throw new InvalidOperationException("This plan has no applicable changes.");
+        }
+        if (!ReferenceEquals(plan.SourceStore, this) || plan.SourceRevision != (_primaryRevision, _backupRevision))
+        {
+            throw new ProfileSourceChangedException();
+        }
+        EnsureCurrentSource();
+        PreserveUpgradeCheckpoint();
+        var point = CreateRecoveryPoint(plan.Before);
+        try
+        {
+            Save(plan.After, requireCurrentSource: true);
+        }
+        finally
+        {
+            RetainRecoveryPoints(point);
+        }
+        return point;
+    }
+
+    // Keep the verified point even if replacing the profile file fails.
+    private void RetainRecoveryPoints(ProfileRecoveryPoint point)
+    {
+        try
+        {
+            foreach (var expired in EnumerateRecoveryPoints(RecoveryDirectory)
+                         .Where(item => item.FilePath != point.FilePath).Skip(MaxRecoveryPoints - 1))
+            {
+                TransientFileRetry.TryDelete(expired.FilePath);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Warning("Old profile recovery points could not be cleaned up.", exception);
+        }
+    }
+
+    private void PreserveUpgradeCheckpoint()
+    {
+        if (!_preserveUpgradeCheckpoint || _upgradeCheckpointChecked)
+        {
+            return;
+        }
+        if (EnumerateRecoveryPoints(UpgradeDirectory).FirstOrDefault() is { } existing)
+        {
+            _ = ReadRecoveryPoint(existing);
+        }
+        else if (ReadIfPresent(RecoveredFromBackup ? BackupPath : FilePath) is { } bytes)
+        {
+            if (_sourceKnown)
+            {
+                EnsureCurrentSource();
+            }
+            _ = DeserializeBytes(bytes);
+            CreateRecoveryPoint(bytes, UpgradeDirectory);
+        }
+        _upgradeCheckpointChecked = true;
+    }
+
+    private ProfileRecoveryPoint CreateRecoveryPoint(IReadOnlyList<ConnectionProfile> profiles) =>
+        CreateRecoveryPoint(JsonSerializer.SerializeToUtf8Bytes(profiles, JsonOptions), RecoveryDirectory);
+
+    private static ProfileRecoveryPoint CreateRecoveryPoint(byte[] data, string directory)
+    {
+        Directory.CreateDirectory(directory);
+        var createdAt = DateTimeOffset.UtcNow;
+        var timestamp = createdAt.ToString(RecoveryTimestamp, CultureInfo.InvariantCulture);
+        var path = Path.Combine(directory, $"{timestamp}-{Guid.NewGuid():N}-{Revision(data)}.json");
+        var temporaryPath = path + ".tmp";
+        try
+        {
+            WriteDurably(temporaryPath, data);
+            if (!File.ReadAllBytes(temporaryPath).AsSpan().SequenceEqual(data))
+            {
+                throw new IOException("The recovery point could not be verified.");
+            }
+            File.Move(temporaryPath, path);
+            return new(path, createdAt);
+        }
+        finally
+        {
+            TransientFileRetry.TryDelete(temporaryPath);
+        }
+    }
+
+    private static ProfileRecoveryPoint? ParseRecoveryPoint(string path, out string revision)
+    {
+        revision = "";
+        var parts = Path.GetFileNameWithoutExtension(path).Split('-');
+        if (parts.Length != 3 || !Guid.TryParseExact(parts[1], "N", out _) ||
+            parts[2].Length != 64 || !parts[2].All(char.IsAsciiHexDigit) ||
+            !DateTimeOffset.TryParseExact(parts[0], RecoveryTimestamp, CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var createdAt))
+        {
+            return null;
+        }
+        revision = parts[2].ToUpperInvariant();
+        return new(path, createdAt);
+    }
+
+    private static void WriteDurably(string path, byte[] data)
+    {
+        using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        file.Write(data);
+        file.Flush(flushToDisk: true);
+    }
+}
