@@ -539,6 +539,7 @@
                          Margin="{TemplateBinding Padding}"
                          Foreground="{TemplateBinding Foreground}"
                          AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}"
+                         AutomationProperties.LabeledBy="{TemplateBinding AutomationProperties.LabeledBy}"
                          AutomationProperties.HelpText="{TemplateBinding AutomationProperties.HelpText}"
                          IsReadOnly="{Binding IsReadOnly, RelativeSource={RelativeSource TemplatedParent}}" />
                 <ToggleButton Grid.Column="1" Style="{StaticResource ComboBoxToggle}"

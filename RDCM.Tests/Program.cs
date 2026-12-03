@@ -1,9 +1,9 @@
 using System.IO;
 using RDCM;
 
-if (args is ["--discovery-scale"])
+if (args is ["--discovery-scale"] or ["--discovery-accessibility-scale"])
 {
-    SidebarLayoutChecks.RunOnDispatcher(DiscoveryDesktopChecks.Scale);
+    SidebarLayoutChecks.RunOnDispatcher(() => DiscoveryDesktopChecks.Scale(largeOnly: args[0] == "--discovery-accessibility-scale"));
     return 0;
 }
 
@@ -138,6 +138,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         ProfileRecoveryChecks.VerifyRestoreEntryPoint);
     Run("discovery UI: filters, saved views, tags and keyboard activation on available monitor scales",
         DiscoveryDesktopChecks.Desktop);
+    Run("tag accessibility: labeled edit, contextual remove actions, and focus recovery", DiscoveryDesktopChecks.TagAccessibility);
 });
 SecurityChecks.RunAll(Run);
 ProfileRecoveryChecks.RunAll(Run);

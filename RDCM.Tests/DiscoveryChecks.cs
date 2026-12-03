@@ -1,10 +1,49 @@
 using System.IO;
+using System.Security.Cryptography;
 using RDCM;
 
 internal static class DiscoveryChecks
 {
     public static void RunAll(Action<string, Action> run)
     {
+        run("tags: first tagged save preserves the verified pre-change inventory", () => InFolder(folder =>
+        {
+            var path = Path.Combine(folder, "connections.json");
+            var previous = new ProfileStore(path);
+            var profile = new ConnectionProfile { Name = "Before 1.2", Host = "existing.example.com" };
+            previous.Save([profile]);
+            var legacyBytes = File.ReadAllBytes(path);
+            var legacyDirectory = Path.Combine(folder, "profile-recovery", "before-1.2.0");
+            Directory.CreateDirectory(legacyDirectory);
+            var legacyPath = Path.Combine(legacyDirectory,
+                $"20260101T0000000000000Z-{Guid.NewGuid():N}-{Convert.ToHexString(SHA256.HashData(legacyBytes))}.json");
+            File.WriteAllBytes(legacyPath, legacyBytes);
+            profile.Name = "Updated during 1.2";
+            previous.Save([profile]);
+            var original = File.ReadAllBytes(path);
+
+            var upgraded = new ProfileStore(path, preserveUpgradeCheckpoint: true);
+            var profiles = upgraded.Load();
+            profiles[0].Tags = ["Production", "SQL"];
+            upgraded.Save(profiles);
+            var checkpoints = upgraded.GetRecoveryPoints();
+            var checkpoint = checkpoints.Single(point => point.UpgradeVersion == "1.3.0");
+            var legacyCheckpoint = checkpoints.Single(point => point.UpgradeVersion == "1.2.0");
+            Check(File.ReadAllBytes(checkpoint.FilePath).SequenceEqual(original));
+            Check(upgraded.ReadRecoveryPoint(checkpoint).Single() is { Name: "Updated during 1.2", Tags: null });
+            Check(upgraded.ReadRecoveryPoint(legacyCheckpoint).Single().Name == "Before 1.2");
+            Check(upgraded.PreviewRestore(profiles, checkpoint).CanApply &&
+                upgraded.PreviewRestore(profiles, legacyCheckpoint).CanApply);
+
+            var reopened = new ProfileStore(path, preserveUpgradeCheckpoint: true);
+            profiles = reopened.Load();
+            Check(profiles.Single().Tags!.SequenceEqual(["Production", "SQL"]));
+            var point = reopened.Apply(reopened.PreviewTagChange(profiles, "SQL", "Database"));
+            Check(reopened.ReadRecoveryPoint(point).Single().Tags!.SequenceEqual(["Production", "SQL"]));
+            Check(!File.ReadAllBytes(reopened.BackupPath).SequenceEqual(original));
+            Check(File.ReadAllBytes(checkpoint.FilePath).SequenceEqual(original));
+            Check(File.ReadAllBytes(legacyCheckpoint.FilePath).SequenceEqual(legacyBytes));
+        }));
         run("discovery: quoted group filters combine with existing free text", () =>
         {
             var profile = new ConnectionProfile { Name = "Build server", Host = "build.example.com", Group = "North Finance" };

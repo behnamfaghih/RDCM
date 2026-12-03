@@ -14,8 +14,9 @@ public sealed class ProfileSourceChangedException : InvalidOperationException
 
 public sealed record ProfileRecoveryPoint(string FilePath, DateTimeOffset CreatedAt)
 {
-    public bool IsUpgradeCheckpoint { get; init; }
-    public string DisplayName => (IsUpgradeCheckpoint ? "Before 1.2.0 profile changes · " : "") +
+    public string? UpgradeVersion { get; init; }
+    public bool IsUpgradeCheckpoint => UpgradeVersion is not null;
+    public string DisplayName => (UpgradeVersion is { } version ? $"Before {version} profile changes · " : "") +
         CreatedAt.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.CurrentCulture);
 }
 
@@ -23,8 +24,10 @@ public sealed partial class ProfileStore
 {
     public const int MaxRecoveryPoints = 5;
     private const string RecoveryTimestamp = "yyyyMMdd'T'HHmmssfffffff'Z'";
+    private const string TagsCheckpointVersion = "1.3.0";
+    private const string PreviousCheckpointVersion = "1.2.0";
     private string RecoveryDirectory => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(FilePath))!, "profile-recovery");
-    private string UpgradeDirectory => Path.Combine(RecoveryDirectory, "before-1.2.0");
+    private string UpgradeDirectory(string version) => Path.Combine(RecoveryDirectory, $"before-{version}");
 
     public static List<ConnectionProfile> ReadImport(string path)
     {
@@ -39,7 +42,10 @@ public sealed partial class ProfileStore
 
     public IReadOnlyList<ProfileRecoveryPoint> GetRecoveryPoints() =>
         EnumerateRecoveryPoints(RecoveryDirectory).Take(MaxRecoveryPoints)
-            .Concat(EnumerateRecoveryPoints(UpgradeDirectory).Take(1).Select(point => point with { IsUpgradeCheckpoint = true })).ToArray();
+            .Concat(UpgradePoints(TagsCheckpointVersion)).Concat(UpgradePoints(PreviousCheckpointVersion)).ToArray();
+
+    private IEnumerable<ProfileRecoveryPoint> UpgradePoints(string version) =>
+        EnumerateRecoveryPoints(UpgradeDirectory(version)).Take(1).Select(point => point with { UpgradeVersion = version });
 
     public ProfileChangePlan PreviewImport(IReadOnlyList<ConnectionProfile> current, string path) =>
         BindToSource(ProfileChangePlan.Import(current, ReadImport(path)));
@@ -78,7 +84,8 @@ public sealed partial class ProfileStore
         var path = Path.GetFullPath(point.FilePath);
         var directory = Path.GetDirectoryName(path);
         if ((!string.Equals(directory, RecoveryDirectory, StringComparison.OrdinalIgnoreCase) &&
-             !string.Equals(directory, UpgradeDirectory, StringComparison.OrdinalIgnoreCase)) ||
+             !string.Equals(directory, UpgradeDirectory(TagsCheckpointVersion), StringComparison.OrdinalIgnoreCase) &&
+             !string.Equals(directory, UpgradeDirectory(PreviousCheckpointVersion), StringComparison.OrdinalIgnoreCase)) ||
             ParseRecoveryPoint(path, out var expectedRevision) is null)
         {
             throw new InvalidDataException("Choose a recovery point created by this RDCM profile store.");
@@ -141,7 +148,8 @@ public sealed partial class ProfileStore
         {
             return;
         }
-        if (EnumerateRecoveryPoints(UpgradeDirectory).FirstOrDefault() is { } existing)
+        var directory = UpgradeDirectory(TagsCheckpointVersion);
+        if (EnumerateRecoveryPoints(directory).FirstOrDefault() is { } existing)
         {
             _ = ReadRecoveryPoint(existing);
         }
@@ -154,7 +162,7 @@ public sealed partial class ProfileStore
             try
             {
                 _ = DeserializeInventory(bytes);
-                CreateRecoveryPoint(bytes, UpgradeDirectory);
+                CreateRecoveryPoint(bytes, directory);
             }
             catch (JsonException) when (allowInvalidSource && _primaryUnusable)
             {

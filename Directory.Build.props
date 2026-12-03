@@ -4,7 +4,7 @@
     diagnostics ("Copy details"), the MSI, and Add/Remove Programs all take it from this file.
   -->
   <PropertyGroup>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
     <Product>RDCM - Remote Connection Manager</Product>
     <Company>Ben Faghih</Company>
     <Copyright>© 2026 Ben Faghih</Copyright>

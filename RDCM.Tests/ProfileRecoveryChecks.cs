@@ -16,7 +16,7 @@ internal static class ProfileRecoveryChecks
 {
     public static void RunAll(Action<string, Action> run)
     {
-        run("profile recovery: 1.2.0 checkpoint preserves exact prior bytes outside ordinary retention", UpgradeCheckpoint);
+        run("profile recovery: upgrade checkpoint preserves exact prior bytes outside ordinary retention", UpgradeCheckpoint);
         run("profile import: preview explains invalid and duplicate rows without writing anything", PreviewOnly);
         run("profile recovery: legacy import and restore round-trip additions, replacements and removals", RoundTrip);
         run("profile recovery: malformed imports and altered recovery points cannot be applied", InvalidInputs);

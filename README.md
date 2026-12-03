@@ -16,6 +16,8 @@ RDCM's original source code is available under the [MIT License](LICENSE). The W
 
 Download `RDCM-<version>-win-x64.msi` and its matching SHA-256 checksum from the [latest GitHub release](https://github.com/behnamfaghih/RDCM/releases/latest). The release page includes validation details for the CI-built MSI. The current installer is **unsigned**.
 
+See the [RDCM 1.3.0 release-candidate notes](docs/releases/v1.3.0.md) for the features and upgrade guidance for this source tree.
+
 RDCM installs for your Windows account only, without administrator rights, into `%LOCALAPPDATA%\Programs\RDCM`, and adds **RDCM - Remote Connection Manager** to the Start menu (no desktop shortcut) and to **Settings > Apps > Installed apps**. Nothing else on the computer changes: no services, firewall rules, saved credentials, or policies.
 
 Requirements: 64-bit Windows 10 or 11 with the built-in Remote Desktop client (`mstscax.dll`), and the **.NET 10 Desktop Runtime (x64)** from <https://dotnet.microsoft.com/download/dotnet/10.0>. The installer checks for the runtime first and stops with a message if it's missing.
@@ -48,7 +50,7 @@ The MSI is written to `installer\bin\x64\Release\RDCM-<version>-win-x64.msi`.
 
 Profiles are stored as JSON in `%LOCALAPPDATA%\RDCM\connections.json`. They include the host, port, username, group, notes, and any explicit local resource preferences. The embedded Remote Desktop control uses Windows Security for sign-in. RDCM never stores passwords.
 
-**Import** previews additions, skipped rows, and explicit resource preferences before you apply a change. **Restore** previews additions, replacements, and removals from a verified recovery point. RDCM keeps the latest five regular recovery points and preserves a separate checkpoint before its first 1.2.0 write to an existing profile file.
+**Import** previews additions, skipped rows, tags, and explicit resource preferences before you apply a change. **Restore** previews additions, replacements, and removals from a verified recovery point, including tag changes. RDCM keeps the latest five regular recovery points. The first 1.3.0 write over a readable inventory keeps a separate verified copy in **Restore** as **Before 1.3.0 profile changes**. An existing **Before 1.2.0 profile changes** checkpoint also stays available.
 
 Use **Go to… → Quick Connect** or **Ctrl+Shift+N** for a temporary session. It stays out of saved profiles, Favourites, Recents, and exports. **Manage connection templates…** lets you reuse a port and group. New profiles receive copies of those values and can be edited independently.
 
@@ -56,11 +58,36 @@ Use **Local resources** in the profile editor to set clipboard, drive, printer, 
 
 Each workspace tab owns a separate embedded RDP control and session. A session keeps the endpoint snapshot used when it was started even if its saved profile is edited or removed. Editing an active profile offers the choice to keep the existing endpoint or explicitly reconnect with the new profile. Removing a profile can preserve active sessions or disconnect them with explicit confirmation. Exiting with active sessions also requires confirmation.
 
-The profile editor has distinct **Save** and **Save & connect** actions; Save never starts a connection. The group field suggests existing groups. Closing the editor with unsaved changes asks before discarding them. **Duplicate** (context menu or command palette) opens the editor prefilled with a copy under a distinct name, such as "Web (copy)". Profiles are grouped in the navigation, and search covers name, address (including a non-default port), username, group, and notes; several words narrow the results, so `web prod` finds web servers noted as production. The list virtualizes its rows, so search stays responsive with thousands of profiles. Profile import/export is JSON; import files larger than 10 MB are refused. The last valid profile file is backed up before replacement. Saves write a temporary file and then replace the original; if another program (for example an antivirus scanner or the Windows search indexer) briefly holds the file open, RDCM retries for a fraction of a second, and if the file stays locked the save is reported as failed and the previous file is kept. If the primary JSON is malformed, RDCM attempts recovery from that backup, preserves the corrupt source, and tells you at startup. Load and save problems are reported in themed dialogs with optional technical details; diagnostics are written to the debug trace output.
+The profile editor has distinct **Save** and **Save & connect** actions; Save never starts a connection. The group field suggests existing groups. Closing the editor with unsaved changes asks before discarding them. **Duplicate** (context menu or command palette) opens the editor prefilled with a copy under a distinct name, such as "Web (copy)". Profiles are grouped in the navigation, and search covers name, address (including a non-default port), username, group, and notes; several words narrow the results, so `web prod` finds web servers noted as production. The list virtualizes its rows, so search stays responsive with thousands of profiles. Profile import and export use JSON. The transfer limit is 32 MiB. The last valid profile file is backed up before replacement. Saves write a temporary file and then replace the original; if another program (for example an antivirus scanner or the Windows search indexer) briefly holds the file open, RDCM retries for a fraction of a second, and if the file stays locked the save is reported as failed and the previous file is kept. If the primary JSON is malformed, RDCM attempts recovery from that backup, preserves the corrupt source, and tells you at startup. Load and save problems are reported in themed dialogs with optional technical details; diagnostics are written to the debug trace output.
 
 Only one RDCM window manages your connections at a time: starting RDCM again switches to the open window, so two windows can't overwrite each other's changes. If the open RDCM runs as administrator and is minimized, Windows doesn't let a normally started RDCM bring it forward; RDCM then tells you that it is already running so you can switch to it from the taskbar.
 
 Use the **Resolution** and **DPI scale** dropdowns in the toolbar above the remote desktop in each tab. Resolution can fit the tab or be set from 1024 × 768 through 2560 × 1440; DPI scaling ranges from 100% to 250%. DPI scaling affects the remote session, not the RDCM window. Display preferences are per session and reset to Fit to tab / 100% on a newly opened tab. Fit-to-tab resolution follows the tab size in physical pixels, so the remote desktop is shown pixel for pixel on whichever monitor RDCM is on (rounded down to a multiple of 4 pixels, which can leave up to 3 pixels of background at the right and bottom edges, and kept between 200 and 8192 pixels on each side, the range the Remote Desktop control accepts; a tab smaller than 200 pixels shows only part of the remote desktop); fixed resolutions and DPI scaling use the RDP dynamic display update protocol. The remote host must support dynamic display updates for live changes. Rejected updates revert the controls to the last confirmed settings and report the failure in the status area.
+
+### Tags, filters, and saved views
+
+A connection belongs to one group and can have up to 20 tags for overlapping classifications. In the profile editor, expand **Tags**. Type a new tag or choose a suggestion, then press **Enter** or **Add**. Select an assigned tag and press **Delete** or **Remove tag** to remove it. Tags support Unicode and collapse extra whitespace. Each tag can be up to 48 characters. RDCM treats case variants as duplicates.
+
+Search matches tags along with the existing profile fields. Use **Filters** to add group, tag, favourite, or recent filters. You can also type them directly. All terms and filters must match.
+
+| Filter | Match |
+| --- | --- |
+| `tag:"North Finance"` | Whole tag |
+| `group:"North Finance"` | Whole group |
+| `fav:true` or `fav:false` | Favourite status |
+| `recent:true` or `recent:false` | Presence in Recents |
+| `host:web` | Part of the host |
+| `port:3390` | Exact port |
+
+Use quotes around a value with spaces and escape literal quotes or backslashes with `\"` or `\\` inside the quotes. Unknown qualifiers are searched as ordinary text. Search still accepts several words, such as `prod sql`.
+
+Open **Saved views…** to save the current search and connection list, or to open, edit, rename, duplicate, or delete a view. The editor shows the query and sort before saving. All and Favourites group results, and Recent uses most recent first. Compact mode stays a global preference. You can find saved view names in **Go to…**. Opening a view filters the current inventory. Press **Escape** to leave the view.
+
+Use **Manage tags…** in **Go to…** to rename or remove a tag across profiles. RDCM shows usage and saves a verified profile recovery point before the change. Saved views keep the filter values you entered. If you rename or remove a tag or group used by a view, edit the view to use the new value.
+
+Tags travel with profile exports and recovery points. These files can contain sensitive operational labels. Saved views stay in the local `savedviews.json` file with a separate `.bak` backup. Back up these files separately to move your views or recover them later.
+
+Before manually returning to the published RDCM 1.2.0 build, make a separate profile export and keep a copy of the current data folder, including `savedviews.json`. The 1.2.0 build can read tagged profiles and drops their tags when it saves the inventory. The immediate `connections.json.bak` can retain the tags and rotates on further saves. The pre-1.3.0 checkpoint protects the inventory from before the upgrade. Keep your separate export to recover tags added afterward. After returning to the newer build, close RDCM and back up the current folder before restoring the tagged `connections.json` from your separate backup or export. Import adds profiles and skips existing IDs. The MSI blocks installing 1.2.0 over 1.3.0.
 
 ### Monitors with different scaling
 

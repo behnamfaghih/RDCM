@@ -94,15 +94,19 @@
 
                 <Expander x:Name="TagsExpander" Header="Tags" Margin="0,16,0,0" AutomationProperties.Name="Connection tags">
                     <StackPanel Margin="0,8,0,0">
-                        <Label Content="_Tag to add" Target="{Binding ElementName=TagBox}" />
-                        <DockPanel Margin="0,4,0,0">
-                            <Button x:Name="AddTagButton" DockPanel.Dock="Right" Content="_Add" Margin="8,0,0,0" Click="AddTag_Click"
-                                    AutomationProperties.Name="Add tag to connection" />
+                        <Label x:Name="TagInputLabel" Content="_Tag to add" Target="{Binding ElementName=TagBox}" />
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
                             <ComboBox x:Name="TagBox" IsEditable="True" IsTextSearchEnabled="True" MaxDropDownHeight="240"
                                       Style="{StaticResource VirtualizedFilterPicker}"
-                                      AutomationProperties.Name="Tag to add"
+                                      AutomationProperties.LabeledBy="{Binding ElementName=TagInputLabel}"
                                       AutomationProperties.HelpText="Choose a suggestion or type a new tag, then press Enter or Add." />
-                        </DockPanel>
+                            <Button x:Name="AddTagButton" Grid.Column="1" Content="_Add" Margin="8,0,0,0" Click="AddTag_Click"
+                                    AutomationProperties.Name="Add tag to connection" />
+                        </Grid>
                         <Label Content="Assigned tags" Target="{Binding ElementName=AssignedTags}" Margin="0,8,0,0" />
                         <ListBox x:Name="AssignedTags" MaxHeight="100" MinHeight="32" Margin="0,4,0,0"
                                  AutomationProperties.Name="Assigned tags"

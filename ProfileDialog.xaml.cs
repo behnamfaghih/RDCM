@@ -97,7 +97,7 @@ public partial class ProfileDialog : Window
         }
 
         SetResourcePreferences(Profile.LocalResources ?? RdpLocalResources.Defaults);
-        UpdateTagCount();
+        UpdateTagCount(announce: false);
         foreach (var (input, error) in _fields)
         {
             input.AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, _) => ClearError(input, error)));
@@ -188,19 +188,34 @@ public partial class ProfileDialog : Window
 
     private void RemoveTag()
     {
-        if (AssignedTags.SelectedIndex < 0) return;
+        if (AssignedTags.SelectedItem is not string removed) return;
         var index = AssignedTags.SelectedIndex;
         _assignedTags.RemoveAt(index);
         AssignedTags.SelectedIndex = Math.Min(index, _assignedTags.Count - 1);
-        if (_assignedTags.Count == 0) TagBox.Focus();
-        else if (AssignedTags.ItemContainerGenerator.ContainerFromIndex(AssignedTags.SelectedIndex) is ListBoxItem row) row.Focus();
-        else AssignedTags.Focus();
-        UpdateTagCount();
+        if (_assignedTags.Count == 0)
+        {
+            TagBox.Focus();
+            UpdateTagCount($"Removed {removed}. No tags assigned.");
+            return;
+        }
+
+        var selected = AssignedTags.SelectedItem;
+        if (AssignedTags.ItemContainerGenerator.ContainerFromItem(selected) is null)
+        {
+            AssignedTags.ScrollIntoView(selected);
+            AssignedTags.UpdateLayout();
+        }
+        if (AssignedTags.ItemContainerGenerator.ContainerFromItem(selected) is not ListBoxItem row || !row.Focus())
+            AssignedTags.Focus();
+        UpdateTagCount($"Removed {removed}.");
     }
 
     private void AssignedTags_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (RemoveTagButton is not null) RemoveTagButton.IsEnabled = AssignedTags.SelectedIndex >= 0;
+        if (RemoveTagButton is null) return;
+        var tag = AssignedTags.SelectedItem as string;
+        AutomationProperties.SetName(RemoveTagButton, tag is null ? "Remove tag" : $"Remove tag {tag}");
+        RemoveTagButton.IsEnabled = tag is not null;
     }
 
     private void AssignedTags_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -210,11 +225,17 @@ public partial class ProfileDialog : Window
         e.Handled = true;
     }
 
-    private void UpdateTagCount(string? message = null)
+    private void UpdateTagCount(string? message = null, bool announce = true)
     {
         TagsExpander.Header = _assignedTags.Count == 0 ? "Tags" : $"Tags ({_assignedTags.Count})";
-        TagStatus.Text = message ?? (_assignedTags.Count == 0 ? "No tags assigned." : $"{_assignedTags.Count} tags assigned.");
-        UIElementAutomationPeer.CreatePeerForElement(TagStatus)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        TagStatus.Text = message ?? (_assignedTags.Count switch
+        {
+            0 => "No tags assigned.",
+            1 => "1 tag assigned.",
+            _ => $"{_assignedTags.Count} tags assigned."
+        });
+        if (announce)
+            UIElementAutomationPeer.CreatePeerForElement(TagStatus)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
     private void SetResourcePreferences(RdpLocalResources preferences)
