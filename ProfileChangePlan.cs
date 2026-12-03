@@ -20,10 +20,10 @@ public sealed class ProfileChangePlan
     internal (string? Primary, string? Backup) SourceRevision { get; set; }
 
     private ProfileChangePlan(IReadOnlyList<ConnectionProfile> before, IReadOnlyList<ConnectionProfile> after,
-        List<ProfileChangeRow> rows, string summary, bool canApply, bool isRestore)
+        List<ProfileChangeRow> rows, string summary, bool canApply, bool isRestore, bool normalizeGroups = true)
     {
-        Before = before.Select(Copy).ToArray();
-        After = after.Select(Copy).ToArray();
+        Before = before.Select(profile => Copy(profile, normalizeGroups)).ToArray();
+        After = after.Select(profile => Copy(profile, normalizeGroups)).ToArray();
         Rows = rows.AsReadOnly();
         Summary = summary;
         CanApply = canApply;
@@ -53,7 +53,7 @@ public sealed class ProfileChangePlan
                 }
             }
             rows.Add(issue is null
-                ? new(title, "Add", $"Add this connection to {PreviewLabel(DisplayGroup(profile!.Group))}.{DescribeResources(profile.LocalResources)}")
+                ? new(title, "Add", $"Add this connection to {PreviewLabel(DisplayGroup(profile!.Group))}.{DescribeResources(profile.LocalResources)}{DescribeTags(profile.Tags)}")
                 : new(title, "Skip", issue));
         }
 
@@ -90,7 +90,7 @@ public sealed class ProfileChangePlan
             if (!previous.TryGetValue(profile!.Id, out var old))
             {
                 added++;
-                rows.Add(new(title, "Add", $"Bring back this connection in {PreviewLabel(DisplayGroup(profile.Group))}.{DescribeResources(profile.LocalResources)}"));
+                rows.Add(new(title, "Add", $"Bring back this connection in {PreviewLabel(DisplayGroup(profile.Group))}.{DescribeResources(profile.LocalResources)}{DescribeTags(profile.Tags)}"));
             }
             else if (DescribeReplacement(old, profile) is { } changes)
             {
@@ -112,7 +112,7 @@ public sealed class ProfileChangePlan
         foreach (var profile in current.Where(profile => !ids.Contains(profile.Id)))
         {
             removed++;
-            rows.Add(new(PreviewLabel(profile.Name), "Remove", "This connection is absent from the recovery point."));
+            rows.Add(new(PreviewLabel(profile.Name), "Remove", $"This connection is absent from the recovery point.{DescribeTags(profile.Tags)}"));
         }
         var hasChanges = added + replaced + removed > 0;
         var summary = hasChanges ? $"{added} to add · {replaced} to replace · {removed} to remove"
@@ -130,21 +130,47 @@ public sealed class ProfileChangePlan
 
     private static string DisplayGroup(string group) => string.IsNullOrWhiteSpace(group) ? "Ungrouped" : group;
 
-    private static ConnectionProfile Copy(ConnectionProfile profile) => new()
+    internal static ProfileChangePlan ChangeTags(IReadOnlyList<ConnectionProfile> current, string tag, string? replacement)
     {
-        Id = profile.Id,
-        Name = profile.Name,
-        Host = profile.Host,
-        Port = profile.Port,
-        Username = profile.Username,
-        Group = DisplayGroup(profile.Group),
-        Notes = profile.Notes,
-        LocalResources = profile.LocalResources
-    };
+        if (!ProfileTags.TryNormalizeName(tag, out var oldName) ||
+            replacement is not null && !ProfileTags.TryNormalizeName(replacement, out replacement))
+            throw new ArgumentException(ProfileTags.Limits);
+
+        var sameTag = ProfileTags.Comparer.Equals(oldName, replacement);
+        if (replacement is not null && !sameTag &&
+            current.Any(profile => profile.Tags?.Contains(replacement, ProfileTags.Comparer) == true))
+            throw new ArgumentException("That tag already exists. Choose another name.");
+
+        var rows = new List<ProfileChangeRow>();
+        var after = new ConnectionProfile[current.Count];
+        for (var index = 0; index < current.Count; index++)
+        {
+            var profile = current[index];
+            after[index] = profile;
+            if (profile.Tags?.Contains(oldName, ProfileTags.Comparer) != true) continue;
+            var updated = profile.Copy();
+            updated.Tags = profile.Tags.Where(value => !ProfileTags.Comparer.Equals(value, oldName))
+                .Concat(replacement is null ? [] : [replacement]).ToArray();
+            var description = DescribeTags(updated.Tags, profile.Tags, compare: true);
+            if (description.Length == 0) continue;
+            after[index] = updated;
+            rows.Add(new(PreviewLabel(profile.Name), replacement is null ? "Remove tag" : "Rename tag", description.TrimStart()));
+        }
+        return new(current, after, rows, $"{rows.Count} profiles affected", rows.Count > 0, isRestore: false,
+            normalizeGroups: false);
+    }
+
+    private static ConnectionProfile Copy(ConnectionProfile profile, bool normalizeGroups)
+    {
+        var copy = profile.Copy();
+        if (normalizeGroups) copy.Group = DisplayGroup(profile.Group);
+        return copy;
+    }
 
     private static string? DescribeReplacement(ConnectionProfile previous, ConnectionProfile saved)
     {
-        var resourceChanges = DescribeResources(saved.LocalResources, previous.LocalResources ?? RdpLocalResources.Defaults);
+        var metadataChanges = DescribeResources(saved.LocalResources, previous.LocalResources ?? RdpLocalResources.Defaults) +
+            DescribeTags(saved.Tags, previous.Tags, compare: true);
         var fields = new[]
         {
             previous.Name != saved.Name ? $"name (was {PreviewLabel(previous.Name)})" : null,
@@ -154,8 +180,17 @@ public sealed class ProfileChangePlan
             previous.Notes != saved.Notes ? "notes" : null
         }.OfType<string>().ToArray();
         return fields.Length == 0
-            ? (resourceChanges.Length == 0 ? null : resourceChanges.TrimStart())
-            : $"Restore {string.Join(", ", fields)} from the recovery point.{resourceChanges}";
+            ? (metadataChanges.Length == 0 ? null : metadataChanges.TrimStart())
+            : $"Restore {string.Join(", ", fields)} from the recovery point.{metadataChanges}";
+    }
+
+    private static string DescribeTags(IReadOnlyList<string>? tags, IReadOnlyList<string>? previous = null, bool compare = false)
+    {
+        if (compare && (previous ?? []).SequenceEqual(tags ?? [], StringComparer.Ordinal)) return "";
+        static string Display(IReadOnlyList<string>? list) => list is { Count: > 0 }
+            ? string.Join(", ", list.Select(tag => $"“{tag}”")) : "none";
+        return compare ? $" Tags: {Display(previous)} → {Display(tags)}."
+            : tags is null ? "" : $" Tags: {Display(tags)}.";
     }
 
     private static string DescribeResources(RdpLocalResources? saved, RdpLocalResources? previous = null)

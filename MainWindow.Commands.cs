@@ -161,6 +161,21 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
+            Id = "view.filters", Title = "Add connection filters…", Category = ViewCategory, Icon = "\uE71C",
+            Keywords = "group tag favourite recent search", Execute = ShowConnectionFilters
+        });
+        _commands.Add(new AppCommand
+        {
+            Id = "view.saved", Title = "Manage saved views…", Category = ViewCategory, Icon = "\uE8FD",
+            Keywords = "save current search filters", Execute = ShowSavedViews
+        });
+        _commands.Add(new AppCommand
+        {
+            Id = "view.tags", Title = "Manage tags…", Category = ViewCategory, Icon = "\uE8EC",
+            Keywords = "rename delete tag classification", Execute = ShowTags
+        });
+        _commands.Add(new AppCommand
+        {
             Id = "view.sidebar", Title = "Show or hide connections sidebar", Category = ViewCategory, Icon = "\uE90C",
             Shortcut = new(Key.B, ModifierKeys.Control), Keywords = "panel toggle",
             Execute = () => SetSidebarCollapsed(ProfileSidebar.Visibility == Visibility.Visible)
@@ -218,11 +233,7 @@ public partial class MainWindow
         }
         if (e.Key == Key.Escape)
         {
-            if (SearchBox.Text.Length > 0)
-            {
-                SearchBox.Clear();
-                e.Handled = true;
-            }
+            if (Keyboard.Modifiers == ModifierKeys.None && ClearDiscoverySearch()) e.Handled = true;
             return;
         }
 
@@ -365,6 +376,7 @@ public partial class MainWindow
         foreach (var tab in Tabs)
         {
             var identity = tab.Identity;
+            var profile = identity.ProfileId is { } id ? Profiles.FirstOrDefault(item => item.Id == id) : null;
             var state = tab.Snapshot?.State ?? RdpSessionState.Created;
             items.Add(new PaletteItem(PaletteItemKind.Session, identity.Name, identity.Address, "\uE8A7",
                 $"Open session · {DescribeState(state)}", null,
@@ -375,7 +387,13 @@ public partial class MainWindow
                         WorkspaceTabs.SelectedItem = tab.Container;
                     }
                 },
-                [identity.Address, identity.Username, identity.Group], IsSuggested: true));
+                [identity.Address, identity.Username, identity.Group], IsSuggested: true)
+            {
+                SearchProfile = profile,
+                SearchSession = identity,
+                IsFavourite = profile is not null && _favoriteIds.Contains(profile.Id),
+                IsRecent = profile is not null && _recentRanks.ContainsKey(profile.Id)
+            });
         }
 
         var open = Tabs.Select(tab => tab.Identity.ProfileId).ToHashSet();
@@ -390,9 +408,10 @@ public partial class MainWindow
             var label = recent.Contains(profile.Id) ? "Recent · Connect"
                 : _favoriteIds.Contains(profile.Id) ? "Favourite · Connect"
                 : "Connect";
+            var address = ConnectionSearch.Address(profile);
             var subtitle = string.IsNullOrWhiteSpace(profile.Username)
-                ? $"{profile.Address} · {profile.Group}"
-                : $"{profile.Address} · {profile.Username} · {profile.Group}";
+                ? $"{address} · {profile.Group}"
+                : $"{address} · {profile.Username} · {profile.Group}";
             var target = profile;
             items.Add(new PaletteItem(PaletteItemKind.Connection, profile.Name, subtitle, "\uE7F4", label, null,
                 () =>
@@ -403,8 +422,13 @@ public partial class MainWindow
                         OpenTab(target);
                     }
                 },
-                [profile.Address, profile.Username, profile.Group, profile.Notes],
-                IsSuggested: recent.Contains(profile.Id) || _favoriteIds.Contains(profile.Id)));
+                [],
+                IsSuggested: recent.Contains(profile.Id) || _favoriteIds.Contains(profile.Id))
+            {
+                SearchProfile = profile,
+                IsFavourite = _favoriteIds.Contains(profile.Id),
+                IsRecent = _recentRanks.ContainsKey(profile.Id)
+            });
         }
 
         foreach (var command in _commands.Commands.Where(command => command.ShowInPalette && command.CanExecute()))
@@ -420,6 +444,11 @@ public partial class MainWindow
                     }
                 },
                 [command.Category, command.Keywords], IsSuggested: true));
+        }
+        foreach (var view in _savedViews)
+        {
+            items.Add(new PaletteItem(PaletteItemKind.SavedView, view.Name, view.Summary, "\uE8FD", "Open saved view",
+                null, () => OpenSavedView(view), ["saved view"], IsSuggested: false));
         }
         return items;
     }

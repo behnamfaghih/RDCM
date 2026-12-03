@@ -14,6 +14,21 @@ public sealed class ConnectionProfile
     public string Group { get; set; } = "General";
     public string Notes { get; set; } = "";
 
+    private IReadOnlyList<string>? _tags;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Tags
+    {
+        get => _tags;
+        set => HasValidTags = ProfileTags.TryNormalize(value, out _tags);
+    }
+
+    [JsonIgnore]
+    internal bool HasValidTags { get; private set; } = true;
+
+    // The normalized tags are immutable, so profile copies can share the list.
+    internal ConnectionProfile Copy() => (ConnectionProfile)MemberwiseClone();
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public RdpLocalResources? LocalResources { get; set; }
 

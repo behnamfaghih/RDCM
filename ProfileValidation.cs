@@ -36,6 +36,10 @@ public static class ProfileValidation
         {
             return new("notes", "Notes cannot contain line breaks.");
         }
+        if (!profile.HasValidTags)
+        {
+            return new("tags", ProfileTags.Limits);
+        }
         if (profile.LocalResources is { IsValid: false })
         {
             return new("resources", "This profile contains an unsupported local resource setting.");

@@ -122,8 +122,8 @@
                                  TextChanged="SearchBox_TextChanged"
                                  PreviewKeyDown="SearchBox_PreviewKeyDown"
                                  AutomationProperties.Name="Search connection profiles"
-                                 AutomationProperties.HelpText="Search name, host, user, group, or notes"
-                                 ToolTip="Search name, host, user, group, or notes (Ctrl+F)" />
+                                 AutomationProperties.HelpText="Search names, hosts, users, groups, tags, and notes. Use Filters to narrow the list."
+                                 ToolTip="Search connections and tags (Ctrl+F)" />
                         <Button x:Name="SearchClearButton" Style="{StaticResource IconButton}"
                                 Width="24" Height="24" HorizontalAlignment="Right" Margin="0,0,3,0"
                                 local:UiAssist.Icon="&#xE711;" local:UiAssist.IconSize="10"
@@ -131,6 +131,16 @@
                                 ToolTip="Clear search (Esc)"
                                 AutomationProperties.Name="Clear profile search" />
                     </Grid>
+
+                    <StackPanel DockPanel.Dock="Top" Margin="12,0,12,6">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="ConnectionFiltersButton" Content="Filters…" Click="ConnectionFilters_Click"
+                                    AutomationProperties.Name="Add connection search filters" />
+                            <Button x:Name="SavedViewsButton" Content="Saved views…" Click="SavedViews_Click" Margin="6,0,0,0" />
+                        </StackPanel>
+                        <TextBlock x:Name="CurrentSavedViewText" Style="{StaticResource CaptionText}" Margin="0,4,0,0"
+                                   Visibility="Collapsed" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
 
                     <!-- List filter (All / Favourites / Recent) and density toggle -->
                     <Grid DockPanel.Dock="Top" Margin="12,0,10,6">
@@ -345,7 +355,8 @@
                             <TextBlock x:Name="ProfileEmptyTitle" Text="No connections yet" Style="{StaticResource BodyStrongText}"
                                        TextAlignment="Center" TextWrapping="Wrap" Margin="0,12,0,0" />
                             <TextBlock x:Name="ProfileEmptyMessage" Style="{StaticResource CaptionText}"
-                                       TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,14" />
+                                       TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,14"
+                                       AutomationProperties.LiveSetting="Polite" />
                             <Button x:Name="ProfileEmptyAction" Content="New connection"
                                     Click="ProfileEmptyAction_Click" HorizontalAlignment="Center" />
                         </StackPanel>

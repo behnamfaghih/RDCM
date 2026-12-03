@@ -63,7 +63,7 @@ public partial class CommandPalette : Window
 
     private void UpdateResults()
     {
-        var results = CommandPaletteSearch.Filter(QueryBox.Text, _candidates);
+        var results = CommandPaletteSearch.Filter(QueryBox.Text, _candidates, out var searchError);
         ResultsList.ItemsSource = results;
         ResultsList.SelectedIndex = results.Count > 0 ? 0 : -1;
         if (results.Count > 0)
@@ -75,14 +75,15 @@ public partial class CommandPalette : Window
         var commandsOnly = text.StartsWith(CommandPaletteSearch.CommandPrefix, StringComparison.Ordinal);
         NoResultsText.Visibility = results.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ResultsList.Visibility = results.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        NoResultsText.Text = commandsOnly ? "No matching commands." : $"No connections, sessions, or commands match “{text}”.";
+        NoResultsText.Text = searchError ?? (commandsOnly ? "No matching commands." : "No matching connections, sessions, saved views, or commands.");
         ResultCountText.Text = text.Length == 0
             ? $"Type to search {_connectionCount} connection{(_connectionCount == 1 ? "" : "s")}"
             : results.Count == CommandPaletteSearch.MaxResults
                 ? $"Top {results.Count} results"
                 : $"{results.Count} result{(results.Count == 1 ? "" : "s")}";
         // WPF does not raise live-region events by itself.
-        UIElementAutomationPeer.FromElement(ResultCountText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        UIElementAutomationPeer.CreatePeerForElement(searchError is null ? ResultCountText : NoResultsText)?
+            .RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
     private void QueryBox_PreviewKeyDown(object sender, KeyEventArgs e)

@@ -89,7 +89,7 @@
                 </ListBox.ItemTemplate>
             </ListBox>
             <TextBlock x:Name="NoResultsText" Visibility="Collapsed" Margin="16,8,16,16"
-                       Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" />
+                       Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
         </Grid>
     </DockPanel>
 </Window>

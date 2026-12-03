@@ -47,6 +47,9 @@ public sealed partial class ProfileStore
     public ProfileChangePlan PreviewRestore(IReadOnlyList<ConnectionProfile> current, ProfileRecoveryPoint point) =>
         BindToSource(ProfileChangePlan.Restore(current, ReadRecoveryPoint(point)));
 
+    public ProfileChangePlan PreviewTagChange(IReadOnlyList<ConnectionProfile> current, string tag, string? replacement) =>
+        BindToSource(ProfileChangePlan.ChangeTags(current, tag, replacement));
+
     private ProfileChangePlan BindToSource(ProfileChangePlan plan)
     {
         EnsureCurrentSource();
@@ -85,7 +88,7 @@ public sealed partial class ProfileStore
         {
             throw new InvalidDataException("The recovery point failed its integrity check.");
         }
-        return DeserializeBytes(data);
+        return DeserializeInventory(data);
     }
 
     /// <summary>Applies a reviewed plan only after a verified recovery point has been written.</summary>
@@ -100,7 +103,9 @@ public sealed partial class ProfileStore
             throw new ProfileSourceChangedException();
         }
         EnsureCurrentSource();
-        PreserveUpgradeCheckpoint();
+        if (_primaryUnusable && !RecoveredFromBackup && !plan.IsRestore)
+            throw new InvalidDataException("Restore a verified recovery point before saving over the damaged profiles.");
+        PreserveUpgradeCheckpoint(allowInvalidSource: plan.IsRestore);
         var point = CreateRecoveryPoint(plan.Before);
         try
         {
@@ -130,7 +135,7 @@ public sealed partial class ProfileStore
         }
     }
 
-    private void PreserveUpgradeCheckpoint()
+    private void PreserveUpgradeCheckpoint(bool allowInvalidSource = false)
     {
         if (!_preserveUpgradeCheckpoint || _upgradeCheckpointChecked)
         {
@@ -146,8 +151,15 @@ public sealed partial class ProfileStore
             {
                 EnsureCurrentSource();
             }
-            _ = DeserializeBytes(bytes);
-            CreateRecoveryPoint(bytes, UpgradeDirectory);
+            try
+            {
+                _ = DeserializeInventory(bytes);
+                CreateRecoveryPoint(bytes, UpgradeDirectory);
+            }
+            catch (JsonException) when (allowInvalidSource && _primaryUnusable)
+            {
+                // An explicit restore will keep the unreadable source as a separate corrupt copy.
+            }
         }
         _upgradeCheckpointChecked = true;
     }

@@ -52,6 +52,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _store = store;
         _settingsStore = settingsStore;
         _templateStore = new TemplateStore(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(store.FilePath))!, "templates.json"));
+        _savedViewStore = new SavedViewStore(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(store.FilePath))!, "savedviews.json"));
         InitializeComponent();
         ThemeManager.TrackWindow(this);
         LoadSettings();
@@ -75,6 +76,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _profileView.Filter = FilterProfile;
         _profileView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ConnectionProfile.Group)));
         LoadProfiles();
+        LoadSavedViews();
         UpdateRecentRanks();
         UpdateWorkspace();
         UpdateSelectionCommands();
@@ -145,10 +147,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 profile.Group = "Ungrouped";
             }
 
-            foreach (var profile in validProfiles.OrderBy(p => p.Group).ThenBy(p => p.Name))
-            {
-                Profiles.Add(profile);
-            }
+            _profiles.ReplaceAll(validProfiles.OrderBy(p => p.Group).ThenBy(p => p.Name).ToArray());
             _profilesLoaded = true;
 
             var invalidCount = savedProfiles.Count - validProfiles.Count;
@@ -197,19 +196,19 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private static bool IsUsableProfile(ConnectionProfile? profile) =>
         profile is not null && ProfileValidation.Validate(profile, []) is null;
 
-    private bool FilterProfile(object item)
+    private bool FilterProfile(object item) =>
+        item is ConnectionProfile profile && MatchesListSearch(_searchQuery, profile);
+
+    private bool MatchesListSearch(SearchQuery query, ConnectionProfile profile)
     {
-        if (item is not ConnectionProfile profile)
-        {
-            return false;
-        }
-        if ((_listMode == ConnectionListMode.Favorites && !_favoriteIds.Contains(profile.Id)) ||
-            (_listMode == ConnectionListMode.Recent && !_recentRanks.ContainsKey(profile.Id)))
+        var favourite = (_listMode == ConnectionListMode.Favorites || query.UsesFavourites) && _favoriteIds.Contains(profile.Id);
+        var recent = (_listMode == ConnectionListMode.Recent || query.UsesRecents) && _recentRanks.ContainsKey(profile.Id);
+        if ((_listMode == ConnectionListMode.Favorites && !favourite) || (_listMode == ConnectionListMode.Recent && !recent))
         {
             return false;
         }
 
-        return ConnectionSearch.Matches(_searchQuery, profile);
+        return ConnectionSearch.Matches(query, profile, favourite, recent);
     }
 
     private SearchQuery _searchQuery = SearchQuery.Empty;
@@ -257,8 +256,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
+        var changedConnection = current.Name != dialog.Profile.Name || current.Host != dialog.Profile.Host ||
+            current.Port != dialog.Profile.Port || current.Username != dialog.Profile.Username ||
+            current.Group != dialog.Profile.Group || current.Notes != dialog.Profile.Notes ||
+            (current.LocalResources ?? RdpLocalResources.Defaults) != (dialog.Profile.LocalResources ?? RdpLocalResources.Defaults);
+        var tagsOnly = !changedConnection &&
+            !(current.Tags ?? []).SequenceEqual(dialog.Profile.Tags ?? [], StringComparer.Ordinal);
         var reconnect = dialog.ConnectAfterSave;
-        if (activeTabs.Count > 0 && !dialog.ConnectAfterSave)
+        if (activeTabs.Count > 0 && !dialog.ConnectAfterSave && !tagsOnly)
         {
             var choice = new ChoiceDialog(
                 "Profile changed",
@@ -297,7 +302,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 ReconnectTab(tab);
             }
         }
-        else if (activeTabs.Count > 0)
+        else if (activeTabs.Count > 0 && !tagsOnly)
         {
             foreach (var tab in activeTabs)
             {
@@ -306,7 +311,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         UpdateConnectionCount();
         UpdateRecentRanks();
-        StatusText.Text = activeTabs.Count > 0 && !reconnect
+        StatusText.Text = activeTabs.Count > 0 && !reconnect && !tagsOnly
             ? $"Saved {current.Name}. Profile changed; reconnect to apply."
             : $"Updated {current.Name}";
     }
@@ -874,17 +879,25 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) =>
-        RefreshProfileView();
+    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_profileView is null || _activatingSavedView) return;
+        var previous = _searchQuery;
+        _searchQuery = SearchQuery.Parse(SearchBox.Text);
+        // Typing additional characters often leaves the same rows. Keep the realized groups and focus in that case.
+        if (Profiles.Any(profile => MatchesListSearch(previous, profile) != MatchesListSearch(_searchQuery, profile)))
+            _profileView.Refresh();
+        RefreshProfileView(refresh: false);
+    }
 
     private void SearchBox_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Down || ConnectionsList.Items.Count == 0)
+        if (e.Key is not (Key.Down or Key.Up) || ConnectionsList.Items.Count == 0)
         {
             return;
         }
 
-        ConnectionsList.SelectedItem ??= ConnectionsList.Items[0];
+        ConnectionsList.SelectedItem ??= e.Key == Key.Down ? ConnectionsList.Items[0] : ConnectionsList.Items[^1];
         FocusSelectedConnection();
         e.Handled = true;
     }
@@ -961,10 +974,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         UpdateSessionIndicators();
     }
 
-    private void RefreshProfileView()
+    private void RefreshProfileView(bool refresh = true)
     {
-        _searchQuery = SearchQuery.Parse(SearchBox.Text);
-        _profileView.Refresh();
+        if (refresh)
+        {
+            _searchQuery = SearchQuery.Parse(SearchBox.Text);
+            _profileView.Refresh();
+        }
         // The view's count is the filtered count, so the profiles are filtered only once per refresh.
         var filtered = _profileView.Count;
         var narrowed = !_searchQuery.IsEmpty || _listMode != ConnectionListMode.All;
@@ -972,12 +988,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         AutomationProperties.SetName(ConnectionCountText, narrowed
             ? $"Showing {filtered} of {Profiles.Count} profiles"
             : $"{Profiles.Count} saved profile{(Profiles.Count == 1 ? "" : "s")}");
-        SearchClearButton.Visibility = SearchBox.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateSavedViewIndicator();
         UpdateProfileEmptyState();
     }
 
     private void UpdateProfileEmptyState()
     {
+        if (_searchQuery.Error is { } error)
+        {
+            ShowProfileEmptyState("\uE721", "Check the search filters", error, "Clear search", accent: false);
+            return;
+        }
         if (Profiles.Count == 0)
         {
             ShowProfileEmptyState("\uE7F4", "No connections yet",
@@ -994,7 +1015,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (!_searchQuery.IsEmpty)
         {
             ShowProfileEmptyState("\uE721", "No matching connections",
-                "Try another name, host, user, group, or note.", "Clear search", accent: false);
+                "Try another search or remove a filter.", "Clear search", accent: false);
         }
         else if (_listMode == ConnectionListMode.Favorites)
         {
@@ -1012,6 +1033,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         ProfileEmptyIcon.Text = icon;
         ProfileEmptyTitle.Text = title;
+        var messageChanged = ProfileEmptyMessage.Text != message;
         ProfileEmptyMessage.Text = message;
         ProfileEmptyAction.Content = action;
         if (accent)
@@ -1023,17 +1045,18 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             ProfileEmptyAction.ClearValue(StyleProperty);
         }
         ProfileEmptyState.Visibility = Visibility.Visible;
+        if (messageChanged) System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(ProfileEmptyMessage)?
+            .RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged);
     }
 
     private void ProfileEmptyAction_Click(object sender, RoutedEventArgs e)
     {
-        if (Profiles.Count == 0)
+        if (Profiles.Count == 0 && _searchQuery.Error is null)
         {
             Add_Click(sender, e);
         }
-        else if (SearchBox.Text.Length > 0)
+        else if (ClearDiscoverySearch())
         {
-            SearchBox.Clear();
             SearchBox.Focus();
         }
         else
@@ -1044,7 +1067,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void ClearSearch_Click(object sender, RoutedEventArgs e)
     {
-        SearchBox.Clear();
+        ClearDiscoverySearch();
         SearchBox.Focus();
     }
 
@@ -1087,6 +1110,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private bool SaveProfiles()
     {
+        if (!CanModifyProfiles()) return false;
         try
         {
             _store.Save(Profiles);
@@ -1117,17 +1141,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         return false;
     }
 
-    private static ConnectionProfile CopyProfile(ConnectionProfile source) => new()
-    {
-        Id = source.Id,
-        Name = source.Name,
-        Host = source.Host,
-        Port = source.Port,
-        Username = source.Username,
-        Group = source.Group,
-        Notes = source.Notes,
-        LocalResources = source.LocalResources
-    };
+    private static ConnectionProfile CopyProfile(ConnectionProfile source) => source.Copy();
 
     private static void CopyProfile(ConnectionProfile source, ConnectionProfile target)
     {
@@ -1138,6 +1152,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         target.Group = source.Group;
         target.Notes = source.Notes;
         target.LocalResources = source.LocalResources;
+        target.Tags = source.Tags;
     }
 
     private void Window_Closing(object? sender, CancelEventArgs e)

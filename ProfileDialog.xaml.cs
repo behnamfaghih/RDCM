@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -18,6 +19,7 @@ public partial class ProfileDialog : Window
     private readonly (Control Input, TextBlock Error)[] _fields;
     private string _initialValues = "";
     private ConnectionTemplate? _copiedTemplate;
+    private readonly ObservableCollection<string> _assignedTags = [];
 
     public ConnectionProfile Profile { get; private set; } = new();
     public bool ConnectAfterSave { get; private set; }
@@ -47,6 +49,8 @@ public partial class ProfileDialog : Window
             .Order(StringComparer.OrdinalIgnoreCase)
             .ToList();
         GroupBox.Text = "General";
+        TagBox.ItemsSource = ProfileTags.Catalog(_existingProfiles);
+        AssignedTags.ItemsSource = _assignedTags;
 
         if (profile is not null)
         {
@@ -71,7 +75,8 @@ public partial class ProfileDialog : Window
                 Username = profile.Username,
                 Group = profile.Group,
                 Notes = profile.Notes,
-                LocalResources = profile.LocalResources
+                LocalResources = profile.LocalResources,
+                Tags = profile.Tags
             };
             NameBox.Text = Profile.Name;
             HostBox.Text = Profile.Host;
@@ -79,6 +84,7 @@ public partial class ProfileDialog : Window
             UsernameBox.Text = Profile.Username;
             GroupBox.Text = Profile.Group;
             NotesBox.Text = Profile.Notes;
+            foreach (var tag in Profile.Tags ?? []) _assignedTags.Add(tag);
         }
         else if (templates is { Count: > 0 })
         {
@@ -91,6 +97,7 @@ public partial class ProfileDialog : Window
         }
 
         SetResourcePreferences(Profile.LocalResources ?? RdpLocalResources.Defaults);
+        UpdateTagCount();
         foreach (var (input, error) in _fields)
         {
             input.AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, _) => ClearError(input, error)));
@@ -138,7 +145,77 @@ public partial class ProfileDialog : Window
     }
 
     private string CurrentValues() => string.Join("\u001F",
-        NameBox.Text, HostBox.Text, PortBox.Text, UsernameBox.Text, GroupBox.Text, NotesBox.Text, ReadResourcePreferences());
+        NameBox.Text, HostBox.Text, PortBox.Text, UsernameBox.Text, GroupBox.Text, NotesBox.Text,
+        ReadResourcePreferences(), TagBox.Text, string.Join("\u001F", _assignedTags));
+
+    private void AddTag_Click(object sender, RoutedEventArgs e) => AddTag();
+
+    private bool AddTag()
+    {
+        if (!ProfileTags.TryNormalizeName(TagBox.Text, out var tag))
+        {
+            UpdateTagCount(ProfileTags.Limits);
+            TagBox.Focus();
+            return false;
+        }
+        if (_assignedTags.FirstOrDefault(value => ProfileTags.Comparer.Equals(value, tag)) is { } existing)
+        {
+            TagBox.SelectedItem = null;
+            TagBox.Text = "";
+            AssignedTags.SelectedItem = existing;
+            UpdateTagCount("This tag is already assigned.");
+            TagBox.Focus();
+            return true;
+        }
+        if (_assignedTags.Count == ProfileTags.MaxCount)
+        {
+            UpdateTagCount(ProfileTags.Limits);
+            TagBox.Focus();
+            return false;
+        }
+        var index = 0;
+        while (index < _assignedTags.Count && ProfileTags.Comparer.Compare(_assignedTags[index], tag) < 0) index++;
+        _assignedTags.Insert(index, tag);
+        AssignedTags.SelectedItem = tag;
+        TagBox.SelectedItem = null;
+        TagBox.Text = "";
+        UpdateTagCount();
+        TagBox.Focus();
+        return true;
+    }
+
+    private void RemoveTag_Click(object sender, RoutedEventArgs e) => RemoveTag();
+
+    private void RemoveTag()
+    {
+        if (AssignedTags.SelectedIndex < 0) return;
+        var index = AssignedTags.SelectedIndex;
+        _assignedTags.RemoveAt(index);
+        AssignedTags.SelectedIndex = Math.Min(index, _assignedTags.Count - 1);
+        if (_assignedTags.Count == 0) TagBox.Focus();
+        else if (AssignedTags.ItemContainerGenerator.ContainerFromIndex(AssignedTags.SelectedIndex) is ListBoxItem row) row.Focus();
+        else AssignedTags.Focus();
+        UpdateTagCount();
+    }
+
+    private void AssignedTags_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (RemoveTagButton is not null) RemoveTagButton.IsEnabled = AssignedTags.SelectedIndex >= 0;
+    }
+
+    private void AssignedTags_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Delete || Keyboard.Modifiers != ModifierKeys.None) return;
+        RemoveTag();
+        e.Handled = true;
+    }
+
+    private void UpdateTagCount(string? message = null)
+    {
+        TagsExpander.Header = _assignedTags.Count == 0 ? "Tags" : $"Tags ({_assignedTags.Count})";
+        TagStatus.Text = message ?? (_assignedTags.Count == 0 ? "No tags assigned." : $"{_assignedTags.Count} tags assigned.");
+        UIElementAutomationPeer.CreatePeerForElement(TagStatus)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
 
     private void SetResourcePreferences(RdpLocalResources preferences)
     {
@@ -187,6 +264,12 @@ public partial class ProfileDialog : Window
 
     private void ProfileDialog_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None && TagBox.IsKeyboardFocusWithin && !TagBox.IsDropDownOpen)
+        {
+            AddTag();
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control)
         {
             Save(connect: true);
@@ -200,14 +283,15 @@ public partial class ProfileDialog : Window
 
     private void Save(bool connect)
     {
+        if (!string.IsNullOrWhiteSpace(TagBox.Text) && !AddTag()) return;
         ResourcesError.Text = "";
         foreach (var (input, error) in _fields)
         {
             ClearError(input, error);
         }
-        var name = NameBox.Text.Trim();
-        var host = HostBox.Text.Trim();
-        var group = GroupBox.Text.Trim();
+        var name = ReadEditedText(NameBox.Text, Profile.Name);
+        var host = ReadEditedText(HostBox.Text, Profile.Host);
+        var group = ReadEditedText(GroupBox.Text, Profile.Group);
 
         if (group.Length == 0)
         {
@@ -221,10 +305,11 @@ public partial class ProfileDialog : Window
             Name = name,
             Host = host,
             Port = port,
-            Username = UsernameBox.Text.Trim(),
+            Username = ReadEditedText(UsernameBox.Text, Profile.Username),
             Group = group,
-            Notes = NotesBox.Text.Trim(),
-            LocalResources = resources == RdpLocalResources.Defaults ? null : resources
+            Notes = ReadEditedText(NotesBox.Text, Profile.Notes),
+            LocalResources = resources == RdpLocalResources.Defaults ? null : resources,
+            Tags = _assignedTags.ToArray()
         };
         var issue = ProfileValidation.Validate(candidate, _existingProfiles);
         if (issue is not null)
@@ -256,6 +341,8 @@ public partial class ProfileDialog : Window
         ConnectAfterSave = connect;
         DialogResult = true;
     }
+
+    private static string ReadEditedText(string text, string original) => text == original ? original : text.Trim();
 
     private static void ClearError(Control control, TextBlock errorText)
     {

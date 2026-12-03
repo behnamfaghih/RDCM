@@ -92,6 +92,36 @@
                          local:UiAssist.Placeholder="Optional" />
                 <TextBlock x:Name="NotesError" Style="{StaticResource FieldErrorText}" />
 
+                <Expander x:Name="TagsExpander" Header="Tags" Margin="0,16,0,0" AutomationProperties.Name="Connection tags">
+                    <StackPanel Margin="0,8,0,0">
+                        <Label Content="_Tag to add" Target="{Binding ElementName=TagBox}" />
+                        <DockPanel Margin="0,4,0,0">
+                            <Button x:Name="AddTagButton" DockPanel.Dock="Right" Content="_Add" Margin="8,0,0,0" Click="AddTag_Click"
+                                    AutomationProperties.Name="Add tag to connection" />
+                            <ComboBox x:Name="TagBox" IsEditable="True" IsTextSearchEnabled="True" MaxDropDownHeight="240"
+                                      Style="{StaticResource VirtualizedFilterPicker}"
+                                      AutomationProperties.Name="Tag to add"
+                                      AutomationProperties.HelpText="Choose a suggestion or type a new tag, then press Enter or Add." />
+                        </DockPanel>
+                        <Label Content="Assigned tags" Target="{Binding ElementName=AssignedTags}" Margin="0,8,0,0" />
+                        <ListBox x:Name="AssignedTags" MaxHeight="100" MinHeight="32" Margin="0,4,0,0"
+                                 AutomationProperties.Name="Assigned tags"
+                                 AutomationProperties.HelpText="Use the arrow keys to choose a tag. Press Delete to remove it."
+                                 SelectionChanged="AssignedTags_SelectionChanged" PreviewKeyDown="AssignedTags_PreviewKeyDown">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource NavListItem}">
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding}" />
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                        </ListBox>
+                        <Button x:Name="RemoveTagButton" Content="_Remove tag" HorizontalAlignment="Left"
+                                IsEnabled="False" Margin="0,6,0,0" Click="RemoveTag_Click"
+                                AutomationProperties.Name="Remove tag" />
+                        <TextBlock x:Name="TagStatus" Style="{StaticResource CaptionText}" Margin="0,4,0,0"
+                                   AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Expander>
+
                 <Expander x:Name="LocalResourcesExpander" Header="Local resources" Margin="0,16,0,0"
                           AutomationProperties.Name="Local resources for this connection">
                     <StackPanel Margin="0,8,0,0">

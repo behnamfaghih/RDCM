@@ -127,7 +127,7 @@ public partial class MainWindow
         _favoriteIds = favorites;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FavoriteIds)));
         SavePreferences();
-        if (_listMode == ConnectionListMode.Favorites)
+        if (_listMode == ConnectionListMode.Favorites || _searchQuery.UsesFavourites)
         {
             RefreshProfileView();
         }
@@ -165,6 +165,10 @@ public partial class MainWindow
         if (_listMode == ConnectionListMode.Recent)
         {
             ApplyListMode();
+        }
+        else if (_searchQuery.UsesRecents)
+        {
+            RefreshProfileView();
         }
     }
 
@@ -232,6 +236,7 @@ public partial class MainWindow
     /// <summary>Grouped by group for All/Favourites; ungrouped, most recent first, for Recent.</summary>
     private void ApplyListMode()
     {
+        _searchQuery = SearchQuery.Parse(SearchBox.Text);
         using (_profileView.DeferRefresh())
         {
             _profileView.GroupDescriptions.Clear();
@@ -245,7 +250,7 @@ public partial class MainWindow
                 _profileView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ConnectionProfile.Group)));
             }
         }
-        RefreshProfileView();
+        RefreshProfileView(refresh: false);
     }
 
     private void CompactListToggle_Changed(object sender, RoutedEventArgs e)

@@ -1,6 +1,12 @@
 using System.IO;
 using RDCM;
 
+if (args is ["--discovery-scale"])
+{
+    SidebarLayoutChecks.RunOnDispatcher(DiscoveryDesktopChecks.Scale);
+    return 0;
+}
+
 var testCount = 0;
 var failedTests = new List<string>();
 string? currentTest = null;
@@ -130,10 +136,13 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("productivity scale: 0, 50 and 500 templates with 1,200 searchable profiles", ProductivityChecks.Performance);
     Run("profile restore: the toolbar preview can cancel or apply to the list, disk, and preferences",
         ProfileRecoveryChecks.VerifyRestoreEntryPoint);
+    Run("discovery UI: filters, saved views, tags and keyboard activation on available monitor scales",
+        DiscoveryDesktopChecks.Desktop);
 });
 SecurityChecks.RunAll(Run);
 ProfileRecoveryChecks.RunAll(Run);
 ProductivityChecks.RunAll(Run);
+DiscoveryChecks.RunAll(Run);
 RunLifecycleTests();
 RunPreferenceTests();
 RunDpiTests();

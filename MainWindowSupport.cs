@@ -36,6 +36,7 @@ public partial class MainWindow
 
     private void Import_Click(object sender, RoutedEventArgs e)
     {
+        if (!CanModifyProfiles()) return;
         var picker = new Microsoft.Win32.OpenFileDialog
         {
             Title = "Import RDCM profiles",
@@ -93,7 +94,7 @@ public partial class MainWindow
         if (points.Count == 0)
         {
             ChoiceDialog.ShowMessage(this, "Restore connection profiles",
-                "There are no recovery points yet. RDCM creates one when you apply a reviewed import.",
+                "Apply an import, restore, or inventory-wide tag change to create a recovery point.",
                 ChoiceDialogKind.Information);
             return;
         }
@@ -182,6 +183,10 @@ public partial class MainWindow
         {
             ProfileStore.Export(dialog.FileName, Profiles);
             StatusText.Text = $"Exported {Profiles.Count} profile(s) to {dialog.FileName}";
+        }
+        catch (InvalidDataException exception)
+        {
+            ChoiceDialog.ShowMessage(this, "Export failed", exception.Message, ChoiceDialogKind.Warning);
         }
         catch (IOException exception)
         {

@@ -501,7 +501,7 @@
                                 MinWidth="{Binding ActualWidth, ElementName=Root}"
                                 MaxHeight="{TemplateBinding MaxDropDownHeight}"
                                 TextElement.Foreground="{DynamicResource PrimaryText}">
-                    <ScrollViewer SnapsToDevicePixels="True">
+                    <ScrollViewer SnapsToDevicePixels="True" CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}">
                         <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
                     </ScrollViewer>
                 </ContentControl>
@@ -538,6 +538,8 @@
                          Style="{StaticResource ComboBoxEditableTextBox}"
                          Margin="{TemplateBinding Padding}"
                          Foreground="{TemplateBinding Foreground}"
+                         AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}"
+                         AutomationProperties.HelpText="{TemplateBinding AutomationProperties.HelpText}"
                          IsReadOnly="{Binding IsReadOnly, RelativeSource={RelativeSource TemplatedParent}}" />
                 <ToggleButton Grid.Column="1" Style="{StaticResource ComboBoxToggle}"
                               IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" />
@@ -554,7 +556,7 @@
                                 MinWidth="{Binding ActualWidth, ElementName=Root}"
                                 MaxHeight="{TemplateBinding MaxDropDownHeight}"
                                 TextElement.Foreground="{DynamicResource PrimaryText}">
-                    <ScrollViewer SnapsToDevicePixels="True">
+                    <ScrollViewer SnapsToDevicePixels="True" CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}">
                         <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
                     </ScrollViewer>
                 </ContentControl>
@@ -601,6 +603,16 @@
                 <Setter Property="Template" Value="{StaticResource EditableComboBoxTemplate}" />
             </Trigger>
         </Style.Triggers>
+    </Style>
+
+    <Style x:Key="VirtualizedFilterPicker" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+        <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+        <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+        <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+        <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel" />
+        <Setter Property="ItemsPanel">
+            <Setter.Value><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></Setter.Value>
+        </Setter>
     </Style>
 
     <Style TargetType="ComboBoxItem">

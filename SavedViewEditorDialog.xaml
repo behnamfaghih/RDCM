@@ -1,0 +1,35 @@
+<Window x:Class="RDCM.SavedViewEditorDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="460" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Style="{StaticResource AppWindowStyle}">
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,20,24,18">
+                <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
+                           Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
+                <Label Content="View _name" Target="{Binding ElementName=ViewNameBox}" Margin="0,12,0,4" />
+                <TextBox x:Name="ViewNameBox" AutomationProperties.Name="Saved view name" />
+                <Label Content="_Search and filters" Target="{Binding ElementName=ViewSearchBox}" Margin="0,12,0,4" />
+                <TextBox x:Name="ViewSearchBox" TextWrapping="Wrap" MinHeight="52" MaxHeight="110"
+                         VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"
+                         AutomationProperties.Name="Saved view search and filters" />
+                <Button Content="Add filters…" Click="Filters_Click" HorizontalAlignment="Left" Margin="0,6,0,0" />
+                <Label Content="Connection _list" Target="{Binding ElementName=ViewModeBox}" Margin="0,12,0,4" />
+                <ComboBox x:Name="ViewModeBox" DisplayMemberPath="Label" SelectedValuePath="Mode"
+                          SelectionChanged="Mode_Changed" AutomationProperties.Name="Saved view connection list" />
+                <TextBlock x:Name="ViewSortText" Margin="0,6,0,0" Style="{StaticResource CaptionText}" />
+                <TextBlock x:Name="ViewEditorError" Style="{StaticResource FieldErrorText}" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+        </ScrollViewer>
+        <Border Grid.Row="1" Padding="24,14" Background="{DynamicResource HeaderBackground}"
+                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="SaveViewButton" Content="Save view" Click="Save_Click" IsDefault="True" Style="{StaticResource AccentButton}" MinWidth="96" />
+                <Button Content="Cancel" IsCancel="True" Margin="8,0,0,0" MinWidth="80" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
