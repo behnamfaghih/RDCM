@@ -355,12 +355,16 @@ public partial class MainWindow
             return;
         }
 
-        var palette = new CommandPalette(BuildPaletteItems(), Profiles.Count, initialText) { Owner = this };
+        var palette = new CommandPalette(BuildPaletteItems(), Profiles.Count, initialText, ReadPaletteSessions) { Owner = this };
         palette.PlaceOver((FrameworkElement)Content);
         palette.Closed += (_, _) =>
         {
             _palette = null;
-            if (palette.ChosenItem is { } item)
+            if (palette.ChosenSessionId is { } sessionId)
+            {
+                Dispatcher.BeginInvoke(() => ActivatePaletteSession(sessionId), System.Windows.Threading.DispatcherPriority.Input);
+            }
+            else if (palette.ChosenItem is { } item)
             {
                 // Run after the palette is gone so dialogs are owned by, and focus returns to, the main window.
                 Dispatcher.BeginInvoke(item.Execute, System.Windows.Threading.DispatcherPriority.Input);
@@ -373,24 +377,21 @@ public partial class MainWindow
     private List<PaletteItem> BuildPaletteItems()
     {
         var items = new List<PaletteItem>();
-        foreach (var tab in Tabs)
+        for (var index = 0; index < Tabs.Count; index++)
         {
+            var tab = Tabs[index];
+            if (tab.Snapshot?.State == RdpSessionState.Disposed) continue;
+
             var identity = tab.Identity;
             var profile = identity.ProfileId is { } id ? Profiles.FirstOrDefault(item => item.Id == id) : null;
-            var state = tab.Snapshot?.State ?? RdpSessionState.Created;
-            items.Add(new PaletteItem(PaletteItemKind.Session, identity.Name, identity.Address, "\uE8A7",
-                $"Open session · {DescribeState(state)}", null,
-                () =>
-                {
-                    if (Tabs.Contains(tab))
-                    {
-                        WorkspaceTabs.SelectedItem = tab.Container;
-                    }
-                },
-                [identity.Address, identity.Username, identity.Group], IsSuggested: true)
+            var sessionId = identity.SessionId;
+            var session = ReadPaletteSession(tab, index + 1, ReferenceEquals(tab, CurrentTab));
+            items.Add(new PaletteItem(PaletteItemKind.Session, session.Name, $"Tab {session.TabNumber}", "\uE8A7",
+                $"Open session · {session.StateLabel}", null, () => ActivatePaletteSession(sessionId),
+                identity.IsTransient ? [session.StateLabel] : [identity.Address, identity.Username, identity.Group], IsSuggested: true)
             {
                 SearchProfile = profile,
-                SearchSession = identity,
+                SearchSession = identity.IsTransient ? null : identity,
                 IsFavourite = profile is not null && _favoriteIds.Contains(profile.Id),
                 IsRecent = profile is not null && _recentRanks.ContainsKey(profile.Id)
             });
@@ -453,13 +454,41 @@ public partial class MainWindow
         return items;
     }
 
-    private static string DescribeState(RdpSessionState state) => state switch
+    private IReadOnlyList<PaletteSession> ReadPaletteSessions()
     {
-        RdpSessionState.Created or RdpSessionState.Connecting => "Connecting",
-        RdpSessionState.Connected => "Connected",
-        RdpSessionState.Reconnecting or RdpSessionState.AutoReconnecting => "Reconnecting",
-        RdpSessionState.Disconnecting => "Disconnecting",
-        RdpSessionState.Failed => "Failed",
-        _ => "Disconnected"
-    };
+        var current = CurrentTab;
+        var sessions = new List<PaletteSession>(Tabs.Count);
+        for (var i = 0; i < Tabs.Count; i++)
+        {
+            var tab = Tabs[i];
+            if (tab.Snapshot?.State != RdpSessionState.Disposed)
+            {
+                sessions.Add(ReadPaletteSession(tab, i + 1, ReferenceEquals(tab, current)));
+            }
+        }
+        return sessions;
+    }
+
+    private static PaletteSession ReadPaletteSession(WorkspaceTab tab, int tabNumber, bool current)
+    {
+        var identity = tab.Identity;
+        var snapshot = tab.Snapshot;
+        var name = identity.IsTransient ? $"Private Quick Connect {tab.PrivateSessionNumber}" : identity.Name;
+        return new(identity.SessionId, name, snapshot?.State ?? RdpSessionState.Created, snapshot?.Failure?.Category,
+            snapshot?.EndReason ?? RdpEndReason.None, tabNumber, current, identity.IsTransient, tab.PendingClose,
+            !tab.PendingClose && snapshot?.NativeDialogOpen != true);
+    }
+
+    private void ActivatePaletteSession(Guid sessionId)
+    {
+        var tab = Tabs.FirstOrDefault(tab => tab.Identity.SessionId == sessionId);
+        if (tab is null || tab.PendingClose || tab.Snapshot?.State == RdpSessionState.Disposed ||
+            tab.Snapshot?.NativeDialogOpen == true || !WorkspaceTabs.Items.Contains(tab.Container))
+        {
+            return;
+        }
+
+        WorkspaceTabs.SelectedItem = tab.Container;
+        tab.Container.Focus();
+    }
 }

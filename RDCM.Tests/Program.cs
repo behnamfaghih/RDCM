@@ -139,6 +139,8 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("discovery UI: filters, saved views, tags and keyboard activation on available monitor scales",
         DiscoveryDesktopChecks.Desktop);
     Run("tag accessibility: labeled edit, contextual remove actions, and focus recovery", DiscoveryDesktopChecks.TagAccessibility);
+    Run("Sessions palette: live plurality, private labels, focus and exact activation at mixed DPI", SessionPaletteChecks.Desktop);
+    Run("Sessions palette: captured identity, stale and duplicate activation, and recycled UIA names", SessionPaletteChecks.ActivationAndRecycling);
 });
 SecurityChecks.RunAll(Run);
 ProfileRecoveryChecks.RunAll(Run);

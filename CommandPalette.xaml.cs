@@ -1,8 +1,11 @@
+using System.Collections.ObjectModel;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using ItemsControl = System.Windows.Controls.ItemsControl;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using ListBoxItem = System.Windows.Controls.ListBoxItem;
 using Point = System.Windows.Point;
@@ -19,18 +22,44 @@ public partial class CommandPalette : Window
     private const int PageSize = 8;
     private readonly IReadOnlyList<PaletteItem> _candidates;
     private readonly int _connectionCount;
+    private readonly Func<IReadOnlyList<PaletteSession>>? _readSessions;
+    private readonly ObservableCollection<SessionPaletteRow> _sessionRows = [];
+    private IReadOnlyList<PaletteSession> _sessions = [];
+    private string _normalQuery = "";
+    private bool _sessionsMode;
+    private bool _changingMode;
+    private bool _refreshPending;
     private bool _closing;
+    private (int Reconnecting, int Failed) _attentionCounts;
 
     public CommandPalette(IReadOnlyList<PaletteItem> candidates, int connectionCount, string initialText = "")
+        : this(candidates, connectionCount, initialText, null)
+    {
+    }
+
+    internal CommandPalette(IReadOnlyList<PaletteItem> candidates, int connectionCount, string initialText,
+        Func<IReadOnlyList<PaletteSession>>? readSessions)
     {
         InitializeComponent();
         ThemeManager.TrackWindow(this);
         _candidates = candidates;
         _connectionCount = connectionCount;
+        _readSessions = readSessions;
+        SessionsModeButton.Visibility = readSessions is null ? Visibility.Collapsed : Visibility.Visible;
+        StateFilter.ItemsSource = Enum.GetValues<SessionPaletteFilter>();
+        StateFilter.SelectedItem = SessionPaletteFilter.All;
+        StateFilter.SelectionChanged += (_, _) => UpdateSessions(announce: true);
         QueryBox.Text = initialText;
         QueryBox.CaretIndex = initialText.Length;
-        QueryBox.TextChanged += (_, _) => UpdateResults();
+        QueryBox.TextChanged += (_, _) =>
+        {
+            if (_changingMode) return;
+            if (_sessionsMode) UpdateSessions(announce: true);
+            else UpdateResults();
+        };
         QueryBox.PreviewKeyDown += QueryBox_PreviewKeyDown;
+        ResultsList.PreviewKeyDown += ResultsList_PreviewKeyDown;
+        PreviewKeyDown += Palette_PreviewKeyDown;
         Deactivated += (_, _) => CloseOnce();
         Loaded += (_, _) => QueryBox.Focus();
         UpdateResults();
@@ -38,6 +67,7 @@ public partial class CommandPalette : Window
 
     /// <summary>The item to run, available after the palette closes.</summary>
     public PaletteItem? ChosenItem { get; private set; }
+    internal Guid? ChosenSessionId { get; private set; }
 
     /// <summary>Anchors the palette near the top centre of the owner's client area, like other Windows launchers.</summary>
     public void PlaceOver(FrameworkElement anchor)
@@ -86,16 +116,189 @@ public partial class CommandPalette : Window
             .RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
+    private void SessionsMode_Click(object sender, RoutedEventArgs e)
+    {
+        if (_readSessions is null) return;
+
+        _changingMode = true;
+        _sessionsMode = !_sessionsMode;
+        SessionFilters.Visibility = _sessionsMode ? Visibility.Visible : Visibility.Collapsed;
+        ResultCountText.Visibility = _sessionsMode ? Visibility.Collapsed : Visibility.Visible;
+        SessionsModeButton.Content = _sessionsMode ? "All results" : "Sessions";
+        KeyboardHint.Text = _sessionsMode ? "↑↓ Select  ·  Enter Open tab  ·  Esc Close" :
+            "↑↓ Select  ·  Enter Run  ·  Esc Close  ·  > Commands only";
+        ResultsList.ItemContainerStyle = (Style)FindResource(_sessionsMode ? "SessionPaletteResult" : "PaletteResult");
+        AutomationProperties.SetName(ResultsList, _sessionsMode ? "Open sessions" : "Results");
+
+        if (_sessionsMode)
+        {
+            _normalQuery = QueryBox.Text;
+            QueryBox.Clear();
+            UiAssist.SetPlaceholder(QueryBox, "Search open sessions");
+            AutomationProperties.SetName(QueryBox, "Search open sessions");
+            AutomationProperties.SetHelpText(QueryBox, "Type to filter. Use the arrow keys to focus a result and Enter to open its tab.");
+            StateFilter.SelectedItem = SessionPaletteFilter.All;
+            ResultsList.ItemsSource = _sessionRows;
+            _sessions = _readSessions();
+            UpdateSessions(announce: true, announceSummary: true);
+        }
+        else
+        {
+            QueryBox.Text = _normalQuery;
+            QueryBox.CaretIndex = QueryBox.Text.Length;
+            UiAssist.SetPlaceholder(QueryBox, "Search connections, sessions, and commands");
+            AutomationProperties.SetName(QueryBox, "Search connections, open sessions, and commands");
+            AutomationProperties.SetHelpText(QueryBox, "Type to filter. Start with > to show commands only. Use the arrow keys to choose a result and Enter to run it.");
+            _sessions = [];
+            UpdateResults();
+            _sessionRows.Clear();
+        }
+        _changingMode = false;
+        QueryBox.Focus();
+    }
+
+    /// <summary>Coalesces accepted tab updates and does no projection work in normal Go to….</summary>
+    internal void RefreshSessions()
+    {
+        if (!_sessionsMode || _closing || _refreshPending) return;
+
+        _refreshPending = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            _refreshPending = false;
+            if (_sessionsMode && !_closing && IsLoaded)
+            {
+                _sessions = _readSessions!();
+                UpdateSessions(announce: false);
+            }
+        });
+    }
+
+    private void UpdateSessions(bool announce, bool announceSummary = false)
+    {
+        if (!_sessionsMode || (_changingMode && !announceSummary)) return;
+
+        var filter = StateFilter.SelectedItem is SessionPaletteFilter selectedFilter ? selectedFilter : SessionPaletteFilter.All;
+        var query = QueryBox.Text.Trim();
+        var matching = _sessions.Where(session => session.Matches(filter, query)).ToList();
+        var matchesById = matching.Select(session => session.Id).ToHashSet();
+        var selected = ResultsList.SelectedItem as SessionPaletteRow;
+        var focused = SessionRowAt(Keyboard.FocusedElement as DependencyObject);
+        var oldState = focused?.Session.StateLabel;
+        var losesFocus = focused is not null && !matchesById.Contains(focused.Session.Id);
+        var losesSelection = selected is not null && !matchesById.Contains(selected.Session.Id);
+        if (losesFocus) QueryBox.Focus();
+        if (losesSelection || losesFocus)
+        {
+            ResultsList.SelectedIndex = -1;
+        }
+
+        UpdateSessionRows(matching, matchesById);
+        var noMatches = matching.Count == 0;
+        NoResultsText.Visibility = noMatches ? Visibility.Visible : Visibility.Collapsed;
+        ResultsList.Visibility = noMatches ? Visibility.Collapsed : Visibility.Visible;
+        NoResultsText.Text = _sessions.Count == 0 ? "No open sessions." : "No matching sessions.";
+        var reconnecting = _sessions.Count(s => s.Group == SessionPaletteFilter.Reconnecting);
+        var failed = _sessions.Count(s => s.Group == SessionPaletteFilter.Failed);
+        var attentionChanged = _attentionCounts != (reconnecting, failed);
+        _attentionCounts = (reconnecting, failed);
+        SessionCountsText.Text = $"{_sessions.Count} open · {_sessions.Count(s => s.Group == SessionPaletteFilter.Connected)} connected · " +
+            $"{reconnecting} reconnecting · {failed} failed";
+        var filterName = filter == SessionPaletteFilter.All ? "All states" : filter.ToString();
+        var count = $"{matching.Count} session{(matching.Count == 1 ? "" : "s")}";
+        var matchText = $"{filterName} · {count}";
+        var countChanged = SessionMatchesText.Text != matchText;
+        SessionMatchesText.Text = matchText;
+
+        var updated = focused is null ? null : _sessions.FirstOrDefault(session => session.Id == focused.Session.Id);
+        var announcement = $"{filterName}, {count}";
+        if (announceSummary)
+        {
+            announcement = SessionCountsText.Text.Replace(" · ", ", ") + ". " + announcement;
+        }
+        else if (updated is not null && updated.StateLabel != oldState)
+        {
+            announcement = $"{updated.Name}, {updated.StateLabel.Replace(" · ", ", ")}. {announcement}";
+            announce = true;
+        }
+        else if (losesFocus)
+        {
+            announcement = $"Selection cleared. {announcement}";
+            announce = true;
+        }
+        else if (filter == SessionPaletteFilter.All && attentionChanged)
+        {
+            announcement = $"{reconnecting} reconnecting, {failed} failed. {announcement}";
+            announce = true;
+        }
+        AutomationProperties.SetName(SessionMatchesText, announcement);
+        if (announce || (countChanged && filter != SessionPaletteFilter.All))
+        {
+            UIElementAutomationPeer.CreatePeerForElement(SessionMatchesText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        }
+    }
+
+    private void UpdateSessionRows(IReadOnlyList<PaletteSession> matching, HashSet<Guid> matchesById)
+    {
+        for (var i = _sessionRows.Count - 1; i >= 0; i--)
+        {
+            if (!matchesById.Contains(_sessionRows[i].Session.Id)) _sessionRows.RemoveAt(i);
+        }
+        for (var i = 0; i < matching.Count; i++)
+        {
+            var session = matching[i];
+            if (i == _sessionRows.Count)
+            {
+                _sessionRows.Add(new(session));
+            }
+            else if (_sessionRows[i].Session.Id == session.Id)
+            {
+                _sessionRows[i].Update(session);
+            }
+            else
+            {
+                // Keep the realized item and its automation peer when its tab moves.
+                var existing = _sessionRows.FirstOrDefault(row => row.Session.Id == session.Id);
+                if (existing is null) _sessionRows.Insert(i, new(session));
+                else
+                {
+                    _sessionRows.Move(_sessionRows.IndexOf(existing), i);
+                    existing.Update(session);
+                }
+            }
+        }
+    }
+
+    private void Palette_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if ((e.Key == Key.Escape && !StateFilter.IsDropDownOpen) ||
+            (e.Key == Key.P && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)))
+        {
+            CloseOnce();
+            e.Handled = true;
+        }
+    }
+
+    private void ResultsList_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (_sessionsMode && e.Key == Key.Enter)
+        {
+            Run(SessionRowAt(e.OriginalSource as DependencyObject) ?? ResultsList.SelectedItem);
+            e.Handled = true;
+        }
+    }
+
+    private SessionPaletteRow? SessionRowAt(DependencyObject? source) =>
+        source is not null && ItemsControl.ContainerFromElement(ResultsList, source) is ListBoxItem item
+            ? item.DataContext as SessionPaletteRow : null;
+
     private void QueryBox_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         var count = ResultsList.Items.Count;
         switch (e.Key)
         {
-            case Key.Escape:
-                CloseOnce();
-                break;
             case Key.Enter:
-                Run(ResultsList.SelectedItem as PaletteItem);
+                Run(ResultsList.SelectedItem);
                 break;
             case Key.Down when count > 0:
                 MoveSelection(1);
@@ -109,10 +312,6 @@ public partial class CommandPalette : Window
             case Key.PageUp when count > 0:
                 MoveSelection(-PageSize);
                 break;
-            case Key.P when Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift):
-                // The shortcut that opened the palette also closes it.
-                CloseOnce();
-                break;
             default:
                 return;
         }
@@ -121,27 +320,42 @@ public partial class CommandPalette : Window
 
     private void MoveSelection(int delta)
     {
-        var index = Math.Clamp(ResultsList.SelectedIndex + delta, 0, ResultsList.Items.Count - 1);
+        var index = ResultsList.SelectedIndex == -1 && delta < 0 ? ResultsList.Items.Count - 1 :
+            Math.Clamp(ResultsList.SelectedIndex + delta, 0, ResultsList.Items.Count - 1);
         ResultsList.SelectedIndex = index;
         ResultsList.ScrollIntoView(ResultsList.Items[index]);
+        if (_sessionsMode)
+        {
+            ResultsList.UpdateLayout();
+            (ResultsList.ItemContainerGenerator.ContainerFromIndex(index) as ListBoxItem)?.Focus();
+        }
     }
 
     private void ResultItem_Click(object sender, MouseButtonEventArgs e)
     {
-        if (sender is ListBoxItem { DataContext: PaletteItem item })
+        if (sender is ListBoxItem { DataContext: { } item })
         {
             Run(item);
             e.Handled = true;
         }
     }
 
-    private void Run(PaletteItem? item)
+    private void Run(object? item)
     {
-        if (item is null)
+        if (_closing) return;
+
+        if (_sessionsMode && item is SessionPaletteRow { CanActivate: true } row && _sessionRows.Contains(row))
+        {
+            ChosenSessionId = row.Session.Id;
+        }
+        else if (!_sessionsMode && item is PaletteItem result)
+        {
+            ChosenItem = result;
+        }
+        else
         {
             return;
         }
-        ChosenItem = item;
         CloseOnce();
     }
 

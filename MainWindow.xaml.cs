@@ -30,6 +30,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private readonly ListCollectionView _profileView;
     private readonly List<StartupNotice> _startupNotices = [];
     private AppSettings _settings = new();
+    private int _nextPrivateSessionNumber;
 
     private readonly ProfileCollection _profiles = [];
     public ObservableCollection<ConnectionProfile> Profiles => _profiles;
@@ -90,9 +91,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             .AddValueChanged(StatusText, AnnounceStatus);
     }
 
-    private void AnnounceStatus(object? sender, EventArgs e) =>
-        System.Windows.Automation.Peers.UIElementAutomationPeer.FromElement(StatusText)?
-            .RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged);
+    private void AnnounceStatus(object? sender, EventArgs e)
+    {
+        // The foreground palette has its own announcements. Tab status may contain connection details.
+        if (_palette is null)
+        {
+            System.Windows.Automation.Peers.UIElementAutomationPeer.FromElement(StatusText)?
+                .RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged);
+        }
+    }
 
     private sealed record StartupNotice(string Title, string Message, ChoiceDialogKind Kind, string? Details);
 
@@ -457,7 +464,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         };
         var view = new SessionView();
         view.AttachSession(session, windowsFormsHost);
-        var tab = new WorkspaceTab(identity, session) { View = view, Host = windowsFormsHost };
+        var tab = new WorkspaceTab(identity, session)
+        {
+            View = view,
+            Host = windowsFormsHost,
+            PrivateSessionNumber = identity.IsTransient ? ++_nextPrivateSessionNumber : 0
+        };
         session.SessionChanged += snapshot => Dispatcher.BeginInvoke(new Action(() => ApplySnapshot(tab, snapshot)));
 
         tab.Container = new TabItem
@@ -710,6 +722,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             tab.PendingClose = true;
             tab.Session.DisconnectSession();
             UpdateSessionControls(tab);
+            UpdateSessionIndicators();
             StatusText.Text = $"{tab.Identity.Name} closes when the Windows Security window closes";
             return;
         }
@@ -844,10 +857,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 group => SessionIndicator.Combine(group.Select(tab => tab.Snapshot?.State ?? RdpSessionState.Created)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SessionIndicators)));
 
-        var connected = Tabs.Count(tab => tab.Snapshot?.State == RdpSessionState.Connected);
-        SessionSummaryText.Text = Tabs.Count == 0
+        var open = Tabs.Count(tab => tab.Snapshot?.State != RdpSessionState.Disposed);
+        var connected = Tabs.Count(tab => !tab.PendingClose && tab.Snapshot?.State == RdpSessionState.Connected);
+        var failed = Tabs.Count(tab => !tab.PendingClose && tab.Snapshot?.State == RdpSessionState.Failed);
+        SessionSummaryText.Text = open == 0
             ? "No open sessions"
-            : $"{Tabs.Count} session{(Tabs.Count == 1 ? "" : "s")} · {connected} connected";
+            : $"{open} session{(open == 1 ? "" : "s")} · {connected} connected" +
+              (failed > 0 ? $" · {failed} failed" : "");
+        _palette?.RefreshSessions();
     }
 
     /// <summary>
@@ -876,6 +893,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             StatusText.Text = $"{tab.Identity.Name}: {tab.Status}";
             item.BringIntoView();
+        }
+        if (sender == WorkspaceTabs && ReferenceEquals(e.Source, WorkspaceTabs))
+        {
+            _palette?.RefreshSessions();
         }
     }
 
@@ -1228,6 +1249,7 @@ public sealed class WorkspaceTab(SessionIdentity identity, EmbeddedRdpControl se
     public EmbeddedRdpControl Session { get; } = session;
     public SessionView? View { get; init; }
     public WindowsFormsHost? Host { get; init; }
+    internal int PrivateSessionNumber { get; init; }
 
     /// <summary>Most recent session snapshot applied to the UI.</summary>
     public RdpSessionSnapshot? Snapshot { get; set; }

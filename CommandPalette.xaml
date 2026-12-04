@@ -14,21 +14,53 @@
         BorderBrush="{DynamicResource PopupBorder}"
         BorderThickness="1"
         AutomationProperties.Name="Command palette">
+    <Window.Resources>
+        <Style x:Key="PaletteResult" TargetType="ListBoxItem" BasedOn="{StaticResource NavListItem}">
+            <Setter Property="Padding" Value="10,6,8,6" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+            <Setter Property="AutomationProperties.AcceleratorKey" Value="{Binding Shortcut}" />
+            <EventSetter Event="PreviewMouseLeftButtonUp" Handler="ResultItem_Click" />
+        </Style>
+        <Style x:Key="SessionPaletteResult" TargetType="ListBoxItem" BasedOn="{StaticResource PaletteResult}">
+            <Setter Property="Focusable" Value="True" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding CanActivate}" Value="False">
+                    <Setter Property="AutomationProperties.HelpText" Value="This session cannot be opened right now." />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
     <!--
         A separate top-level window rather than a Popup or adorner: the remote desktop surface is a native HWND,
         and WPF content in the main window can never be drawn over it.
     -->
     <DockPanel>
-        <TextBox x:Name="QueryBox" DockPanel.Dock="Top" Margin="10,10,10,8" MinHeight="34" Padding="8,0,8,0"
-                 local:UiAssist.Icon="&#xE721;"
-                 local:UiAssist.Placeholder="Search connections, sessions, and commands"
-                 AutomationProperties.Name="Search connections, open sessions, and commands"
-                 AutomationProperties.HelpText="Type to filter. Start with &gt; to show commands only. Use the arrow keys to choose a result and Enter to run it." />
+        <DockPanel DockPanel.Dock="Top" Margin="10,10,10,8">
+            <Button x:Name="SessionsModeButton" DockPanel.Dock="Right" KeyboardNavigation.TabIndex="1"
+                    Content="Sessions" Style="{StaticResource SubtleButton}" Margin="8,0,0,0" MinHeight="34"
+                    Click="SessionsMode_Click" />
+            <TextBox x:Name="QueryBox" KeyboardNavigation.TabIndex="0" MinHeight="34" Padding="8,0,8,0"
+                     local:UiAssist.Icon="&#xE721;"
+                     local:UiAssist.Placeholder="Search connections, sessions, and commands"
+                     AutomationProperties.Name="Search connections, open sessions, and commands"
+                     AutomationProperties.HelpText="Type to filter. Start with &gt; to show commands only. Use the arrow keys to choose a result and Enter to run it." />
+        </DockPanel>
+
+        <StackPanel x:Name="SessionFilters" DockPanel.Dock="Top" Margin="12,0,12,8" Visibility="Collapsed">
+            <TextBlock x:Name="SessionCountsText" Style="{StaticResource CaptionText}" Margin="0,0,0,6" />
+            <DockPanel>
+                <ComboBox x:Name="StateFilter" DockPanel.Dock="Left" MinWidth="135" Margin="0,0,10,0"
+                          KeyboardNavigation.TabIndex="2" AutomationProperties.Name="Filter by session state" />
+                <TextBlock x:Name="SessionMatchesText" Style="{StaticResource CaptionText}"
+                           VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
+        </StackPanel>
 
         <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerBrush}"
                 Padding="12,6,12,7">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Style="{StaticResource CaptionText}"
+                <TextBlock x:Name="KeyboardHint" DockPanel.Dock="Right" Style="{StaticResource CaptionText}"
                            Foreground="{DynamicResource TertiaryText}"
                            Text="↑↓ Select  ·  Enter Run  ·  Esc Close  ·  &gt; Commands only" />
                 <TextBlock x:Name="ResultCountText" Style="{StaticResource CaptionText}"
@@ -40,19 +72,14 @@
             <ListBox x:Name="ResultsList" MaxHeight="388" Padding="6,0,6,6"
                      VirtualizingPanel.IsVirtualizing="True"
                      VirtualizingPanel.ScrollUnit="Pixel"
+                     VirtualizingPanel.VirtualizationMode="Recycling"
+                     KeyboardNavigation.TabIndex="3"
+                     IsSynchronizedWithCurrentItem="False"
+                     ItemContainerStyle="{StaticResource PaletteResult}"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      AutomationProperties.Name="Results">
-                <ListBox.ItemContainerStyle>
-                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource NavListItem}">
-                        <Setter Property="Padding" Value="10,6,8,6" />
-                        <Setter Property="Focusable" Value="False" />
-                        <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
-                        <Setter Property="AutomationProperties.AcceleratorKey" Value="{Binding Shortcut}" />
-                        <EventSetter Event="PreviewMouseLeftButtonUp" Handler="ResultItem_Click" />
-                    </Style>
-                </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
-                    <DataTemplate DataType="{x:Type local:PaletteItem}">
+                    <DataTemplate>
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
