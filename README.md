@@ -16,7 +16,7 @@ RDCM's original source code is available under the [MIT License](LICENSE). The W
 
 Download `RDCM-<version>-win-x64.msi` and its matching SHA-256 checksum from the [latest GitHub release](https://github.com/behnamfaghih/RDCM/releases/latest). The release page includes validation details for the CI-built MSI. The current installer is **unsigned**.
 
-See the [RDCM 1.3.0 release-candidate notes](docs/releases/v1.3.0.md) for the features and upgrade guidance for this source tree.
+See the [RDCM 1.4.0 release-candidate notes](docs/releases/v1.4.0.md) for the changes in this source tree.
 
 RDCM installs for your Windows account only, without administrator rights, into `%LOCALAPPDATA%\Programs\RDCM`, and adds **RDCM - Remote Connection Manager** to the Start menu (no desktop shortcut) and to **Settings > Apps > Installed apps**. Nothing else on the computer changes: no services, firewall rules, saved credentials, or policies.
 
@@ -28,7 +28,7 @@ Requirements: 64-bit Windows 10 or 11 with the built-in Remote Desktop client (`
 
 The installer leaves all data under `%LOCALAPPDATA%\RDCM` in place, including profiles, preferences, templates, and recovery points. Before upgrading, export your profiles and keep a separate backup of that directory. Older RDCM versions can discard resource restrictions when saving. See the [1.2.0 upgrade and recovery notes](docs/releases/v1.2.0.md#upgrade-and-recovery).
 
-RDCM 1.2.0 is unsigned. Windows may show an Unknown Publisher or SmartScreen warning. Download the MSI from the official GitHub release and compare its SHA-256 with the published checksum. Keep Windows security protections enabled.
+Windows may show an Unknown Publisher or SmartScreen warning for the unsigned MSI. Compare its SHA-256 with the published checksum and keep Windows security protections enabled.
 
 ## Build and run from source
 
@@ -118,6 +118,8 @@ The connection list can show **All** connections (grouped), **Favourites**, or *
 The **Appearance** selector supports System, Light, and Dark modes, including a matching title bar; Windows High Contrast system colors take precedence. The UI uses the built-in Segoe Fluent Icons font (Segoe MDL2 Assets on Windows 10), so no extra icon packages are needed. Shared styles and colour tokens live in `Themes/`. The connections sidebar can be resized with its splitter or collapsed. Preferences are stored in `%LOCALAPPDATA%\RDCM\settings.json`: sidebar width and visibility, window size, position and maximized state (restored only onto a currently connected monitor), collapsed groups, list density, and favourite and recent connections. Favourites and recents store only profile ids and timestamps, never credentials. An unreadable settings file is kept as `settings.json.invalid` and defaults are used. The WPF controls remain outside the native RDP surface because of WinFormsHost/ActiveX HWND airspace.
 
 The **command palette** (`Ctrl+Shift+P`, or **Go to…** in the command bar) is the fastest way to reach anything: type part of a connection, open session, or command and press `Enter`. With nothing typed it lists open sessions, recent and favourite connections, and commands; start with `>` to list only commands. It is a separate window, so it also appears above a connected remote desktop.
+
+Choose **Sessions** in **Go to…** to see live counts and filter open tabs by name or state. Press `Enter` on a result to return to that tab. Temporary Quick Connect tabs appear under numbered private labels.
 
 Keyboard shortcuts (press `F1` for the full list, generated from the same command registry that handles the keys):
 
