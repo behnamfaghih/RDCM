@@ -42,6 +42,7 @@ public sealed class TemplateStore(string filePath)
     };
 
     private string BackupPath => filePath + ".bak";
+    internal string WorkspaceFilePath => filePath;
     public bool RecoveredFromBackup { get; private set; }
 
     public IReadOnlyList<ConnectionTemplate> Load()
@@ -100,26 +101,28 @@ public sealed class TemplateStore(string filePath)
         try
         {
             using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            if (file.Length > MaxBytes)
-            {
-                throw new InvalidDataException("The template file is too large.");
-            }
+            return ReadForWorkspace(file);
+        }
+        catch (FileNotFoundException) { return null; }
+        catch (DirectoryNotFoundException) { return null; }
+    }
+
+    internal static ConnectionTemplate[] ReadForWorkspace(Stream file)
+    {
+        if (file.Length > MaxBytes)
+            throw new InvalidDataException("The template file is too large.");
+        try
+        {
             using var json = JsonDocument.Parse(file);
             var root = json.RootElement;
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("Version", out var versionField) ||
                 versionField.ValueKind != JsonValueKind.Number || !versionField.TryGetInt32(out var version) || version < 1)
-            {
                 throw new InvalidDataException("The template file is missing required data.");
-            }
             if (version != CurrentVersion)
-            {
                 throw new NotSupportedException("This template file needs a newer version of RDCM.");
-            }
             var document = root.Deserialize<TemplateDocument>(Options);
             return Normalize(document?.Templates ?? throw new InvalidDataException("The template file has no templates list."));
         }
-        catch (FileNotFoundException) { return null; }
-        catch (DirectoryNotFoundException) { return null; }
         catch (JsonException exception)
         {
             throw new InvalidDataException("The template file is invalid.", exception);

@@ -95,6 +95,11 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
+            Id = "workspace.backup", Title = "Create workspace backup…", Category = ConnectionsCategory, Icon = "\uE74E",
+            Keywords = "export portable configuration", ShowInReference = false, Execute = () => ShowWorkspaceBackup()
+        });
+        _commands.Add(new AppCommand
+        {
             Id = "connection.clearsearch", Title = "Clear connection search", Category = ConnectionsCategory,
             ShortcutText = "Esc", ShowInPalette = false
         });

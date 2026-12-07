@@ -7,6 +7,28 @@ if (args is ["--discovery-scale"] or ["--discovery-accessibility-scale"])
     return 0;
 }
 
+if (args is ["--workspace-backup-scale"])
+{
+    WorkspaceBackupChecks.Performance();
+    return 0;
+}
+
+if (args is ["--verify-workspace-backup", var archivePath])
+    return WorkspaceBackupChecks.VerifyForRecovery(archivePath);
+
+if (args is ["--workspace-backup-desktop"])
+{
+    SidebarLayoutChecks.RunOnDispatcher(WorkspaceBackupChecks.Desktop);
+    return 0;
+}
+
+if (args is ["--workspace-backup-narrator", "100" or "175", var stateFile])
+{
+    SidebarLayoutChecks.RunOnDispatcher(() => WorkspaceBackupChecks.Narrator(
+        args[1] == "100" ? 96 : 168, stateFile));
+    return 0;
+}
+
 var testCount = 0;
 var failedTests = new List<string>();
 string? currentTest = null;
@@ -141,11 +163,13 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("tag accessibility: labeled edit, contextual remove actions, and focus recovery", DiscoveryDesktopChecks.TagAccessibility);
     Run("Sessions palette: live plurality, private labels, focus and exact activation at mixed DPI", SessionPaletteChecks.Desktop);
     Run("Sessions palette: captured identity, stale and duplicate activation, and recycled UIA names", SessionPaletteChecks.ActivationAndRecycling);
+    Run("workspace backup: review, keyboard, UI Automation, mixed DPI and owner shutdown", WorkspaceBackupChecks.Desktop);
 });
 SecurityChecks.RunAll(Run);
 ProfileRecoveryChecks.RunAll(Run);
 ProductivityChecks.RunAll(Run);
 DiscoveryChecks.RunAll(Run);
+WorkspaceBackupChecks.RunAll(Run);
 RunLifecycleTests();
 RunPreferenceTests();
 RunDpiTests();

@@ -1,0 +1,161 @@
+using System.Collections.Immutable;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace RDCM;
+
+internal enum BackupProblem { SourceChanged, InvalidWorkspace, Limit, LocalPath, DestinationExists, Write, Verification, Publication }
+
+internal sealed class WorkspaceBackupException(BackupProblem problem, string message) : Exception(message)
+{
+    public BackupProblem Problem { get; } = problem;
+}
+
+internal sealed record BackupProfile(Guid Id, string Name, string Host, int Port, string Username, string Group,
+    ImmutableArray<string> Tags, BackupLocalResources? LocalResources)
+{
+    private readonly string? _notes;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Notes
+    {
+        get => _notes;
+        init => _notes = value ?? throw new JsonException("Notes must be text when present.");
+    }
+
+    public static BackupProfile Capture(ConnectionProfile source) =>
+        new(source.Id, source.Name, source.Host, source.Port, source.Username, source.Group,
+            source.Tags?.ToImmutableArray() ?? [], BackupLocalResources.From(source.LocalResources))
+        { Notes = source.Notes };
+}
+
+internal sealed record BackupLocalResources(RedirectionPreference Clipboard, RedirectionPreference Drives,
+    RedirectionPreference Printers, RedirectionPreference Microphone)
+{
+    public static BackupLocalResources? From(RdpLocalResources? source) => source is null ? null :
+        new(source.Clipboard, source.Drives, source.Printers, source.Microphone);
+
+    public RdpLocalResources ToNative() => new()
+    {
+        Clipboard = Clipboard, Drives = Drives, Printers = Printers, Microphone = Microphone
+    };
+}
+
+internal sealed record BackupTemplate(Guid Id, string Name, int Port, string Group);
+internal sealed record BackupSavedView(Guid Id, string Name, string Search, ConnectionListMode Mode);
+internal sealed record BackupTemplates(int Version, ImmutableArray<BackupTemplate> Templates);
+internal sealed record BackupSavedViews(int Version, ImmutableArray<BackupSavedView> Views);
+internal sealed record BackupPreferences(string Appearance, bool CompactConnectionList, bool SidebarCollapsed,
+    ImmutableArray<string> CollapsedGroups, ImmutableArray<Guid> FavoriteProfileIds);
+
+internal sealed record WorkspaceBackupSnapshot(ImmutableArray<BackupProfile> Profiles, BackupTemplates Templates,
+    BackupSavedViews SavedViews, BackupPreferences Preferences)
+{
+    public const int MaxProfiles = 50_000;
+    public const int MaxNotesBytes = 256 * 1024;
+    // The native profile editor does not cap these free-text fields. Bound their portable UTF-8 representation.
+    public const int MaxTextBytes = 64 * 1024;
+    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
+
+    public void Validate(bool notesIncluded, bool readingArchive, CancellationToken cancellation)
+    {
+        if (Profiles.IsDefault || Templates?.Version != 1 || Templates.Templates.IsDefault ||
+            SavedViews?.Version != 1 || SavedViews.Views.IsDefault || Preferences is null ||
+            Preferences.CollapsedGroups.IsDefault || Preferences.FavoriteProfileIds.IsDefault)
+            throw Invalid("Workspace backup data is missing or uses an unsupported schema.");
+
+        if (Profiles.Length > MaxProfiles || Templates.Templates.Length > TemplateStore.MaxTemplates ||
+            SavedViews.Views.Length > SavedViewStore.MaxViews ||
+            Preferences.CollapsedGroups.Length > AppSettings.MaxCollapsedGroups ||
+            Preferences.FavoriteProfileIds.Length > MaxProfiles)
+            throw new WorkspaceBackupException(BackupProblem.Limit, "The workspace exceeds RDCM’s supported backup item limits.");
+
+        var profileIds = new HashSet<Guid>();
+        var profileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < Profiles.Length; ++i)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            var profile = Profiles[i];
+            if (profile is null || profile.Name is null || profile.Tags.IsDefault ||
+                profile.Tags.Length > ProfileTags.MaxCount ||
+                !profileIds.Add(profile.Id) || !profileNames.Add(profile.Name.Trim()))
+                throw Invalid($"Connection profile {i + 1} is invalid or has a duplicate name or identifier. Check your connections.");
+            if ((readingArchive || notesIncluded) && (profile.Notes is not null) != notesIncluded)
+                throw Invalid("The profile Notes do not match the backup’s Notes setting.");
+
+            CheckText(profile.Name);
+            CheckText(profile.Username);
+            CheckText(profile.Group);
+            if (notesIncluded) CheckText(profile.Notes, MaxNotesBytes);
+            foreach (var tag in profile.Tags)
+                CheckText(tag, ProfileTags.MaxLength * 4);
+            var native = new ConnectionProfile
+            {
+                Id = profile.Id, Name = profile.Name, Host = profile.Host, Port = profile.Port, Username = profile.Username,
+                Group = profile.Group, Tags = profile.Tags, Notes = profile.Notes ?? "", LocalResources = profile.LocalResources?.ToNative()
+            };
+            if (ProfileValidation.Validate(native, []) is not null ||
+                !profile.Tags.SequenceEqual(native.Tags ?? [], StringComparer.Ordinal))
+                throw Invalid($"Connection profile {i + 1} is invalid. Check your connections before backing up.");
+        }
+
+        var favouriteIds = new HashSet<Guid>();
+        foreach (var favourite in Preferences.FavoriteProfileIds)
+            if (!profileIds.Contains(favourite) || !favouriteIds.Add(favourite))
+                throw Invalid("A Favourite does not refer to a unique connection in this workspace. Check your Favourites and try again.");
+
+        var groups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var group in Preferences.CollapsedGroups)
+        {
+            CheckText(group);
+            if (string.IsNullOrWhiteSpace(group) || group != group.Trim() || !groups.Add(group))
+                throw Invalid("A collapsed group in the workspace preferences is invalid.");
+        }
+        if (Preferences.Appearance is not ("System" or "Light" or "Dark"))
+            throw Invalid("The workspace appearance preference is invalid.");
+
+        var ids = new HashSet<Guid>();
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var template in Templates.Templates)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (template is null || template.Name is null || template.Group is null ||
+                template.Name != template.Name.Trim() || template.Group != template.Group.Trim() ||
+                !ids.Add(template.Id) || !names.Add(template.Name.Trim()) ||
+                ConnectionTemplate.Validate(new(template.Id, template.Name, template.Port, template.Group)) is not null)
+                throw Invalid("A connection template is invalid or duplicated. Open Manage connection templates and check the list.");
+            CheckText(template.Name);
+            CheckText(template.Group);
+        }
+
+        ids.Clear();
+        names.Clear();
+        foreach (var view in SavedViews.Views)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (view is null || view.Name is null || !ids.Add(view.Id) || !names.Add(view.Name.Trim()) ||
+                view.Name != view.Name.Trim() || view.Search != view.Search?.Trim() ||
+                SavedView.Validate(new(view.Id, view.Name, view.Search, view.Mode)) is not null)
+                throw Invalid("A Saved View is invalid or duplicated. Open Saved Views and check the list.");
+            CheckText(view.Name);
+            CheckText(view.Search);
+        }
+    }
+
+    private static void CheckText(string? value, int maxBytes = MaxTextBytes)
+    {
+        if (value is null) throw Invalid("A required workspace backup value is missing.");
+        try
+        {
+            if (StrictUtf8.GetByteCount(value) > maxBytes)
+                throw new WorkspaceBackupException(BackupProblem.Limit, "A workspace value exceeds the backup size limit. Check long text or try excluding Notes.");
+        }
+        catch (EncoderFallbackException)
+        {
+            throw Invalid("The workspace contains invalid text. Fix the affected entry before backing up.");
+        }
+    }
+
+    internal static WorkspaceBackupException Invalid(string message) => new(BackupProblem.InvalidWorkspace, message);
+}

@@ -1,4 +1,5 @@
 using System.IO;
+using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace RDCM;
@@ -83,6 +84,8 @@ public static class RecentConnectionList
 public sealed class AppSettingsStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private bool _workspaceRevisionKnown;
+    private string? _workspaceRevision;
 
     public AppSettingsStore(string? filePath = null)
     {
@@ -99,16 +102,23 @@ public sealed class AppSettingsStore
 
     public AppSettings Load()
     {
+        _workspaceRevisionKnown = false;
         if (!File.Exists(FilePath))
         {
+            _workspaceRevision = null;
+            _workspaceRevisionKnown = true;
             return new AppSettings();
         }
 
         try
         {
-            var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath))
+            var bytes = File.ReadAllBytes(FilePath);
+            using var reader = new StreamReader(new MemoryStream(bytes));
+            var settings = JsonSerializer.Deserialize<AppSettings>(reader.ReadToEnd())
                 ?? throw new JsonException("The settings file must contain a JSON object.");
             settings.Normalize();
+            _workspaceRevision = Convert.ToHexString(SHA256.HashData(bytes));
+            _workspaceRevisionKnown = true;
             return settings;
         }
         catch (JsonException)
@@ -126,14 +136,19 @@ public sealed class AppSettingsStore
         var temporaryPath = $"{FilePath}.{Guid.NewGuid():N}.tmp";
         try
         {
-            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(settings, JsonOptions));
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(settings, JsonOptions);
+            File.WriteAllBytes(temporaryPath, bytes);
             TransientFileRetry.Run(() => File.Move(temporaryPath, FilePath, overwrite: true));
+            _workspaceRevision = Convert.ToHexString(SHA256.HashData(bytes));
+            _workspaceRevisionKnown = true;
         }
         finally
         {
             TransientFileRetry.TryDelete(temporaryPath);
         }
     }
+
+    internal bool MatchesWorkspaceRevision(string? revision) => _workspaceRevisionKnown && _workspaceRevision == revision;
 
     private void TryPreserveInvalidFile()
     {

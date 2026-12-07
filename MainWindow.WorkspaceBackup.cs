@@ -1,0 +1,50 @@
+using System.ComponentModel;
+using System.Windows;
+
+namespace RDCM;
+
+public partial class MainWindow
+{
+    private WorkspaceBackupDialog? _workspaceBackupDialog;
+    private bool _resumeCloseAfterBackup;
+    private bool _workspaceProfilesSkipped;
+
+    private void WorkspaceBackup_Click(object sender, RoutedEventArgs e) => ShowWorkspaceBackup();
+
+    internal void ShowWorkspaceBackup(Func<Func<CancellationToken, WorkspaceBackupSnapshot>, WorkspaceBackupDialog>? createDialog = null)
+    {
+        if (_workspaceBackupDialog is { } running)
+        {
+            running.Activate();
+            return;
+        }
+        var dialog = createDialog?.Invoke(CaptureWorkspaceBackup) ?? new WorkspaceBackupDialog(CaptureWorkspaceBackup);
+        dialog.Owner = this;
+        _workspaceBackupDialog = dialog;
+        dialog.Closed += (_, _) =>
+        {
+            _workspaceBackupDialog = null;
+            if (!_resumeCloseAfterBackup) return;
+            _resumeCloseAfterBackup = false;
+            Dispatcher.InvokeAsync(Close);
+        };
+        dialog.Show();
+    }
+
+    internal WorkspaceBackupSnapshot CaptureWorkspaceBackup(CancellationToken cancellation)
+    {
+        Dispatcher.VerifyAccess();
+        if (!_profilesLoaded || _workspaceProfilesSkipped)
+            throw WorkspaceBackupSnapshot.Invalid("Some connection profiles could not be loaded. Resolve the profile recovery or validation issue before backing up.");
+        return WorkspaceBackupCapture.Take(_store, _settingsStore, _templateStore, _savedViewStore, Profiles, _savedViews,
+            _settings.Appearance, IsCompactList, _settings.SidebarCollapsed, _collapsedGroups, _favoriteIds, cancellation);
+    }
+
+    private bool DeferCloseForWorkspaceBackup(CancelEventArgs e)
+    {
+        if (_workspaceBackupDialog?.DeferOwnerClose() != true) return false;
+        e.Cancel = true;
+        _resumeCloseAfterBackup = true;
+        return true;
+    }
+}

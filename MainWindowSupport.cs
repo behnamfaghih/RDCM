@@ -130,6 +130,7 @@ public partial class MainWindow
         _profiles.ReplaceAll(updatedProfiles);
 
         _profilesLoaded = true;
+        _workspaceProfilesSkipped = false;
         StatusText.Text = plan.IsRestore
             ? "Profiles restored. A new recovery point was saved."
             : $"Imported {plan.After.Count - plan.Before.Count} profile(s). A recovery point was saved.";

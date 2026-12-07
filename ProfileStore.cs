@@ -196,6 +196,9 @@ public sealed partial class ProfileStore
 
     private static string? Revision(byte[]? data) => data is null ? null : Convert.ToHexString(SHA256.HashData(data));
 
+    internal bool MatchesWorkspaceRevision(string? revision) =>
+        _sourceKnown && !_primaryUnusable && _primaryRevision == revision;
+
     private void EnsureCurrentSource()
     {
         if (!_sourceKnown || _primaryRevision != Revision(ReadIfPresent(FilePath)) ||

@@ -49,8 +49,14 @@ public sealed class SavedViewStore(string filePath)
     private readonly string _writeMutex = @"Global\RDCM.SavedViews." +
         Revision(Encoding.UTF8.GetBytes(Path.GetFullPath(filePath).ToUpperInvariant()))[..32];
     private (string? Primary, string? Backup)? _loadedRevision;
+    internal string WorkspaceFilePath => filePath;
     public bool RecoveredFromBackup { get; private set; }
     private string BackupPath => filePath + ".bak";
+
+    internal bool MatchesWorkspaceRevision(string? revision)
+    {
+        lock (_gate) return _loadedRevision is { Backup: null } loaded && loaded.Primary == revision;
+    }
 
     public IReadOnlyList<SavedView> Load()
     {

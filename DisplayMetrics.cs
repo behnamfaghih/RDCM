@@ -166,6 +166,14 @@ public static class MonitorLayout
         }
     }
 
+    internal static void KeepInsideMonitorWorkArea(System.Windows.Window window)
+    {
+        var handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+        if (GetWorkAreaForWindow(handle) is not { } monitor || !GetWindowRect(handle, out var bounds))
+            return;
+        PositionAtTopCenter(window, monitor.WorkArea, new System.Windows.Point((bounds.Left + bounds.Right) / 2d, bounds.Top));
+    }
+
 
     private const int MonitorDpiTypeEffective = 0;
     private const uint MonitorInfoPrimary = 1;

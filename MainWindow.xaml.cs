@@ -158,6 +158,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             _profilesLoaded = true;
 
             var invalidCount = savedProfiles.Count - validProfiles.Count;
+            _workspaceProfilesSkipped = invalidCount != 0;
             if (invalidCount > 0)
             {
                 _startupNotices.Add(new StartupNotice(
@@ -1135,6 +1136,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         try
         {
             _store.Save(Profiles);
+            _workspaceProfilesSkipped = false;
             return true;
         }
         catch (ProfileSourceChangedException exception)
@@ -1178,6 +1180,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
+        if (DeferCloseForWorkspaceBackup(e)) return;
         // Each closing pass decides afresh whether to wait for sign-in windows.
         _closeAfterNativeDialogs = false;
         if (!_allowClose && Tabs.Any(tab => tab.Session.HasActiveSession))
