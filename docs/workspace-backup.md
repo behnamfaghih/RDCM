@@ -1,0 +1,84 @@
+# Workspace backup
+
+In RDCM, choose **Backup** in the command bar or open **Go to…** and run **Create workspace backup…**. Review the category counts, choose whether to include profile Notes, then select a new filename on a local drive. RDCM verifies the file before publishing it. To keep any previous backup, choose a different filename.
+
+To work by keyboard, press Tab through the review and Space to change the Notes checkbox. Activate **Choose location**, then enter a filename and confirm **Save** in the Windows dialog. RDCM reports **Workspace backup created and verified** after publication.
+
+The file is a plaintext ZIP containing sensitive configuration. It can reveal server addresses, Windows account names, groups, Tags, Saved View queries, template names, and any Notes you include. RDCM exports no RDP passwords, stored credentials, or credential-store data. Free-text fields can still contain information you entered. Keep the backup private.
+
+## Clean-directory recovery
+
+Use this technical procedure only on a Windows account with a genuinely absent RDCM workspace directory. This is typically a new account or workstation. Keep RDCM closed throughout. If RDCM has already created profiles, settings, recovery files, or any other workspace data, stop. The application has no in-app workspace Restore.
+
+1. Copy the backup to a regular folder on a local drive. Use the RDCM source checkout corresponding to the backup's format and build with the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). In PowerShell, open the source checkout with `RDCM.Tests` in it.
+2. Set `$backup` below to the absolute path of your backup. Run the block as one operation. It holds the backup open as read-only while the production validator checks it and while the approved entries are copied. It stages four exact files next to the absent workspace and moves the complete staged directory into place.
+3. Start RDCM after PowerShell reports success. Check profile counts, Favourites, a template, and a Saved View. Open-session history starts empty. Notes excluded from a backup appear blank in the clean workspace.
+
+```powershell
+$backup = 'C:\Backups\RDCM-workspace-2026-12-07.rdcmbackup'
+$workspace = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'RDCM'
+if (Get-Item -LiteralPath $workspace -Force -ErrorAction SilentlyContinue) {
+    throw 'Stop. The RDCM workspace directory already exists.'
+}
+
+Add-Type -AssemblyName System.IO.Compression
+$readOnly = [IO.File]::Open($backup, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+try {
+    $verification = dotnet run --project .\RDCM.Tests\RDCM.Tests.csproj -c Release -- --verify-workspace-backup $backup
+    if ($LASTEXITCODE -ne 0) { throw 'Stop. The workspace backup did not verify.' }
+    $heldDigest = (Get-FileHash -InputStream $readOnly -Algorithm SHA256).Hash
+    if ($verification -notcontains "Archive SHA-256: $heldDigest") {
+        throw 'Stop. The file open for copying differs from the verified backup.'
+    }
+    $readOnly.Position = 0
+
+    $stage = Join-Path ([IO.Path]::GetDirectoryName($workspace)) ('RDCM-recovery-' + [Guid]::NewGuid().ToString('N'))
+    $entries = [ordered]@{
+        'profiles.json' = 'connections.json'
+        'templates.json' = 'templates.json'
+        'savedviews.json' = 'savedviews.json'
+        'preferences.json' = 'settings.json'
+    }
+    $zip = [IO.Compression.ZipArchive]::new($readOnly, [IO.Compression.ZipArchiveMode]::Read, $true)
+    try {
+        [IO.Directory]::CreateDirectory($stage) | Out-Null
+        foreach ($name in $entries.Keys) {
+            $inputEntry = $zip.GetEntry($name).Open()
+            try {
+                $outputFile = [IO.File]::Open((Join-Path $stage $entries[$name]), [IO.FileMode]::CreateNew)
+                try { $inputEntry.CopyTo($outputFile); $outputFile.Flush($true) }
+                finally { $outputFile.Dispose() }
+            }
+            finally { $inputEntry.Dispose() }
+        }
+    }
+    finally { $zip.Dispose() }
+
+    # Directory.Move fails if a workspace appeared during staging.
+    [IO.Directory]::Move($stage, $workspace)
+    'Recovery files are ready. Start RDCM.'
+}
+finally { $readOnly.Dispose() }
+```
+
+If validation fails, obtain a known-good backup before continuing. If the final move fails, leave the existing RDCM directory alone. The sibling `RDCM-recovery-…` directory may contain sensitive configuration from the attempted recovery.
+
+## Format v1
+
+The archive is a single-disk ZIP with exactly five case-sensitive ASCII root entries. The v1 writer uses Stored entries. The validator requires matching central and local headers, rejects extra metadata and encryption, and enforces the limits below before accepting any payload.
+
+| Entry | Schema ID | Content and limit |
+| --- | --- | --- |
+| `manifest.json` | `RDCM.WorkspaceBackup` | 64 KiB. UTF-8 JSON with `format`, `formatVersion`, `createdUtc`, `createdByVersion`, `notesIncluded`, and `payloads`. |
+| `profiles.json` | `RDCM.Profiles` | 32 MiB and 50,000 profiles. A native-compatible array of `Id`, `Name`, `Host`, `Port`, `Username`, `Group`, `Tags`, `LocalResources`, and optional `Notes`. |
+| `templates.json` | `RDCM.Templates` | 1 MiB and 500 templates. Native v1 `Version` and `Templates` with `Id`, `Name`, `Port`, and `Group`. |
+| `savedviews.json` | `RDCM.SavedViews` | 8 MiB and 500 views. Native v1 `Version` and `Views` with `Id`, `Name`, `Search`, and `Mode`. Views with zero matches are valid. |
+| `preferences.json` | `RDCM.PortablePreferences` | 2 MiB. A native-compatible object with `Appearance`, `CompactConnectionList`, `SidebarCollapsed`, `CollapsedGroups`, and `FavoriteProfileIds`. Every Favourite must refer to a profile in this bundle. |
+
+The bundle version and each descriptor's `schemaVersion` are 1. The latter versions the native-compatible profiles and preferences payloads. Each descriptor has `name`, `schema`, `schemaVersion`, `bytes`, `count`, and `sha256`. SHA-256 is uppercase hexadecimal over the exact UTF-8 payload bytes. The count for preferences is 1. Digests establish integrity within the bundle. Anyone who changes the bundle can rebuild its digests.
+
+`createdUtc` is an ISO 8601 date and time with UTC offset `+00:00` and optional fractional seconds. `createdByVersion` is the RDCM product version. The archive and combined expanded content each have a 48 MiB cap. Profile names, account names, groups, and collapsed group names have a portable limit of 64 KiB of UTF-8 apiece. Each Note can be up to 256 KiB of UTF-8. Profile Tags, collapsed group count, templates, and Saved Views use RDCM's product limits.
+
+When Notes are excluded, the `Notes` property is absent from every profile. When included, it is present for every profile, including an empty string for an intentionally blank Note. `LocalResources` preserves the current Clipboard, Drives, Printers, and Microphone preferences or their absence. Recents, session state, current search and active Saved View, layout and DPI, sidebar width, and recovery files are excluded.
+
+RDCM uses the workspace captured at review time. If a source changed outside the current window or has unresolved recovery, resolve the source issue and create a new backup. Cancellation before publication and a destination conflict leave earlier backups intact. After an abrupt process or power interruption, a sibling `.rdcm-backup-….tmp` may remain in the selected folder. Treat it as sensitive.

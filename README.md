@@ -16,7 +16,7 @@ RDCM's original source code is available under the [MIT License](LICENSE). The W
 
 Download `RDCM-<version>-win-x64.msi` and its matching SHA-256 checksum from the [latest GitHub release](https://github.com/behnamfaghih/RDCM/releases/latest). The release page includes validation details for the CI-built MSI. The current installer is **unsigned**.
 
-See the [RDCM 1.4.0 release-candidate notes](docs/releases/v1.4.0.md) for the changes in this source tree.
+See the [RDCM 1.5.0 release-candidate notes](docs/releases/v1.5.0.md) for the changes in this source tree.
 
 RDCM installs for your Windows account only, without administrator rights, into `%LOCALAPPDATA%\Programs\RDCM`, and adds **RDCM - Remote Connection Manager** to the Start menu (no desktop shortcut) and to **Settings > Apps > Installed apps**. Nothing else on the computer changes: no services, firewall rules, saved credentials, or policies.
 
@@ -63,6 +63,12 @@ The profile editor has distinct **Save** and **Save & connect** actions; Save ne
 Only one RDCM window manages your connections at a time: starting RDCM again switches to the open window, so two windows can't overwrite each other's changes. If the open RDCM runs as administrator and is minimized, Windows doesn't let a normally started RDCM bring it forward; RDCM then tells you that it is already running so you can switch to it from the taskbar.
 
 Use the **Resolution** and **DPI scale** dropdowns in the toolbar above the remote desktop in each tab. Resolution can fit the tab or be set from 1024 × 768 through 2560 × 1440; DPI scaling ranges from 100% to 250%. DPI scaling affects the remote session, not the RDCM window. Display preferences are per session and reset to Fit to tab / 100% on a newly opened tab. Fit-to-tab resolution follows the tab size in physical pixels, so the remote desktop is shown pixel for pixel on whichever monitor RDCM is on (rounded down to a multiple of 4 pixels, which can leave up to 3 pixels of background at the right and bottom edges, and kept between 200 and 8192 pixels on each side, the range the Remote Desktop control accepts; a tab smaller than 200 pixels shows only part of the remote desktop); fixed resolutions and DPI scaling use the RDP dynamic display update protocol. The remote host must support dynamic display updates for live changes. Rejected updates revert the controls to the last confirmed settings and report the failure in the status area.
+
+### Workspace backup
+
+Use **Backup** in the command bar or **Create workspace backup…** in **Go to…** to save one verified `.rdcmbackup` file. It includes profiles, connection templates, Saved Views, Favourites, and portable preferences. Profile Notes are off each time and can be included in the review. The backup holds sensitive configuration in plaintext. Keep it private.
+
+See the [workspace backup format and clean-directory recovery guide](docs/workspace-backup.md).
 
 ### Tags, filters, and saved views
 
