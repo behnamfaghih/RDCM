@@ -120,6 +120,7 @@ internal static class ProductivityChecks
         File.WriteAllText(path, $$"""{"Version":1,"Templates":[{"Id":"{{template.Id}}","Name":"Example","Port":3389,"Group":"Lab","Unsupported":"value"}]}""");
         Fails<InvalidDataException>(() => store.Load());
         File.Move(path, path + ".invalid");
+        Check(store.Load().Count == 0);
         store.Save([template]);
         File.Copy(path, path + ".bak");
         const string future = """{"Version":2,"Templates":[],"NewField":true}""";

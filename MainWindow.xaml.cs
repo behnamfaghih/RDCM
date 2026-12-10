@@ -127,16 +127,22 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             _settings = _settingsStore.Load();
         }
-        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
             AppLog.Warning("Settings could not be loaded; defaults are used.", exception);
+            var details = exception switch
+            {
+                JsonException when _settingsStore.PreservedInvalidPath is { } copy =>
+                    $"RDCM verified a copy of the damaged preferences at {copy}.",
+                JsonException => "RDCM couldn't preserve the damaged preferences. It will leave the original in place.",
+                NotSupportedException => "The preferences use an unsupported format. RDCM will leave the original in place.",
+                _ => "RDCM couldn't read the preferences file. Check file access and reopen RDCM."
+            };
             _startupNotices.Add(new StartupNotice(
                 "Preferences couldn't be loaded",
                 "RDCM is using default preferences. Your connections are not affected.",
                 ChoiceDialogKind.Warning,
-                exception is JsonException
-                    ? $"The settings file is not valid. A copy was kept at {_settingsStore.InvalidCopyPath}."
-                    : exception.Message));
+                details));
         }
     }
 
@@ -382,10 +388,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
 
         _profileView.Refresh();
-        RemoveProfileReferences(profile.Id);
+        var preferencesSaved = RemoveProfileReferences(profile.Id);
         UpdateConnectionCount();
         UpdateWorkspace();
-        StatusText.Text = $"Removed {profile.Name}";
+        if (preferencesSaved) StatusText.Text = $"Removed {profile.Name}";
     }
 
     private void Connect_Click(object sender, RoutedEventArgs e)
@@ -1207,9 +1213,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _settings.MainWindow = WindowPlacementService.Capture(this) ?? _settings.MainWindow;
         if (!TrySaveSettings(out var error) && error is not null)
         {
-            ShowError("Preferences weren't saved",
-                "Your window layout, favourites, and other preferences couldn't be saved. Your connections are not affected.",
-                error, $"File: {_settingsStore.FilePath}");
+            AppLog.Warning("Saving preferences on close failed.", error);
+            ChoiceDialog.ShowMessage(this, "Preferences weren't saved", SettingsSaveMessage(error, closing: true),
+                ChoiceDialogKind.Warning);
         }
 
         // Checked last, after any dialog above: a connecting session may have opened its sign-in window meanwhile.

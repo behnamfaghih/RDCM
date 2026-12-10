@@ -67,23 +67,36 @@ public partial class TemplateManagerDialog : Window
 
     private void Edit(string title, ConnectionTemplate? seed)
     {
-        var dialog = new TemplateEditorDialog(title, _templates, seed) { Owner = this };
-        if (dialog.ShowDialog() == true && dialog.Result is { } item)
+        var dialog = new TemplateEditorDialog(title, _templates, seed)
         {
-            Save(_templates.Where(template => template.Id != item.Id).Append(item).ToArray(), item.Id);
-        }
+            Owner = this,
+            Persist = (editor, item) => TrySave(
+                _templates.Where(template => template.Id != item.Id).Append(item).ToArray(), item.Id, editor)
+        };
+        if (dialog.ShowDialog() == true) FocusSelection();
     }
 
     private void Save(IReadOnlyList<ConnectionTemplate> templates, Guid? selection)
     {
+        if (TrySave(templates, selection, this)) FocusSelection();
+    }
+
+    private bool TrySave(IReadOnlyList<ConnectionTemplate> templates, Guid? selection, Window owner)
+    {
         try { _store.Save(templates); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException
+                                            or NotSupportedException or TemplateSourceChangedException)
         {
-            ChoiceDialog.ShowMessage(this, "Templates could not be saved", TemplateError(exception), ChoiceDialogKind.Warning);
-            return;
+            ChoiceDialog.ShowMessage(owner, "Templates could not be saved", TemplateError(exception), ChoiceDialogKind.Warning);
+            return false;
         }
         _templates = templates.OrderBy(template => template.Name, StringComparer.OrdinalIgnoreCase).ToArray();
         UpdateList(selection);
+        return true;
+    }
+
+    private void FocusSelection()
+    {
         if (Selected is { } selected)
         {
             TemplatesList.ScrollIntoView(selected);
@@ -96,7 +109,7 @@ public partial class TemplateManagerDialog : Window
     }
 
     internal static string TemplateError(Exception exception) =>
-        exception is InvalidDataException or NotSupportedException ? exception.Message
+        exception is InvalidDataException or NotSupportedException or TemplateSourceChangedException ? exception.Message
             : "Check access to the local templates file and try again.";
 
     private void UpdateList(Guid? selection = null)

@@ -16,6 +16,12 @@ if (args is ["--workspace-backup-scale"])
 if (args is ["--verify-workspace-backup", var archivePath])
     return WorkspaceBackupChecks.VerifyForRecovery(archivePath);
 
+if (args is ["--workspace-save-interrupt", var interruptedPath, var readyPath])
+{
+    WorkspaceSaveChecks.InterruptChild(interruptedPath, readyPath);
+    return 1;
+}
+
 if (args is ["--workspace-backup-desktop"])
 {
     SidebarLayoutChecks.RunOnDispatcher(WorkspaceBackupChecks.Desktop);
@@ -164,6 +170,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("Sessions palette: live plurality, private labels, focus and exact activation at mixed DPI", SessionPaletteChecks.Desktop);
     Run("Sessions palette: captured identity, stale and duplicate activation, and recycled UIA names", SessionPaletteChecks.ActivationAndRecycling);
     Run("workspace backup: review, keyboard, UI Automation, mixed DPI and owner shutdown", WorkspaceBackupChecks.Desktop);
+    WorkspaceSaveChecks.RunAll(Run);
 });
 SecurityChecks.RunAll(Run);
 ProfileRecoveryChecks.RunAll(Run);
@@ -1614,7 +1621,7 @@ void RunPreferenceTests()
         {
             var store = new ProfileStore(Path.Combine(directory, "connections.json"));
             store.Save([Profile("Kept")]);
-            using (new FileStream(store.FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (new FileStream(store.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 AssertThrowsAny(() => store.Save([Profile("Lost")]), typeof(UnauthorizedAccessException), typeof(IOException));
             }

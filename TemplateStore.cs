@@ -44,67 +44,75 @@ public sealed class TemplateStore(string filePath)
     private string BackupPath => filePath + ".bak";
     internal string WorkspaceFilePath => filePath;
     public bool RecoveredFromBackup { get; private set; }
+    private string? _primaryRevision;
+    private string? _backupRevision;
+    private bool _loadAttempted;
+    private bool _sourceKnown;
+    private bool _unsupported;
 
     public IReadOnlyList<ConnectionTemplate> Load()
     {
+        _loadAttempted = true;
+        _sourceKnown = false;
+        _unsupported = false;
         RecoveredFromBackup = false;
-        try { return Read(filePath) ?? []; }
+        _primaryRevision = null;
+        _backupRevision = null;
+
+        using var primary = WorkspaceFileWrite.OpenIfPresent(filePath);
+        if (primary is null)
+        {
+            _sourceKnown = true;
+            return [];
+        }
+
+        try
+        {
+            _primaryRevision = ReadRevision(primary);
+            var templates = ReadForWorkspace(primary);
+            _sourceKnown = true;
+            return templates;
+        }
         catch (InvalidDataException)
         {
-            var backup = Read(BackupPath);
-            if (backup is null)
-            {
-                throw;
-            }
+            using var backup = WorkspaceFileWrite.OpenIfPresent(BackupPath);
+            if (backup is null) throw;
+            _backupRevision = ReadRevision(backup);
+            var recovered = ReadForWorkspace(backup);
+            _sourceKnown = true;
             RecoveredFromBackup = true;
-            return backup;
+            return recovered;
+        }
+        catch (NotSupportedException)
+        {
+            _unsupported = true;
+            throw;
         }
     }
 
-    public void Save(IReadOnlyList<ConnectionTemplate> templates)
+    public void Save(IReadOnlyList<ConnectionTemplate> templates) => WorkspaceFileWrite.Locked(filePath, () =>
     {
         var normalized = Normalize(templates);
-        Load(); // Refuse to replace an incompatible file and check whether the backup is in use.
-        var directory = Path.GetDirectoryName(Path.GetFullPath(filePath))!;
-        Directory.CreateDirectory(directory);
-        var temporaryPath = filePath + $".{Guid.NewGuid():N}.tmp";
-        try
-        {
-            using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                JsonSerializer.Serialize(stream, new TemplateDocument(CurrentVersion, normalized), Options);
-                stream.Flush(flushToDisk: true);
-            }
-            if (RecoveredFromBackup)
-            {
-                TransientFileRetry.Run(() => File.Copy(filePath, filePath + $".corrupt-{Guid.NewGuid():N}", overwrite: false));
-                TransientFileRetry.Run(() => File.Move(temporaryPath, filePath, overwrite: true));
-            }
-            else if (File.Exists(filePath))
-            {
-                TransientFileRetry.Run(() => File.Replace(temporaryPath, filePath, BackupPath));
-            }
-            else
-            {
-                TransientFileRetry.Run(() => File.Move(temporaryPath, filePath));
-            }
-            RecoveredFromBackup = false;
-        }
-        finally
-        {
-            TransientFileRetry.TryDelete(temporaryPath);
-        }
-    }
+        if (_unsupported)
+            throw new NotSupportedException("This template file needs a newer version of RDCM.");
+        if (_loadAttempted && !_sourceKnown)
+            throw new TemplateSourceChangedException();
 
-    private static ConnectionTemplate[]? Read(string path)
+        _primaryRevision = WorkspaceFileWrite.Commit(filePath, _primaryRevision, () => new TemplateSourceChangedException(),
+            () => JsonSerializer.SerializeToUtf8Bytes(new TemplateDocument(CurrentVersion, normalized), Options),
+            replaceBackup: RecoveredFromBackup ? filePath + $".corrupt-{Guid.NewGuid():N}" : BackupPath,
+            checkedFile: RecoveredFromBackup ? BackupPath : null, checkedRevision: _backupRevision);
+        _sourceKnown = true;
+        _backupRevision = null;
+        RecoveredFromBackup = false;
+        return true;
+    });
+
+    private static string ReadRevision(FileStream file)
     {
-        try
-        {
-            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            return ReadForWorkspace(file);
-        }
-        catch (FileNotFoundException) { return null; }
-        catch (DirectoryNotFoundException) { return null; }
+        var revision = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(file));
+        file.Position = 0;
+        return revision;
     }
 
     internal static ConnectionTemplate[] ReadForWorkspace(Stream file)
@@ -160,3 +168,6 @@ public sealed class TemplateStore(string filePath)
 
     private sealed record TemplateDocument(int Version, ConnectionTemplate[] Templates);
 }
+
+internal sealed class TemplateSourceChangedException()
+    : InvalidOperationException("Templates changed outside this window or could not be verified. Nothing was saved. Reopen Template Manager to load the current file.");

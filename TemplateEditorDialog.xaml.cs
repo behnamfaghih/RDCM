@@ -9,6 +9,7 @@ public partial class TemplateEditorDialog : Window
 {
     private readonly IReadOnlyList<ConnectionTemplate> _existing;
     private readonly Guid _id;
+    internal Func<TemplateEditorDialog, ConnectionTemplate, bool>? Persist { get; init; }
     public ConnectionTemplate? Result { get; private set; }
 
     public TemplateEditorDialog(string title, IReadOnlyList<ConnectionTemplate> existing, ConnectionTemplate? seed = null)
@@ -56,6 +57,7 @@ public partial class TemplateEditorDialog : Window
             UIElementAutomationPeer.FromElement(TemplateErrorText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
             return;
         }
+        if (Persist is not null && !Persist(this, draft)) return;
         Result = draft;
         DialogResult = true;
     }

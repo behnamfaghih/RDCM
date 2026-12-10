@@ -25,7 +25,8 @@ public partial class MainWindow
     {
         try
         {
-            var dialog = new TemplateManagerDialog(_templateStore, _templateStore.Load()) { Owner = this };
+            var store = new TemplateStore(_templateStore.WorkspaceFilePath);
+            var dialog = new TemplateManagerDialog(store, store.Load()) { Owner = this };
             dialog.ShowDialog();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)

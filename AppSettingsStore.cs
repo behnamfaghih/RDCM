@@ -1,5 +1,4 @@
 using System.IO;
-using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace RDCM;
@@ -84,8 +83,9 @@ public static class RecentConnectionList
 public sealed class AppSettingsStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
-    private bool _workspaceRevisionKnown;
-    private string? _workspaceRevision;
+    private enum SourceState { Unknown, Absent, Loaded, ReadFailed, Invalid, Unsupported, Changed }
+    private SourceState _state;
+    private string? _revision;
 
     public AppSettingsStore(string? filePath = null)
     {
@@ -96,69 +96,109 @@ public sealed class AppSettingsStore
     }
 
     public string FilePath { get; }
-
-    /// <summary>Where an unreadable settings file is copied before defaults replace it.</summary>
     public string InvalidCopyPath => $"{FilePath}.invalid";
+    internal string? PreservedInvalidPath { get; private set; }
 
     public AppSettings Load()
     {
-        _workspaceRevisionKnown = false;
-        if (!File.Exists(FilePath))
+        _state = SourceState.ReadFailed;
+        _revision = null;
+        PreservedInvalidPath = null;
+        using var source = WorkspaceFileWrite.OpenIfPresent(FilePath);
+        if (source is null)
         {
-            _workspaceRevision = null;
-            _workspaceRevisionKnown = true;
+            _state = SourceState.Absent;
             return new AppSettings();
         }
 
+        using var buffer = new MemoryStream();
+        source.CopyTo(buffer);
+        var bytes = buffer.ToArray();
+        _revision = WorkspaceFileWrite.Revision(bytes);
         try
         {
-            var bytes = File.ReadAllBytes(FilePath);
-            using var reader = new StreamReader(new MemoryStream(bytes));
-            var settings = JsonSerializer.Deserialize<AppSettings>(reader.ReadToEnd())
+            using var reader = new StreamReader(buffer);
+            buffer.Position = 0;
+            using var document = JsonDocument.Parse(reader.ReadToEnd());
+            // The supported settings object is unversioned. A versioned envelope needs its own reader.
+            if (document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("Version", out _))
+                throw new NotSupportedException("The preferences use an unsupported format.");
+            var settings = document.RootElement.Deserialize<AppSettings>()
                 ?? throw new JsonException("The settings file must contain a JSON object.");
             settings.Normalize();
-            _workspaceRevision = Convert.ToHexString(SHA256.HashData(bytes));
-            _workspaceRevisionKnown = true;
+            _state = SourceState.Loaded;
             return settings;
         }
         catch (JsonException)
         {
-            TryPreserveInvalidFile();
+            _state = SourceState.Invalid;
+            TryPreserveInvalidFile(bytes);
+            throw;
+        }
+        catch (NotSupportedException)
+        {
+            _state = SourceState.Unsupported;
             throw;
         }
     }
 
-    public void Save(AppSettings settings)
+    public void Save(AppSettings settings) => WorkspaceFileWrite.Locked(FilePath, () =>
     {
-        var directory = Path.GetDirectoryName(FilePath)
-            ?? throw new InvalidOperationException("The settings directory could not be determined.");
-        Directory.CreateDirectory(directory);
-        var temporaryPath = $"{FilePath}.{Guid.NewGuid():N}.tmp";
-        try
-        {
-            var bytes = JsonSerializer.SerializeToUtf8Bytes(settings, JsonOptions);
-            File.WriteAllBytes(temporaryPath, bytes);
-            TransientFileRetry.Run(() => File.Move(temporaryPath, FilePath, overwrite: true));
-            _workspaceRevision = Convert.ToHexString(SHA256.HashData(bytes));
-            _workspaceRevisionKnown = true;
-        }
-        finally
-        {
-            TransientFileRetry.TryDelete(temporaryPath);
-        }
+        // A new store can initialize an absent file. The commit uses a no-overwrite move.
+        if (_state is SourceState.ReadFailed or SourceState.Unsupported or SourceState.Changed ||
+            _state == SourceState.Invalid && PreservedInvalidPath is null)
+            throw Blocked();
+
+        var invalidCopy = _state == SourceState.Invalid ? PreservedInvalidPath : null;
+        _revision = WorkspaceFileWrite.Commit(FilePath, _revision, Conflict,
+            () => JsonSerializer.SerializeToUtf8Bytes(settings, JsonOptions),
+            checkedFile: invalidCopy, checkedRevision: _revision);
+        _state = SourceState.Loaded;
+        PreservedInvalidPath = null;
+        return true;
+    });
+
+    internal bool MatchesWorkspaceRevision(string? revision) =>
+        (_state is SourceState.Absent or SourceState.Loaded) && _revision == revision;
+
+    private SettingsSaveBlockedException Conflict()
+    {
+        _state = SourceState.Changed;
+        return Blocked();
     }
 
-    internal bool MatchesWorkspaceRevision(string? revision) => _workspaceRevisionKnown && _workspaceRevision == revision;
-
-    private void TryPreserveInvalidFile()
+    private SettingsSaveBlockedException Blocked() => new(_state switch
     {
+        SourceState.ReadFailed => "RDCM could not read the existing preferences. Reopen RDCM to try again.",
+        SourceState.Invalid => "RDCM could not preserve the damaged preferences. Check file access and reopen RDCM.",
+        SourceState.Unsupported => "The preferences use an unsupported format. Reopen them with a compatible version of RDCM.",
+        _ => "Preferences changed outside RDCM or could not be verified. Reopen RDCM to load the current file."
+    });
+
+    private void TryPreserveInvalidFile(byte[] bytes)
+    {
+        var staged = $"{InvalidCopyPath}.{Guid.NewGuid():N}.tmp";
         try
         {
-            File.Copy(FilePath, InvalidCopyPath, overwrite: true);
+            var existing = WorkspaceFileWrite.ReadRevision(InvalidCopyPath);
+            if (existing == _revision)
+            {
+                PreservedInvalidPath = InvalidCopyPath;
+                return;
+            }
+            var destination = existing is null ? InvalidCopyPath : $"{InvalidCopyPath}-{Guid.NewGuid():N}";
+            WorkspaceFileWrite.WriteDurably(staged, bytes);
+            if (WorkspaceFileWrite.ReadRevision(staged) != _revision)
+                throw new IOException("The preserved settings could not be verified.");
+            File.Move(staged, destination);
+            PreservedInvalidPath = destination;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             AppLog.Warning("The unreadable settings file could not be preserved.", exception);
         }
+        finally { TransientFileRetry.TryDelete(staged); }
     }
 }
+
+internal sealed class SettingsSaveBlockedException(string message) : InvalidOperationException(message);

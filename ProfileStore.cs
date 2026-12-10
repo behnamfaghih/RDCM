@@ -11,6 +11,7 @@ public sealed partial class ProfileStore
     private string? _primaryRevision;
     private string? _backupRevision;
     private bool _sourceKnown;
+    private bool _loadAttempted;
     private bool _primaryUnusable;
     private readonly bool _preserveUpgradeCheckpoint;
     private bool _upgradeCheckpointChecked;
@@ -41,6 +42,7 @@ public sealed partial class ProfileStore
         RecoveredFromBackup = false;
         PreservedCorruptPath = null;
         _sourceKnown = false;
+        _loadAttempted = true;
         _primaryUnusable = false;
         _backupRevision = null;
         var source = ReadIfPresent(FilePath);
@@ -82,67 +84,36 @@ public sealed partial class ProfileStore
         }
     }
 
-    public void Save(IEnumerable<ConnectionProfile> profiles) => Save(profiles, requireCurrentSource: false);
+    public void Save(IEnumerable<ConnectionProfile> profiles) => WorkspaceFileWrite.Locked(FilePath, () =>
+    {
+        if (!_sourceKnown && _loadAttempted)
+            throw new ProfileSourceChangedException();
+        return SaveCore(profiles, reviewed: false);
+    });
 
-    private void Save(IEnumerable<ConnectionProfile> profiles, bool requireCurrentSource)
+    private bool SaveCore(IEnumerable<ConnectionProfile> profiles, bool reviewed)
     {
         var inventory = CheckTagsBeforeWriting(profiles);
-        if (_primaryUnusable && !RecoveredFromBackup && !requireCurrentSource)
+        if (_primaryUnusable && !RecoveredFromBackup && !reviewed)
             throw new InvalidDataException("Restore a verified recovery point before saving over the damaged profiles.");
-        PreserveUpgradeCheckpoint();
-        var directory = Path.GetDirectoryName(FilePath)
-            ?? throw new InvalidOperationException("The profile storage directory could not be determined.");
-        Directory.CreateDirectory(directory);
 
-        var temporaryPath = $"{FilePath}.{Guid.NewGuid():N}.tmp";
-        try
-        {
-            var data = JsonSerializer.SerializeToUtf8Bytes(inventory, JsonOptions);
-            if (requireCurrentSource)
-            {
-                WriteDurably(temporaryPath, data);
-                EnsureCurrentSource();
-            }
-            else
-            {
-                File.WriteAllBytes(temporaryPath, data);
-            }
-            var replaceWithBackup = requireCurrentSource && _primaryRevision is not null && !_primaryUnusable;
-            if (!replaceWithBackup && File.Exists(FilePath) && !_primaryUnusable)
-            {
-                TransientFileRetry.Run(() => File.Copy(FilePath, BackupPath, overwrite: true));
-            }
-            else if (File.Exists(FilePath) && _primaryUnusable)
-            {
-                var preservedPath = $"{FilePath}.corrupt-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.json";
-                File.Copy(FilePath, preservedPath, overwrite: false);
-                PreservedCorruptPath = preservedPath;
-            }
+        var preserveCorrupt = _primaryUnusable
+            ? $"{FilePath}.corrupt-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.json" : null;
+        _primaryRevision = WorkspaceFileWrite.Commit(FilePath, _primaryRevision, () => new ProfileSourceChangedException(),
+            () => JsonSerializer.SerializeToUtf8Bytes(inventory, JsonOptions),
+            replaceBackup: preserveCorrupt ?? BackupPath,
+            checkedFile: RecoveredFromBackup ? BackupPath : null, checkedRevision: _backupRevision,
+            beforeStaging: PreserveOrdinaryUpgradeCheckpoint);
+        PreservedCorruptPath = preserveCorrupt;
+        _sourceKnown = true;
+        _backupRevision = null;
+        RecoveredFromBackup = false;
+        _primaryUnusable = false;
+        return true;
 
-            TransientFileRetry.Run(() =>
-            {
-                if (requireCurrentSource)
-                {
-                    EnsureCurrentSource();
-                }
-                if (replaceWithBackup)
-                {
-                    File.Replace(temporaryPath, FilePath, BackupPath);
-                }
-                else
-                {
-                    File.Move(temporaryPath, FilePath, overwrite: true);
-                }
-            });
-            _primaryRevision = Revision(data);
-            _sourceKnown = true;
-            _backupRevision = null;
-            RecoveredFromBackup = false;
-            _primaryUnusable = false;
-        }
-        finally
+        void PreserveOrdinaryUpgradeCheckpoint()
         {
-            TransientFileRetry.TryDelete(temporaryPath);
+            if (!reviewed) PreserveUpgradeCheckpoint();
         }
     }
 
@@ -159,7 +130,7 @@ public sealed partial class ProfileStore
         var temporary = $"{destination}.{Guid.NewGuid():N}.tmp";
         try
         {
-            WriteDurably(temporary, data);
+            WorkspaceFileWrite.WriteDurably(temporary, data);
             TransientFileRetry.Run(() => File.Move(temporary, destination, overwrite: true));
         }
         finally { TransientFileRetry.TryDelete(temporary); }
@@ -201,8 +172,8 @@ public sealed partial class ProfileStore
 
     private void EnsureCurrentSource()
     {
-        if (!_sourceKnown || _primaryRevision != Revision(ReadIfPresent(FilePath)) ||
-            RecoveredFromBackup && _backupRevision != Revision(ReadIfPresent(BackupPath)))
+        if (!_sourceKnown || _primaryRevision != WorkspaceFileWrite.ReadRevision(FilePath) ||
+            RecoveredFromBackup && _backupRevision != WorkspaceFileWrite.ReadRevision(BackupPath))
         {
             throw new ProfileSourceChangedException();
         }

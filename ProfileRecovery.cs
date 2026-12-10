@@ -7,7 +7,7 @@ namespace RDCM;
 public sealed class ProfileSourceChangedException : InvalidOperationException
 {
     public ProfileSourceChangedException()
-        : base("The saved connections changed outside RDCM. Reopen RDCM before applying this change.")
+        : base("The saved connections changed outside RDCM or could not be verified. Your profile changes were not saved. Reopen RDCM and try again.")
     {
     }
 }
@@ -99,7 +99,7 @@ public sealed partial class ProfileStore
     }
 
     /// <summary>Applies a reviewed plan only after a verified recovery point has been written.</summary>
-    public ProfileRecoveryPoint Apply(ProfileChangePlan plan)
+    public ProfileRecoveryPoint Apply(ProfileChangePlan plan) => WorkspaceFileWrite.Locked(FilePath, () =>
     {
         if (!plan.CanApply)
         {
@@ -116,14 +116,14 @@ public sealed partial class ProfileStore
         var point = CreateRecoveryPoint(plan.Before);
         try
         {
-            Save(plan.After, requireCurrentSource: true);
+            SaveCore(plan.After, reviewed: true);
         }
         finally
         {
             RetainRecoveryPoints(point);
         }
         return point;
-    }
+    });
 
     // Keep the verified point even if replacing the profile file fails.
     private void RetainRecoveryPoints(ProfileRecoveryPoint point)
@@ -184,7 +184,7 @@ public sealed partial class ProfileStore
         var temporaryPath = path + ".tmp";
         try
         {
-            WriteDurably(temporaryPath, data);
+            WorkspaceFileWrite.WriteDurably(temporaryPath, data);
             if (!File.ReadAllBytes(temporaryPath).AsSpan().SequenceEqual(data))
             {
                 throw new IOException("The recovery point could not be verified.");
@@ -213,10 +213,4 @@ public sealed partial class ProfileStore
         return new(path, createdAt);
     }
 
-    private static void WriteDurably(string path, byte[] data)
-    {
-        using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        file.Write(data);
-        file.Flush(flushToDisk: true);
-    }
 }

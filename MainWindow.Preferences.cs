@@ -73,13 +73,16 @@ public partial class MainWindow
     }
 
     /// <summary>Saves preferences immediately. Failures are reported in the status bar, not as dialogs.</summary>
-    private void SavePreferences()
+    private bool SavePreferences(string? success = null)
     {
-        if (!TrySaveSettings(out var error))
+        if (TrySaveSettings(out var error))
         {
-            StatusText.Text = "Preferences couldn't be saved. RDCM will try again when it closes.";
-            AppLog.Warning("Saving preferences failed.", error);
+            if (success is not null) StatusText.Text = success;
+            return true;
         }
+        StatusText.Text = SettingsSaveMessage(error!, closing: false);
+        AppLog.Warning("Saving preferences failed.", error);
+        return false;
     }
 
     private bool TrySaveSettings(out Exception? error)
@@ -91,11 +94,21 @@ public partial class MainWindow
             error = null;
             return true;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SettingsSaveBlockedException)
         {
             error = exception;
             return false;
         }
+    }
+
+    private static string SettingsSaveMessage(Exception error, bool closing)
+    {
+        var outcome = closing ? "RDCM couldn't save your preference changes."
+            : "Preferences changed in this session, but RDCM couldn't save them.";
+        var action = error is SettingsSaveBlockedException blocked ? blocked.Message
+            : closing ? "Check access to the preferences file before trying again."
+            : "Check file access. RDCM will retry when it closes.";
+        return $"{outcome} {action}";
     }
 
     private void SyncSettingsFromState()
@@ -126,13 +139,12 @@ public partial class MainWindow
         }
         _favoriteIds = favorites;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FavoriteIds)));
-        SavePreferences();
         if (_listMode == ConnectionListMode.Favorites || _searchQuery.UsesFavourites)
         {
             RefreshProfileView();
         }
         UpdateSelectionCommands();
-        StatusText.Text = added ? $"Added {profile.Name} to favourites" : $"Removed {profile.Name} from favourites";
+        SavePreferences(added ? $"Added {profile.Name} to favourites" : $"Removed {profile.Name} from favourites");
     }
 
     private void ToggleFavorite_Click(object sender, RoutedEventArgs e)
@@ -172,7 +184,7 @@ public partial class MainWindow
         }
     }
 
-    private void RemoveProfileReferences(Guid profileId)
+    private bool RemoveProfileReferences(Guid profileId)
     {
         if (_favoriteIds.Contains(profileId))
         {
@@ -181,7 +193,7 @@ public partial class MainWindow
         }
         _settings.RecentConnections = _settings.RecentConnections.Where(recent => recent.ProfileId != profileId).ToList();
         UpdateRecentRanks();
-        SavePreferences();
+        return SavePreferences();
     }
 
     private void UpdateRecentRanks()
