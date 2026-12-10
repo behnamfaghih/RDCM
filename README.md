@@ -14,9 +14,9 @@ RDCM's original source code is available under the [MIT License](LICENSE). The W
 
 ## Install
 
-Download `RDCM-<version>-win-x64.msi` and its matching SHA-256 checksum from the [latest GitHub release](https://github.com/behnamfaghih/RDCM/releases/latest). The release page includes validation details for the CI-built MSI. The current installer is **unsigned**.
+Download `RDCM-<version>-win-x64.msi` and its matching SHA-256 checksum from the [latest GitHub release](https://github.com/behnamfaghih/RDCM/releases/latest). The release page includes validation details for the published MSI. The current installer is **unsigned**.
 
-See the [RDCM 1.5.0 release-candidate notes](docs/releases/v1.5.0.md) for the changes in this source tree.
+See the [RDCM 1.5.1 maintenance notes](docs/releases/v1.5.1.md) for the changes in this source tree.
 
 RDCM installs for your Windows account only, without administrator rights, into `%LOCALAPPDATA%\Programs\RDCM`, and adds **RDCM - Remote Connection Manager** to the Start menu (no desktop shortcut) and to **Settings > Apps > Installed apps**. Nothing else on the computer changes: no services, firewall rules, saved credentials, or policies.
 
