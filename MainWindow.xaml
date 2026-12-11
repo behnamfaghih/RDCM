@@ -61,11 +61,11 @@
                         ToolTip="Export all profiles to a JSON file"
                         AutomationProperties.Name="Export connection profiles" />
                 <Button x:Name="RestoreProfilesButton" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE81C;"
-                        Content="Restore" Click="RestoreProfiles_Click" Margin="2,0,0,0"
+                        Content="Restore profiles" Click="RestoreProfiles_Click" Margin="2,0,0,0"
                         ToolTip="Review and restore a profile recovery point"
                         AutomationProperties.Name="Restore connection profiles" />
                 <Button x:Name="WorkspaceBackupButton" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE74E;"
-                        Content="Backup" Click="WorkspaceBackup_Click" Margin="2,0,0,0"
+                        Content="Back up workspace" Click="WorkspaceBackup_Click" Margin="2,0,0,0"
                         ToolTip="Create workspace backup…"
                         AutomationProperties.Name="Create workspace backup" />
 
