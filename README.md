@@ -2,6 +2,15 @@
 
 RDCM is a Windows WPF manager for saved Remote Desktop (RDP) connection profiles. Connect directly from RDCM and view each remote desktop in its own in-app workspace tab, powered by the Windows Remote Desktop ActiveX control. RDCM does not launch the separate `mstsc.exe` client.
 
+## Why RDCM
+
+RDCM focuses on getting the fundamentals right, including several that larger RDP managers still get wrong:
+
+- **Sharp on monitors with different scaling.** Mixed-DPI setups, such as a 175% laptop screen next to a 100% external monitor, are one of the most common complaints about Windows RDP managers. RDCM is per-monitor DPI aware (PerMonitorV2). Move it between monitors and every window, dialog and menu is redrawn at that monitor's scaling instead of being stretched into a blurry bitmap. The remote desktop is resized to fit with a single display update, without reconnecting. It's tested on real mixed-scale hardware, and the test suite adds extra checks when monitors with different scaling are connected. [Details](#monitors-with-different-scaling)
+- **No stored secrets.** RDCM never stores passwords. Sign-in goes through Windows Security, and an automated check fails if a password or credential field ever appears in saved profiles or settings. [Details](#profiles-and-credentials)
+- **Crash-safe saves with recovery points.** Every save goes to a temporary file, is flushed to disk, and only then replaces the original, so a crash or power cut leaves the previous file intact. The last good file is kept as a backup, and RDCM recovers from it at startup if the main file is damaged. Imports, restores and tag changes first save an integrity-checked recovery point (the latest five are kept), and you can preview every change before restoring one.
+- **A connection lifecycle built for the edge cases.** When the network drops, Remote Desktop's auto-reconnect restores the session in place without a new sign-in. **Disconnect** works immediately even mid-reconnect, and closing a tab or RDCM during the Windows Security sign-in cancels it cleanly instead of hanging. These paths are covered by automated checks against a scripted Remote Desktop control, including 100 back-to-back replace-and-reconnect cycles. [Details](#verification)
+
 ## Screenshots
 
 ![RDCM in dark mode with grouped connection profiles and favourites](docs/screenshots/overview-dark.jpg)
