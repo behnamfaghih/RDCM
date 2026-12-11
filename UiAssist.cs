@@ -21,6 +21,13 @@ public static class UiAssist
     public static double GetIconSize(DependencyObject element) => (double)element.GetValue(IconSizeProperty);
     public static void SetIconSize(DependencyObject element, double value) => element.SetValue(IconSizeProperty, value);
 
+    /// <summary>Hides a button's text label and keeps its icon, tooltip, and accessible name.</summary>
+    public static readonly DependencyProperty IconOnlyProperty = DependencyProperty.RegisterAttached(
+        "IconOnly", typeof(bool), typeof(UiAssist), new FrameworkPropertyMetadata(false));
+
+    public static bool GetIconOnly(DependencyObject element) => (bool)element.GetValue(IconOnlyProperty);
+    public static void SetIconOnly(DependencyObject element, bool value) => element.SetValue(IconOnlyProperty, value);
+
     public static readonly DependencyProperty PlaceholderProperty = DependencyProperty.RegisterAttached(
         "Placeholder", typeof(string), typeof(UiAssist), new FrameworkPropertyMetadata(null));
 

@@ -157,6 +157,8 @@ Run("profile store saves, recovers a backup, and preserves corrupt source", () =
 SidebarLayoutChecks.RunOnDispatcher(() =>
 {
     Run("sidebar: grouped rows are indented in both densities and recent rows are flush", SidebarLayoutChecks.Verify);
+    Run("toolbar: every command fits at minimum width on each monitor scale, with labels at the default width",
+        ToolbarLayoutChecks.Verify);
     Run("security UI: warning button opens accessible details and displays unknown NLA", SecurityChecks.Desktop);
     Run("security native: a saved block and Quick Connect defaults reach the real ActiveX control", SecurityChecks.NativeResources);
     Run("quick connect UI: palette, shortcut, validation, temporary tab and restart", ProductivityChecks.QuickConnectUi);

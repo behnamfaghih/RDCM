@@ -190,8 +190,8 @@ internal static class DiscoveryDesktopChecks
                     var label = Find<Label>(editor, "TagInputLabel");
                     var input = (TextBox)picker.Template.FindName("PART_EditableTextBox", picker);
                     var editPeer = new TextBoxAutomationPeer(input);
-                    Check(ReferenceEquals(System.Windows.Automation.AutomationProperties.GetLabeledBy(input), label) &&
-                        editPeer.GetLabeledBy()?.GetName() == "Tag to add", "visible label associated with the editable template part");
+                    // The label has a peer only after a UI Automation client visits it, so the field carries its own name.
+                    Check(System.Windows.Automation.AutomationProperties.GetName(input) == "Tag to add", "field name does not depend on the label's peer");
                     Check(editPeer.GetName() == "Tag to add" && editPeer.GetAutomationControlType() == AutomationControlType.Edit &&
                         editPeer.IsControlElement() && editPeer.IsContentElement(), "field name and edit semantics in both UIA views");
                     Check(editPeer.GetPattern(PatternInterface.Value) is IValueProvider, "field has an editable Value pattern");
@@ -203,6 +203,10 @@ internal static class DiscoveryDesktopChecks
                     Check(value.Value == "Lab" && editPeer.GetName() == "Tag to add" && !editPeer.IsOffscreen(),
                         "typed value remains distinct from the visible name");
                     value.SetValue("");
+                    // WPF resolves LabeledBy only to a peer that already exists; a client creates the label's peer as it walks the tree.
+                    VisitAutomationTree(UIElementAutomationPeer.CreatePeerForElement(editor));
+                    Check(ReferenceEquals(System.Windows.Automation.AutomationProperties.GetLabeledBy(input), label) &&
+                        editPeer.GetLabeledBy()?.GetName() == "Tag to add", "visible label associated with the editable template part");
                     Check(((FrameworkElement)picker.Template.FindName("FocusLine", picker)).Visibility == Visibility.Visible,
                         "the editable picker shows its focus indicator");
 
@@ -380,6 +384,11 @@ internal static class DiscoveryDesktopChecks
             }
             finally { window.Close(); }
         }
+    }
+
+    private static void VisitAutomationTree(AutomationPeer peer)
+    {
+        foreach (var child in peer.GetChildren() ?? []) VisitAutomationTree(child);
     }
 
     private static double Median(Action action, Action? reset = null)

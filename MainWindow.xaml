@@ -29,7 +29,7 @@
         <Border Background="{DynamicResource HeaderBackground}"
                 BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1"
                 Padding="6,5">
-            <DockPanel LastChildFill="False">
+            <local:CommandBarPanel LastChildFill="False">
                 <Button x:Name="SidebarToggleButton" Style="{StaticResource IconButton}"
                         local:UiAssist.Icon="&#xE90C;" Click="ToggleSidebar_Click"
                         ToolTip="Hide connections (Ctrl+B)"
@@ -99,7 +99,7 @@
                         <ComboBoxItem Content="Dark" />
                     </ComboBox>
                 </StackPanel>
-            </DockPanel>
+            </local:CommandBarPanel>
         </Border>
 
         <!-- ============================== Main area ============================== -->
