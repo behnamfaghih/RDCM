@@ -143,6 +143,10 @@
                 <Setter TargetName="Icon" Property="Margin" Value="0" />
                 <Setter TargetName="Content" Property="Visibility" Value="Collapsed" />
             </Trigger>
+            <Trigger Property="local:UiAssist.IconOnly" Value="True">
+                <Setter TargetName="Icon" Property="Margin" Value="0" />
+                <Setter TargetName="Content" Property="Visibility" Value="Collapsed" />
+            </Trigger>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="Chrome" Property="Background"
                         Value="{Binding (local:UiAssist.HoverBackground), RelativeSource={RelativeSource TemplatedParent}}" />

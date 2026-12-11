@@ -102,6 +102,7 @@
                             </Grid.ColumnDefinitions>
                             <ComboBox x:Name="TagBox" IsEditable="True" IsTextSearchEnabled="True" MaxDropDownHeight="240"
                                       Style="{StaticResource VirtualizedFilterPicker}"
+                                      AutomationProperties.Name="Tag to add"
                                       AutomationProperties.LabeledBy="{Binding ElementName=TagInputLabel}"
                                       AutomationProperties.HelpText="Choose a suggestion or type a new tag, then press Enter or Add." />
                             <Button x:Name="AddTagButton" Grid.Column="1" Content="_Add" Margin="8,0,0,0" Click="AddTag_Click"
