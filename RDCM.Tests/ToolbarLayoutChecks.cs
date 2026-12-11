@@ -76,6 +76,34 @@ internal static class ToolbarLayoutChecks
         }
     }
 
+    // Compact session toolbars hide the visible labels, so the pickers must carry their own names.
+    public static void VerifySessionPickerNames()
+    {
+        var view = new SessionView { Width = 1000, Height = 400 };
+        var window = new Window { Content = view, SizeToContent = SizeToContent.WidthAndHeight, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Show();
+            foreach (var (width, compact) in new[] { (1000d, false), (700d, true) })
+            {
+                view.Width = width;
+                window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, window.UpdateLayout);
+                var label = (FrameworkElement)view.FindName("ResolutionLabel");
+                Require(label.Visibility == (compact ? Visibility.Collapsed : Visibility.Visible),
+                    $"Session toolbar labels are {(compact ? "hidden" : "shown")} at {width} DIP.");
+                foreach (var (picker, name) in new[] { ("ResolutionPicker", "Resolution"), ("ScalePicker", "DPI scale") })
+                {
+                    var peer = new System.Windows.Automation.Peers.ComboBoxAutomationPeer((ComboBox)view.FindName(picker));
+                    Require(peer.GetName() == name, $"{picker} is named '{name}' at {width} DIP, not '{peer.GetName()}'.");
+                }
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static void Require(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException(message);

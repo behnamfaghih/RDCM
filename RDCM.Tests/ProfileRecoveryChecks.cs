@@ -311,6 +311,10 @@ internal static class ProfileRecoveryChecks
                 var cancel = (Button)dialog.FindName("CancelButton");
                 var list = (ListBox)dialog.FindName("ChangeRows");
                 Check(apply.IsEnabled == usable && !apply.IsDefault && cancel.IsCancel);
+                // The label has a peer only after a UI Automation client visits it, so the picker carries its own name.
+                var points = (System.Windows.Controls.ComboBox)dialog.FindName("RecoveryPoints");
+                Check(((FrameworkElement)dialog.FindName("RecoveryPicker")).Visibility != Visibility.Visible ||
+                    new ComboBoxAutomationPeer(points).GetName() == "Recovery point");
                 if (usable)
                 {
                     list.SelectedIndex = 0;

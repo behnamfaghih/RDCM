@@ -52,12 +52,14 @@
                     <TextBlock x:Name="ResolutionLabel" Text="Resolution" Style="{StaticResource CaptionText}"
                                VerticalAlignment="Center" Margin="0,0,8,0" />
                     <ComboBox x:Name="ResolutionPicker" Width="132" MinHeight="28"
+                              AutomationProperties.Name="Resolution"
                               AutomationProperties.LabeledBy="{Binding ElementName=ResolutionLabel}"
                               AutomationProperties.HelpText="Changes resolution in the remote desktop session."
                               ToolTip="Remote desktop resolution (changes the remote session, not RDCM)" />
                     <TextBlock x:Name="ScaleLabel" Text="DPI scale" Style="{StaticResource CaptionText}"
                                VerticalAlignment="Center" Margin="14,0,8,0" />
                     <ComboBox x:Name="ScalePicker" Width="80" MinHeight="28"
+                              AutomationProperties.Name="DPI scale"
                               AutomationProperties.LabeledBy="{Binding ElementName=ScaleLabel}"
                               AutomationProperties.HelpText="Changes scale in the remote desktop session."
                               ToolTip="DPI scale applies to the remote session" />
