@@ -50,7 +50,7 @@ The MSI is written to `installer\bin\x64\Release\RDCM-<version>-win-x64.msi`.
 
 Profiles are stored as JSON in `%LOCALAPPDATA%\RDCM\connections.json`. They include the host, port, username, group, notes, and any explicit local resource preferences. The embedded Remote Desktop control uses Windows Security for sign-in. RDCM never stores passwords.
 
-**Import** previews additions, skipped rows, tags, and explicit resource preferences before you apply a change. **Restore** previews additions, replacements, and removals from a verified recovery point, including tag changes. RDCM keeps the latest five regular recovery points. The first 1.3.0 write over a readable inventory keeps a separate verified copy in **Restore** as **Before 1.3.0 profile changes**. An existing **Before 1.2.0 profile changes** checkpoint also stays available.
+**Import** previews additions, skipped rows, tags, and explicit resource preferences before you apply a change. **Restore profiles** previews additions, replacements, and removals from a verified recovery point, including tag changes. RDCM keeps the latest five regular recovery points. The first 1.3.0 write over a readable inventory keeps a separate verified copy in **Restore** as **Before 1.3.0 profile changes**. An existing **Before 1.2.0 profile changes** checkpoint also stays available.
 
 Use **Go to… → Quick Connect** or **Ctrl+Shift+N** for a temporary session. It stays out of saved profiles, Favourites, Recents, and exports. **Manage connection templates…** lets you reuse a port and group. New profiles receive copies of those values and can be edited independently.
 
@@ -66,7 +66,7 @@ Use the **Resolution** and **DPI scale** dropdowns in the toolbar above the remo
 
 ### Workspace backup
 
-Use **Backup** in the command bar or **Create workspace backup…** in **Go to…** to save one verified `.rdcmbackup` file. It includes profiles, connection templates, Saved Views, Favourites, and portable preferences. Profile Notes are off each time and can be included in the review. The backup holds sensitive configuration in plaintext. Keep it private.
+Use **Back up workspace** in the command bar or **Create workspace backup…** in **Go to…** to save one verified `.rdcmbackup` file. It includes profiles, connection templates, Saved Views, Favourites, and portable preferences. Profile Notes are off each time and can be included in the review. The backup holds sensitive configuration in plaintext. Keep it private.
 
 See the [workspace backup format and clean-directory recovery guide](docs/workspace-backup.md).
 
