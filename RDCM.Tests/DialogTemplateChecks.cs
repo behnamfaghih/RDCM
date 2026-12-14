@@ -154,14 +154,16 @@ internal static class DialogTemplateChecks
                       density.Items.Cast<object>().Select(item => item.ToString()).SequenceEqual(["Standard", "Compact"]),
                     "the choices are System, Light, Dark and Standard, Compact, announced by their labels");
                 // Replaces the old menu's checked-item assertion: UI Automation reports the one selected appearance by name.
-                Check(SelectedName(theme) == "Light" && SelectedName(density) == "Standard",
-                    $"UI Automation reports the selected appearance and density: {SelectedName(theme)}, {SelectedName(density)}");
+                var (selectedTheme, selectedDensity) = (SelectedName(theme), SelectedName(density));
+                Check(selectedTheme == "Light" && selectedDensity == "Standard",
+                    $"UI Automation reports the selected appearance and density: {selectedTheme ?? "(none)"}, {selectedDensity ?? "(none)"}");
 
                 theme.SelectedValue = "Dark";
                 Idle(dialog);
                 Check(!registry.Get("view.appearance.dark").CanExecute() && registry.Get("view.appearance.light").CanExecute(),
                     "choosing Dark applies at once through the registry's appearance command");
-                Check(SelectedName(theme) == "Dark", $"UI Automation reports Dark as the selected appearance: {SelectedName(theme)}");
+                var darkTheme = SelectedName(theme);
+                Check(darkTheme == "Dark", $"UI Automation reports Dark as the selected appearance: {darkTheme ?? "(none)"}");
                 density.SelectedValue = "Compact";
                 Idle(dialog);
                 Check(owner.IsCompactList && Find<ToggleButton>(owner, "CompactListToggle").IsChecked == true,
@@ -326,9 +328,6 @@ internal static class DialogTemplateChecks
     {
         ConnectToAutomation(Window.GetWindow(box)!);
         var peer = UIElementAutomationPeer.CreatePeerForElement(box);
-        // A client reaches the picker through the tree, which creates the item peers its selection refers to. Without
-        // them the first selection request makes a new peer that isn't in the tree, and WPF returns no provider for it.
-        peer.GetChildren();
         if (peer.GetPattern(PatternInterface.Selection) is not ISelectionProvider { CanSelectMultiple: false } selection ||
             selection.GetSelection() is not [{ } selected])
         {
@@ -338,12 +337,21 @@ internal static class DialogTemplateChecks
     }
 
     /// <summary>
-    /// Sends the WM_GETOBJECT request a screen reader sends first. It registers the window as a UI Automation root;
-    /// until then WPF returns no provider for the selected item. A desktop usually has a client that already asked,
-    /// but a CI runner has none, so the selection came back empty there.
+    /// Does what a screen reader does before it reads a control: sends WM_GETOBJECT, which makes the window a
+    /// UI Automation root, then walks the tree down from it. Until a peer is reached that way it has no window, and
+    /// WPF returns no provider for the item peer a selection request creates under it. A desktop usually has a
+    /// client that has already walked the dialog, but a CI runner has none, so the first read came back empty there.
     /// </summary>
-    private static void ConnectToAutomation(Window window) =>
+    private static void ConnectToAutomation(Window window)
+    {
         SendMessage(new WindowInteropHelper(window).Handle, WmGetObject, IntPtr.Zero, UiaRootObjectId);
+        Walk(UIElementAutomationPeer.CreatePeerForElement(window));
+
+        static void Walk(AutomationPeer peer)
+        {
+            foreach (var child in peer.GetChildren() ?? []) Walk(child);
+        }
+    }
 
     private const uint WmGetObject = 0x003D;
     private static readonly IntPtr UiaRootObjectId = new(-25);
