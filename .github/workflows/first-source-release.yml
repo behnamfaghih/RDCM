@@ -12,6 +12,8 @@ jobs:
   windows-release-candidate:
     name: Windows build and validation (MSI candidate only)
     runs-on: windows-2022
+    # A normal run takes a few minutes; without a limit a stuck step runs until GitHub's 6-hour default.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Install .NET 10 SDK
@@ -21,6 +23,8 @@ jobs:
       - name: Build solution
         run: dotnet build .\RDCM.sln -c Release --nologo
       - name: Run RDCM automated checks
+        # The runner's watchdog fails a stalled check within about 4 minutes; this is the backstop if that fails too.
+        timeout-minutes: 20
         run: dotnet run --project .\RDCM.Tests\RDCM.Tests.csproj -c Release --no-restore
       - name: Build MSI candidate
         run: dotnet build .\installer\RDCM.Installer.wixproj -c Release --nologo
