@@ -3,6 +3,9 @@ name: RDCM release candidate validation
 on:
   push:
     branches: [main]
+  # Branch protection on main requires this job, so a pull request is built and checked before it can merge.
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
