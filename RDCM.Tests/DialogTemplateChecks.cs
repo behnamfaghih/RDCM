@@ -324,14 +324,29 @@ internal static class DialogTemplateChecks
     /// <summary>The name UI Automation gives the picker's one selected item, through the Selection pattern.</summary>
     private static string? SelectedName(ComboBox box)
     {
+        ConnectToAutomation(Window.GetWindow(box)!);
         var peer = UIElementAutomationPeer.CreatePeerForElement(box);
         if (peer.GetPattern(PatternInterface.Selection) is not ISelectionProvider { CanSelectMultiple: false } selection ||
-            selection.GetSelection() is not [var selected])
+            selection.GetSelection() is not [{ } selected])
         {
             return null;
         }
         return selected.GetPropertyValue(AutomationElementIdentifiers.NameProperty.Id) as string;
     }
+
+    /// <summary>
+    /// Sends the WM_GETOBJECT request a screen reader sends first. It registers the window as a UI Automation root;
+    /// until then WPF returns no provider for the selected item. A desktop usually has a client that already asked,
+    /// but a CI runner has none, so the selection came back empty there.
+    /// </summary>
+    private static void ConnectToAutomation(Window window) =>
+        SendMessage(new WindowInteropHelper(window).Handle, WmGetObject, IntPtr.Zero, UiaRootObjectId);
+
+    private const uint WmGetObject = 0x003D;
+    private static readonly IntPtr UiaRootObjectId = new(-25);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
 
     /// <summary>Raises a key through the normal tunnelling then bubbling route from the element; true when something handled it.</summary>
     private static bool SendKey(FrameworkElement element, Key key)
