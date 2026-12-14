@@ -1,0 +1,355 @@
+using System.Globalization;
+using System.IO;
+using System.Text;
+
+namespace RDCM;
+
+/// <summary>One selected file after parsing: a proposed profile, or the reason it is skipped.</summary>
+public sealed record RdpFileResult(string FileName, ConnectionProfile? Profile, string? SkipReason)
+{
+    /// <summary>Setting categories present in the file that RDCM deliberately does not apply.</summary>
+    public IReadOnlyList<string> NotApplied { get; init; } = [];
+    public bool PasswordDiscarded { get; init; }
+    public bool Signed { get; init; }
+    public int IgnoredCount { get; init; }
+    public string? RenamedFrom { get; init; }
+}
+
+/// <summary>
+/// Reads Microsoft Remote Desktop (.rdp) files as inert data (TD-02). Only an allowlist (address, port, username,
+/// domain, and a name from the file name) becomes a profile. Nothing is executed, resolved or logged, and a saved
+/// password line is discarded by name before its value is touched.
+/// </summary>
+public static class RdpFileImport
+{
+    public const int MaxFiles = 1000;
+    public const int MaxFileBytes = 1024 * 1024;
+    private const int MaxNameLength = 128;
+
+    public const string TooManyReason = "RDCM imports up to 1,000 files at a time. Import the rest separately.";
+    public const string NotRdpReason = "Not an .rdp file. Import an RDCM .json export on its own.";
+    public const string LineBreakReason =
+        "The file has a stray line break or control character, so its settings could be read more than one way.";
+    public const string FolderReason = "Folders aren't imported. Choose or drop the .rdp files themselves.";
+    public const string UnreadableReason = "This file could not be read. Check file access and try again.";
+    public const string TooLargeReason = "This file is larger than 1 MiB, which no Remote Desktop connection file needs.";
+    public const string NotTextReason = "Not a text file RDCM can read.";
+    public const string NoAddressReason = "The file has no computer address (full address).";
+    public const string InvalidAddressReason = "The computer address (full address) isn't a valid computer name or IP address.";
+    public const string InvalidPortReason = "The server port isn't a number between 1 and 65535.";
+    public const string PortConflictReason = "The port in full address differs from server port.";
+    public const string InvalidUserReason = "The username or domain isn't valid.";
+    public const string RoutingReason =
+        "The file routes the connection through a Remote Desktop gateway, load balancer or KDC proxy, which RDCM can't honour. Connecting directly could bypass the intended route or reach a different server.";
+    public const string ExecutionReason = "The file starts a RemoteApp program or a custom shell, which RDCM doesn't run.";
+
+    private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+    private static readonly UnicodeEncoding StrictUtf16Le = new(bigEndian: false, byteOrderMark: false, throwOnInvalidBytes: true);
+    private static readonly UnicodeEncoding StrictUtf16Be = new(bigEndian: true, byteOrderMark: false, throwOnInvalidBytes: true);
+
+    private static readonly string[] Allowlist = ["full address", "server port", "username", "domain"];
+
+    private static readonly HashSet<string> Routing = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "gatewayhostname", "gatewayusagemethod", "gatewayprofileusagemethod", "gatewaycredentialssource",
+        "gatewaybrokeringtype", "loadbalanceinfo", "kdcproxyname", "rdgiskdcproxy", "use redirection server name",
+        "alternate full address"
+    };
+
+    // Every remoteapplication* setting counts, including ones not listed here.
+    private static readonly HashSet<string> Execution = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "disableremoteappcapscheck", "alternate shell", "shell working directory"
+    };
+
+    private static bool IsExecution(string name) =>
+        Execution.Contains(name) || name.StartsWith("remoteapplication", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Only a single selected .json file takes the RDCM JSON export route (as in 1.5.3, whose exports are .json).
+    /// Anything else, including a lone .rdg or other file, goes to the .rdp review, which names why it is skipped.
+    /// </summary>
+    public static bool IsJsonExportSelection(IReadOnlyList<string> paths) =>
+        paths.Count == 1 && !Directory.Exists(paths[0]) &&
+        string.Equals(Path.GetExtension(paths[0]), ".json", StringComparison.OrdinalIgnoreCase);
+
+    private static readonly (string Category, HashSet<string> Names)[] NotAppliedCategories =
+    [
+        ("sign-in and authentication", new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "authentication level", "enablecredsspsupport", "enablerdsaadauth", "restrictedadminmode",
+            "redirectedauthentication", "prompt for credentials", "promptcredentialonce", "negotiate security layer",
+            "prompt for credentials on client", "targetisaadjoined"
+        }),
+        ("local resources", new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "redirectclipboard", "redirectprinters", "drivestoredirect", "redirectdrives", "audiocapturemode",
+            "audiomode", "redirectcomports", "redirectsmartcards", "redirectposdevices", "devicestoredirect",
+            "usbdevicestoredirect", "camerastoredirect", "redirectwebauthn", "redirectlocation", "keyboardhook",
+            "encode redirected video capture", "redirected video capture encoding quality"
+        }),
+        ("display", new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "screen mode id", "desktopwidth", "desktopheight", "session bpp", "use multimon", "dynamic resolution",
+            "smart sizing", "desktopscalefactor", "selectedmonitors", "winposstr", "maximizetocurrentdisplays",
+            "singlemoninwindowedmode", "desktop size id", "displayconnectionbar", "pinconnectionbar"
+        })
+    ];
+
+    /// <summary>Reads the selected files in order. Existing names are used only to propose unique names.</summary>
+    public static IReadOnlyList<RdpFileResult> ReadAll(IReadOnlyList<string> paths, IEnumerable<string> existingNames)
+    {
+        var taken = existingNames.Select(name => name?.Trim()).OfType<string>()
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var results = new List<RdpFileResult>(paths.Count);
+        for (var index = 0; index < paths.Count; index++)
+        {
+            var path = paths[index];
+            var fileName = SafeText(Path.GetFileName(path.TrimEnd('\\', '/')));
+            if (fileName.Length == 0) fileName = $"File {index + 1}";
+            var result = index >= MaxFiles ? new RdpFileResult(fileName, null, TooManyReason) : Read(path, fileName);
+            if (result.Profile is { } profile)
+            {
+                var proposed = profile.Name;
+                if (taken.Contains(proposed))
+                {
+                    profile.Name = ProfileValidation.CopyName(proposed, taken);
+                    result = result with { RenamedFrom = proposed };
+                }
+                taken.Add(profile.Name);
+            }
+            results.Add(result);
+        }
+        return results;
+    }
+
+    private static RdpFileResult Read(string path, string fileName)
+    {
+        if (Directory.Exists(path)) return new(fileName, null, FolderReason);
+        if (!string.Equals(Path.GetExtension(path), ".rdp", StringComparison.OrdinalIgnoreCase))
+            return new(fileName, null, NotRdpReason);
+        byte[] data;
+        try
+        {
+            // Read-only, and other programs may keep reading or writing: the selected file is never changed.
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (file.Length > MaxFileBytes) return new(fileName, null, TooLargeReason);
+            data = new byte[file.Length];
+            file.ReadExactly(data);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException
+                                              or ArgumentException or System.Security.SecurityException)
+        {
+            return new(fileName, null, UnreadableReason);
+        }
+        return Parse(fileName, data);
+    }
+
+    /// <summary>Parses the bytes of one .rdp file. The name comes from the file name without its extension.</summary>
+    public static RdpFileResult Parse(string fileName, byte[] data)
+    {
+        if (data.Length > MaxFileBytes) return new(fileName, null, TooLargeReason);
+        if (Decode(data) is not { } text) return new(fileName, null, NotTextReason);
+        // mstsc writes CRLF. A lone CR, or another line or control character, could split a line one way here and
+        // another way in Remote Desktop, hiding a gateway or program setting, so the file is skipped.
+        if (HasAmbiguousLineBreak(text)) return new(fileName, null, LineBreakReason);
+
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var routing = new List<(string Name, string Value)>();
+        var execution = new List<(string Name, string Value)>();
+        var categories = new HashSet<string>(StringComparer.Ordinal);
+        var passwordDiscarded = false;
+        var signed = false;
+        var ignored = 0;
+        foreach (var rawLine in text.Split('\n'))
+        {
+            var line = rawLine.TrimEnd('\r');
+            // Credentials are matched by name alone and discarded before the rest of the line is looked at,
+            // even when the line is malformed.
+            if (line.AsSpan().TrimStart().StartsWith("password", StringComparison.OrdinalIgnoreCase))
+            {
+                passwordDiscarded = true;
+                continue;
+            }
+            var first = line.IndexOf(':');
+            if (first < 0)
+            {
+                if (line.Trim().Length > 0) ignored++;
+                continue;
+            }
+            var name = line[..first].Trim();
+            var second = line.IndexOf(':', first + 1);
+            if (second < 0)
+            {
+                // A routing or execution line without a type is still treated as set, never as safely ignored.
+                var rest = line[(first + 1)..].Trim();
+                if (Routing.Contains(name)) routing.Add((name, rest));
+                else if (IsExecution(name)) execution.Add((name, rest));
+                else ignored++;
+                continue;
+            }
+            var type = line[(first + 1)..second].Trim();
+            var value = line[(second + 1)..].Trim();
+            if (Allowlist.Contains(name, StringComparer.OrdinalIgnoreCase))
+            {
+                var expected = name.Equals("server port", StringComparison.OrdinalIgnoreCase) ? "i" : "s";
+                if (!type.Equals(expected, StringComparison.OrdinalIgnoreCase))
+                {
+                    ignored++;
+                    continue;
+                }
+                var key = name.ToLowerInvariant();
+                if (values.TryGetValue(key, out var earlier) && !string.Equals(earlier, value, StringComparison.Ordinal))
+                    return new(fileName, null, $"The file has conflicting values for {key}.");
+                values[key] = value;
+            }
+            else if (Routing.Contains(name)) routing.Add((name, value));
+            else if (IsExecution(name)) execution.Add((name, value));
+            else if (name.Equals("signature", StringComparison.OrdinalIgnoreCase) ||
+                     name.Equals("signscope", StringComparison.OrdinalIgnoreCase)) signed = true;
+            else if (NotAppliedCategories.FirstOrDefault(item => item.Names.Contains(name)) is { Category: { } category })
+                categories.Add(category);
+            else ignored++;
+        }
+
+        if (UsesRouting(routing)) return new(fileName, null, RoutingReason);
+        if (UsesExecution(execution)) return new(fileName, null, ExecutionReason);
+        if (!values.TryGetValue("full address", out var address) || address.Length == 0)
+            return new(fileName, null, NoAddressReason);
+
+        if (!QuickConnectEndpoint.TryParse(address, "", "", out var endpoint, out _))
+            return new(fileName, null, InvalidAddressReason);
+        var port = endpoint.Port;
+        if (values.TryGetValue("server port", out var serverPortText) && serverPortText.Length > 0)
+        {
+            if (serverPortText.Length > 5 ||
+                !int.TryParse(serverPortText, NumberStyles.None, CultureInfo.InvariantCulture, out var serverPort) ||
+                serverPort is < 1 or > 65535)
+                return new(fileName, null, InvalidPortReason);
+            if (HasInlinePort(address))
+            {
+                if (serverPort != endpoint.Port) return new(fileName, null, PortConflictReason);
+            }
+            else
+            {
+                port = serverPort;
+            }
+        }
+
+        values.TryGetValue("username", out var username);
+        values.TryGetValue("domain", out var domain);
+        username ??= "";
+        domain ??= "";
+        if (username.Length > 0 && domain.Length > 0 && !username.Contains('\\') && !username.Contains('@'))
+            username = $"{domain}\\{username}";
+        if (!QuickConnectEndpoint.TryParse(address, "", username, out var withUser, out _))
+            return new(fileName, null, InvalidUserReason);
+
+        var profile = new ConnectionProfile
+        {
+            Name = ProfileName(fileName),
+            Host = endpoint.Host,
+            Port = port,
+            Username = withUser.Username
+        };
+        return new(fileName, profile, null)
+        {
+            NotApplied = NotAppliedCategories.Select(item => item.Category).Where(categories.Contains).ToArray(),
+            PasswordDiscarded = passwordDiscarded,
+            Signed = signed,
+            IgnoredCount = ignored
+        };
+    }
+
+    // Conservative by design: each setting is judged on its own. Any gateway host, alternate address, load-balancing
+    // or KDC proxy value skips the file, as does a gateway usage method other than 0 or 4 (never use a gateway) and a
+    // non-zero gateway brokering, RD Gateway KDC proxy or redirection-server-name flag. Only the gateway profile and
+    // credential-source settings, which qualify a gateway rather than select one, are ignored.
+    private static bool UsesRouting(List<(string Name, string Value)> settings) => settings.Any(setting =>
+        setting.Name.ToLowerInvariant() switch
+        {
+            "gatewayhostname" or "loadbalanceinfo" or "kdcproxyname" or "alternate full address" => setting.Value.Length > 0,
+            "gatewayusagemethod" => setting.Value is not ("" or "0" or "4"),
+            "gatewaybrokeringtype" or "rdgiskdcproxy" or "use redirection server name" => setting.Value is not ("" or "0"),
+            _ => false
+        });
+
+    // Each RemoteApp or shell setting counts on its own, with or without remoteapplicationmode: a flag other than
+    // 0, or any non-empty program, name, command line, file, icon, shell or working directory.
+    private static bool UsesExecution(List<(string Name, string Value)> settings) => settings.Any(setting =>
+        setting.Name.ToLowerInvariant() switch
+        {
+            "remoteapplicationmode" or "remoteapplicationexpandcmdline" or "remoteapplicationexpandworkingdir"
+                or "disableremoteappcapscheck" => setting.Value is not ("" or "0"),
+            _ => setting.Value.Length > 0
+        });
+
+    // Only CRLF and LF end a line, and tab is the only other control character allowed. Unicode line and paragraph
+    // separators are matched by category, so this source file never contains them as literals.
+    private static bool HasAmbiguousLineBreak(string text)
+    {
+        for (var index = 0; index < text.Length; index++)
+        {
+            var character = text[index];
+            if (character == '\r')
+            {
+                if (index + 1 < text.Length && text[index + 1] == '\n')
+                {
+                    index++;
+                    continue;
+                }
+                return true;
+            }
+            if (character is '\n' or '\t') continue;
+            if (char.IsControl(character) ||
+                char.GetUnicodeCategory(character) is UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator)
+                return true;
+        }
+        return false;
+    }
+
+    private static bool HasInlinePort(string address)
+    {
+        var trimmed = address.Trim();
+        if (trimmed.StartsWith('[')) return trimmed.Contains("]:", StringComparison.Ordinal);
+        var colon = trimmed.IndexOf(':');
+        return colon >= 0 && colon == trimmed.LastIndexOf(':');
+    }
+
+    private static string? Decode(byte[] data)
+    {
+        try
+        {
+            var span = data.AsSpan();
+            var text = span switch
+            {
+                [0xFF, 0xFE, ..] => StrictUtf16Le.GetString(span[2..]),
+                [0xFE, 0xFF, ..] => StrictUtf16Be.GetString(span[2..]),
+                [0xEF, 0xBB, 0xBF, ..] => StrictUtf8.GetString(span[3..]),
+                _ => StrictUtf8.GetString(span)
+            };
+            // A UTF-16 file without its byte-order mark decodes as UTF-8 full of NUL characters.
+            return text.Contains('\0') ? null : text;
+        }
+        catch (DecoderFallbackException)
+        {
+            return null;
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    private static string ProfileName(string fileName)
+    {
+        var name = fileName.EndsWith(".rdp", StringComparison.OrdinalIgnoreCase) ? fileName[..^4] : fileName;
+        name = name.Trim();
+        if (name.Length > MaxNameLength) name = name[..MaxNameLength].TrimEnd();
+        return name.Length == 0 ? "Imported connection" : name;
+    }
+
+    // File names can carry bidirectional overrides and other invisible characters; they never reach a profile or the review.
+    internal static string SafeText(string value) => new string(value.Where(character =>
+        !char.IsControl(character) && char.GetUnicodeCategory(character) != UnicodeCategory.Format).ToArray()).Trim();
+}

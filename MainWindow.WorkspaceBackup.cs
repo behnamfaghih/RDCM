@@ -13,6 +13,7 @@ public partial class MainWindow
 
     internal void ShowWorkspaceBackup(Func<Func<CancellationToken, WorkspaceBackupSnapshot>, WorkspaceBackupDialog>? createDialog = null)
     {
+        if (DemoFilesUnavailable()) return;
         if (_workspaceBackupDialog is { } running)
         {
             running.Activate();

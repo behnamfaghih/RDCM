@@ -18,6 +18,8 @@ internal static partial class WorkspaceBackupChecks
         run("workspace backup: untrusted ZIP, manifest and payload adversarial matrix", AdversarialArchives);
         run("workspace backup: Notes, profile and aggregate byte limits fail before publication", Limits);
         run("workspace backup: local-only path and zero managed network events", LocalOnly);
+        run("workspace check A18: six findings, review actions, privacy and 5000 profiles under one second", CheckWorkspaceInventory);
+        run("workspace check A18: cancellation before and during the final view", CheckWorkspaceCancellation);
     }
 
     private static void RoundTrip() => WithFolder(folder =>

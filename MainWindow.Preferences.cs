@@ -77,7 +77,10 @@ public partial class MainWindow
     {
         if (TrySaveSettings(out var error))
         {
-            if (success is not null) StatusText.Text = success;
+            var kept = _settingsStore.PreservedNewerDataPath is { } path
+                ? $"RDCM kept the previous preferences file, which had details from a newer version, as {Path.GetFileName(path)} in the same folder."
+                : null;
+            if ((kept is null ? success : success is null ? kept : $"{success}. {kept}") is { } status) StatusText.Text = status;
             return true;
         }
         StatusText.Text = SettingsSaveMessage(error!, closing: false);
@@ -91,6 +94,8 @@ public partial class MainWindow
         try
         {
             _settingsStore.Save(_settings);
+            if (_settingsStore.PreservedNewerDataPath is { } kept)
+                AppLog.Information($"Preferences with newer details were kept as {Path.GetFileName(kept)} beside the preferences file.");
             error = null;
             return true;
         }
@@ -120,7 +125,9 @@ public partial class MainWindow
             {
                 _favoriteIds = _favoriteIds.Where(existingIds.Contains).ToHashSet();
             }
-            var existingGroups = Profiles.Select(profile => profile.Group).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            // A9: a collapsed parent of nested groups is kept while any of its children exists.
+            var existingGroups = GroupPath.Tree(Profiles.Select(profile => profile.Group)).Select(node => node.Path)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             _collapsedGroups.IntersectWith(existingGroups);
             _settings.PruneProfileReferences(existingIds);
         }
@@ -139,6 +146,8 @@ public partial class MainWindow
         }
         _favoriteIds = favorites;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FavoriteIds)));
+        UpdateSectionCounts();
+        QueueJumpListUpdate();
         if (_listMode == ConnectionListMode.Favorites || _searchQuery.UsesFavourites)
         {
             RefreshProfileView();
@@ -149,7 +158,7 @@ public partial class MainWindow
 
     private void ToggleFavorite_Click(object sender, RoutedEventArgs e)
     {
-        if (ConnectionsList.SelectedItem is ConnectionProfile profile)
+        if (SelectedProfile is { } profile)
         {
             ToggleFavorite(profile);
         }
@@ -171,7 +180,7 @@ public partial class MainWindow
         {
             return;
         }
-        _settings.RecentConnections = RecentConnectionList.Record(_settings.RecentConnections, profileId, DateTimeOffset.Now);
+        _settings.RecordConnection(profileId, DateTimeOffset.Now);
         UpdateRecentRanks();
         SavePreferences();
         if (_listMode == ConnectionListMode.Recent)
@@ -207,6 +216,8 @@ public partial class MainWindow
             .Take(RecentProfilesShownInWorkspace)
             .ToList();
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RecentProfiles)));
+        UpdateSectionCounts();
+        QueueJumpListUpdate();
         if (RecentConnectionsPanel is not null)
         {
             RecentConnectionsPanel.Visibility = RecentProfiles.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -251,18 +262,33 @@ public partial class MainWindow
         _searchQuery = SearchQuery.Parse(SearchBox.Text);
         using (_profileView.DeferRefresh())
         {
-            _profileView.GroupDescriptions.Clear();
-            if (_listMode == ConnectionListMode.Recent)
-            {
-                _profileView.CustomSort = new RecentOrderComparer(_recentRanks);
-            }
-            else
-            {
-                _profileView.CustomSort = null;
-                _profileView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ConnectionProfile.Group)));
-            }
+            _profileView.CustomSort = _listMode == ConnectionListMode.Recent ? new RecentOrderComparer(_recentRanks) : null;
+            UpdateGroupLevels();
         }
         RefreshProfileView(refresh: false);
+    }
+
+    /// <summary>
+    /// A9: one grouping level per "/" part of the deepest group, so "Parent/Child" shows as a tree; Recent isn't grouped.
+    /// Flat groups give one level, as before. Changing the levels refreshes the view.
+    /// </summary>
+    private void UpdateGroupLevels()
+    {
+        var depth = _listMode == ConnectionListMode.Recent ? 0
+            : Profiles.Count == 0 ? 1 : Profiles.Max(profile => GroupPath.Depth(profile.Group));
+        var levels = _profileView.GroupDescriptions;
+        if (levels.Count == depth && levels.All(level => level is PropertyGroupDescription { Converter: GroupLevelConverter }))
+        {
+            return;
+        }
+        using (_profileView.DeferRefresh())
+        {
+            levels.Clear();
+            for (var level = 1; level <= depth; level++)
+            {
+                levels.Add(new PropertyGroupDescription(nameof(ConnectionProfile.Group), new GroupLevelConverter(level)));
+            }
+        }
     }
 
     private void CompactListToggle_Changed(object sender, RoutedEventArgs e)

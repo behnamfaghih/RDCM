@@ -236,6 +236,9 @@ internal static class SecurityChecks
                     var rows = ((ItemsControl)dialog.FindName("DetailsRows")).Items.OfType<SecurityDetailRow>().ToArray();
                     Check(rows.First().Description.Contains("Not enforced") && rows[1].Description.Contains("NLA use and server requirement: Unknown"));
                     Check(AutomationProperties.GetName((ScrollViewer)dialog.FindName("DetailsScroll")) == "Connection security observations");
+                    // The scroll viewer takes focus for scrolling; the list itself isn't a second, unnamed Tab stop.
+                    var detailsList = (ItemsControl)dialog.FindName("DetailsRows");
+                    Check(!detailsList.Focusable && AutomationProperties.GetName(detailsList) == "Connection security details");
                     Console.WriteLine(FormattableString.Invariant($"PERF security dialog opened in {watch.Elapsed.TotalMilliseconds:F1} ms"));
                     opened = true;
                 }

@@ -8,14 +8,17 @@ public sealed record SessionIdentity(
     int Port,
     string Username,
     string Group,
-    RdpLocalResources? LocalResources = null)
+    RdpLocalResources? LocalResources = null,
+    string? Environment = null)
 {
     public string Address => ConnectionProfile.FormatAddress(Host, Port);
 
     public bool IsTransient => ProfileId is null;
 
+    /// <summary>A15: the saved profile's environment label when the session started; always none for Quick Connect.</summary>
     public static SessionIdentity Capture(ConnectionProfile profile) =>
-        new(Guid.NewGuid(), profile.Id, profile.Name, profile.Host, profile.Port, profile.Username, profile.Group, profile.LocalResources);
+        new(Guid.NewGuid(), profile.Id, profile.Name, profile.Host, profile.Port, profile.Username, profile.Group, profile.LocalResources,
+            profile.Environment);
 
     public static SessionIdentity ForQuickConnect(QuickConnectEndpoint endpoint) =>
         new(Guid.NewGuid(), null, $"Quick Connect · {endpoint.Address}", endpoint.Host, endpoint.Port, endpoint.Username, "");

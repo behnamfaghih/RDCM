@@ -19,10 +19,21 @@ public partial class ProfileDialog : Window
     private readonly (Control Input, TextBlock Error)[] _fields;
     private string _initialValues = "";
     private ConnectionTemplate? _copiedTemplate;
+    private int _copiedTemplateTags;
+    private int _existingTemplateTags;
     private readonly ObservableCollection<string> _assignedTags = [];
+
+    // C3: each entry of SectionList, in order: the section (a panel starting with its heading, or an expander that is its
+    // own heading) and the field that going to the section focuses.
+    private readonly (FrameworkElement Section, Control Target)[] _sections;
+    private bool _followingFocus;
 
     public ConnectionProfile Profile { get; private set; } = new();
     public bool ConnectAfterSave { get; private set; }
+
+    /// <summary>The saved profile chosen with Open it; set only when this form closed without saving.</summary>
+    public ConnectionProfile? OpenRequested { get; private set; }
+    private ConnectionProfile? _duplicate;
 
     /// <param name="profile">The profile to edit, or the template for a duplicate; null for a new profile.</param>
     /// <param name="duplicate">Creates a new profile prefilled from <paramref name="profile"/>.</param>
@@ -41,6 +52,13 @@ public partial class ProfileDialog : Window
             (NameBox, NameError), (HostBox, HostError), (PortBox, PortError),
             (UsernameBox, UsernameError), (GroupBox, GroupError), (NotesBox, NotesError)
         ];
+        _sections =
+        [
+            (GeneralSection, NameBox), (SignInSection, UsernameBox), (DisplayExpander, DisplayResolution),
+            (LocalResourcesExpander, ClipboardPreference), (NotesSection, NotesBox)
+        ];
+        SectionList.SelectedIndex = 0;
+        SectionsPanel.GotKeyboardFocus += SectionsPanel_GotKeyboardFocus;
 
         GroupBox.ItemsSource = _existingProfiles
             .Select(existing => existing.Group?.Trim())
@@ -76,7 +94,9 @@ public partial class ProfileDialog : Window
                 Group = profile.Group,
                 Notes = profile.Notes,
                 LocalResources = profile.LocalResources,
-                Tags = profile.Tags
+                Tags = profile.Tags,
+                Display = profile.Display,
+                Environment = profile.Environment
             };
             NameBox.Text = Profile.Name;
             HostBox.Text = Profile.Host;
@@ -97,11 +117,19 @@ public partial class ProfileDialog : Window
         }
 
         SetResourcePreferences(Profile.LocalResources ?? RdpLocalResources.Defaults);
+        SetDisplayPreferences(Profile.Display);
+        EnvironmentBox.ItemsSource = ProfileEnvironment.Choices;
+        EnvironmentBox.SelectedItem = ProfileEnvironment.ToChoice(Profile.Environment);
         UpdateTagCount(announce: false);
         foreach (var (input, error) in _fields)
         {
             input.AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, _) => ClearError(input, error)));
         }
+        foreach (var box in new[] { HostBox, PortBox, UsernameBox })
+        {
+            box.TextChanged += (_, _) => UpdateDuplicateWarning();
+        }
+        UpdateDuplicateWarning(announce: false);
         PreviewKeyDown += ProfileDialog_PreviewKeyDown;
         Closing += ProfileDialog_Closing;
         Loaded += (_, _) =>
@@ -110,6 +138,102 @@ public partial class ProfileDialog : Window
             NameBox.Focus();
             NameBox.SelectAll();
         };
+    }
+
+    // Uses the import review's identity (ProfileIdentity): same computer, port and username as another saved profile.
+    // It only warns; saving a second profile for the same server stays possible.
+    private void UpdateDuplicateWarning(bool announce = true)
+    {
+        ConnectionProfile? match = null;
+        var host = HostBox.Text.Trim();
+        if (ConnectionProfile.IsValidHost(host) &&
+            int.TryParse(PortBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var port) && port is >= 1 and <= 65535)
+        {
+            var candidate = new ConnectionProfile { Id = Profile.Id, Host = host, Port = port, Username = UsernameBox.Text.Trim() };
+            match = ProfileIdentity.Find(candidate, _existingProfiles) is { Kind: DuplicateKind.Exact } found ? found.Existing : null;
+        }
+        if (ReferenceEquals(match, _duplicate) && (match is null) == (DuplicateWarning.Visibility != Visibility.Visible)) return;
+        _duplicate = match;
+        DuplicateWarning.Visibility = match is null ? Visibility.Collapsed : Visibility.Visible;
+        DuplicateText.Text = match is null ? "" : $"Already saved as “{match.Name}” with the same computer, port and username.";
+        AutomationProperties.SetName(OpenDuplicateButton, match is null ? "Open it" : $"Open it: edit the saved connection {match.Name}");
+        AutomationProperties.SetHelpText(OpenDuplicateButton,
+            "Closes this form and opens the saved connection in the editor. Unsaved changes here are confirmed first.");
+        if (announce && match is not null)
+            UIElementAutomationPeer.CreatePeerForElement(DuplicateText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
+    private void OpenDuplicate_Click(object sender, RoutedEventArgs e)
+    {
+        if (_duplicate is not { } existing) return;
+        OpenRequested = existing;
+        // Closing asks before discarding unsaved edits; Keep editing leaves this form open and opens nothing.
+        Close();
+        if (IsVisible) OpenRequested = null;
+    }
+
+    /// <summary>
+    /// C3: choosing a section in the list (arrow keys) scrolls it to the top of the form without moving focus, so the
+    /// list stays usable; Enter or a click then goes to the section: an expander opens and its first field takes focus.
+    /// </summary>
+    private void SectionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_followingFocus || !IsLoaded || SectionList.SelectedIndex < 0) return;
+        ShowSection(SectionList.SelectedIndex);
+    }
+
+    private void SectionList_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.None || SectionList.SelectedIndex < 0) return;
+        // Enter here goes to the section; it doesn't press the default Save button.
+        GoToSection(SectionList.SelectedIndex);
+        e.Handled = true;
+    }
+
+    private void SectionList_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is not DependencyObject source ||
+            ItemsControl.ContainerFromElement(SectionList, source) is not ListBoxItem item) return;
+        // The click selects the row first; go to the section once that has happened.
+        Dispatcher.BeginInvoke(() =>
+        {
+            var index = SectionList.ItemContainerGenerator.IndexFromContainer(item);
+            if (index >= 0) GoToSection(index);
+        }, System.Windows.Threading.DispatcherPriority.Input);
+    }
+
+    private void GoToSection(int index)
+    {
+        var (section, target) = _sections[index];
+        if (section is Expander expander) expander.IsExpanded = true;
+        UpdateLayout();
+        ShowSection(index);
+        target.Focus();
+    }
+
+    private void ShowSection(int index)
+    {
+        var (section, _) = _sections[index];
+        if (!section.IsVisible) return;
+        var top = section.TranslatePoint(new System.Windows.Point(), SectionsPanel).Y + SectionsPanel.Margin.Top;
+        EditorScroller.ScrollToVerticalOffset(index == 0 ? 0 : top);
+    }
+
+    // Tab, access keys and validation move focus without the list; the list follows so it always names the current section.
+    private void SectionsPanel_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (e.NewFocus is not System.Windows.Media.Visual focused) return;
+        var index = Array.FindIndex(_sections, entry => ReferenceEquals(entry.Section, focused) || entry.Section.IsAncestorOf(focused));
+        if (index < 0 || index == SectionList.SelectedIndex) return;
+        _followingFocus = true;
+        try
+        {
+            SectionList.SelectedIndex = index;
+        }
+        finally
+        {
+            _followingFocus = false;
+        }
     }
 
     private void ProfileTemplate_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
@@ -124,7 +248,53 @@ public partial class ProfileDialog : Window
         _copiedTemplate = template;
         PortBox.Text = template.Port.ToString(CultureInfo.InvariantCulture);
         GroupBox.Text = template.Group;
+        // A8: the template's other values are copied only when it holds them, so what was typed otherwise stays.
+        // A username is the sign-in name only; no credential is copied or stored.
+        if (template.Username is { } username) UsernameBox.Text = username;
+        if (template.Environment is { } environment) EnvironmentBox.SelectedItem = environment;
+        var skipped = new List<string>();
+        _copiedTemplateTags = 0;
+        _existingTemplateTags = 0;
+        foreach (var tag in template.Tags ?? [])
+        {
+            if (_assignedTags.Any(value => ProfileTags.Comparer.Equals(value, tag)))
+            {
+                _existingTemplateTags++;
+                continue;
+            }
+            // Tags beyond a connection's limit aren't added; they're named so the preview and tag status can say so.
+            if (_assignedTags.Count == ProfileTags.MaxCount)
+            {
+                skipped.Add(tag);
+                continue;
+            }
+            var index = 0;
+            while (index < _assignedTags.Count && ProfileTags.Comparer.Compare(_assignedTags[index], tag) < 0) index++;
+            _assignedTags.Insert(index, tag);
+            _copiedTemplateTags++;
+        }
+        if (template.Tags is not null)
+        {
+            UpdateTagCount(skipped.Count == 0 ? null
+                : $"{_assignedTags.Count} tags assigned. Not added from the template: {string.Join(", ", skipped)}. " +
+                  $"A connection can have up to {ProfileTags.MaxCount} tags.", announce: false);
+        }
+        if (template.LocalResources is { } resources)
+        {
+            var current = ReadResourcePreferences();
+            SetResourcePreferences(new RdpLocalResources
+            {
+                Clipboard = Pick(resources.Clipboard, current.Clipboard),
+                Drives = Pick(resources.Drives, current.Drives),
+                Printers = Pick(resources.Printers, current.Printers),
+                Microphone = Pick(resources.Microphone, current.Microphone)
+            });
+        }
+        if (template.Display is not null) SetDisplayPreferences(template.Display);
         UpdateTemplatePreview();
+
+        static RedirectionPreference Pick(RedirectionPreference fromTemplate, RedirectionPreference current) =>
+            fromTemplate == RedirectionPreference.Default ? current : fromTemplate;
     }
 
     private void UpdateTemplatePreview()
@@ -136,6 +306,7 @@ public partial class ProfileDialog : Window
         var groupSource = group == _copiedTemplate?.Group ? "Template"
             : _copiedTemplate is null && group == "General" ? "Default" : "Profile";
         var summary = $"Port {port} · {portSource}{Environment.NewLine}Group {group} · {groupSource}";
+        if (_copiedTemplate?.DescribeExtras(_copiedTemplateTags, _existingTemplateTags) is { Length: > 0 } extras) summary += $"{Environment.NewLine}Also copied: {extras}";
         if (ProfileTemplateValues.Text == summary)
         {
             return;
@@ -146,7 +317,8 @@ public partial class ProfileDialog : Window
 
     private string CurrentValues() => string.Join("\u001F",
         NameBox.Text, HostBox.Text, PortBox.Text, UsernameBox.Text, GroupBox.Text, NotesBox.Text,
-        ReadResourcePreferences(), TagBox.Text, string.Join("\u001F", _assignedTags));
+        ReadResourcePreferences(), TagBox.Text, string.Join("\u001F", _assignedTags), ReadDisplayPreferences(),
+        EnvironmentBox.SelectedItem);
 
     private void AddTag_Click(object sender, RoutedEventArgs e) => AddTag();
 
@@ -260,6 +432,39 @@ public partial class ProfileDialog : Window
         Microphone = ReadPreference(MicrophonePreference)
     };
 
+    /// <summary>
+    /// B2: the toolbar's choices, selected from the saved preferences. A value this version doesn't offer (saved by a
+    /// later one) is listed as saved, so saving the form keeps it unless the user picks another.
+    /// </summary>
+    private void SetDisplayPreferences(ProfileDisplay? display)
+    {
+        var resolutions = RemoteDisplayOptions.Resolutions.ToList();
+        var resolution = RemoteDisplayOptions.ResolutionFor(display);
+        if (display is not null && (resolution.Width, resolution.Height) != (display.Width, display.Height))
+        {
+            resolution = new RemoteResolution(
+                string.Create(CultureInfo.CurrentCulture, $"{display.Width} × {display.Height} (saved)"), display.Width, display.Height);
+            resolutions.Add(resolution);
+        }
+        var scales = RemoteDisplayOptions.Scales.ToList();
+        var scale = RemoteDisplayOptions.ScaleFor(display);
+        if (display is { Scale: not 0 } && scale.Percent != display.Scale)
+        {
+            scale = new RemoteScale(string.Create(CultureInfo.CurrentCulture, $"{display.Scale}% (saved)"), display.Scale);
+            scales.Add(scale);
+        }
+        DisplayResolution.ItemsSource = resolutions;
+        DisplayResolution.SelectedItem = resolution;
+        DisplayScale.ItemsSource = scales;
+        DisplayScale.SelectedItem = scale;
+        DisplayStartFullScreen.IsChecked = display?.StartFullScreen == true;
+    }
+
+    private ProfileDisplay? ReadDisplayPreferences() => ProfileDisplay.From(
+        DisplayResolution.SelectedItem as RemoteResolution ?? RemoteDisplayOptions.Resolutions[0],
+        DisplayScale.SelectedItem as RemoteScale ?? RemoteDisplayOptions.Scales[0],
+        DisplayStartFullScreen.IsChecked == true);
+
     private static RedirectionPreference ReadPreference(ComboBox box) =>
         box.SelectedItem is RedirectionPreference choice ? choice : (RedirectionPreference)(-1);
 
@@ -285,17 +490,27 @@ public partial class ProfileDialog : Window
 
     private void ProfileDialog_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None && TagBox.IsKeyboardFocusWithin && !TagBox.IsDropDownOpen)
+        if (HandleEditorKey(e.Key, Keyboard.Modifiers)) e.Handled = true;
+    }
+
+    /// <summary>
+    /// The form's own keys, before the focused field sees them. Ctrl+Enter saves and connects from every field, Notes
+    /// included, and is handled here so Notes never adds a line for it. Plain Enter in Notes is left to the box, which
+    /// adds a line (A14) instead of pressing the default Save button.
+    /// </summary>
+    internal bool HandleEditorKey(Key key, ModifierKeys modifiers)
+    {
+        if (key == Key.Enter && modifiers == ModifierKeys.None && TagBox.IsKeyboardFocusWithin && !TagBox.IsDropDownOpen)
         {
             AddTag();
-            e.Handled = true;
-            return;
+            return true;
         }
-        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control)
+        if (key == Key.Enter && modifiers == ModifierKeys.Control)
         {
             Save(connect: true);
-            e.Handled = true;
+            return true;
         }
+        return false;
     }
 
     private void Save_Click(object sender, RoutedEventArgs e) => Save(connect: false);
@@ -310,6 +525,7 @@ public partial class ProfileDialog : Window
         {
             ClearError(input, error);
         }
+        ClearError(EnvironmentBox, EnvironmentError);
         var name = ReadEditedText(NameBox.Text, Profile.Name);
         var host = ReadEditedText(HostBox.Text, Profile.Host);
         var group = ReadEditedText(GroupBox.Text, Profile.Group);
@@ -328,13 +544,21 @@ public partial class ProfileDialog : Window
             Port = port,
             Username = ReadEditedText(UsernameBox.Text, Profile.Username),
             Group = group,
-            Notes = ReadEditedText(NotesBox.Text, Profile.Notes),
+            // A14: lines typed with Enter (CR LF) are kept as "\n", like loaded notes, so an unedited box is unchanged.
+            Notes = ReadEditedText(ConnectionProfile.NormalizeLineBreaks(NotesBox.Text), Profile.Notes),
             LocalResources = resources == RdpLocalResources.Defaults ? null : resources,
-            Tags = _assignedTags.ToArray()
+            Tags = _assignedTags.ToArray(),
+            Display = ReadDisplayPreferences(),
+            Environment = ProfileEnvironment.FromChoice(EnvironmentBox.SelectedItem)
         };
         var issue = ProfileValidation.Validate(candidate, _existingProfiles);
         if (issue is not null)
         {
+            if (issue.Field == "environment")
+            {
+                ShowValidationError(issue.Message, EnvironmentBox, EnvironmentError);
+                return;
+            }
             if (issue.Field == "resources")
             {
                 LocalResourcesExpander.IsExpanded = true;

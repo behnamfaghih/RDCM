@@ -57,31 +57,29 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         InitializeComponent();
         ThemeManager.TrackWindow(this);
         LoadSettings();
+        InitializeDiagnosticLog();
         RestoreWindowPlacement();
         ProfileColumn.Width = new GridLength(_settings.SidebarWidth);
         if (_settings.SidebarCollapsed)
         {
             SetSidebarCollapsed(true);
         }
-        AppearanceBox.SelectedIndex = _settings.Appearance switch
-        {
-            "Light" => 1,
-            "Dark" => 2,
-            _ => 0
-        };
         ThemeManager.Apply(_settings.Appearance);
         SystemParameters.StaticPropertyChanged += SystemParameters_StaticPropertyChanged;
         InitializePreferences();
         DataContext = this;
         _profileView = (ListCollectionView)CollectionViewSource.GetDefaultView(Profiles);
         _profileView.Filter = FilterProfile;
-        _profileView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ConnectionProfile.Group)));
+        UpdateGroupLevels();
         LoadProfiles();
         LoadSavedViews();
         UpdateRecentRanks();
         UpdateWorkspace();
         UpdateSelectionCommands();
         RegisterCommands();
+        InitializeCommandBar();
+        InitializeFirstRunWelcome();
+        _profiles.CollectionChanged += (_, _) => UpdateFirstRunWelcome();
         PreviewKeyDown += MainWindow_PreviewKeyDown;
         WorkspaceTabs.GotKeyboardFocus += WorkspaceTabs_GotKeyboardFocus;
         Loaded += (_, _) => Dispatcher.BeginInvoke(ShowStartupNotices, System.Windows.Threading.DispatcherPriority.ContextIdle);
@@ -93,6 +91,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void AnnounceStatus(object? sender, EventArgs e)
     {
+        ClearStatusActionIfReplaced();
         // The foreground palette has its own announcements. Tab status may contain connection details.
         if (_palette is null)
         {
@@ -126,6 +125,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         try
         {
             _settings = _settingsStore.Load();
+            if (_settingsStore.UnrecognisedField is { } field)
+            {
+                _startupNotices.Add(new StartupNotice(
+                    "Preferences include newer details",
+                    "Some preferences were saved by a newer version of RDCM, and this version doesn't recognise them. When RDCM next saves your preferences, it keeps the current file unchanged under a new name in the same folder.",
+                    ChoiceDialogKind.Information,
+                    $"File: {_settingsStore.FilePath}{Environment.NewLine}First unrecognised preference: {ProfileStore.DescribeField(field)}" +
+                    $"{Environment.NewLine}After the next successful save, find the original at {_settingsStore.PendingNewerDataPath}"));
+            }
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -182,6 +190,23 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     ChoiceDialogKind.Information,
                     $"Damaged file: {_store.PreservedCorruptPath}{Environment.NewLine}It is kept as a separate copy when connections are next saved."));
             }
+            if (_store.UnrecognisedField is { } field)
+            {
+                _startupNotices.Add(new StartupNotice(
+                    "Connections include newer details",
+                    "Some connection details were saved by a newer version of RDCM, and this version doesn't recognise them. When you next change your connections, RDCM keeps the current file unchanged under a new name in the same folder.",
+                    ChoiceDialogKind.Information,
+                    $"File: {_store.FilePath}{Environment.NewLine}First unrecognised detail: {ProfileStore.DescribeField(field)}"));
+            }
+        }
+        catch (NotSupportedException exception)
+        {
+            AppLog.Error("The connections file uses a newer format.", exception);
+            _startupNotices.Add(new StartupNotice(
+                "Connections need a newer version of RDCM",
+                "The connections file was saved in a newer format. RDCM started with an empty connection list and won't change the file.",
+                ChoiceDialogKind.Error,
+                $"File: {_store.FilePath}{Environment.NewLine}{exception.Message}"));
         }
         catch (JsonException exception)
         {
@@ -232,9 +257,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var dialog = new ProfileDialog(existingProfiles: Profiles.ToList(), templates: TemplatesForNewProfile()) { Owner = this };
         if (dialog.ShowDialog() != true)
         {
+            OpenRequestedProfile(dialog);
             return;
         }
 
+        var before = CaptureBeforeChange();
         Profiles.Add(dialog.Profile);
         if (!SaveProfiles())
         {
@@ -245,28 +272,50 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _profileView.Refresh();
         ConnectionsList.SelectedItem = dialog.Profile;
         UpdateConnectionCount();
+        OfferUndo($"added “{dialog.Profile.Name}”", before, dialog.ConnectAfterSave ? null : $"Saved {dialog.Profile.Name}");
         if (dialog.ConnectAfterSave)
         {
             OpenTab(dialog.Profile);
         }
-        else
+    }
+
+    /// <summary>The editor's Open it: selects the saved profile the form duplicated and opens that profile in the editor.</summary>
+    private void OpenRequestedProfile(ProfileDialog dialog)
+    {
+        if (dialog.OpenRequested is not { } existing || !Profiles.Contains(existing))
         {
-            StatusText.Text = $"Saved {dialog.Profile.Name}";
+            return;
         }
+        ConnectionsList.SelectedItem = existing;
+        ConnectionsList.ScrollIntoView(existing);
+        EditProfile(existing, null);
     }
 
     private void Edit_Click(object sender, RoutedEventArgs e)
     {
-        if (ConnectionsList.SelectedItem is not ConnectionProfile current)
+        if (SelectedProfile is { } current)
         {
-            return;
+            EditProfile(current, null);
         }
+    }
 
+    /// <summary>
+    /// Edits a saved profile through the normal editor and save. From a failed tab's Edit… (<paramref name="failedTab"/>),
+    /// Save &amp; connect tries again in that tab; Cancel or a failed save never connects.
+    /// </summary>
+    private void EditProfile(ConnectionProfile current, WorkspaceTab? failedTab)
+    {
         var matchingTabs = Tabs.Where(tab => tab.Identity.ProfileId == current.Id).ToList();
-        var activeTabs = matchingTabs.Where(tab => tab.Session.HasActiveSession).ToList();
+        var activeTabs = matchingTabs.Where(tab => tab.Session is { HasActiveSession: true }).ToList();
+        // From either entry point: no check or wait for these tabs may answer or connect while the editor is open.
+        foreach (var tab in matchingTabs)
+        {
+            StopRecovery(tab);
+        }
         var dialog = new ProfileDialog(current, Profiles.ToList()) { Owner = this };
         if (dialog.ShowDialog() != true)
         {
+            OpenRequestedProfile(dialog);
             return;
         }
 
@@ -295,8 +344,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             reconnect = choice.SelectedChoice == 1;
         }
 
+        var before = CaptureBeforeChange();
         var oldValues = CopyProfile(current);
-        CopyProfile(dialog.Profile, current);
+        ApplyProfileValues(dialog.Profile, current);
         if (!SaveProfiles())
         {
             CopyProfile(oldValues, current);
@@ -306,7 +356,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _profileView.Refresh();
         if (reconnect)
         {
-            var reconnectTargets = activeTabs.Count > 0 ? activeTabs : matchingTabs;
+            var reconnectTargets = (activeTabs.Count > 0 ? activeTabs : matchingTabs).ToList();
+            if (failedTab is not null && Tabs.Contains(failedTab) && !reconnectTargets.Contains(failedTab))
+            {
+                reconnectTargets.Add(failedTab);
+            }
             if (reconnectTargets.Count == 0)
             {
                 OpenTab(current);
@@ -325,14 +379,20 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         UpdateConnectionCount();
         UpdateRecentRanks();
-        StatusText.Text = activeTabs.Count > 0 && !reconnect && !tagsOnly
+        OfferUndo($"updated “{current.Name}”", before, activeTabs.Count > 0 && !reconnect && !tagsOnly
             ? $"Saved {current.Name}. Profile changed; reconnect to apply."
-            : $"Updated {current.Name}";
+            : $"Updated {current.Name}");
     }
 
     private void Remove_Click(object sender, RoutedEventArgs e)
     {
-        if (ConnectionsList.SelectedItem is not ConnectionProfile profile)
+        // A3: several selected connections go through the review and a recovery point.
+        if (ConnectionsList.SelectedItems.Count > 1)
+        {
+            BulkRemoveSelected();
+            return;
+        }
+        if (SelectedProfile is not { } profile)
         {
             return;
         }
@@ -371,6 +431,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             }
         }
 
+        var before = CaptureBeforeChange();
         var index = Profiles.IndexOf(profile);
         Profiles.Remove(profile);
         if (!SaveProfiles())
@@ -391,12 +452,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var preferencesSaved = RemoveProfileReferences(profile.Id);
         UpdateConnectionCount();
         UpdateWorkspace();
-        if (preferencesSaved) StatusText.Text = $"Removed {profile.Name}";
+        // A failed preferences save keeps its message; Ctrl+Z still undoes the removal.
+        OfferUndo($"removed “{profile.Name}”", before, preferencesSaved ? $"Removed {profile.Name}" : null);
     }
 
     private void Connect_Click(object sender, RoutedEventArgs e)
     {
-        if (ConnectionsList.SelectedItem is ConnectionProfile profile)
+        if (SelectedProfile is { } profile)
         {
             OpenTab(profile);
         }
@@ -408,7 +470,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             e.OriginalSource is DependencyObject source &&
             !IsWithinButton(source) &&
             ItemsControl.ContainerFromElement(ConnectionsList, source) is ListBoxItem &&
-            ConnectionsList.SelectedItem is ConnectionProfile profile)
+            SelectedProfile is { } profile)
         {
             OpenTab(profile);
         }
@@ -429,10 +491,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void ConnectionsList_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None &&
-            e.OriginalSource is ListBoxItem &&
-            ConnectionsList.SelectedItem is ConnectionProfile profile)
+            e.OriginalSource is ListBoxItem)
         {
-            OpenTab(profile);
+            if (SelectedProfile is { } profile)
+            {
+                OpenTab(profile);
+            }
+            else if (ProfileSelection.SingleOnlyReason(ConnectionsList.SelectedItems.Count) is { } reason)
+            {
+                // A3: Connect needs one connection; several selected explain why Enter didn't connect.
+                StatusText.Text = reason;
+            }
             e.Handled = true;
         }
     }
@@ -446,7 +515,33 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
-        OpenTab(SessionIdentity.Capture(profile));
+        // A15: every saved-profile entry point (Connect, Enter, double-click, Go to…, recent, favourites, after saving)
+        // starts its connection here, so this one gate asks before any connection to a Production profile.
+        if (!ConfirmProductionConnection(profile))
+        {
+            StatusText.Text = $"Didn't connect to {profile.Name}";
+            return;
+        }
+        OpenTab(SessionIdentity.Capture(profile), profile.Display);
+    }
+
+    /// <summary>A15 test seam: replaces the confirmation dialog; returns true to connect.</summary>
+    internal Func<ConnectionProfile, bool>? ProductionPrompt { get; set; }
+
+    /// <summary>A15: true to go ahead. Asks only for a Production profile while the Settings option is on.</summary>
+    private bool ConfirmProductionConnection(ConnectionProfile profile)
+    {
+        if (!ProductionConfirmation.IsRequired(profile.Environment, _settings.ConfirmProductionConnections))
+        {
+            return true;
+        }
+        if (ProductionPrompt is { } prompt)
+        {
+            return prompt(profile);
+        }
+        var dialog = ProductionConfirmation.Create(profile.Name, profile.Address);
+        dialog.Owner = this;
+        return dialog.ShowDialog() == true && dialog.SelectedChoice == ProductionConfirmation.ConnectChoice;
     }
 
     private void OpenQuickConnect(QuickConnectEndpoint endpoint)
@@ -461,9 +556,22 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         OpenTab(SessionIdentity.ForQuickConnect(endpoint));
     }
 
-    private void OpenTab(SessionIdentity identity)
+    /// <param name="display">A saved profile's display preferences (B2), the new tab's starting choices; none for Quick Connect.</param>
+    private void OpenTab(SessionIdentity identity, ProfileDisplay? display = null)
     {
+        if (IsDemo)
+        {
+            ShowDemoSession(identity);
+            return;
+        }
+        // Before the control exists, so even its first diagnostic entry is redacted (a Quick Connect target is new here).
+        ProtectDiagnosticIdentities(sessions: [identity]);
         var session = new EmbeddedRdpControl(identity);
+        // Before the control's window exists, so the first connection already uses them.
+        var startResolution = RemoteDisplayOptions.ResolutionFor(display);
+        var startScale = RemoteDisplayOptions.ScaleFor(display);
+        session.SetResolution(startResolution);
+        session.SetScale(startScale);
         var windowsFormsHost = new SessionHost
         {
             Child = session,
@@ -471,11 +579,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         };
         var view = new SessionView();
         view.AttachSession(session, windowsFormsHost);
+        view.SetEnvironment(identity.Environment);
         var tab = new WorkspaceTab(identity, session)
         {
             View = view,
             Host = windowsFormsHost,
-            PrivateSessionNumber = identity.IsTransient ? ++_nextPrivateSessionNumber : 0
+            PrivateSessionNumber = identity.IsTransient ? ++_nextPrivateSessionNumber : 0,
+            StartFullScreenPending = display?.StartFullScreen == true
         };
         session.SessionChanged += snapshot => Dispatcher.BeginInvoke(new Action(() => ApplySnapshot(tab, snapshot)));
 
@@ -494,7 +604,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 args.Handled = true;
             }
         };
-        AutomationProperties.SetName(tab.Container, $"{identity.Name} session tab, {identity.Address}, {tab.Status}");
+        AutomationProperties.SetName(tab.Container, WorkspaceTab.AutomationName(identity, tab.Status));
         tab.Container.ContextMenu = CreateSessionContextMenu(tab);
 
         view.StatusTextBlock.SetBinding(TextBlock.TextProperty, new Binding(nameof(WorkspaceTab.Status)) { Source = tab });
@@ -516,6 +626,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             $"Return focus to RDCM controls from {identity.Name} remote desktop");
         tab.AppControlsButton = view.AppControlsButton;
 
+        WireFullScreenButton(tab, view.FullScreenButton);
+        session.FullScreenChanged += _ => Dispatcher.BeginInvoke(new Action(() => OnFullScreenChanged(tab)));
+        WireFocusRelease(tab);
+
         view.PanelPrimaryButton.Tag = tab;
         view.PanelPrimaryButton.Click += ReconnectTab_Click;
         AutomationProperties.SetName(view.PanelPrimaryButton, $"Reconnect {identity.Name} session");
@@ -526,11 +640,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         view.PanelCloseButton.Click += CloseTab_Click;
         AutomationProperties.SetName(view.PanelCloseButton, $"Close {identity.Name} session tab");
         view.StatusMessage += message => StatusText.Text = message;
+        WireRecovery(tab);
 
         var resolutionPicker = view.ResolutionPicker;
         resolutionPicker.ItemsSource = RemoteDisplayOptions.Resolutions;
         resolutionPicker.DisplayMemberPath = nameof(RemoteResolution.Label);
-        resolutionPicker.SelectedItem = RemoteDisplayOptions.Resolutions[0];
+        resolutionPicker.SelectedItem = startResolution;
         resolutionPicker.Tag = tab;
         AutomationProperties.SetName(resolutionPicker, $"Resolution for {identity.Name} remote session");
         resolutionPicker.SelectionChanged += ResolutionPicker_SelectionChanged;
@@ -539,7 +654,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var scalePicker = view.ScalePicker;
         scalePicker.ItemsSource = RemoteDisplayOptions.Scales;
         scalePicker.DisplayMemberPath = nameof(RemoteScale.Label);
-        scalePicker.SelectedItem = RemoteDisplayOptions.Scales[0];
+        scalePicker.SelectedItem = startScale;
         scalePicker.Tag = tab;
         AutomationProperties.SetName(scalePicker, $"DPI scale for {identity.Name} remote session");
         scalePicker.SelectionChanged += ScalePicker_SelectionChanged;
@@ -582,6 +697,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         tab.Status = snapshot.Message;
         tab.View?.Apply(snapshot);
+        UpdateRecovery(tab, snapshot.State);
         UpdateSessionControls(tab);
         UpdateSessionIndicators();
         if (tab.PendingClose && !snapshot.NativeDialogOpen && !tab.Session.IsNativeDialogOpen && !tab.Session.HasActiveSession)
@@ -613,6 +729,27 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             // A session restored by auto-reconnect isn't a new connection.
             RecordRecentConnection(profileId);
         }
+        if (snapshot.State != RdpSessionState.Connected)
+        {
+            // The connection a queued "start in full screen" belonged to ended or is reconnecting; a later one doesn't inherit it.
+            tab.StartFullScreenQueued = null;
+        }
+        if (tab.StartFullScreenPending && snapshot.State == RdpSessionState.Connected &&
+            previousState is not (RdpSessionState.Connected or RdpSessionState.AutoReconnecting))
+        {
+            // B2: once, on the tab's first connection, and only if the tab is selected now; later connections stay as the user left them.
+            tab.StartFullScreenPending = false;
+            if (ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container))
+            {
+                var queued = snapshot.Sequence;
+                tab.StartFullScreenQueued = queued;
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() => StartInFullScreen(tab, queued)));
+            }
+            else
+            {
+                StatusText.Text = BackgroundStartMessage(tab);
+            }
+        }
         if (WorkspaceTabs.SelectedItem == tab.Container)
         {
             StatusText.Text = $"{tab.Identity.Name} ({tab.Identity.Address}): {snapshot.Message}";
@@ -622,7 +759,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                   (snapshot.State == RdpSessionState.Disconnected && snapshot.EndReason == RdpEndReason.RemoteEnded)))
         {
             // Without this, a failure or interruption in a background tab is only visible as a small dot in its header.
-            StatusText.Text = $"{tab.Identity.Name} (background tab): {snapshot.Message}";
+            ShowBackgroundSessionStatus(tab, snapshot.Message);
         }
         if (snapshot.ServerAuthentication is { IsWeakened: true } weakened && weakened != previousServerAuthentication)
         {
@@ -656,6 +793,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             TextTrimming = TextTrimming.CharacterEllipsis
         };
         header.Children.Add(tab.HeaderLabel);
+
+        // A15: the environment as text after the name (collapsed when none).
+        tab.HeaderBadge = new EnvironmentBadge { Environment = identity.Environment, Margin = new Thickness(6, 0, 0, 0) };
+        header.Children.Add(tab.HeaderBadge);
 
         var closeButton = new Button
         {
@@ -722,7 +863,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             }
         }
 
-        if (tab.Session.IsNativeDialogOpen)
+        StopRecovery(tab);
+        if (tab.Session is { IsNativeDialogOpen: true })
         {
             // Releasing the control while its Windows Security dialog is open blocks inside the control.
             // Cancel instead; ApplySnapshot finishes closing once the dialog has closed and the session has ended.
@@ -734,7 +876,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
-        tab.Session.Dispose();
+        tab.Session?.Dispose();
         tab.Host?.Dispose();
         Tabs.Remove(tab);
         WorkspaceTabs.Items.Remove(tab.Container);
@@ -752,15 +894,24 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void ReconnectTab(WorkspaceTab tab)
     {
-        var saved = tab.Identity.ProfileId is Guid id ? Profiles.FirstOrDefault(profile => profile.Id == id) : null;
+        // A check or wait for this tab ends here, so it can never start a second connection.
+        StopRecovery(tab);
+        var saved = SavedProfile(tab);
+        // A15: a tab opened before its profile was labelled Production asks once on a manual reconnect; a tab
+        // already confirmed (or opened while the option was off) reconnects without asking again.
+        if (saved is not null && !ProfileEnvironment.IsProduction(tab.Identity.Environment) && !ConfirmProductionConnection(saved))
+        {
+            StatusText.Text = $"Didn't reconnect to {saved.Name}";
+            return;
+        }
         if (saved is not null)
         {
             tab.ProfileChanged = false;
-            tab.Session.ReconnectWithIdentity(SessionIdentity.Capture(saved));
+            tab.ReconnectTarget?.ReconnectWithIdentity(SessionIdentity.Capture(saved));
         }
         else
         {
-            tab.Session.ReconnectSession();
+            tab.ReconnectTarget?.ReconnectWithIdentity(null);
         }
     }
 
@@ -772,16 +923,200 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
+    private void FullScreenTab_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: WorkspaceTab tab })
+        {
+            EnterFullScreen(tab);
+        }
+    }
+
+    /// <summary>Connects a session toolbar's Full screen button to its tab, named by the tab's private-safe label.</summary>
+    private void WireFullScreenButton(WorkspaceTab tab, Button button)
+    {
+        button.Tag = tab;
+        button.Click += FullScreenTab_Click;
+        AutomationProperties.SetName(button, $"Show {SessionLabel(tab)} session full screen");
+        tab.FullScreenButton = button;
+    }
+
+    /// <summary>
+    /// Shows a connected session in the Remote Desktop control's own full screen. Its tab is selected first, so the control
+    /// is laid out in the visible tab; when full screen isn't available the status bar says why.
+    /// </summary>
+    private void EnterFullScreen(WorkspaceTab tab)
+    {
+        if (!Tabs.Contains(tab))
+        {
+            return;
+        }
+        if (FullScreenUnavailableReason(tab) is { } reason)
+        {
+            StatusText.Text = $"{SessionLabel(tab)}: {reason}";
+            return;
+        }
+        if (ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container))
+        {
+            EnterFullScreenNow(tab);
+            return;
+        }
+        WorkspaceTabs.SelectedItem = tab.Container;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() => EnterFullScreenNow(tab)));
+    }
+
+    /// <summary>
+    /// B2 "Start in full screen": the tab has just connected for the first time. Only the selected tab goes full screen,
+    /// through the same path as the Full screen command (S6); a tab that connected in the background stays in its tab.
+    /// The request runs only for the connection it was queued for, and only if the tab is still selected.
+    /// </summary>
+    private void StartInFullScreen(WorkspaceTab tab, long queued)
+    {
+        if (tab.StartFullScreenQueued != queued)
+        {
+            return;
+        }
+        tab.StartFullScreenQueued = null;
+        if (!Tabs.Contains(tab) || tab.PendingClose || tab.Snapshot?.State != RdpSessionState.Connected)
+        {
+            return;
+        }
+        if (!ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container))
+        {
+            StatusText.Text = BackgroundStartMessage(tab);
+            return;
+        }
+        EnterFullScreen(tab);
+    }
+
+    private string BackgroundStartMessage(WorkspaceTab tab) =>
+        $"{SessionLabel(tab)} connected in a background tab, so it didn't start full screen.";
+
+    private void EnterFullScreenNow(WorkspaceTab tab)
+    {
+        if (!Tabs.Contains(tab) || !ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container))
+        {
+            return;
+        }
+        var problem = tab.FullScreenTarget is { } target
+            ? target.EnterFullScreen(tab.PendingClose)
+            : SessionFullScreen.ControlNotReadyReason;
+        if (problem is not null)
+        {
+            StatusText.Text = $"{SessionLabel(tab)}: {problem}";
+        }
+        UpdateSessionControls(tab);
+    }
+
+    /// <summary>
+    /// The session entered or left the control's own full screen. When it left because the session ended (for example
+    /// the connection dropped), the tab shows its state panel and keyboard focus comes back to RDCM.
+    /// </summary>
+    private void OnFullScreenChanged(WorkspaceTab tab)
+    {
+        if (!Tabs.Contains(tab))
+        {
+            return;
+        }
+        UpdateSessionControls(tab);
+        if (tab.FullScreenTarget is not { } fullScreen || fullScreen.IsFullScreen)
+        {
+            return;
+        }
+        if (fullScreen.Snapshot.State == RdpSessionState.Connected)
+        {
+            StatusText.Text = fullScreen.FullScreenExitReason is { } why
+                ? $"{SessionLabel(tab)}: {why}"
+                : $"{SessionLabel(tab)} is back in its tab.";
+            return;
+        }
+        if (ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container) && tab.View is { } view)
+        {
+            var target = view.FocusTargetWhenSessionHides;
+            System.Windows.Input.FocusManager.SetFocusedElement(System.Windows.Input.FocusManager.GetFocusScope(target), target);
+            Activate();
+            target.Focus();
+        }
+    }
+
+    /// <summary>
+    /// Subscribes the tab to its session's focus releases. The notification arrives inside the native callback, so it only
+    /// schedules <see cref="OnSessionFocusReleased"/>, which rechecks everything when the dispatcher delivers it (B4).
+    /// </summary>
+    private void WireFocusRelease(WorkspaceTab tab)
+    {
+        if (tab.FocusReleaseSource is { } source)
+        {
+            source.FocusReleased += (generation, target) =>
+                Dispatcher.BeginInvoke(new Action(() => OnSessionFocusReleased(tab, generation, target)));
+        }
+    }
+
+    /// <summary>
+    /// B4 (TD-06): the session's control released keyboard focus (Ctrl+Alt+Left or Ctrl+Alt+Right in windowed mode). Runs
+    /// after the native callback, so it rechecks the control generation, the tab, the session and RDCM now; otherwise
+    /// focus stays where it is. Left goes to the connection list, right to the session's tab; both are named for Narrator.
+    /// </summary>
+    private void OnSessionFocusReleased(WorkspaceTab tab, int generation, FocusReleaseTarget target)
+    {
+        try
+        {
+            var reason = SessionFocusRelease.IgnoreReason(generation, tab.FocusReleaseSource, Tabs.Contains(tab),
+                ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container), tab.PendingClose || _allowClose || _closeAfterNativeDialogs,
+                IsActive, System.Windows.Interop.ComponentDispatcher.IsThreadModal);
+            if (reason is not null)
+            {
+                AppLog.Information($"Session {tab.Identity.SessionId}: keyboard focus release ignored because {reason}.");
+                return;
+            }
+            if (target == FocusReleaseTarget.ConnectionList && FocusConnectionListAfterRelease())
+            {
+                return;
+            }
+            if (!tab.Container.Focus())
+            {
+                tab.AppControlsButton?.Focus();
+            }
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            AppLog.Error($"Moving keyboard focus after a focus release failed (0x{exception.HResult:X8}).");
+        }
+    }
+
+    /// <summary>
+    /// Opens a collapsed sidebar and focuses the selected connection (the first when none is selected), or the search box
+    /// when no connection is listed.
+    /// </summary>
+    private bool FocusConnectionListAfterRelease()
+    {
+        if (ProfileSidebar.Visibility != Visibility.Visible)
+        {
+            SetSidebarCollapsed(false);
+            UpdateLayout();
+        }
+        if (ConnectionsList.Items.Count == 0)
+        {
+            return SearchBox.Focus();
+        }
+        ConnectionsList.SelectedItem ??= ConnectionsList.Items[0];
+        FocusSelectedConnection();
+        return true;
+    }
+
     private System.Windows.Controls.ContextMenu CreateSessionContextMenu(WorkspaceTab tab)
     {
         var menu = new System.Windows.Controls.ContextMenu();
         var focus = CreateMenuItem("Focus remote desktop", $"Focus {tab.Identity.Name} remote desktop",
             "\uE7F4", null, (_, _) => tab.Session.FocusRemoteDesktop());
+        var fullScreen = CreateMenuItem("Full screen", $"Show {SessionLabel(tab)} session full screen",
+            "\uE740", null, (_, _) => EnterFullScreen(tab));
+        ToolTipService.SetShowOnDisabled(fullScreen, true);
         var reconnect = CreateMenuItem("Reconnect", $"Reconnect {tab.Identity.Name} session",
             "\uE72C", null, (_, _) => ReconnectTab(tab));
         var disconnect = CreateMenuItem("Disconnect", $"Disconnect {tab.Identity.Name} session",
             "\uE73B", null, (_, _) => tab.Session.DisconnectSession());
         menu.Items.Add(focus);
+        menu.Items.Add(fullScreen);
         menu.Items.Add(reconnect);
         menu.Items.Add(disconnect);
         menu.Items.Add(new Separator());
@@ -791,6 +1126,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             var state = tab.Snapshot?.State ?? RdpSessionState.Created;
             focus.IsEnabled = state == RdpSessionState.Connected;
+            var fullScreenReason = FullScreenUnavailableReason(tab);
+            fullScreen.IsEnabled = fullScreenReason is null;
+            fullScreen.ToolTip = fullScreenReason ?? SessionFullScreen.Help;
+            AutomationProperties.SetHelpText(fullScreen, fullScreenReason ?? SessionFullScreen.Help);
             reconnect.IsEnabled = CanReconnect(state) && !tab.PendingClose;
             disconnect.IsEnabled = CanDisconnect(state);
         };
@@ -803,6 +1142,16 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private static bool CanDisconnect(RdpSessionState state) =>
         state is RdpSessionState.Created or RdpSessionState.Connecting or RdpSessionState.Connected
             or RdpSessionState.Reconnecting or RdpSessionState.AutoReconnecting;
+
+    /// <summary>Why the tab can't go full screen now (closing, not connected, or no ready control), or null when it can.</summary>
+    private static string? FullScreenUnavailableReason(WorkspaceTab tab) =>
+        tab.PendingClose ? SessionFullScreen.ClosingReason
+        : tab.FullScreenTarget is { } target ? target.FullScreenUnavailableReason(closing: false)
+        : SessionFullScreen.UnavailableReason(tab.Snapshot?.State ?? RdpSessionState.Created, false, controlReady: false, active: false);
+
+    /// <summary>The tab's name for labels and messages: a temporary tab's private label, never its address.</summary>
+    private static string SessionLabel(WorkspaceTab tab) =>
+        tab.Identity.IsTransient ? $"Private Quick Connect {tab.PrivateSessionNumber}" : tab.Identity.Name;
 
     private static System.Windows.Controls.MenuItem CreateMenuItem(
         string text,
@@ -842,6 +1191,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (tab.DisconnectButton is not null)
         {
             tab.DisconnectButton.IsEnabled = CanDisconnect(state);
+        }
+        if (tab.FullScreenButton is not null)
+        {
+            var fullScreenReason = FullScreenUnavailableReason(tab);
+            tab.FullScreenButton.IsEnabled = fullScreenReason is null;
+            tab.FullScreenButton.ToolTip = fullScreenReason ?? SessionFullScreen.Help;
+            AutomationProperties.SetHelpText(tab.FullScreenButton, fullScreenReason ?? SessionFullScreen.Help);
         }
         var canSetDisplay = state is RdpSessionState.Created or RdpSessionState.Connecting
             or RdpSessionState.Connected;
@@ -958,19 +1314,28 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void UpdateSelectionCommands()
     {
-        var selected = ConnectionsList.SelectedItem as ConnectionProfile;
+        // A3: single-connection commands need exactly one selection; Remove and Edit together act on every selected one.
+        var selected = SelectedProfile;
+        var count = ConnectionsList.SelectedItems.Count;
         var enabled = selected is not null;
         EditButton.IsEnabled = enabled;
-        RemoveButton.IsEnabled = enabled;
         ConnectButton.IsEnabled = enabled;
         if (ConnectionsList.ContextMenu is not null)
         {
-            foreach (var item in ConnectionsList.ContextMenu.Items.OfType<System.Windows.Controls.MenuItem>()
-                         .Where(item => item.Tag as string == "selection"))
+            foreach (var item in ConnectionsList.ContextMenu.Items.OfType<System.Windows.Controls.MenuItem>())
             {
-                item.IsEnabled = enabled;
+                item.IsEnabled = item.Tag switch
+                {
+                    "single" => enabled,
+                    "selection" => count > 0,
+                    "multiple" => count > 1,
+                    _ => item.IsEnabled
+                };
             }
+            AutomationProperties.SetName(ListRemoveMenuItem,
+                count > 1 ? $"Remove {count} selected profiles" : "Remove selected profile");
         }
+        UpdateSelectionAnnouncement(count);
         var isFavorite = selected is not null && _favoriteIds.Contains(selected.Id);
         FavoriteMenuItem.Header = isFavorite ? "Remove from favourites" : "Add to favourites";
         UiAssist.SetIcon(FavoriteMenuItem, isFavorite ? "\uE735" : "\uE734");
@@ -988,7 +1353,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var item = ItemsControl.ContainerFromElement(ConnectionsList, source) as ListBoxItem;
         if (item is not null)
         {
-            item.IsSelected = true;
+            // A3: right-clicking a selected row keeps the whole selection; another row becomes the only selection.
+            if (!item.IsSelected)
+            {
+                ConnectionsList.SelectedItem = ConnectionsList.ItemContainerGenerator.ItemFromContainer(item);
+            }
             item.Focus();
         }
     }
@@ -998,12 +1367,76 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void UpdateWorkspace()
     {
         EmptyWorkspace.Visibility = Tabs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateFirstRunWelcome();
         UpdateProfileEmptyState();
         UpdateSessionIndicators();
     }
 
+    /// <summary>The first-run actions take their titles, Narrator names and shortcuts from the command registry.</summary>
+    private void InitializeFirstRunWelcome()
+    {
+        foreach (var button in FirstRunActions.Children.OfType<Button>())
+        {
+            var command = _commands.Get((string)button.Tag);
+            button.Content = command.Title;
+            AutomationProperties.SetName(button, command.Title);
+            if (command.DisplayShortcut is { } shortcut)
+            {
+                AutomationProperties.SetAcceleratorKey(button, shortcut);
+                button.ToolTip = $"{command.Title} ({shortcut})";
+            }
+        }
+    }
+
+    /// <summary>
+    /// Shows the welcome (C1) exactly while no profile exists. Nothing is stored: it follows the profile list.
+    /// When it hides with focus inside, focus moves to the connection list instead of a collapsed button.
+    /// </summary>
+    private void UpdateFirstRunWelcome()
+    {
+        var visibility = Profiles.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (FirstRunWelcome.Visibility == visibility)
+        {
+            return;
+        }
+        var hadFocus = visibility == Visibility.Collapsed &&
+                       (FirstRunWelcome.IsKeyboardFocusWithin ||
+                        FocusManager.GetFocusedElement(this) is System.Windows.Media.Visual focused && FirstRunWelcome.IsAncestorOf(focused));
+        FirstRunWelcome.Visibility = visibility;
+        NoSessionsIntro.Visibility = visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        if (hadFocus)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (FirstRunWelcome.Visibility == Visibility.Visible) return;
+                if (!ConnectionsList.IsVisible)
+                {
+                    MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+                }
+                else if (ConnectionsList.SelectedItem is not null)
+                {
+                    FocusSelectedConnection();
+                }
+                else
+                {
+                    ConnectionsList.Focus();
+                }
+            }, System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+    }
+
+    private void FirstRunAction_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string id } && _commands.Get(id) is { } command && command.CanExecute())
+        {
+            command.Execute();
+        }
+    }
+
     private void RefreshProfileView(bool refresh = true)
     {
+        // A9: a new deepest "Parent/Child" group adds a tree level; removing it drops the level.
+        UpdateGroupLevels();
         if (refresh)
         {
             _searchQuery = SearchQuery.Parse(SearchBox.Text);
@@ -1016,6 +1449,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         AutomationProperties.SetName(ConnectionCountText, narrowed
             ? $"Showing {filtered} of {Profiles.Count} profiles"
             : $"{Profiles.Count} saved profile{(Profiles.Count == 1 ? "" : "s")}");
+        UpdateSectionCounts();
         UpdateSavedViewIndicator();
         UpdateProfileEmptyState();
     }
@@ -1141,13 +1575,21 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (!CanModifyProfiles()) return false;
         try
         {
+            ForgetUndo();
             _store.Save(Profiles);
             _workspaceProfilesSkipped = false;
+            // In-place edits were protected when applied (ApplyProfileValues); this drops values no longer in use.
+            QueueDiagnosticRedaction();
+            ReportKeptNewerConnections(this);
             return true;
         }
         catch (ProfileSourceChangedException exception)
         {
             ChoiceDialog.ShowMessage(this, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+        }
+        catch (NotSupportedException exception)
+        {
+            ChoiceDialog.ShowMessage(this, "Couldn't save connections", exception.Message, ChoiceDialogKind.Warning);
         }
         catch (Exception exception) when (exception is InvalidDataException or JsonException)
         {
@@ -1170,6 +1612,25 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         return false;
     }
 
+    // Shown once, when a save keeps a file with newer details aside. Callers' status messages can't hide it.
+    private void ReportKeptNewerConnections(Window owner)
+    {
+        if (_store.PreservedNewerDataPath is not { } kept) return;
+        ChoiceDialog.ShowMessage(owner, "Previous connections file kept",
+            _store.PreservedBackupHadDroppedDetails
+                ? "RDCM saved your change. The connections backup had multi-line notes, display preferences or environment labels that your connections no longer have; an older version of RDCM may have saved over them. RDCM kept that backup unchanged under a new name in the same folder and didn't merge it. Compare it with your connections and re-enter any details you need."
+                : "RDCM saved your change. The previous file had details from a newer version of RDCM, so RDCM kept it unchanged under a new name in the same folder.",
+            ChoiceDialogKind.Information, $"Kept file: {kept}");
+    }
+
+    /// <summary>True for RDCM's own saved-data files, which an export must never replace, however the path reaches them.</summary>
+    internal bool IsWorkspaceFile(string path)
+    {
+        return WorkspaceFileWrite.IsProtectedDestination(path,
+            [_store.FilePath, _settingsStore.FilePath, _templateStore.WorkspaceFilePath, _savedViewStore.WorkspaceFilePath],
+            _store.RecoveryFolder);
+    }
+
     private static ConnectionProfile CopyProfile(ConnectionProfile source) => source.Copy();
 
     private static void CopyProfile(ConnectionProfile source, ConnectionProfile target)
@@ -1182,6 +1643,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         target.Notes = source.Notes;
         target.LocalResources = source.LocalResources;
         target.Tags = source.Tags;
+        target.Display = source.Display;
+        target.Environment = source.Environment;
     }
 
     private void Window_Closing(object? sender, CancelEventArgs e)
@@ -1189,9 +1652,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (DeferCloseForWorkspaceBackup(e)) return;
         // Each closing pass decides afresh whether to wait for sign-in windows.
         _closeAfterNativeDialogs = false;
-        if (!_allowClose && Tabs.Any(tab => tab.Session.HasActiveSession))
+        if (!_allowClose && Tabs.Any(tab => tab.Session is { HasActiveSession: true }))
         {
-            var activeCount = Tabs.Count(tab => tab.Session.HasActiveSession);
+            var activeCount = Tabs.Count(tab => tab.Session is { HasActiveSession: true });
             var choice = new ChoiceDialog(
                 "Remote sessions are still active",
                 $"Disconnect {activeCount} active remote session(s) and exit RDCM?",
@@ -1219,7 +1682,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
 
         // Checked last, after any dialog above: a connecting session may have opened its sign-in window meanwhile.
-        if (Tabs.Any(tab => tab.Session.IsNativeDialogOpen))
+        if (Tabs.Any(tab => tab.Session is { IsNativeDialogOpen: true }))
         {
             // Releasing a control while its Windows Security dialog is open blocks inside the control. The user has
             // chosen to disconnect everything, so end every session and close once every dialog has gone (see ApplySnapshot).
@@ -1240,7 +1703,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _allowClose = true;
         foreach (var tab in Tabs.ToList())
         {
-            tab.Session.Dispose();
+            StopRecovery(tab);
+            tab.Session?.Dispose();
             tab.Host?.Dispose();
         }
     }
@@ -1256,9 +1720,27 @@ public sealed class WorkspaceTab(SessionIdentity identity, EmbeddedRdpControl se
     private bool _profileChanged;
 
     public EmbeddedRdpControl Session { get; } = session;
+
+    /// <summary>Full screen for this tab: its session, or a synthetic session in checks (none when there is no control).</summary>
+    internal IFullScreenTarget? FullScreenTarget { get; init; } = session;
+
+    /// <summary>What keyboard focus release checks for this tab: its session, or a synthetic session in checks.</summary>
+    public IFocusReleaseSource? FocusReleaseSource { get; init; } = session;
+
+    /// <summary>What Try again and Reconnect when available reconnect: its session, or a scripted one in checks.</summary>
+    public ISessionReconnectTarget? ReconnectTarget { get; init; } = session;
+
+    /// <summary>The failure panel's check and wait (B5, B6). Never saved.</summary>
+    internal TabRecovery Recovery { get; } = new();
     public SessionView? View { get; init; }
     public WindowsFormsHost? Host { get; init; }
     internal int PrivateSessionNumber { get; init; }
+
+    /// <summary>B2: the saved profile asks for full screen when this tab first connects. Never saved.</summary>
+    internal bool StartFullScreenPending { get; set; }
+
+    /// <summary>B2: the Connected snapshot a queued "start in full screen" belongs to; cleared when that connection ends. Never saved.</summary>
+    internal long? StartFullScreenQueued { get; set; }
 
     /// <summary>Most recent session snapshot applied to the UI.</summary>
     public RdpSessionSnapshot? Snapshot { get; set; }
@@ -1267,7 +1749,11 @@ public sealed class WorkspaceTab(SessionIdentity identity, EmbeddedRdpControl se
     public bool PendingClose { get; set; }
     public TabItem Container { get; set; } = new();
     public TextBlock HeaderLabel { get; set; } = new();
+
+    /// <summary>A15: the environment badge after the tab name.</summary>
+    public EnvironmentBadge? HeaderBadge { get; set; }
     public Ellipse? HeaderDot { get; set; }
+    public Button? FullScreenButton { get; set; }
     public Button? ReconnectButton { get; set; }
     public Button? DisconnectButton { get; set; }
     public Button? AppControlsButton { get; set; }
@@ -1282,11 +1768,21 @@ public sealed class WorkspaceTab(SessionIdentity identity, EmbeddedRdpControl se
         {
             _identity = value;
             HeaderLabel.Text = value.Name;
+            if (HeaderBadge is not null) HeaderBadge.Environment = value.Environment;
+            View?.SetEnvironment(value.Environment);
             Container.ToolTip = Describe(value);
-            AutomationProperties.SetName(Container, $"{value.Name} session tab, {value.Address}, {Status}");
+            UpdateAutomationName();
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Identity)));
         }
     }
+
+    /// <summary>The tab's screen reader name: session name, address and the current status.</summary>
+    internal static string AutomationName(SessionIdentity identity, string status) =>
+        ProfileEnvironment.AccessibleName(identity.Environment) is { Length: > 0 } environment
+            ? $"{identity.Name} session tab, {environment}, {identity.Address}, {status}"
+            : $"{identity.Name} session tab, {identity.Address}, {status}";
+
+    private void UpdateAutomationName() => AutomationProperties.SetName(Container, AutomationName(_identity, _status));
 
     public static string Describe(SessionIdentity identity) =>
         string.Join(" · ", new[] { identity.Address, identity.Username, identity.Group }
@@ -1327,7 +1823,7 @@ public sealed class WorkspaceTab(SessionIdentity identity, EmbeddedRdpControl se
             }
 
             _status = value;
-            AutomationProperties.SetName(Container, $"{Identity.Name} session tab, {Identity.Address}, {value}");
+            UpdateAutomationName();
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status)));
         }
     }

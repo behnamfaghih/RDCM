@@ -3,12 +3,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Connection templates" Width="560" Height="440" MinWidth="430" MinHeight="330"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Style="{StaticResource AppWindowStyle}">
+    <!-- Named elements and handlers must match TemplateManagerDialog.xaml.cs; RDCM.Tests compares them with the compiled class. -->
     <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <StackPanel Margin="24,20,24,12">
+        <StackPanel Margin="24,24,24,12">
             <TextBlock Text="Connection templates" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
-            <TextBlock Text="Templates copy a port and group into new profiles." Style="{StaticResource CaptionText}"
-                       Margin="0,6,0,0" TextWrapping="Wrap" />
+            <TextBlock Text="Templates copy their values into profiles. Profiles keep their copies when a template changes."
+                       Style="{StaticResource CaptionText}" Margin="0,6,0,0" TextWrapping="Wrap" />
             <TextBlock x:Name="TemplateListStatus" Margin="0,8,0,0" Style="{StaticResource BodyStrongText}"
                        TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
@@ -18,40 +19,34 @@
                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
             <ListBox.ItemContainerStyle>
                 <Style TargetType="ListBoxItem" BasedOn="{StaticResource NavListItem}">
-                    <Setter Property="AutomationProperties.Name">
-                        <Setter.Value>
-                            <MultiBinding StringFormat="{}{0}, port {1}, group {2}">
-                                <Binding Path="Name" /><Binding Path="Port" /><Binding Path="Group" />
-                            </MultiBinding>
-                        </Setter.Value>
-                    </Setter>
+                    <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
                 </Style>
             </ListBox.ItemContainerStyle>
             <ListBox.ItemTemplate>
                 <DataTemplate>
                     <StackPanel>
                         <TextBlock Text="{Binding Name}" Style="{StaticResource BodyStrongText}" TextWrapping="Wrap" />
-                        <TextBlock Style="{StaticResource CaptionText}" TextWrapping="Wrap">
-                            <TextBlock.Text>
-                                <MultiBinding StringFormat="{}Port {0} · {1}"><Binding Path="Port" /><Binding Path="Group" /></MultiBinding>
-                            </TextBlock.Text>
-                        </TextBlock>
+                        <TextBlock Text="{Binding Details}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
                     </StackPanel>
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
-        <Border Grid.Row="2" Padding="24,14" Background="{DynamicResource HeaderBackground}"
-                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
+        <!-- Template edits save immediately. Apply to selected opens a review when connections are selected. Done or Esc closes the manager. -->
+        <Border Grid.Row="2" Style="{StaticResource DialogFooter}">
             <DockPanel LastChildFill="False">
-                <Button Content="Done" IsCancel="True" DockPanel.Dock="Right" MinWidth="72" Margin="8,0,0,0"/>
+                <Button Content="Done" IsCancel="True" DockPanel.Dock="Right" Style="{StaticResource DialogButton}" Margin="8,0,0,0"/>
                 <WrapPanel>
-                    <Button x:Name="NewTemplateButton" Content="New" Click="New_Click" MinWidth="62" AutomationProperties.Name="New template" />
-                    <Button x:Name="EditTemplateButton" Content="Edit" Click="Edit_Click" MinWidth="62" Margin="6,0,0,0"
+                    <Button x:Name="NewTemplateButton" Content="New…" Click="New_Click" Style="{StaticResource DialogButton}"
+                            AutomationProperties.Name="New template" />
+                    <Button x:Name="EditTemplateButton" Content="Edit…" Click="Edit_Click" Style="{StaticResource DialogButton}" Margin="6,0,0,0"
                             AutomationProperties.Name="Edit selected template" />
-                    <Button x:Name="DuplicateTemplateButton" Content="Duplicate" Click="Duplicate_Click" MinWidth="80" Margin="6,0,0,0"
+                    <Button x:Name="DuplicateTemplateButton" Content="Duplicate" Click="Duplicate_Click" Style="{StaticResource DialogButton}" Margin="6,0,0,0"
                             AutomationProperties.Name="Duplicate selected template" />
-                    <Button x:Name="DeleteTemplateButton" Content="Delete" Click="Delete_Click" MinWidth="62" Margin="6,0,0,0"
+                    <Button x:Name="DeleteTemplateButton" Content="Delete…" Click="Delete_Click" Style="{StaticResource DialogButton}" Margin="6,0,0,0"
                             AutomationProperties.Name="Delete selected template" />
+                    <Button x:Name="ApplyTemplateButton" Content="Apply to selected…" Click="Apply_Click" Style="{StaticResource DialogButton}"
+                            Margin="6,0,0,0" Visibility="Collapsed"
+                            AutomationProperties.HelpText="Copies this template's values into the connections selected in the main window. You review every change before it's saved." />
                 </WrapPanel>
             </DockPanel>
         </Border>

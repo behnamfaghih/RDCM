@@ -108,8 +108,9 @@ internal static class ProfileRecoveryChecks
                 modal?.Close();
             }
         });
-        var restore = (Button)owner.FindName("RestoreProfilesButton");
-        restore.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        // C2: Restore profiles lives in the command bar's Data menu.
+        var restore = (MenuItem)owner.FindName("RestoreProfilesMenuItem");
+        restore.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, restore));
         interaction.Abort();
         failure?.Throw();
         Check(opened);

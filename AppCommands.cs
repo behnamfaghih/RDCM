@@ -58,7 +58,16 @@ public sealed class AppCommand
     public bool AllowInTextInput { get; init; } = true;
 
     public Func<bool> CanExecute { get; init; } = static () => true;
+
+    /// <summary>
+    /// Why the command can't run now. When it returns a reason, Go to… lists the command with that reason (not suggested)
+    /// instead of hiding it, and choosing it shows the reason.
+    /// </summary>
+    public Func<string?>? UnavailableReason { get; init; }
     public Action Execute { get; init; } = static () => { };
+
+    /// <summary>A3: how the command treats several selected connections. Commands that ignore the list keep the default.</summary>
+    public MultiSelectionBehaviour MultiSelection { get; init; } = MultiSelectionBehaviour.NotSelectionBased;
 
     public string? DisplayShortcut => ShortcutText ?? Shortcut?.ToString();
 }

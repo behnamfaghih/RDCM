@@ -117,6 +117,18 @@ Run("legacy profile JSON remains readable without notes", () =>
     var profiles = ProfileStore.Deserialize(json);
     Assert(profiles.Count == 1 && profiles[0].Notes == "");
 });
+Run("distribution: default data files are per-user and independent of the program folder (MSI and a no-install copy share them)", () =>
+{
+    // F4 readiness (TD-07): the stores choose %LOCALAPPDATA%\RDCM without touching the disk, never the executable's folder.
+    var dataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RDCM");
+    var programFolder = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
+    var profilesPath = new ProfileStore().FilePath;
+    var settingsPath = new AppSettingsStore().FilePath;
+    Assert(profilesPath == Path.Combine(dataFolder, "connections.json"));
+    Assert(settingsPath == Path.Combine(dataFolder, "settings.json"));
+    Assert(!NoInstallZipChecks.IsWithinFolder(profilesPath, programFolder));
+    Assert(!NoInstallZipChecks.IsWithinFolder(settingsPath, programFolder));
+});
 Run("profile store saves, recovers a backup, and preserves corrupt source", () =>
 {
     var directory = Path.Combine(Path.GetTempPath(), "RDCM.Tests", Guid.NewGuid().ToString("N"));
@@ -161,6 +173,22 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         ToolbarLayoutChecks.Verify);
     Run("session toolbar: Resolution and DPI scale keep their names when compact mode hides the labels",
         ToolbarLayoutChecks.VerifySessionPickerNames);
+    Run("full screen UI: the toolbar button is named, keyboard-reachable, disabled with a reason, and icon-only when compact",
+        FullScreenChecks.Desktop);
+    Run("full screen UI: toolbar, tab menu and Go to… explain why it's unavailable, with private labels for temporary tabs",
+        FullScreenChecks.CommandAndMenu);
+    Run("display preferences UI: the editor's Display section is named, labelled, keyboard reachable, and keeps values through edits and duplicates",
+        DisplayPreferenceChecks.Editor);
+    Run("display preferences UI: a saved profile's preferences start a new tab's pickers and session; Quick Connect keeps the defaults",
+        DisplayPreferenceChecks.NewTabs);
+    Run("display preferences UI: start in full screen enters once, on the selected tab's first connection, through the S6 path",
+        DisplayPreferenceChecks.StartFullScreen);
+    Run("focus release UI: Ctrl+Alt+Left and Ctrl+Alt+Right reach the connection list and session tab only for the current session, and are listed in F1",
+        FocusReleaseChecks.Desktop);
+    Run("failure recovery UI: Check connection, Reconnect when available, Cancel and Edit… are named, private, keyboard reachable, and ignore stale results",
+        ConnectionRecoveryChecks.Desktop);
+    Run("failure recovery: palette actions, Cancel check, list and panel Edit…, a failed save, the deadline, tab close and exit cancel outstanding work",
+        ConnectionRecoveryChecks.EditingAndTeardown);
     Run("security UI: warning button opens accessible details and displays unknown NLA", SecurityChecks.Desktop);
     Run("security native: a saved block and Quick Connect defaults reach the real ActiveX control", SecurityChecks.NativeResources);
     Run("quick connect UI: palette, shortcut, validation, temporary tab and restart", ProductivityChecks.QuickConnectUi);
@@ -168,19 +196,139 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("productivity scale: 0, 50 and 500 templates with 1,200 searchable profiles", ProductivityChecks.Performance);
     Run("profile restore: the toolbar preview can cancel or apply to the list, disk, and preferences",
         ProfileRecoveryChecks.VerifyRestoreEntryPoint);
+    Run("rdp import UI: dropping files on the window opens the same review; Cancel writes nothing and Apply saves a recovery point first",
+        RdpImportChecks.DropOnWindow);
+    Run("rdp import UI: a lone .rdg, other or ambiguous file opens the review with its reason; only a lone .json export takes the JSON route",
+        RdpImportChecks.LoneFilesOnWindow);
+    Run("duplicates UI: the review's action picker is labelled, named after the row, keyboard reachable, and keeps the row and focus when a choice changes",
+        DuplicateChecks.ReviewChoices);
+    Run("duplicates UI: the editor warns about an exact duplicate with a named Open it that opens the saved profile and saves nothing",
+        DuplicateChecks.EditorOpenIt);
+    Run("first run UI: with no profiles the workspace welcome offers Import, New connection and Quick Connect in reading and Tab order, named from the command registry, and the first profile hides it with focus kept in the list",
+        FirstRunChecks.Desktop);
     Run("discovery UI: filters, saved views, tags and keyboard activation on available monitor scales",
         DiscoveryDesktopChecks.Desktop);
     Run("tag accessibility: labeled edit, contextual remove actions, and focus recovery", DiscoveryDesktopChecks.TagAccessibility);
     Run("Sessions palette: live plurality, private labels, focus and exact activation at mixed DPI", SessionPaletteChecks.Desktop);
     Run("Sessions palette: captured identity, stale and duplicate activation, and recycled UIA names", SessionPaletteChecks.ActivationAndRecycling);
+    Run("S11 command bar: New, Connect, Edit, More, Data, Go to… and Settings in order, kept names, registry menus and palette entries on each monitor scale",
+        MainWindowLayoutChecks.CommandBar);
+    Run("S11 section counts: All, Favourites and Recent show and announce their sizes, ignore search, and fit a 240 DIP sidebar",
+        MainWindowLayoutChecks.SectionCounts);
+    Run("S11 tab overflow: follows session.list with zero tabs; 16 tabs list with state, filter as you type and open by keyboard on each monitor scale",
+        MainWindowLayoutChecks.TabOverflow);
+    Run("S11 status action: one named action, private labels in the message, tooltip and live region, removed when the message changes",
+        MainWindowLayoutChecks.StatusAction);
+    Run("S12 editor sections: level 2 headings, a named section list, Shift+Tab and Enter reach every section, focus follows, and General fits a 100% 720p work area on each monitor scale",
+        EditorSectionChecks.SectionsAndHeadings);
+    Run("S12 editor validation: errors still focus their field across sections, and unsaved changes still ask before closing",
+        EditorSectionChecks.ValidationAndUnsavedChanges);
+    Run("A14 notes keyboard: Enter adds a line in Notes, Tab leaves it, validation and unsaved changes are unchanged, lines save and reload, and Ctrl+Enter saves and connects once",
+        EditorSectionChecks.MultilineNotesKeyboard);
+    Run("S13 dialog template: every dialog has a Title 20 heading 24 DIP in, one DialogFooter band, footer buttons of at least 96 DIP that name their outcome, unique targeted access keys, and fits at its default and minimum size on each monitor scale",
+        DialogTemplateChecks.Template);
+    Run("S13 Settings: the Settings button, Ctrl+, through the window's key handler and Enter in the real Go to… palette open one dialog whose Theme and Connection list density apply through the registry and report their selection to UI Automation, open Keyboard shortcuts and save on exit; Appearance has left the command bar",
+        DialogTemplateChecks.Settings);
+    Run("S13 editor access keys: the connection editor keeps every existing access key on its control, Alt+A adds a tag, Alt+Y reaches the tag field and Alt+R removes a tag",
+        DialogTemplateChecks.EditorAccessKeys);
+    Run("S14 shortcut reference: the named list takes focus, Page Down and Page Up scroll it and Tab reaches Close",
+        DialogTemplateChecks.ShortcutPaging);
+    Run("S14 accessibility audit: the auditor reports unnamed focusable controls, type names and buttons outside the Tab order, honours recorded exceptions and passes a clean window",
+        AccessibilityAuditChecks.Auditor);
+    Run("S14 accessibility audit: every dialog, the main window and Go to… name each focusable control, use no type names and keep RDCM's own buttons in the Tab order",
+        AccessibilityAuditChecks.Windows);
+    Run("S15 selection UI: Extended selection, a polite 'N selected', Edit and Connect for one, the context menu, Enter with several, Select All, and every selection-dependent command declares single-only or all-selected with its reason",
+        BulkEditChecks.SelectionDesktop);
+    Run("S15 bulk UI: the editor shows mixed values, Cancel in the editor or review writes nothing, a stale review is refused, Apply and Remove save a recovery point first, keep mixed values and selection, clean Favourites and Recent, and leave session tabs open",
+        BulkEditChecks.BulkDesktop);
+    Run("S16 tree UI: Parent/Child groups nest with counts that include children, a group's own connections need no extra header, collapsed paths are kept, group: narrows to a group and its children, and Move to group… works for one or several with Cancel in the picker or review writing nothing",
+        GroupTreeChecks.Desktop);
+    Run("S19 undo and --connect UI: the jump list double shows names only, Ctrl+Z after a removal brings back connections, favourite, recent entry and jump list with a recovery point and a named Undo, once; text fields keep Ctrl+Z; an outside change refuses Undo; --connect selects an open tab and refuses an unknown identifier",
+        JumpListUndoChecks.Desktop);
+    Run("S17 templates UI: the editor saves username, tags, local resources and display with named fields, keeps unoffered display values, a new profile copies them, and Apply to selected goes through the review with Cancel writing nothing and Apply saving a recovery point first",
+        TemplateChecks.Desktop);
+    Run("S22 workspace check UI: Check workspace… lists findings with headings in the review, the picker is named after the finding, Cancel writes nothing, and chosen fixes remove a duplicate after a recovery point and a saved view",
+        WorkspaceCheckChecks.Desktop);
+    Run("workspace check A18: cancellation after worker completion prevents review and preserves all stores",
+        WorkspaceBackupChecks.CheckWorkspaceDispatcherCancellation);
+    Run("S23 demo window: the Demo title, no jump list, only fictional connections, every data path inside the demo folder, a byte-identical stand-in data folder and the demo folder removed afterwards",
+        DemoModeChecks.Desktop);
     Run("workspace backup: review, keyboard, UI Automation, mixed DPI and owner shutdown", WorkspaceBackupChecks.Desktop);
     WorkspaceSaveChecks.RunAll(Run);
+    Run("forward compatibility UI: notices name newer details without values, saves keep and report the file aside, exports and newer formats are guarded",
+        ForwardCompatibilityChecks.Desktop);
+    Run("forward compatibility D7/D10: export guards retained originals, recovery aliases and backups, exit-only preferences are named",
+        ForwardCompatibilityChecks.ExportAndExit);
+    Run("design tokens: colour roles, type ramp, spacing, sizes, corners, focus and motion resolve in Light, Dark and High Contrast",
+        DesignTokenChecks.Tokens);
+    Run("design tokens: text reaches 4.5:1 and input, focus and environment strokes reach 3:1 in Light and Dark, including on the session surface",
+        DesignTokenChecks.Contrast);
+    Run("design tokens: resting TextBox and ComboBox strokes follow runtime theme changes at 3:1 or more",
+        DesignTokenChecks.InputStrokes);
+    Run("design tokens: the connection search and Go to… search boundaries reach 3:1 on their fill and surrounding surface in Light and Dark",
+        DesignTokenChecks.SearchFields);
+    Run("design tokens: the colour-literal scan flags hex and named colours and ignores tokens and ordinary text",
+        DesignTokenChecks.ColourLiteralScanner);
+    Run("design tokens: compiled application XAML has no colour literals outside Themes/Colors.xaml", DesignTokenChecks.NoColourLiterals);
+    Run("compiled XAML: the stale-markup comparison reports extra, missing and retyped elements and missing handlers",
+        CompiledXamlChecks.DetectsStaleMarkup);
+    Run("compiled XAML: every page's named elements, fields and event handlers match its current source",
+        CompiledXamlChecks.SourceMatchesCompiledClasses);
+    Run("type ramp: XAML dialogs use AppWindowStyle, a TitleText heading and no literal sizes or weights",
+        DesignTokenChecks.XamlDialogTypography);
+    Run("type ramp: the connection editor uses ramp sizes, weights and families, with PrimaryText Tags and Local resources headings in Dark and Light",
+        DesignTokenChecks.EditorTypography);
+    Run("design tokens: Settings and Filters check box captions render PrimaryText at 4.5:1 in Dark and Light, follow live theme changes and keep DisabledText",
+        DesignTokenChecks.CheckBoxCaptions);
+    Run("type ramp: the code-built Keyboard shortcuts dialog uses ramp sizes, weights and families",
+        DesignTokenChecks.ShortcutDialogTypography);
+    Run("type ramp: the code-built message dialog uses ramp sizes, weights and families", DesignTokenChecks.MessageDialogTypography);
+    Run("motion: zero durations when effects are off, no popup animation in either state, and the activity bar stops when effects go off mid-run",
+        DesignTokenChecks.Motion);
+    Run("motion: a busy session's activity bar stays in the toolbar, starts without a new snapshot, stops mid-run and clears after busy",
+        DesignTokenChecks.SessionActivity);
+    Run("S20 redaction: connection names, hosts, user names, the user folder and computer name become placeholders in one pass; exceptions keep types, HRESULTs and frames without messages or source paths",
+        DiagnosticsChecks.Redaction);
+    Run("S20 diagnostic log: off by default with the 1.5.3 preferences shape, one current and one previous file each within its cap, oversized entries shortened, write failures never thrown",
+        DiagnosticsChecks.LogFile);
+    Run("S20 fatal errors: the first unhandled UI error shows one message without the exception text and exits once with code 1; later errors are logged only; entries are redacted",
+        DiagnosticsChecks.FatalHandler);
+    Run("S20 Settings: Troubleshooting's named opt-in turns the log on and off at once and saves it, Open diagnostics folder opens the log folder, and window entries are redacted",
+        DiagnosticsChecks.SettingsAndWindow);
+    Run("S20 fatal errors from other threads: a UI thread that doesn't answer can't block or skip logging; the original error is logged before the timeout entry, and once the thread recovers and processes its queue the abandoned message is never shown",
+        DiagnosticsChecks.FatalDispatchTimeout);
+    Run("S20 fatal errors: when the diagnostic log write fails, the closing message says the details couldn't be saved instead of naming the file",
+        DiagnosticsChecks.FatalLogWriteFailure);
+    Run("S20 redaction timing: an added connection, an in-place rename, a new Quick Connect tab and a changed session identity are redacted in the very next entry, without waiting for the dispatcher",
+        DiagnosticsChecks.IdentityChangesProtectedAtOnce);
+    Run("S20 redaction cost: a 300-profile bulk edit with the log on rebuilds the redactor a bounded number of times, not once per profile, and the next entry is redacted",
+        DiagnosticsChecks.BulkEditProtectedOnce);
+    Run("S20 performance: startup and first list paint with 5,000 synthetic profiles stay under the 2 s budget (median of three)",
+        DiagnosticsChecks.StartupTiming);
 });
 SecurityChecks.RunAll(Run);
 ProfileRecoveryChecks.RunAll(Run);
+RdpImportChecks.RunAll(Run);
+DuplicateChecks.RunAll(Run);
+FirstRunChecks.RunAll(Run);
 ProductivityChecks.RunAll(Run);
 DiscoveryChecks.RunAll(Run);
 WorkspaceBackupChecks.RunAll(Run);
+ForwardCompatibilityChecks.RunAll(Run);
+NoInstallZipChecks.RunAll(Run);
+FullScreenChecks.RunAll(Run);
+DisplayPreferenceChecks.RunAll(Run);
+FocusReleaseChecks.RunAll(Run);
+ConnectionRecoveryChecks.RunAll(Run);
+BulkEditChecks.RunAll(Run);
+GroupTreeChecks.RunAll(Run);
+JumpListUndoChecks.RunAll(Run);
+TemplateChecks.RunAll(Run);
+EnvironmentLabelChecks.RunAll(Run);
+WorkspaceCheckChecks.RunAll(Run);
+DemoModeChecks.RunAll(Run);
+Run("A14 notes storage: several lines save as one-line Notes 1.5.3 accepts plus MultilineNotes, round-trip through the store, exports and recovery points, and keep the 1.7.0 checkpoint",
+    EditorSectionChecks.MultilineNotesStorage);
 RunLifecycleTests();
 RunPreferenceTests();
 RunDpiTests();
@@ -2154,7 +2302,7 @@ void RunDpiTests()
         Assert(document.Descendants().Single(element => element.Name.LocalName == "requestedExecutionLevel").Attribute("level")?.Value == "asInvoker");
     });
 
-    Run("dpi: the real Remote Desktop control takes the remote scaling and device scale factor before connecting", () =>
+    Run("dpi and full screen: the real Remote Desktop control accepts scaling, the private label and windowed restriction before connecting", () =>
     {
         Exception? failure = null;
         var thread = new Thread(() =>
@@ -2164,6 +2312,11 @@ void RunDpiTests()
             {
                 // The same class RDCM hosts (MsRdpClient9NotSafeForScripting); nothing connects.
                 control = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("8B918B82-7985-4C24-89DF-C33AD2BBFBCD"), throwOnError: true)!)!;
+                // Exercise the actual pre-connect properties. Never supply a server or call Connect.
+                RdpExtendedSettings.SetConnectionBarText(control, "Quick Connect");
+                ((dynamic)control).FullScreenTitle = "Quick Connect";
+                Assert(RdpExtendedSettings.RestrictToWindow(control));
+                Assert((int)((dynamic)control).AdvancedSettings9.ContainerHandledFullScreen != 0);
                 RdpExtendedSettings.SetScaleFactors(control, 150, 180);
                 Assert(RdpExtendedSettings.GetUInt32(control, "DesktopScaleFactor") == 150);
                 Assert(RdpExtendedSettings.GetUInt32(control, "DeviceScaleFactor") == 180);

@@ -1,0 +1,88 @@
+using System.Windows;
+using System.Windows.Controls;
+
+namespace RDCM;
+
+/// <summary>
+/// Settings (C5): appearance and connection-list density. Choices apply at once through the caller's callbacks, which
+/// run the same registry commands as Go to…, so preferences are saved exactly as before.
+/// </summary>
+public partial class SettingsDialog : Window
+{
+    /// <summary>A picker choice; ToString gives screen readers the label.</summary>
+    public sealed record Choice(string Value, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    public static readonly IReadOnlyList<Choice> Themes = [new("System", "System"), new("Light", "Light"), new("Dark", "Dark")];
+    public static readonly IReadOnlyList<Choice> Densities = [new("Standard", "Standard"), new("Compact", "Compact")];
+
+    private readonly Action<string> _setAppearance;
+    private readonly Action<bool> _setCompact;
+    private readonly Action<Window> _showShortcuts;
+    private readonly Action<bool> _setDiagnosticLog;
+    private readonly Func<string?> _openDiagnostics;
+    private readonly Action<bool>? _setConfirmProduction;
+    private readonly bool _ready;
+
+    /// <param name="setDiagnosticLog">E2: turns the opt-in diagnostic log on or off and saves the choice.</param>
+    /// <param name="openDiagnostics">E2: opens the diagnostics folder; returns a message when it can't.</param>
+    /// <param name="confirmProduction">A15: whether RDCM asks before connecting to a Production profile.</param>
+    /// <param name="setConfirmProduction">A15: applies and saves that choice; without it the option is unavailable.</param>
+    public SettingsDialog(string appearance, bool compact, Action<string> setAppearance, Action<bool> setCompact, Action<Window> showShortcuts,
+        bool diagnosticLog = false, Action<bool>? setDiagnosticLog = null, Func<string?>? openDiagnostics = null,
+        bool confirmProduction = true, Action<bool>? setConfirmProduction = null)
+    {
+        _setAppearance = setAppearance;
+        _setCompact = setCompact;
+        _showShortcuts = showShortcuts;
+        _setDiagnosticLog = setDiagnosticLog ?? (_ => { });
+        _openDiagnostics = openDiagnostics ?? (() => null);
+        _setConfirmProduction = setConfirmProduction;
+        InitializeComponent();
+        ThemeManager.TrackWindow(this);
+        MonitorLayout.LimitHeightToMonitorWorkArea(this);
+        ThemeBox.ItemsSource = Themes;
+        DensityBox.ItemsSource = Densities;
+        // An unrecognised saved value shows as System but isn't changed until the user picks a theme.
+        ThemeBox.SelectedValue = Themes.Any(choice => choice.Value == appearance) ? appearance : "System";
+        DensityBox.SelectedValue = compact ? "Compact" : "Standard";
+        DiagnosticLogBox.IsChecked = diagnosticLog;
+        ConfirmProductionBox.IsChecked = confirmProduction;
+        ConfirmProductionBox.IsEnabled = setConfirmProduction is not null;
+        _ready = true;
+        Loaded += (_, _) => ThemeBox.Focus();
+    }
+
+    private void DiagnosticLog_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_ready) _setDiagnosticLog(DiagnosticLogBox.IsChecked == true);
+    }
+
+    private void OpenDiagnostics_Click(object sender, RoutedEventArgs e)
+    {
+        if (_openDiagnostics() is { } problem)
+            ChoiceDialog.ShowMessage(this, "Couldn't open the diagnostics folder", problem, ChoiceDialogKind.Warning);
+    }
+
+    private void Theme_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_ready && ThemeBox.SelectedValue is string appearance) _setAppearance(appearance);
+    }
+
+    private void Density_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_ready && DensityBox.SelectedValue is string density) _setCompact(density == "Compact");
+    }
+
+    private void ConfirmProduction_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_ready) _setConfirmProduction?.Invoke(ConfirmProductionBox.IsChecked == true);
+    }
+
+    private void Shortcuts_Click(object sender, RoutedEventArgs e) => _showShortcuts(this);
+
+    // Choices already applied, so Close (Enter or a click) and Esc both just close.
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+}

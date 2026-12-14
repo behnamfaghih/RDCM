@@ -85,9 +85,9 @@ internal static class DiscoveryDesktopChecks
                     var assigned = Find<ListBox>(dialog, "AssignedTags");
                     Check(assigned.Items.Cast<string>().SequenceEqual(["SQL"]), "duplicate inherits tags");
                     var tag = Find<ComboBox>(dialog, "TagBox");
-                    Check(new ComboBoxAutomationPeer(tag).GetName() == "Tag to add" && tag.Items.Count == 1, "tag editor automation");
+                    Check(new ComboBoxAutomationPeer(tag).GetName() == "Type a tag to add" && tag.Items.Count == 1, "tag editor automation");
                     var input = (TextBox)tag.Template.FindName("PART_EditableTextBox", tag);
-                    Check(new TextBoxAutomationPeer(input).GetName() == "Tag to add", "editable tag field announces its label");
+                    Check(new TextBoxAutomationPeer(input).GetName() == "Type a tag to add", "editable tag field announces its label");
                     tag.Text = "Production";
                     Invoke(Find<Button>(dialog, "AddTagButton"));
                     Check(assigned.Items.Count == 2, "add typed tag");
@@ -191,8 +191,8 @@ internal static class DiscoveryDesktopChecks
                     var input = (TextBox)picker.Template.FindName("PART_EditableTextBox", picker);
                     var editPeer = new TextBoxAutomationPeer(input);
                     // The label has a peer only after a UI Automation client visits it, so the field carries its own name.
-                    Check(System.Windows.Automation.AutomationProperties.GetName(input) == "Tag to add", "field name does not depend on the label's peer");
-                    Check(editPeer.GetName() == "Tag to add" && editPeer.GetAutomationControlType() == AutomationControlType.Edit &&
+                    Check(System.Windows.Automation.AutomationProperties.GetName(input) == "Type a tag to add", "field name does not depend on the label's peer");
+                    Check(editPeer.GetName() == "Type a tag to add" && editPeer.GetAutomationControlType() == AutomationControlType.Edit &&
                         editPeer.IsControlElement() && editPeer.IsContentElement(), "field name and edit semantics in both UIA views");
                     Check(editPeer.GetPattern(PatternInterface.Value) is IValueProvider, "field has an editable Value pattern");
                     var value = (IValueProvider)editPeer.GetPattern(PatternInterface.Value);
@@ -200,13 +200,13 @@ internal static class DiscoveryDesktopChecks
                         expanderStop.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)) && input.IsKeyboardFocused,
                         "the first Tab inside Tags reaches the edit before Add");
                     value.SetValue("Lab");
-                    Check(value.Value == "Lab" && editPeer.GetName() == "Tag to add" && !editPeer.IsOffscreen(),
+                    Check(value.Value == "Lab" && editPeer.GetName() == "Type a tag to add" && !editPeer.IsOffscreen(),
                         "typed value remains distinct from the visible name");
                     value.SetValue("");
                     // WPF resolves LabeledBy only to a peer that already exists; a client creates the label's peer as it walks the tree.
                     VisitAutomationTree(UIElementAutomationPeer.CreatePeerForElement(editor));
                     Check(ReferenceEquals(System.Windows.Automation.AutomationProperties.GetLabeledBy(input), label) &&
-                        editPeer.GetLabeledBy()?.GetName() == "Tag to add", "visible label associated with the editable template part");
+                        editPeer.GetLabeledBy()?.GetName() == "Type a tag to add", "visible label associated with the editable template part");
                     Check(((FrameworkElement)picker.Template.FindName("FocusLine", picker)).Visibility == Visibility.Visible,
                         "the editable picker shows its focus indicator");
 

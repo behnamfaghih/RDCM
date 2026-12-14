@@ -22,7 +22,9 @@ public partial class MainWindow
     private readonly CommandRegistry _commands = new();
     private CommandPalette? _palette;
 
-    private ConnectionProfile? SelectedProfile => ConnectionsList.SelectedItem as ConnectionProfile;
+    /// <summary>The selected connection when exactly one is selected (A3); null for none or several.</summary>
+    private ConnectionProfile? SelectedProfile =>
+        ConnectionsList.SelectedItems.Count == 1 ? ConnectionsList.SelectedItem as ConnectionProfile : null;
 
     private WorkspaceTab? CurrentTab => WorkspaceTabs.SelectedItem is TabItem { Tag: WorkspaceTab tab } ? tab : null;
 
@@ -44,25 +46,52 @@ public partial class MainWindow
         _commands.Add(new AppCommand
         {
             Id = "connection.templates", Title = "Manage connection templates…", Category = ConnectionsCategory, Icon = "\uE8B7",
-            Keywords = "defaults reusable port group", Execute = ShowTemplates
+            Keywords = "defaults reusable port group username tags local resources display", Execute = ShowTemplates
+        });
+        _commands.Add(new AppCommand
+        {
+            Id = "connection.applytemplate", Title = "Apply a template to selected connections…", Category = ConnectionsCategory,
+            Icon = "", Keywords = "template copy defaults bulk multiple group username tags local resources display",
+            MultiSelection = MultiSelectionBehaviour.AllSelected,
+            CanExecute = () => SelectedProfiles.Count > 0, Execute = ShowTemplates
         });
         _commands.Add(new AppCommand
         {
             Id = "connection.connect", Title = "Connect to selected connection", Category = ConnectionsCategory,
             Icon = "\uE768", Shortcut = new(Key.Enter, ModifierKeys.Control), ShortcutText = "Enter or Ctrl+Enter",
             ShowInPalette = false, CanExecute = () => SelectedProfile is not null,
+            UnavailableReason = SingleSelectionReason, MultiSelection = MultiSelectionBehaviour.SingleOnly,
             Execute = () => Connect_Click(this, new RoutedEventArgs())
         });
         _commands.Add(new AppCommand
         {
             Id = "connection.edit", Title = "Edit selected connection…", Category = ConnectionsCategory, Icon = "\uE70F",
             Shortcut = new(Key.F2), Keywords = "change rename properties",
+            UnavailableReason = SingleSelectionReason, MultiSelection = MultiSelectionBehaviour.SingleOnly,
             CanExecute = () => SelectedProfile is not null, Execute = () => Edit_Click(this, new RoutedEventArgs())
+        });
+        _commands.Add(new AppCommand
+        {
+            Id = "connection.bulkedit", Title = "Edit selected connections together…", Category = ConnectionsCategory,
+            Keywords = "bulk multiple many group tags username local resources move",
+            MultiSelection = MultiSelectionBehaviour.AllSelected,
+            CanExecute = () => SelectedProfiles.Count > 1,
+            // Go to… explains the command while one connection is selected; with none it stays hidden, like Edit.
+            UnavailableReason = () => SelectedProfiles.Count == 1 ? ProfileSelection.AllSelectedReason(1, minimum: 2) : null,
+            Execute = BulkEditSelected
+        });
+        _commands.Add(new AppCommand
+        {
+            Id = "connection.move", Title = "Move selected connections to group…", Category = ConnectionsCategory,
+            Icon = "", Keywords = "group folder organise organize nested parent child bulk multiple",
+            MultiSelection = MultiSelectionBehaviour.AllSelected,
+            CanExecute = () => SelectedProfiles.Count > 0, Execute = MoveSelectedToGroup
         });
         _commands.Add(new AppCommand
         {
             Id = "connection.duplicate", Title = "Duplicate selected connection…", Category = ConnectionsCategory,
             Icon = "\uE8C8", Keywords = "copy clone", CanExecute = () => SelectedProfile is not null,
+            UnavailableReason = SingleSelectionReason, MultiSelection = MultiSelectionBehaviour.SingleOnly,
             Execute = DuplicateSelected
         });
         _commands.Add(new AppCommand
@@ -70,13 +99,15 @@ public partial class MainWindow
             Id = "connection.favorite", Title = "Add or remove selected connection from favourites",
             Category = ConnectionsCategory, Icon = "\uE734", Shortcut = new(Key.D, ModifierKeys.Control),
             Keywords = "star pin favorite", CanExecute = () => SelectedProfile is not null,
+            UnavailableReason = SingleSelectionReason, MultiSelection = MultiSelectionBehaviour.SingleOnly,
             Execute = () => ToggleFavorite(SelectedProfile!)
         });
         _commands.Add(new AppCommand
         {
             Id = "connection.remove", Title = "Remove selected connection…", Category = ConnectionsCategory,
-            Icon = "\uE74D", Shortcut = new(Key.Delete), AllowInTextInput = false, Keywords = "delete",
-            CanExecute = () => SelectedProfile is not null, Execute = () => Remove_Click(this, new RoutedEventArgs())
+            Icon = "\uE74D", Shortcut = new(Key.Delete), AllowInTextInput = false, Keywords = "delete bulk multiple",
+            MultiSelection = MultiSelectionBehaviour.AllSelected,
+            CanExecute = () => SelectedProfiles.Count > 0, Execute = () => Remove_Click(this, new RoutedEventArgs())
         });
         _commands.Add(new AppCommand
         {
@@ -92,6 +123,13 @@ public partial class MainWindow
         {
             Id = "connection.restore", Title = "Restore connection profiles…", Category = ConnectionsCategory, Icon = "\uE81C",
             Keywords = "backup recover undo import recovery point", Execute = () => RestoreProfiles_Click(this, new RoutedEventArgs())
+        });
+        _commands.Add(new AppCommand
+        {
+            // A20: text fields keep their own Ctrl+Z; elsewhere it undoes the last profile change while the file still matches.
+            Id = "connection.undo", Title = "Undo last connection change", Category = ConnectionsCategory, Icon = "",
+            Shortcut = new(Key.Z, ModifierKeys.Control), AllowInTextInput = false, Keywords = "revert back restore mistake",
+            CanExecute = () => _undo is not null, Execute = UndoLastProfileChange
         });
         _commands.Add(new AppCommand
         {
@@ -135,9 +173,30 @@ public partial class MainWindow
         }
         _commands.Add(new AppCommand
         {
+            Id = "session.list", Title = "Show all open sessions…", Category = SessionsCategory, Icon = "",
+            Keywords = "tabs overflow list switch find state", ShowInReference = false,
+            CanExecute = () => Tabs.Count > 0, Execute = ShowSessionList
+        });
+        _commands.Add(new AppCommand
+        {
             Id = "session.reconnect", Title = "Reconnect current session", Category = SessionsCategory, Icon = "\uE72C",
             Keywords = "retry refresh", CanExecute = () => CurrentTab is { PendingClose: false } tab && CanReconnect(tab.Snapshot?.State ?? RdpSessionState.Created),
             Execute = () => { if (CurrentTab is { } tab) ReconnectTab(tab); }
+        });
+        _commands.Add(new AppCommand
+        {
+            Id = "session.fullscreen", Title = "Full screen current session", Category = SessionsCategory, Icon = "",
+            Keywords = "fullscreen maximize maximise monitor ctrl+alt+break",
+            CanExecute = () => CurrentTab is { } tab && FullScreenUnavailableReason(tab) is null,
+            UnavailableReason = () => CurrentTab is { } tab ? FullScreenUnavailableReason(tab) : null,
+            // After the palette has closed, so the control's full screen doesn't open behind it.
+            Execute = () =>
+            {
+                if (CurrentTab is { } tab)
+                {
+                    Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() => EnterFullScreen(tab)));
+                }
+            }
         });
         _commands.Add(new AppCommand
         {
@@ -150,6 +209,18 @@ public partial class MainWindow
             Id = "session.close", Title = "Close current session tab", Category = SessionsCategory, Icon = "\uE711",
             Shortcut = new(Key.W, ModifierKeys.Control), CanExecute = () => CurrentTab is not null,
             Execute = () => CloseTab(CurrentTab!, confirm: true)
+        });
+        RegisterRecoveryCommands();
+        // Reference only (B4): the Remote Desktop control handles these keys and reports them; RDCM never routes them.
+        _commands.Add(new AppCommand
+        {
+            Id = "session.release.left", Title = "From a windowed remote desktop, move focus to the connection list",
+            Category = SessionsCategory, ShortcutText = SessionFocusRelease.LeftKeys, ShowInPalette = false
+        });
+        _commands.Add(new AppCommand
+        {
+            Id = "session.release.right", Title = "From a windowed remote desktop, move focus to the session tab",
+            Category = SessionsCategory, ShortcutText = SessionFocusRelease.RightKeys, ShowInPalette = false
         });
 
         // View
@@ -181,6 +252,12 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
+            Id = "view.workspaceCheck", Title = "Check workspace…", Category = ViewCategory, Icon = "",
+            Keywords = "health duplicates invalid unused tags empty groups saved views stale cleanup tidy",
+            Execute = CheckWorkspace
+        });
+        _commands.Add(new AppCommand
+        {
             Id = "view.sidebar", Title = "Show or hide connections sidebar", Category = ViewCategory, Icon = "\uE90C",
             Shortcut = new(Key.B, ModifierKeys.Control), Keywords = "panel toggle",
             Execute = () => SetSidebarCollapsed(ProfileSidebar.Visibility == Visibility.Visible)
@@ -205,17 +282,21 @@ public partial class MainWindow
             Id = "view.compact", Title = "Turn compact connection list on or off", Category = ViewCategory,
             Icon = "\uE8FD", Keywords = "density dense", Execute = () => CompactListToggle.IsChecked = !IsCompactList
         });
-        string[] appearances = ["System", "Light", "Dark"];
-        for (var index = 0; index < appearances.Length; index++)
+        _commands.Add(new AppCommand
         {
-            var appearanceIndex = index;
+            Id = "view.settings", Title = "Settings…", Category = ViewCategory, Icon = "",
+            Shortcut = new(Key.OemComma, ModifierKeys.Control), Keywords = "preferences options appearance theme density compact",
+            Execute = ShowSettings
+        });
+        foreach (var appearance in new[] { "System", "Light", "Dark" })
+        {
             _commands.Add(new AppCommand
             {
-                Id = $"view.appearance.{appearances[index].ToLowerInvariant()}",
-                Title = $"Appearance: {appearances[index]}", Category = ViewCategory, Icon = "\uE790",
-                Keywords = "theme colour color mode",
-                CanExecute = () => AppearanceBox.SelectedIndex != appearanceIndex,
-                Execute = () => AppearanceBox.SelectedIndex = appearanceIndex
+                Id = $"view.appearance.{appearance.ToLowerInvariant()}",
+                Title = $"Appearance: {appearance}", Category = ViewCategory, Icon = "\uE790",
+                Keywords = "theme colour color mode settings",
+                CanExecute = () => !string.Equals(_settings.Appearance, appearance, StringComparison.Ordinal),
+                Execute = () => SetAppearance(appearance)
             });
         }
 
@@ -226,6 +307,12 @@ public partial class MainWindow
             Shortcut = new(Key.F1), Keywords = "keys help reference hotkeys", Execute = ShowShortcutReference
         });
     }
+
+    /// <summary>
+    /// The modifier keys a shortcut is matched with. Always the keyboard's state in the app; checks substitute it because a
+    /// synthetic key event can't hold Ctrl down, and then still go through this handler.
+    /// </summary>
+    internal Func<ModifierKeys> ShortcutModifiers { get; set; } = () => Keyboard.Modifiers;
 
     private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
     {
@@ -238,7 +325,7 @@ public partial class MainWindow
         }
         if (e.Key == Key.Escape)
         {
-            if (Keyboard.Modifiers == ModifierKeys.None && ClearDiscoverySearch()) e.Handled = true;
+            if (Keyboard.Modifiers == ModifierKeys.None && (CancelWorkspaceCheck() || ClearDiscoverySearch())) e.Handled = true;
             return;
         }
 
@@ -248,7 +335,7 @@ public partial class MainWindow
             return;
         }
         var inTextInput = e.OriginalSource is TextBoxBase or PasswordBox;
-        if (_commands.FindByShortcut(key, Keyboard.Modifiers, inTextInput) is not { } command)
+        if (_commands.FindByShortcut(key, ShortcutModifiers(), inTextInput) is not { } command)
         {
             return;
         }
@@ -319,9 +406,11 @@ public partial class MainWindow
         var dialog = new ProfileDialog(source, Profiles.ToList(), duplicate: true) { Owner = this };
         if (dialog.ShowDialog() != true)
         {
+            OpenRequestedProfile(dialog);
             return;
         }
 
+        var before = CaptureBeforeChange();
         Profiles.Add(dialog.Profile);
         if (!SaveProfiles())
         {
@@ -331,13 +420,10 @@ public partial class MainWindow
         RefreshProfileView();
         ConnectionsList.SelectedItem = dialog.Profile;
         ConnectionsList.ScrollIntoView(dialog.Profile);
+        OfferUndo($"added “{dialog.Profile.Name}”", before, dialog.ConnectAfterSave ? null : $"Saved {dialog.Profile.Name}");
         if (dialog.ConnectAfterSave)
         {
             OpenTab(dialog.Profile);
-        }
-        else
-        {
-            StatusText.Text = $"Saved {dialog.Profile.Name}";
         }
     }
 
@@ -352,15 +438,18 @@ public partial class MainWindow
 
     private void CommandPalette_Click(object sender, RoutedEventArgs e) => ShowCommandPalette();
 
-    private void ShowCommandPalette(string initialText = "")
+    /// <param name="sessions">Open in Sessions mode: every open tab with its state, filtered as you type (B19).</param>
+    private void ShowCommandPalette(string initialText = "", bool sessions = false)
     {
         if (_palette is not null)
         {
+            if (sessions) _palette.ShowSessions();
             _palette.Activate();
             return;
         }
 
         var palette = new CommandPalette(BuildPaletteItems(), Profiles.Count, initialText, ReadPaletteSessions) { Owner = this };
+        if (sessions) palette.ShowSessions();
         palette.PlaceOver((FrameworkElement)Content);
         palette.Closed += (_, _) =>
         {
@@ -437,10 +526,17 @@ public partial class MainWindow
             });
         }
 
-        foreach (var command in _commands.Commands.Where(command => command.ShowInPalette && command.CanExecute()))
+        foreach (var command in _commands.Commands.Where(command => command.ShowInPalette))
         {
+            // A command that can't run is hidden unless it explains why; then it is listed with the reason, not suggested.
+            var available = command.CanExecute();
+            var unavailable = available ? null : command.UnavailableReason?.Invoke();
+            if (!available && unavailable is null)
+            {
+                continue;
+            }
             var target = command;
-            items.Add(new PaletteItem(PaletteItemKind.Command, command.Title, null, command.Icon, command.Category,
+            items.Add(new PaletteItem(PaletteItemKind.Command, command.Title, unavailable, command.Icon, command.Category,
                 command.DisplayShortcut,
                 () =>
                 {
@@ -448,8 +544,12 @@ public partial class MainWindow
                     {
                         target.Execute();
                     }
+                    else if (target.UnavailableReason?.Invoke() is { } reason)
+                    {
+                        StatusText.Text = reason;
+                    }
                 },
-                [command.Category, command.Keywords], IsSuggested: true));
+                [command.Category, command.Keywords], IsSuggested: available));
         }
         foreach (var view in _savedViews)
         {
@@ -478,7 +578,7 @@ public partial class MainWindow
     {
         var identity = tab.Identity;
         var snapshot = tab.Snapshot;
-        var name = identity.IsTransient ? $"Private Quick Connect {tab.PrivateSessionNumber}" : identity.Name;
+        var name = SessionLabel(tab);
         return new(identity.SessionId, name, snapshot?.State ?? RdpSessionState.Created, snapshot?.Failure?.Category,
             snapshot?.EndReason ?? RdpEndReason.None, tabNumber, current, identity.IsTransient, tab.PendingClose,
             !tab.PendingClose && snapshot?.NativeDialogOpen != true);

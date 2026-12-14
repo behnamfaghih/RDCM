@@ -11,7 +11,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="24,20,24,20">
+            <StackPanel Margin="24">
                 <TextBlock Text="Quick Connect" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
                 <TextBlock Text="Open a temporary session. Windows handles sign-in." Style="{StaticResource CaptionText}"
                            Margin="0,6,0,16" TextWrapping="Wrap" />
@@ -31,12 +31,11 @@
                            AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
             </StackPanel>
         </ScrollViewer>
-        <Border Grid.Row="1" Padding="24,14" Background="{DynamicResource HeaderBackground}"
-                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
+        <Border Grid.Row="1" Style="{StaticResource DialogFooter}">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button x:Name="QuickConnectAccept" Content="Connect" IsDefault="True" Click="Connect_Click"
-                        Style="{StaticResource AccentButton}" MinWidth="96" />
-                <Button x:Name="QuickConnectCancel" Content="Cancel" IsCancel="True" MinWidth="96" Margin="8,0,0,0" />
+                        Style="{StaticResource DialogAccentButton}" />
+                <Button x:Name="QuickConnectCancel" Content="Cancel" IsCancel="True" Style="{StaticResource DialogButton}" Margin="8,0,0,0" />
             </StackPanel>
         </Border>
     </Grid>

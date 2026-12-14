@@ -35,7 +35,11 @@ public partial class SecurityDetailsDialog : Window
     }
 }
 
-public sealed record SecurityDetailRow(string Name, string Description);
+/// <summary>One observation row. Its text is the heading, so UI Automation never announces record syntax.</summary>
+public sealed record SecurityDetailRow(string Name, string Description)
+{
+    public override string ToString() => Name;
+}
 
 public static class SecurityDetails
 {

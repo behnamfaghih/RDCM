@@ -43,7 +43,8 @@ public sealed class SingleInstanceGuard : IDisposable
     /// Brings the other instance's window to the front. Returns false when no window was found or it couldn't be
     /// shown: Windows doesn't let a normal process restore an elevated process's minimized window (observed live).
     /// </summary>
-    public static bool ActivateExistingInstance()
+    /// <param name="skipDemoWindows">F11: a normal RDCM passes true, so a demo window running beside it is never brought forward instead.</param>
+    public static bool ActivateExistingInstance(bool skipDemoWindows = false)
     {
         using var current = Process.GetCurrentProcess();
         foreach (var process in Process.GetProcessesByName(current.ProcessName))
@@ -55,7 +56,7 @@ public sealed class SingleInstanceGuard : IDisposable
                     continue;
                 }
                 var window = process.MainWindowHandle;
-                if (window == IntPtr.Zero)
+                if (window == IntPtr.Zero || (skipDemoWindows && DemoMode.IsDemoWindowTitle(process.MainWindowTitle)))
                 {
                     continue;
                 }

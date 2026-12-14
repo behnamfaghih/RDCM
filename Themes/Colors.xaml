@@ -2,8 +2,11 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
     <!--
-        Default (dark) values for the semantic colour tokens. ThemeManager replaces every
-        key at runtime for Light, Dark, and High Contrast, so all usages must be DynamicResource.
+        Design tokens (C6, Direction A "Quiet Native"). This is the only application XAML file that may contain
+        colour literals; the test runner checks that.
+
+        Colour roles hold the default (dark) values. ThemeManager replaces every colour role at runtime for Light,
+        Dark and High Contrast (Windows system colours only), so all usages must be DynamicResource.
     -->
     <SolidColorBrush x:Key="WindowBackground" Color="#1A1B1E" />
     <SolidColorBrush x:Key="HeaderBackground" Color="#222327" />
@@ -14,7 +17,7 @@
     <SolidColorBrush x:Key="ControlPressed" Color="#26282C" />
     <SolidColorBrush x:Key="InputFocusBackground" Color="#1E1F23" />
     <SolidColorBrush x:Key="BorderBrushColor" Color="#3D4046" />
-    <SolidColorBrush x:Key="StrongBorderBrush" Color="#5A5E66" />
+    <SolidColorBrush x:Key="StrongBorderBrush" Color="#8E949D" />
     <SolidColorBrush x:Key="DividerBrush" Color="#313338" />
     <SolidColorBrush x:Key="PanelHover" Color="#2C2E33" />
     <SolidColorBrush x:Key="SelectedBackground" Color="#2D3B50" />
@@ -40,19 +43,71 @@
     <SolidColorBrush x:Key="ScrollThumb" Color="#5A5E66" />
     <SolidColorBrush x:Key="ScrollThumbHover" Color="#7A7F88" />
     <SolidColorBrush x:Key="IconBackground" Color="#26364C" />
+    <!-- Resting boundary of text boxes, drop-downs and search fields: at least 3:1 against adjacent surfaces -->
+    <SolidColorBrush x:Key="InputStrokeBrush" Color="#7A808A" />
+    <!-- Keyboard focus ring -->
+    <SolidColorBrush x:Key="FocusStrokeBrush" Color="#FFFFFF" />
+    <!-- Environment roles: fill and badge text. Colour is never the only cue; badges always show text. -->
+    <SolidColorBrush x:Key="EnvironmentProductionBrush" Color="#F07A74" />
+    <SolidColorBrush x:Key="EnvironmentStagingBrush" Color="#E5AE4A" />
+    <SolidColorBrush x:Key="EnvironmentTestBrush" Color="#5CC8D6" />
+    <SolidColorBrush x:Key="EnvironmentDevelopmentBrush" Color="#4CC38A" />
+    <SolidColorBrush x:Key="EnvironmentProductionTextBrush" Color="#1A1B1E" />
+    <SolidColorBrush x:Key="EnvironmentStagingTextBrush" Color="#1A1B1E" />
+    <SolidColorBrush x:Key="EnvironmentTestTextBrush" Color="#1A1B1E" />
+    <SolidColorBrush x:Key="EnvironmentDevelopmentTextBrush" Color="#1A1B1E" />
 
-    <!-- Typography -->
-    <FontFamily x:Key="UiFont">Segoe UI</FontFamily>
+    <!-- Theme-independent paint: hit-testable transparency and the activity bar's opacity mask -->
+    <SolidColorBrush x:Key="TransparentBrush" Color="Transparent" />
+    <Color x:Key="OpacityMaskClear">#00000000</Color>
+    <Color x:Key="OpacityMaskOpaque">#FF000000</Color>
+
+    <!-- Typography: Segoe UI Variable on Windows 11, Segoe UI elsewhere; the Display optical size from 20 px -->
+    <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI</FontFamily>
     <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
     <sys:Double x:Key="FontSizeCaption">12</sys:Double>
     <sys:Double x:Key="FontSizeBody">13</sys:Double>
     <sys:Double x:Key="FontSizeSubtitle">16</sys:Double>
     <sys:Double x:Key="FontSizeTitle">20</sys:Double>
+    <sys:Double x:Key="FontSizeDisplay">28</sys:Double>
     <sys:Double x:Key="FontSizeIcon">14</sys:Double>
 
-    <!-- Shape -->
+    <!-- Spacing: 4 px base -->
+    <sys:Double x:Key="Space1">4</sys:Double>
+    <sys:Double x:Key="Space2">8</sys:Double>
+    <sys:Double x:Key="Space3">12</sys:Double>
+    <sys:Double x:Key="Space4">16</sys:Double>
+    <sys:Double x:Key="Space5">24</sys:Double>
+    <sys:Double x:Key="Space6">32</sys:Double>
+
+    <!-- Sizes -->
+    <sys:Double x:Key="ControlHeight">32</sys:Double>
+    <sys:Double x:Key="ControlHeightCompact">28</sys:Double>
+    <sys:Double x:Key="CommandBarHeight">44</sys:Double>
+    <sys:Double x:Key="TabHeight">36</sys:Double>
+    <sys:Double x:Key="StatusBarHeight">28</sys:Double>
+    <sys:Double x:Key="RowHeight">44</sys:Double>
+    <sys:Double x:Key="RowHeightCompact">28</sys:Double>
+    <sys:Double x:Key="DialogMinButtonWidth">96</sys:Double>
+
+    <!-- Shape and elevation: 1 px borders; drop shadows only on popups -->
     <CornerRadius x:Key="ControlCornerRadius">4</CornerRadius>
-    <CornerRadius x:Key="OverlayCornerRadius">6</CornerRadius>
+    <CornerRadius x:Key="OverlayCornerRadius">8</CornerRadius>
+    <Thickness x:Key="ElevationStrokeThickness">1</Thickness>
+
+    <!-- Focus: a 2 px ring in FocusStrokeBrush, inset inside lists -->
+    <sys:Double x:Key="FocusStrokeThickness">2</sys:Double>
+
+    <!--
+        Motion (C10): defaults with Windows animation effects on. MotionPolicy sets every duration to zero when
+        animation effects are off, including while RDCM is running. Popups can open over a connected session, so
+        they never animate.
+    -->
+    <Duration x:Key="MotionDurationNone">0:0:0</Duration>
+    <Duration x:Key="MotionDurationFast">0:0:0.083</Duration>
+    <Duration x:Key="MotionDurationNormal">0:0:0.15</Duration>
+    <PopupAnimation x:Key="MotionPopupAnimation">None</PopupAnimation>
 
     <!-- Density: connection list rows (standard two-line and compact single-line) -->
     <Thickness x:Key="ListItemPadding">10,6,8,6</Thickness>

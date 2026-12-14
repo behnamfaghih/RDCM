@@ -29,6 +29,10 @@ public sealed class SearchQuery
     public bool UsesFavourites { get; }
     public bool UsesRecents { get; }
     public bool IsEmpty => _terms.Length == 0 && !HasFilters && Error is null;
+    /// <summary>A18: the normalised values of the tag: filters, in the order typed.</summary>
+    internal IEnumerable<string> TagFilters => _filters.Where(filter => filter.Field == Field.Tag).Select(filter => filter.Value);
+    /// <summary>A18: the values of the group: filters, as typed.</summary>
+    internal IEnumerable<string> GroupFilters => _filters.Where(filter => filter.Field == Field.Group).Select(filter => filter.Value);
 
     public static SearchQuery Parse(string? text)
     {
@@ -115,7 +119,8 @@ public sealed class SearchQuery
             var matches = filter.Field switch
             {
                 Field.Tag => ProfileTags.Contains(tags, filter.Value),
-                Field.Group => string.Equals(group, filter.Value, StringComparison.OrdinalIgnoreCase),
+                // A9: a group matches its children too; flat names still need the whole name.
+                Field.Group => GroupPath.IsWithin(group, filter.Value),
                 Field.Favourite => favourite == filter.Flag,
                 Field.Recent => recent == filter.Flag,
                 Field.Host => host.Contains(filter.Value, StringComparison.OrdinalIgnoreCase),

@@ -13,8 +13,8 @@
         <Setter Property="Control.Template">
             <Setter.Value>
                 <ControlTemplate>
-                    <Rectangle Margin="-3" RadiusX="6" RadiusY="6" StrokeThickness="2"
-                               Stroke="{DynamicResource FocusBrush}" SnapsToDevicePixels="True" />
+                    <Rectangle Margin="-3" RadiusX="6" RadiusY="6" StrokeThickness="{StaticResource FocusStrokeThickness}"
+                               Stroke="{DynamicResource FocusStrokeBrush}" SnapsToDevicePixels="True" />
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -24,15 +24,15 @@
         <Setter Property="Control.Template">
             <Setter.Value>
                 <ControlTemplate>
-                    <Rectangle Margin="0.5" RadiusX="4" RadiusY="4" StrokeThickness="2"
-                               Stroke="{DynamicResource FocusBrush}" SnapsToDevicePixels="True" />
+                    <Rectangle Margin="0.5" RadiusX="4" RadiusY="4" StrokeThickness="{StaticResource FocusStrokeThickness}"
+                               Stroke="{DynamicResource FocusStrokeBrush}" SnapsToDevicePixels="True" />
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
 
     <!-- ===================================================================
-         Windows and typography
+         Windows and typography (type ramp: Caption, Body, Body Strong, Subtitle, Title, Display)
          =================================================================== -->
     <Style x:Key="AppWindowStyle" TargetType="Window">
         <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
@@ -44,22 +44,57 @@
     </Style>
 
     <Style x:Key="CaptionText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
         <Setter Property="Foreground" Value="{DynamicResource SecondaryText}" />
     </Style>
 
-    <Style x:Key="BodyStrongText" TargetType="TextBlock">
+    <Style x:Key="BodyText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+    </Style>
+
+    <Style x:Key="BodyStrongText" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
     <Style x:Key="SubtitleText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeSubtitle}" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
     <Style x:Key="TitleText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeTitle}" />
         <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style x:Key="DisplayText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeDisplay}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <!--
+        Section expanders (for example the editor's Tags and Local resources) take the theme text colour instead of
+        the Windows control-text default, which was near-black on dark surfaces. High Contrast maps it to WindowText.
+    -->
+    <Style TargetType="Expander">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+    </Style>
+
+    <!--
+        Check box captions (for example Settings and Filters) likewise take the theme text colour instead of the
+        Windows control-text default, which was near-black on dark surfaces. The Windows box glyph is unchanged.
+    -->
+    <Style TargetType="CheckBox">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+        <Style.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <Style x:Key="IconGlyph" TargetType="TextBlock">
@@ -108,7 +143,7 @@
         <Setter Property="Padding" Value="6,1" />
         <Setter Property="Margin" Value="0,0,4,0" />
         <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="TextElement.FontSize" Value="11" />
+        <Setter Property="TextElement.FontSize" Value="{StaticResource FontSizeCaption}" />
         <Setter Property="TextElement.Foreground" Value="{DynamicResource SecondaryText}" />
     </Style>
 
@@ -166,7 +201,7 @@
         <Setter Property="local:UiAssist.PressedBackground" Value="{DynamicResource ControlPressed}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="12,0" />
-        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="MinHeight" Value="{StaticResource ControlHeight}" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
@@ -195,9 +230,28 @@
         </Style.Triggers>
     </Style>
 
+    <!-- ===================================================================
+         Dialog template (C9): Title 20 heading 24 px in, a footer band with 24/14 padding, footer buttons at least
+         DialogMinButtonWidth wide, primary first. DialogTemplateChecks verifies every dialog.
+         =================================================================== -->
+    <Style x:Key="DialogFooter" TargetType="Border">
+        <Setter Property="Padding" Value="24,14" />
+        <Setter Property="Background" Value="{DynamicResource HeaderBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
+    </Style>
+
+    <Style x:Key="DialogButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="MinWidth" Value="{StaticResource DialogMinButtonWidth}" />
+    </Style>
+
+    <Style x:Key="DialogAccentButton" TargetType="Button" BasedOn="{StaticResource AccentButton}">
+        <Setter Property="MinWidth" Value="{StaticResource DialogMinButtonWidth}" />
+    </Style>
+
     <Style x:Key="SubtleButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Background" Value="{StaticResource TransparentBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource TransparentBrush}" />
         <Setter Property="local:UiAssist.HoverBackground" Value="{DynamicResource PanelHover}" />
         <Setter Property="local:UiAssist.PressedBackground" Value="{DynamicResource ControlPressed}" />
         <Setter Property="Padding" Value="8,0" />
@@ -206,7 +260,7 @@
         <Style.Triggers>
             <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
-                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="{StaticResource TransparentBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -285,7 +339,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="Chrome" Background="Transparent" CornerRadius="{StaticResource ControlCornerRadius}">
+                    <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}">
                         <TextBlock Text="{TemplateBinding local:UiAssist.Icon}" FontFamily="{StaticResource IconFont}"
                                    FontSize="{TemplateBinding local:UiAssist.IconSize}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -319,7 +373,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Chrome" Background="Transparent" CornerRadius="{StaticResource ControlCornerRadius}"
+                    <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}"
                             Padding="{TemplateBinding Padding}">
                         <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True" />
                     </Border>
@@ -344,13 +398,13 @@
     <Style TargetType="TextBox">
         <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
         <Setter Property="Background" Value="{DynamicResource ControlBackground}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushColor}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource InputStrokeBrush}" />
         <Setter Property="CaretBrush" Value="{DynamicResource PrimaryText}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
         <Setter Property="SelectionOpacity" Value="0.4" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="8,0" />
-        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="MinHeight" Value="{StaticResource ControlHeight}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
@@ -427,7 +481,7 @@
     <!-- Chrome-less text box used inside the editable ComboBox template -->
     <Style x:Key="ComboBoxEditableTextBox" TargetType="TextBox">
         <Setter Property="OverridesDefaultStyle" Value="True" />
-        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Background" Value="{StaticResource TransparentBrush}" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="CaretBrush" Value="{DynamicResource PrimaryText}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
@@ -456,7 +510,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Border Background="Transparent" />
+                    <Border Background="{StaticResource TransparentBrush}" />
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -499,7 +553,7 @@
                            FontSize="10" Margin="10,0,0,0" Foreground="{DynamicResource SecondaryText}" />
             </Grid>
             <Popup x:Name="PART_Popup" AllowsTransparency="True" Placement="Bottom" HorizontalOffset="-8"
-                   Focusable="False" PopupAnimation="Fade"
+                   Focusable="False" PopupAnimation="{DynamicResource MotionPopupAnimation}"
                    IsOpen="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}}">
                 <ContentControl Template="{StaticResource ComboBoxPopupContent}" Focusable="False"
                                 MinWidth="{Binding ActualWidth, ElementName=Root}"
@@ -555,7 +609,7 @@
             <Border x:Name="FocusLine" Height="2" VerticalAlignment="Bottom" CornerRadius="0,0,4,4"
                     Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
             <Popup x:Name="PART_Popup" AllowsTransparency="True" Placement="Bottom" HorizontalOffset="-8"
-                   Focusable="False" PopupAnimation="Fade"
+                   Focusable="False" PopupAnimation="{DynamicResource MotionPopupAnimation}"
                    IsOpen="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}}">
                 <ContentControl Template="{StaticResource ComboBoxPopupContent}" Focusable="False"
                                 MinWidth="{Binding ActualWidth, ElementName=Root}"
@@ -591,10 +645,10 @@
     <Style TargetType="ComboBox">
         <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
         <Setter Property="Background" Value="{DynamicResource ControlBackground}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushColor}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource InputStrokeBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="10,0,10,0" />
-        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="MinHeight" Value="{StaticResource ControlHeight}" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInset}" />
         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
@@ -630,7 +684,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBoxItem">
-                    <Border x:Name="Chrome" Background="Transparent" CornerRadius="{StaticResource ControlCornerRadius}">
+                    <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}">
                         <Grid>
                             <Border x:Name="Pill" Width="3" Height="14" CornerRadius="1.5" HorizontalAlignment="Left"
                                     Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
@@ -692,7 +746,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RepeatButton">
-                    <Border Background="Transparent" />
+                    <Border Background="{StaticResource TransparentBrush}" />
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -706,7 +760,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ScrollBar">
-                    <Grid Background="Transparent">
+                    <Grid Background="{StaticResource TransparentBrush}">
                         <Track x:Name="PART_Track" IsDirectionReversed="True">
                             <Track.DecreaseRepeatButton>
                                 <RepeatButton Style="{StaticResource ScrollBarPageButton}" Command="ScrollBar.PageUpCommand" />
@@ -731,7 +785,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="ScrollBar">
-                            <Grid Background="Transparent">
+                            <Grid Background="{StaticResource TransparentBrush}">
                                 <Track x:Name="PART_Track" IsDirectionReversed="False">
                                     <Track.DecreaseRepeatButton>
                                         <RepeatButton Style="{StaticResource ScrollBarPageButton}" Command="ScrollBar.PageLeftCommand" />
@@ -796,7 +850,7 @@
          =================================================================== -->
     <Style TargetType="ListBox">
         <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
-        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Background" Value="{StaticResource TransparentBrush}" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -814,7 +868,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">
-                    <Border x:Name="Chrome" Background="Transparent" CornerRadius="{StaticResource ControlCornerRadius}">
+                    <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}">
                         <Grid>
                             <Border x:Name="Pill" Width="3" Height="16" CornerRadius="1.5" HorizontalAlignment="Left"
                                     Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
@@ -845,7 +899,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="Chrome" Background="Transparent" CornerRadius="{StaticResource ControlCornerRadius}"
+                    <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}"
                             Padding="6,0,8,0" MinHeight="28">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -941,7 +995,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="MenuItem">
-                    <Border x:Name="Chrome" Background="Transparent" CornerRadius="{StaticResource ControlCornerRadius}"
+                    <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}"
                             Padding="8,0,10,0" MinHeight="30">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -1022,7 +1076,7 @@
          Workspace tabs
          =================================================================== -->
     <Style x:Key="WorkspaceTabControl" TargetType="TabControl">
-        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Background" Value="{StaticResource TransparentBrush}" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="Template">
@@ -1034,16 +1088,30 @@
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
                         <Border Background="{DynamicResource HeaderBackground}">
-                            <ScrollViewer x:Name="TabScroller" HorizontalScrollBarVisibility="Auto"
-                                          VerticalScrollBarVisibility="Disabled" Focusable="False">
-                                <StackPanel Orientation="Horizontal" IsItemsHost="True"
-                                            KeyboardNavigation.TabIndex="1" />
-                            </ScrollViewer>
+                            <!-- B19: the overflow list sits at the end of the strip, never over the session (TD-09).
+                                 It opens Go to… Sessions, a separate window that lists every tab with its state. -->
+                            <DockPanel>
+                                <Button x:Name="TabOverflowButton" DockPanel.Dock="Right"
+                                        Style="{StaticResource SubtleButton}"
+                                        Command="{x:Static local:WorkspaceTabCommands.ShowAllSessions}"
+                                        local:UiAssist.Icon="&#xE70D;" local:UiAssist.IconSize="10"
+                                        Content="{Binding Items.Count, RelativeSource={RelativeSource TemplatedParent}}"
+                                        Margin="4,0" VerticalAlignment="Center"
+                                        KeyboardNavigation.TabIndex="2"
+                                        ToolTip="All open sessions: find a tab by name or state"
+                                        AutomationProperties.Name="{Binding Items.Count, RelativeSource={RelativeSource TemplatedParent}, StringFormat='All open sessions, {0} tabs'}"
+                                        AutomationProperties.HelpText="Opens a list of every open session that filters as you type" />
+                                <ScrollViewer x:Name="TabScroller" HorizontalScrollBarVisibility="Auto"
+                                              VerticalScrollBarVisibility="Disabled" Focusable="False">
+                                    <StackPanel Orientation="Horizontal" IsItemsHost="True"
+                                                KeyboardNavigation.TabIndex="1" />
+                                </ScrollViewer>
+                            </DockPanel>
                         </Border>
                         <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Row="1"
                                           ContentSource="SelectedContent"
                                           Margin="{TemplateBinding Padding}"
-                                          KeyboardNavigation.TabIndex="2" />
+                                          KeyboardNavigation.TabIndex="3" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -1052,7 +1120,7 @@
 
     <Style x:Key="WorkspaceTabItem" TargetType="TabItem">
         <Setter Property="Foreground" Value="{DynamicResource SecondaryText}" />
-        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Background" Value="{StaticResource TransparentBrush}" />
         <Setter Property="Padding" Value="12,0,6,0" />
         <Setter Property="MinHeight" Value="36" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInset}" />
@@ -1098,7 +1166,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="GridSplitter">
-                    <Grid Background="Transparent">
+                    <Grid Background="{StaticResource TransparentBrush}">
                         <Rectangle x:Name="Line" Width="1" HorizontalAlignment="Center"
                                    Fill="{DynamicResource DividerBrush}" />
                     </Grid>
@@ -1113,7 +1181,7 @@
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Line" Property="Width" Value="3" />
-                            <Setter TargetName="Line" Property="Fill" Value="{DynamicResource FocusBrush}" />
+                            <Setter TargetName="Line" Property="Fill" Value="{DynamicResource FocusStrokeBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -1121,12 +1189,12 @@
         </Setter>
     </Style>
 
-    <!-- Thin indeterminate activity bar (used while a session is connecting) -->
+    <!-- Thin indeterminate activity bar (used in the session toolbar while a session is connecting) -->
     <Style x:Key="ActivityBar" TargetType="ProgressBar">
         <Setter Property="Height" Value="2" />
         <Setter Property="IsIndeterminate" Value="True" />
         <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Background" Value="{StaticResource TransparentBrush}" />
         <Setter Property="IsHitTestVisible" Value="False" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Template">
@@ -1138,16 +1206,25 @@
                                 <LinearGradientBrush.RelativeTransform>
                                     <TranslateTransform X="-1" />
                                 </LinearGradientBrush.RelativeTransform>
-                                <GradientStop Color="#00000000" Offset="0.3" />
-                                <GradientStop Color="#FF000000" Offset="0.3" />
-                                <GradientStop Color="#FF000000" Offset="0.7" />
-                                <GradientStop Color="#00000000" Offset="0.7" />
+                                <GradientStop Color="{StaticResource OpacityMaskClear}" Offset="0.3" />
+                                <GradientStop Color="{StaticResource OpacityMaskOpaque}" Offset="0.3" />
+                                <GradientStop Color="{StaticResource OpacityMaskOpaque}" Offset="0.7" />
+                                <GradientStop Color="{StaticResource OpacityMaskClear}" Offset="0.7" />
                             </LinearGradientBrush>
                         </Rectangle.OpacityMask>
                     </Rectangle>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsVisible" Value="True">
-                            <Trigger.EnterActions>
+                        <!--
+                            C10: a progress loop, not a transition, so it keeps its slow 1.4 s sweep (well under three changes
+                            a second, so no flashing). It sits in the session toolbar, never over the remote desktop, and it
+                            stops and hides as soon as Windows animation effects are off, including while it's running.
+                        -->
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsVisible, RelativeSource={RelativeSource Self}}" Value="True" />
+                                <Condition Binding="{Binding AnimationsEnabled, Source={x:Static local:MotionPolicy.Current}}" Value="True" />
+                            </MultiDataTrigger.Conditions>
+                            <MultiDataTrigger.EnterActions>
                                 <BeginStoryboard x:Name="Slide">
                                     <Storyboard RepeatBehavior="Forever">
                                         <DoubleAnimation Storyboard.TargetName="Bar"
@@ -1159,11 +1236,14 @@
                                         </DoubleAnimation>
                                     </Storyboard>
                                 </BeginStoryboard>
-                            </Trigger.EnterActions>
-                            <Trigger.ExitActions>
-                                <StopStoryboard BeginStoryboardName="Slide" />
-                            </Trigger.ExitActions>
-                        </Trigger>
+                            </MultiDataTrigger.EnterActions>
+                            <MultiDataTrigger.ExitActions>
+                                <RemoveStoryboard BeginStoryboardName="Slide" />
+                            </MultiDataTrigger.ExitActions>
+                        </MultiDataTrigger>
+                        <DataTrigger Binding="{Binding AnimationsEnabled, Source={x:Static local:MotionPolicy.Current}}" Value="False">
+                            <Setter TargetName="Bar" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -1191,7 +1271,7 @@
                 <Setter Property="Visibility" Value="Visible" />
             </Trigger>
             <Trigger Property="Tag" Value="Idle">
-                <Setter Property="Fill" Value="Transparent" />
+                <Setter Property="Fill" Value="{StaticResource TransparentBrush}" />
                 <Setter Property="Stroke" Value="{DynamicResource TertiaryText}" />
                 <Setter Property="StrokeThickness" Value="1.5" />
                 <Setter Property="Visibility" Value="Visible" />

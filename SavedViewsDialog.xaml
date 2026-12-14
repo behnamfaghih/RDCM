@@ -5,7 +5,7 @@
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Style="{StaticResource AppWindowStyle}">
     <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <StackPanel Margin="24,20,24,12">
+        <StackPanel Margin="24,24,24,12">
             <TextBlock Text="Saved views" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
             <TextBlock x:Name="SavedViewsStatus" Margin="0,6,0,0" Style="{StaticResource CaptionText}"
                        TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
@@ -31,18 +31,20 @@
         </ListBox>
         <TextBox x:Name="SavedQueryPreview" Grid.Row="2" Margin="24,0,24,12" MaxHeight="64" IsReadOnly="True"
                  TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Selected view search and filters" />
-        <Border Grid.Row="3" Padding="24,14" Background="{DynamicResource HeaderBackground}"
-                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
+        <Border Grid.Row="3" Style="{StaticResource DialogFooter}">
             <DockPanel LastChildFill="True">
-                <Button Content="Done" IsCancel="True" DockPanel.Dock="Right" MinWidth="72" Margin="8,0,0,0" VerticalAlignment="Top"/>
+                <Button Content="Done" IsCancel="True" DockPanel.Dock="Right" Style="{StaticResource DialogButton}" Margin="8,0,0,0" VerticalAlignment="Top"/>
                 <WrapPanel>
-                    <Button x:Name="OpenViewButton" Content="_Open" Click="Open_Click" Style="{StaticResource AccentButton}"
+                    <Button x:Name="OpenViewButton" Content="_Open" Click="Open_Click" Style="{StaticResource DialogAccentButton}"
                             Margin="0,0,6,4" AutomationProperties.Name="Open selected saved view" />
-                    <Button x:Name="SaveCurrentButton" Content="_Save current view…" Click="New_Click" Margin="0,0,6,4" />
-                    <Button x:Name="EditViewButton" Content="_Edit…" Click="Edit_Click" Margin="0,0,6,4"
+                    <Button x:Name="SaveCurrentButton" Content="_Save current view…" Click="New_Click" Margin="0,0,6,4"
+                            Style="{StaticResource DialogButton}" />
+                    <Button x:Name="EditViewButton" Content="_Edit…" Click="Edit_Click" Margin="0,0,6,4" Style="{StaticResource DialogButton}"
                             AutomationProperties.Name="Edit or rename selected saved view" />
-                    <Button x:Name="DuplicateViewButton" Content="D_uplicate…" Click="Duplicate_Click" Margin="0,0,6,4" />
-                    <Button x:Name="DeleteViewButton" Content="_Delete…" Click="Delete_Click" Margin="0,0,6,4" />
+                    <Button x:Name="DuplicateViewButton" Content="D_uplicate…" Click="Duplicate_Click" Margin="0,0,6,4"
+                            Style="{StaticResource DialogButton}" />
+                    <Button x:Name="DeleteViewButton" Content="_Delete…" Click="Delete_Click" Margin="0,0,6,4"
+                            Style="{StaticResource DialogButton}" />
                 </WrapPanel>
             </DockPanel>
         </Border>

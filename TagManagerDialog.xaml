@@ -5,7 +5,7 @@
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Style="{StaticResource AppWindowStyle}">
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <StackPanel Margin="24,20,24,12">
+        <StackPanel Margin="24,24,24,12">
             <TextBlock Text="Manage tags" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
             <TextBlock x:Name="TagManagerStatus" Style="{StaticResource CaptionText}" Margin="0,6,0,0"
                        AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
@@ -30,12 +30,11 @@
             <TextBlock x:Name="TagManagerError" Style="{StaticResource FieldErrorText}" TextWrapping="Wrap"
                        AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
-        <Border Grid.Row="3" Padding="24,14" Background="{DynamicResource HeaderBackground}"
-                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
+        <Border Grid.Row="3" Style="{StaticResource DialogFooter}">
             <DockPanel LastChildFill="False">
-                <Button x:Name="DoneTagsButton" Content="Done" IsCancel="True" DockPanel.Dock="Right" MinWidth="72" />
-                <Button x:Name="RenameTagButton" Content="_Rename" Click="Rename_Click" Margin="0,0,8,0" />
-                <Button x:Name="DeleteTagButton" Content="_Delete…" Click="Delete_Click" />
+                <Button x:Name="DoneTagsButton" Content="Done" IsCancel="True" DockPanel.Dock="Right" Style="{StaticResource DialogButton}" />
+                <Button x:Name="RenameTagButton" Content="_Rename" Click="Rename_Click" Margin="0,0,8,0" Style="{StaticResource DialogButton}" />
+                <Button x:Name="DeleteTagButton" Content="_Delete…" Click="Delete_Click" Style="{StaticResource DialogButton}" />
             </DockPanel>
         </Border>
     </Grid>

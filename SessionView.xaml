@@ -28,6 +28,8 @@
                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- A15: the profile's environment as text on its colour; collapsed when none. -->
+                <local:EnvironmentBadge x:Name="EnvironmentBadge" Margin="0,0,10,0" />
                 <Button x:Name="SecurityButton" Style="{StaticResource SubtleButton}" Margin="0,0,6,0"
                         Content="Security" Click="Security_Click" local:UiAssist.Icon="&#xE72E;"
                         AutomationProperties.Name="Open connection security details"
@@ -68,6 +70,12 @@
                 <Border Grid.Column="4" Style="{StaticResource VerticalDivider}" Margin="10,0,6,0" />
 
                 <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="FullScreenButton" Style="{StaticResource SubtleButton}"
+                            local:UiAssist.Icon="&#xE740;" Content="Full screen" Margin="0,0,2,0"
+                            IsEnabled="False" ToolTipService.ShowOnDisabled="True"
+                            AutomationProperties.Name="Full screen"
+                            AutomationProperties.HelpText="Full screen is available once the session is connected."
+                            ToolTip="Full screen is available once the session is connected." />
                     <Button x:Name="ReconnectButton" Style="{StaticResource SubtleButton}"
                             local:UiAssist.Icon="&#xE72C;" Content="Reconnect"
                             ToolTip="Reconnect this remote session" />
@@ -75,12 +83,34 @@
                             local:UiAssist.Icon="&#xE73B;" local:UiAssist.IconSize="11"
                             Content="Disconnect" Margin="2,0,0,0"
                             ToolTip="Disconnect this remote session" />
-                    <Button x:Name="AppControlsButton" Style="{StaticResource IconButton}"
-                            local:UiAssist.Icon="&#xE765;" Margin="2,0,0,0"
-                            ToolTip="Release keyboard: move keyboard focus from the remote desktop back to RDCM" />
+                    <Button x:Name="AppControlsButton" Margin="2,0,0,0">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                                <Setter Property="local:UiAssist.Icon" Value="&#xE765;" />
+                                <Setter Property="ToolTip" Value="Release keyboard: move keyboard focus from the remote desktop back to RDCM" />
+                                <!-- Mouse focus may not show a keyboard focus ring. Reflect actual focus, not just a click. -->
+                                <Style.Triggers>
+                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                        <Setter Property="local:UiAssist.Icon" Value="&#xE73E;" />
+                                        <Setter Property="Background" Value="{DynamicResource AccentButtonBackground}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentButtonBorder}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentForeground}" />
+                                        <Setter Property="local:UiAssist.HoverBackground" Value="{DynamicResource AccentButtonHover}" />
+                                        <Setter Property="local:UiAssist.PressedBackground" Value="{DynamicResource AccentButtonPressed}" />
+                                        <Setter Property="ToolTip" Value="RDCM has keyboard focus. Press F1 for shortcuts." />
+                                        <Setter Property="AutomationProperties.HelpText" Value="RDCM has keyboard focus. Press F1 for shortcuts." />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
                 </StackPanel>
             </Grid>
         </Border>
+
+        <!-- A15: Production adds a 2 px top line in its environment colour (Window in High Contrast, so text only there). -->
+        <Rectangle x:Name="ProductionStripe" Height="2" VerticalAlignment="Top" IsHitTestVisible="False"
+                   Fill="{DynamicResource EnvironmentProductionBrush}" Visibility="Collapsed" />
 
         <ProgressBar x:Name="ActivityBar" Style="{StaticResource ActivityBar}"
                      VerticalAlignment="Bottom" Visibility="Collapsed"
@@ -102,14 +132,36 @@
                                TextWrapping="Wrap" HorizontalAlignment="Center" Margin="0,14,0,0" />
                     <TextBlock x:Name="StateMessage" Foreground="{DynamicResource SecondaryText}"
                                TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,0" />
-                    <TextBlock x:Name="StateHint" Style="{StaticResource CaptionText}" Foreground="{DynamicResource TertiaryText}"
+                    <TextBlock x:Name="StateHint" Style="{StaticResource CaptionText}"
                                TextAlignment="Center" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed" />
+                    <TextBlock x:Name="RecoveryResults" Foreground="{DynamicResource PrimaryText}" TextAlignment="Center"
+                               TextWrapping="Wrap" Margin="0,12,0,0" Visibility="Collapsed"
+                               AutomationProperties.LiveSetting="Polite" />
                     <StackPanel x:Name="StateActions" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
                         <Button x:Name="PanelPrimaryButton" Style="{StaticResource AccentButton}"
                                 local:UiAssist.Icon="&#xE72C;" Content="Reconnect" MinWidth="112" Margin="0,0,8,0" />
                         <Button x:Name="PanelCancelButton" Content="Cancel" MinWidth="96" Margin="0,0,8,0" />
                         <Button x:Name="PanelCloseButton" Content="Close tab" MinWidth="96" />
                     </StackPanel>
+                    <!-- B5, B6: recovery a failed tab offers; nothing runs until one is chosen. MainWindow names and wires them. -->
+                    <WrapPanel x:Name="RecoveryActions" HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed">
+                        <Button x:Name="WaitButton" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE895;"
+                                Content="Reconnect when available" Margin="0,2,4,2"
+                                ToolTip="Check the port every 5 seconds and connect when it answers. Stops when you cancel, or after 30 minutes." />
+                        <Button x:Name="CheckConnectionButton" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE9D9;"
+                                Content="Check connection" Margin="0,2,4,2"
+                                ToolTip="Check once whether the computer name is found and the port answers. Takes up to 5 seconds." />
+                        <Button x:Name="CancelCheckButton" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE711;"
+                                Content="Cancel check" Margin="0,2,4,2" Visibility="Collapsed"
+                                ToolTip="Stop the connection check" />
+                        <Button x:Name="EditProfileButton" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE70F;"
+                                Content="Edit…" Margin="0,2,0,2" ToolTipService.ShowOnDisabled="True" />
+                    </WrapPanel>
+                    <WrapPanel x:Name="WaitingPanel" HorizontalAlignment="Center" Margin="0,10,0,0" Visibility="Collapsed">
+                        <TextBlock x:Name="WaitingText" Foreground="{DynamicResource SecondaryText}" VerticalAlignment="Center"
+                                   TextWrapping="Wrap" Margin="0,2,12,2" AutomationProperties.LiveSetting="Polite" />
+                        <Button x:Name="StopWaitingButton" Content="Cancel" MinWidth="96" Margin="0,2,0,2" />
+                    </WrapPanel>
                     <Button x:Name="PanelCopyButton" Style="{StaticResource SubtleButton}" HorizontalAlignment="Center"
                             Margin="0,10,0,0" local:UiAssist.Icon="&#xE8C8;" Content="Copy details"
                             Click="PanelCopyButton_Click" Visibility="Collapsed"

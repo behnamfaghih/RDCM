@@ -93,6 +93,8 @@ public sealed class RemoteDisplayCoordinator
     private SessionAreaMetrics? _area;
     private (int Width, int Height)? _sentDesktopSize;
     private bool _failureReported;
+    private bool _suspended;
+    private bool _resyncPending;
 
     public RemoteDisplayCoordinator(
         IRemoteDisplayClient client,
@@ -146,6 +148,9 @@ public sealed class RemoteDisplayCoordinator
     /// </summary>
     public RemoteDisplaySettings SettingsForConnect()
     {
+        // A new connection starts windowed with these settings; a re-sync owed to an earlier connection no longer applies.
+        _suspended = false;
+        _resyncPending = false;
         var settings = RemoteDisplayPlan.For(Resolution, Scale, Area);
         _sentDesktopSize = (settings.DesktopWidth, settings.DesktopHeight);
         ActiveResolution = Resolution;
@@ -159,6 +164,12 @@ public sealed class RemoteDisplayCoordinator
     /// <summary>The session has just connected.</summary>
     public void OnConnected()
     {
+        if (_suspended)
+        {
+            // Restored by auto-reconnect while full screen: leaving full screen re-syncs once.
+            StatusChanged?.Invoke(Describe());
+            return;
+        }
         // Changed while connecting (for example during sign-in), or the scaling couldn't be set before connecting.
         if (ActiveResolution != Resolution || ActiveScale != Scale)
         {
@@ -170,8 +181,51 @@ public sealed class RemoteDisplayCoordinator
         RequestFitCheck();
     }
 
+    /// <summary>The session is in the control's own full screen: nothing is sent, including a settle already queued.</summary>
+    public bool IsSuspended => _suspended;
+
+    /// <summary>The control is taking the session full screen; it owns the display until it leaves.</summary>
+    public void SuspendForFullScreen()
+    {
+        _suspended = true;
+        _resyncPending = false;
+    }
+
+    /// <summary>
+    /// Full screen ended. A session that is still connected gets exactly one display update after the settle delay, so it
+    /// fits the tab again without reconnecting; otherwise only the usual fit check runs. Repeated calls change nothing.
+    /// </summary>
+    public void ResumeAfterFullScreen(bool resync)
+    {
+        if (!_suspended)
+        {
+            return;
+        }
+        _suspended = false;
+        _resyncPending = resync && _isConnected();
+        if (_resyncPending)
+        {
+            _restartSettleDelay();
+            return;
+        }
+        RequestFitCheck();
+    }
+
     public void OnSettleDelayElapsed()
     {
+        if (_suspended)
+        {
+            return;
+        }
+        if (_resyncPending)
+        {
+            _resyncPending = false;
+            if (_isConnected())
+            {
+                TryApply();
+            }
+            return;
+        }
         if (_isConnected() && Resolution.IsFitToTab && RemoteDisplayPlan.DesktopSize(Resolution, Area) != _sentDesktopSize)
         {
             TryApply();
@@ -190,12 +244,13 @@ public sealed class RemoteDisplayCoordinator
         }
         Resolution = resolution;
         Scale = scale;
-        return !_isConnected() || TryApply();
+        // While full screen the choice is kept and applied by the re-sync on leaving.
+        return !_isConnected() || _suspended || TryApply();
     }
 
     private void RequestFitCheck()
     {
-        if (_isConnected() && Resolution.IsFitToTab)
+        if (!_suspended && _isConnected() && Resolution.IsFitToTab)
         {
             _restartSettleDelay();
         }
