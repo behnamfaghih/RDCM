@@ -326,6 +326,9 @@ internal static class DialogTemplateChecks
     {
         ConnectToAutomation(Window.GetWindow(box)!);
         var peer = UIElementAutomationPeer.CreatePeerForElement(box);
+        // A client reaches the picker through the tree, which creates the item peers its selection refers to. Without
+        // them the first selection request makes a new peer that isn't in the tree, and WPF returns no provider for it.
+        peer.GetChildren();
         if (peer.GetPattern(PatternInterface.Selection) is not ISelectionProvider { CanSelectMultiple: false } selection ||
             selection.GetSelection() is not [{ } selected])
         {
