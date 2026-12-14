@@ -38,6 +38,9 @@ if (args is ["--workspace-backup-narrator", "100" or "175", var stateFile])
 var testCount = 0;
 var failedTests = new List<string>();
 string? currentTest = null;
+// A check that never returns (for example behind a dialog nobody closes) fails with a report instead of hanging CI.
+using var watchdog = new CheckWatchdog(CheckWatchdog.DefaultStallLimit, CheckWatchdog.DefaultExitGrace,
+    line => Console.WriteLine(Redact(line)), ExitAfterStall);
 // A crash on another thread (or an exception nobody observed) is reported with the check that was running.
 AppDomain.CurrentDomain.UnhandledException += (_, args) =>
     Console.WriteLine($"CRASH while '{currentTest ?? "(between checks)"}' ran, on another thread: {Describe(args.ExceptionObject as Exception)}");
@@ -164,6 +167,8 @@ Run("profile store saves, recovers a backup, and preserves corrupt source", () =
         Directory.Delete(directory);
     }
 });
+
+CheckWatchdogChecks.RunAll(Run);
 
 // Run MainWindow checks on the dispatcher that owns the shared WPF application and its theme.
 SidebarLayoutChecks.RunOnDispatcher(() =>
@@ -344,6 +349,10 @@ switch (Environment.GetEnvironmentVariable("RDCM_TESTS_SELF_TEST"))
         var crash = new Thread(() => throw new InvalidOperationException("injected background crash"));
         crash.Start();
         crash.Join();
+        break;
+    case "stall":
+        // Never returns: the watchdog reports it after DefaultStallLimit and ends the run with exit code 1 a minute later.
+        Run("self-test: injected stall ends the run", () => Thread.Sleep(Timeout.Infinite));
         break;
 }
 GC.Collect();
@@ -2625,9 +2634,11 @@ static string ReadEmbeddedManifest(string path)
 void Run(string name, Action test)
 {
     currentTest = name;
+    using var watch = watchdog.Start(name);
     try
     {
         test();
+        watch.ThrowIfStalled();
         testCount++;
         Console.WriteLine($"PASS {name}");
     }
@@ -2644,6 +2655,17 @@ void Run(string name, Action test)
     }
 }
 
+// The watchdog calls this from its own thread when a stalled check still hasn't returned; the checks after it don't run.
+void ExitAfterStall(string name)
+{
+    failedTests.Add(name);
+    Console.WriteLine($"FAIL {name}");
+    Console.WriteLine($"  It still hadn't returned {CheckWatchdog.DefaultExitGrace.TotalSeconds:0} s after the STALLED report, so the run ends here.");
+    Console.WriteLine($"FAILED {failedTests.Count} of {testCount + failedTests.Count} RDCM checks (test host process {Environment.ProcessId}, exit code 1; later checks didn't run):");
+    failedTests.ForEach(failed => Console.WriteLine($"  - {failed}"));
+    CheckWatchdog.Terminate(1);
+}
+
 // Exception type, message, and stack with local profile paths replaced. Tests use placeholder data only.
 static string Describe(Exception? exception)
 {
@@ -2651,7 +2673,12 @@ static string Describe(Exception? exception)
     {
         return "(no exception object)";
     }
-    var text = $"{exception.GetType().FullName}: {exception.Message}{Environment.NewLine}{exception.StackTrace}";
+    var text = Redact($"{exception.GetType().FullName}: {exception.Message}{Environment.NewLine}{exception.StackTrace}");
+    return text.Replace(Environment.NewLine, Environment.NewLine + "    ");
+}
+
+static string Redact(string text)
+{
     foreach (var (path, placeholder) in new[]
              {
                  (Path.GetTempPath().TrimEnd('\\'), "%TEMP%"),
@@ -2663,7 +2690,7 @@ static string Describe(Exception? exception)
             text = text.Replace(path, placeholder, StringComparison.OrdinalIgnoreCase);
         }
     }
-    return text.Replace(Environment.NewLine, Environment.NewLine + "    ");
+    return text;
 }
 
 static ConnectionProfile Profile(string name) => new()
