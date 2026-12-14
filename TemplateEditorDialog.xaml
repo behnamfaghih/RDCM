@@ -3,10 +3,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Width="450" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner" Style="{StaticResource AppWindowStyle}">
+    <!-- Named elements and handlers must match TemplateEditorDialog.xaml.cs; RDCM.Tests compares them with the compiled class. -->
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
         <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="24,20,24,24">
+            <StackPanel Margin="24">
                 <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
                            Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
                 <Label Content="_Template name" Target="{Binding ElementName=TemplateNameBox}" Margin="0,12,0,4" />
@@ -15,16 +16,57 @@
                 <TextBox x:Name="TemplatePortBox" AutomationProperties.Name="Template port" />
                 <Label Content="_Group" Target="{Binding ElementName=TemplateGroupBox}" Margin="0,12,0,4" />
                 <TextBox x:Name="TemplateGroupBox" AutomationProperties.Name="Template group" />
+                <Label Content="_Username (optional)" Target="{Binding ElementName=TemplateUsernameBox}" Margin="0,12,0,4" />
+                <TextBox x:Name="TemplateUsernameBox" AutomationProperties.Name="Template username"
+                         AutomationProperties.HelpText="The sign-in name copied into profiles. Leave empty to keep each profile's own. RDCM never stores passwords." />
+                <Label Content="Tag_s (optional)" Target="{Binding ElementName=TemplateTagsBox}" Margin="0,12,0,4" />
+                <TextBox x:Name="TemplateTagsBox" AutomationProperties.Name="Template tags"
+                         AutomationProperties.HelpText="Separate tags with commas or semicolons. They are added to each profile's own tags." />
+                <Label Content="En_vironment (optional)" Target="{Binding ElementName=TemplateEnvironmentBox}" Margin="0,12,0,4" />
+                <ComboBox x:Name="TemplateEnvironmentBox" AutomationProperties.Name="Template environment"
+                          AutomationProperties.HelpText="The environment copied into profiles. None keeps each profile's own." />
+
+                <Expander x:Name="TemplateResourcesExpander" Header="Local resources" Margin="0,16,0,0"
+                          AutomationProperties.Name="Local resources the template sets"
+                          AutomationProperties.HeadingLevel="Level2">
+                    <StackPanel Margin="0,8,0,0">
+                        <TextBlock Text="Default keeps each profile's own preference." Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
+                        <Label Content="Clipboard" Target="{Binding ElementName=TemplateClipboardBox}" Margin="0,8,0,0" />
+                        <ComboBox x:Name="TemplateClipboardBox" AutomationProperties.Name="Template clipboard redirection" />
+                        <Label Content="Local drives" Target="{Binding ElementName=TemplateDrivesBox}" Margin="0,8,0,0" />
+                        <ComboBox x:Name="TemplateDrivesBox" AutomationProperties.Name="Template local drive redirection" />
+                        <Label Content="Printers" Target="{Binding ElementName=TemplatePrintersBox}" Margin="0,8,0,0" />
+                        <ComboBox x:Name="TemplatePrintersBox" AutomationProperties.Name="Template printer redirection" />
+                        <Label Content="Microphone" Target="{Binding ElementName=TemplateMicrophoneBox}" Margin="0,8,0,0" />
+                        <ComboBox x:Name="TemplateMicrophoneBox" AutomationProperties.Name="Template microphone redirection" />
+                    </StackPanel>
+                </Expander>
+
+                <Expander x:Name="TemplateDisplayExpander" Header="Display" Margin="0,16,0,0"
+                          AutomationProperties.Name="Display preferences the template sets for new tabs"
+                          AutomationProperties.HeadingLevel="Level2">
+                    <StackPanel Margin="0,8,0,0">
+                        <TextBlock Text="Defaults keep each profile's own preferences." Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
+                        <Label Content="R_esolution" Target="{Binding ElementName=TemplateResolutionBox}" Margin="0,8,0,0" />
+                        <ComboBox x:Name="TemplateResolutionBox" DisplayMemberPath="Label"
+                                  AutomationProperties.Name="Template resolution for new tabs" />
+                        <Label Content="_DPI scale" Target="{Binding ElementName=TemplateScaleBox}" Margin="0,8,0,0" />
+                        <ComboBox x:Name="TemplateScaleBox" DisplayMemberPath="Label"
+                                  AutomationProperties.Name="Template DPI scale for new tabs" />
+                        <CheckBox x:Name="TemplateFullScreenBox" Content="Start in _full screen" Margin="0,12,0,0"
+                                  AutomationProperties.Name="Template start in full screen" />
+                    </StackPanel>
+                </Expander>
+
                 <TextBlock x:Name="TemplateErrorText" Style="{StaticResource FieldErrorText}" TextWrapping="Wrap"
                            AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
         </ScrollViewer>
-        <Border Grid.Row="1" Padding="24,14" Background="{DynamicResource HeaderBackground}"
-                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
+        <Border Grid.Row="1" Style="{StaticResource DialogFooter}">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button x:Name="TemplateSaveButton" Content="Save template" Click="Save_Click" IsDefault="True"
-                        Style="{StaticResource AccentButton}" MinWidth="114" />
-                <Button Content="Cancel" IsCancel="True" Margin="8,0,0,0" MinWidth="96" />
+                        Style="{StaticResource DialogAccentButton}" />
+                <Button Content="Cancel" IsCancel="True" Margin="8,0,0,0" Style="{StaticResource DialogButton}" />
             </StackPanel>
         </Border>
     </Grid>

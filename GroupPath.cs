@@ -1,0 +1,146 @@
+namespace RDCM;
+
+/// <summary>One group or parent in the connection tree, with the number of connections in it and its children.</summary>
+public sealed record GroupTreeNode(string Path, string Name, int Depth, int Count)
+{
+    public override string ToString() => $"{Path} ({Count})";
+}
+
+/// <summary>
+/// A9: nested groups are written as "Parent/Child" in the existing Group string, so the saved data keeps its 1.5.3
+/// shape and older builds show the whole path as one flat group name. A group without "/" is one part exactly as
+/// saved, so existing groups look, sort and match as before.
+/// </summary>
+public static class GroupPath
+{
+    public const char Separator = '/';
+
+    /// <summary>The parts of a group, trimmed and without blanks. A group without "/" (or with nothing else) is one part as saved.</summary>
+    public static IReadOnlyList<string> Segments(string? group)
+    {
+        group ??= "";
+        if (group.IndexOf(Separator) < 0) return [group];
+        var parts = group.Split(Separator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return parts.Length == 0 ? [group] : parts;
+    }
+
+    /// <summary>The group with its parts joined by "/", without spaces around them. A flat group is returned as saved.</summary>
+    public static string Normalize(string? group) =>
+        group is null || group.IndexOf(Separator) < 0 ? group ?? "" : string.Join(Separator, Segments(group));
+
+    /// <summary>The number of levels, counted without allocating.</summary>
+    public static int Depth(string? group)
+    {
+        if (string.IsNullOrEmpty(group) || group.IndexOf(Separator) < 0) return 1;
+        var depth = 0;
+        foreach (var range in group.AsSpan().Split(Separator))
+        {
+            if (!group.AsSpan()[range].IsWhiteSpace()) depth++;
+        }
+        return Math.Max(depth, 1);
+    }
+
+    /// <summary>The path of the first <paramref name="depth"/> parts, or null when the group has fewer parts.</summary>
+    public static string? Prefix(string? group, int depth)
+    {
+        if (depth < 1) return null;
+        if (group is null || group.IndexOf(Separator) < 0) return depth == 1 ? group ?? "" : null;
+        var parts = Segments(group);
+        return depth > parts.Count ? null : string.Join(Separator, parts.Take(depth));
+    }
+
+    /// <summary>The last part, shown as a tree header.</summary>
+    public static string Leaf(string? path) => Segments(path)[^1];
+
+    /// <summary>Whether a group is <paramref name="path"/> or one of its children, ignoring case and spaces around "/".</summary>
+    public static bool IsWithin(string? group, string path)
+    {
+        if (group is null) return false;
+        if (group.IndexOf(Separator) < 0 && path.IndexOf(Separator) < 0)
+            return string.Equals(group, path, StringComparison.OrdinalIgnoreCase);
+        var normalized = Normalize(group);
+        var target = Normalize(path);
+        return normalized.Length == target.Length
+            ? string.Equals(normalized, target, StringComparison.OrdinalIgnoreCase)
+            : normalized.Length > target.Length && normalized[target.Length] == Separator &&
+              normalized.StartsWith(target, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Every group and parent, parents first and siblings in name order, each counting its own connections and its
+    /// children's. Paths compare exactly, as the connection list groups them.
+    /// </summary>
+    public static IReadOnlyList<GroupTreeNode> Tree(IEnumerable<string?> groups)
+    {
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var group in groups)
+        {
+            var parts = Segments(group);
+            for (var depth = 1; depth <= parts.Count; depth++)
+            {
+                var path = parts.Count == 1 ? parts[0] : string.Join(Separator, parts.Take(depth));
+                counts[path] = counts.GetValueOrDefault(path) + 1;
+            }
+        }
+        return counts.Select(item => new GroupTreeNode(item.Key, Leaf(item.Key), Segments(item.Key).Count, item.Value))
+            .Order(Comparer<GroupTreeNode>.Create(Compare))
+            .ToArray();
+    }
+
+    private static int Compare(GroupTreeNode? left, GroupTreeNode? right)
+    {
+        var leftParts = Segments(left?.Path);
+        var rightParts = Segments(right?.Path);
+        for (var index = 0; index < Math.Min(leftParts.Count, rightParts.Count); index++)
+        {
+            var order = StringComparer.CurrentCultureIgnoreCase.Compare(leftParts[index], rightParts[index]);
+            if (order != 0) return order;
+        }
+        var depth = leftParts.Count.CompareTo(rightParts.Count);
+        return depth != 0 ? depth : string.CompareOrdinal(left?.Path, right?.Path);
+    }
+
+    /// <summary>
+    /// The target path spelled as an existing group or parent when only case or spacing differs, so a move joins the
+    /// existing group instead of making a near duplicate. New parts keep the spelling typed. Each level is resolved in
+    /// turn: an exact existing path always wins, because the tree keeps groups that differ only by case apart (such as
+    /// "Prod" and "prod"); otherwise a case variant under the already resolved parent is used, the ordinal-first one
+    /// when there are several.
+    /// </summary>
+    public static string Canonical(string target, IEnumerable<string?> existing)
+    {
+        var known = Tree(existing).Select(node => node.Path).ToHashSet(StringComparer.Ordinal);
+        var parts = Segments(target);
+        var path = "";
+        for (var depth = 1; depth <= parts.Count; depth++)
+        {
+            var parent = path;
+            var candidate = Normalize(depth == 1 ? parts[0] : $"{parent}{Separator}{parts[depth - 1]}");
+            if (known.Contains(candidate))
+            {
+                path = candidate;
+                continue;
+            }
+            var prefix = $"{parent}{Separator}";
+            path = known.Where(item => string.Equals(item, candidate, StringComparison.OrdinalIgnoreCase) &&
+                                       (depth == 1 || item.StartsWith(prefix, StringComparison.Ordinal)))
+                .Order(StringComparer.Ordinal).FirstOrDefault() ?? candidate;
+        }
+        return path;
+    }
+
+    /// <summary>A group typed for Move to group…, tidied to "Parent/Child", or the reason it can't be used.</summary>
+    public static bool TryParseTarget(string? text, out string path, out string? error)
+    {
+        path = "";
+        var trimmed = text?.Trim() ?? "";
+        error = trimmed.Length == 0 ? "Enter a group, or choose Cancel."
+            : ConnectionProfile.ContainsLineBreak(trimmed) ? "Group cannot contain line breaks."
+            : trimmed.IndexOf(Separator) >= 0 && Segments(trimmed) is [var only] && only == trimmed
+                ? "Enter a group name between the slashes, such as Production/Web."
+                : null;
+        if (error is not null) return false;
+        path = Normalize(trimmed);
+        return true;
+    }
+}

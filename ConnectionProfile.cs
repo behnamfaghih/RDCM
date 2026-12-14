@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 
 namespace RDCM;
 
-public sealed class ConnectionProfile
+public sealed class ConnectionProfile : IJsonOnDeserialized
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Name { get; set; } = "";
@@ -12,7 +12,20 @@ public sealed class ConnectionProfile
     public int Port { get; set; } = 3389;
     public string Username { get; set; } = "";
     public string Group { get; set; } = "General";
+
+    /// <summary>The notes as written. A14: they may hold several lines.</summary>
+    [JsonIgnore]
     public string Notes { get; set; } = "";
+
+    // A14: the saved "Notes" member always holds one line, because 1.5.3 and older skip a profile whose Notes contain a
+    // line break and remove it on their next save. Single-line notes are written exactly as before; several lines are
+    // written here joined by NotesLineSeparator, and exactly in MultilineNotes (declared after Display, so every older member keeps its relative order).
+    [JsonInclude, JsonPropertyName("Notes")]
+    internal string StoredNotes
+    {
+        get => Notes is null ? null! : SingleLineNotes(Notes);
+        set => Notes = value;
+    }
 
     private IReadOnlyList<string>? _tags;
 
@@ -31,6 +44,70 @@ public sealed class ConnectionProfile
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public RdpLocalResources? LocalResources { get; set; }
+
+    private ProfileDisplay? _display;
+
+    /// <summary>B2 display preferences for new tabs (added after 1.6); null, and not saved, when every value is the default.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ProfileDisplay? Display
+    {
+        get => _display;
+        set => _display = ProfileDisplay.Normalize(value);
+    }
+
+    private string? _readMultilineNotes;
+
+    /// <summary>
+    /// A14: the exact notes, with "\n" line breaks, written only when they have more than one line (TD-01 rule 1). It is
+    /// used on load only while "Notes" still holds its single-line form, so an edit made by a version that keeps just
+    /// "Notes" wins.
+    /// </summary>
+    [JsonInclude, JsonPropertyName("MultilineNotes"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    internal string? StoredMultilineNotes
+    {
+        get => ContainsLineBreak(Notes) ? NormalizeLineBreaks(Notes) : null;
+        set => _readMultilineNotes = value;
+    }
+
+    internal bool HasMultilineNotes => ContainsLineBreak(Notes);
+
+    private string? _environment;
+
+    /// <summary>
+    /// A8/A15: the environment this connection belongs to (see <see cref="ProfileEnvironment"/>); null, and not saved,
+    /// when there is none. Written first by 1.9.0, whose first save with it keeps the before-1.9.0 checkpoint (TD-01
+    /// rule 3). Declared after MultilineNotes, so every older member keeps its relative order.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Environment
+    {
+        get => _environment;
+        set => HasValidEnvironment = ProfileEnvironment.TryNormalize(value, out _environment);
+    }
+
+    [JsonIgnore]
+    internal bool HasValidEnvironment { get; private set; } = true;
+
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        if (_readMultilineNotes is { } lines && Notes is { } stored &&
+            string.Equals(SingleLineNotes(lines), stored, StringComparison.Ordinal))
+        {
+            Notes = NormalizeLineBreaks(lines);
+        }
+        _readMultilineNotes = null;
+    }
+
+    internal const string NotesLineSeparator = " / ";
+
+    /// <summary>Line breaks as "\n", whichever of CR LF, CR or LF was typed or saved.</summary>
+    internal static string NormalizeLineBreaks(string value) => value.Replace("\r\n", "\n").Replace('\r', '\n');
+
+    /// <summary>The one-line form older versions read: unchanged without a line break; otherwise each non-blank line,
+    /// trimmed, joined by <see cref="NotesLineSeparator"/>.</summary>
+    internal static string SingleLineNotes(string notes) => !ContainsLineBreak(notes) ? notes :
+        string.Join(NotesLineSeparator, NormalizeLineBreaks(notes).Split('\n')
+            .Select(line => line.Trim()).Where(line => line.Length > 0));
 
     public string Address => FormatAddress(Host, Port);
 

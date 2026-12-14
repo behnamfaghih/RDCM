@@ -27,7 +27,8 @@ internal sealed record BackupProfile(Guid Id, string Name, string Host, int Port
     public static BackupProfile Capture(ConnectionProfile source) =>
         new(source.Id, source.Name, source.Host, source.Port, source.Username, source.Group,
             source.Tags?.ToImmutableArray() ?? [], BackupLocalResources.From(source.LocalResources))
-        { Notes = source.Notes };
+        // A14: the backup schema is unchanged, so its Notes keep the single-line form every version restores (D12).
+        { Notes = source.Notes is null ? null : ConnectionProfile.SingleLineNotes(source.Notes) };
 }
 
 internal sealed record BackupLocalResources(RedirectionPreference Clipboard, RedirectionPreference Drives,

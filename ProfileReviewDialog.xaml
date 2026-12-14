@@ -10,15 +10,16 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Margin="24,20,24,12">
+        <StackPanel Margin="24,24,24,12">
             <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
                        Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
             <TextBlock x:Name="DescriptionText" Style="{StaticResource CaptionText}"
                        TextWrapping="Wrap" Margin="0,6,0,0" />
             <StackPanel x:Name="RecoveryPicker" Visibility="Collapsed" Margin="0,12,0,0">
-                <Label x:Name="RecoveryLabel" Content="_Recovery point" Target="{Binding ElementName=RecoveryPoints}" />
+                <Label x:Name="RecoveryLabel" Content="Recovery _point" Target="{Binding ElementName=RecoveryPoints}" />
                 <ComboBox x:Name="RecoveryPoints" DisplayMemberPath="DisplayName"
                           AutomationProperties.Name="Recovery point"
                           AutomationProperties.LabeledBy="{Binding ElementName=RecoveryLabel}"
@@ -31,7 +32,7 @@
         <ListBox x:Name="ChangeRows" Grid.Row="1" Margin="24,0,24,14" Padding="2"
                  AutomationProperties.Name="Connection changes"
                  AutomationProperties.HelpText="Use the arrow keys to review each connection and its reason."
-                 KeyboardNavigation.TabNavigation="Once"
+                 KeyboardNavigation.TabNavigation="Once" SelectionChanged="ChangeRows_SelectionChanged"
                  ScrollViewer.CanContentScroll="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
             <ListBox.ItemContainerStyle>
@@ -43,25 +44,41 @@
                 <DataTemplate>
                     <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="88" />
+                            <ColumnDefinition Width="100" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding Action}" Style="{StaticResource BodyStrongText}" />
+                        <TextBlock Text="{Binding Action}" Style="{StaticResource BodyStrongText}" TextWrapping="Wrap" />
                         <StackPanel Grid.Column="1">
                             <TextBlock Text="{Binding Profile}" Style="{StaticResource BodyStrongText}" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding Reason}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            <ItemsControl ItemsSource="{Binding Comparison}" Focusable="False" Margin="0,4,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </StackPanel>
                     </Grid>
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
 
-        <Border Grid.Row="2" Padding="24,14" Background="{DynamicResource HeaderBackground}"
-                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
+        <StackPanel x:Name="ChoicePanel" Grid.Row="2" Margin="24,0,24,14" Visibility="Collapsed">
+            <Label x:Name="ChoiceLabel" Content="Action for the _selected connection" Target="{Binding ElementName=ChoiceBox}" />
+            <ComboBox x:Name="ChoiceBox" IsEnabled="False"
+                      AutomationProperties.Name="Action for the selected connection"
+                      AutomationProperties.LabeledBy="{Binding ElementName=ChoiceLabel}"
+                      SelectionChanged="ChoiceBox_SelectionChanged" />
+            <TextBlock x:Name="ChoiceHint" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,6,0,0"
+                       Text="Select a flagged connection to choose Skip, Add or Add as copy. Saved connections are never overwritten." />
+        </StackPanel>
+
+        <Border Grid.Row="3" Style="{StaticResource DialogFooter}">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="ApplyButton" Click="Apply_Click" Style="{StaticResource AccentButton}"
+                <Button x:Name="ApplyButton" Click="Apply_Click" Style="{StaticResource DialogAccentButton}"
                         IsEnabled="False" MinWidth="132" />
-                <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" MinWidth="96" Margin="8,0,0,0" />
+                <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Style="{StaticResource DialogButton}" Margin="8,0,0,0" />
             </StackPanel>
         </Border>
     </Grid>

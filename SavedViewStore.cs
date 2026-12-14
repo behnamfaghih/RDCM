@@ -45,6 +45,10 @@ public sealed class SavedViewStore(string filePath)
         WriteIndented = true,
         RespectRequiredConstructorParameters = true
     };
+    private static readonly JsonSerializerOptions StrictOptions = new(Options)
+    {
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
+    };
     private readonly object _gate = new();
     private readonly string _writeMutex = @"Global\RDCM.SavedViews." +
         Revision(Encoding.UTF8.GetBytes(Path.GetFullPath(filePath).ToUpperInvariant()))[..32];
@@ -192,7 +196,19 @@ public sealed class SavedViewStore(string filePath)
                 throw new InvalidDataException("The saved views file has an invalid version.");
             if (version != Version)
                 throw new NotSupportedException("This saved views file needs a newer version of RDCM.");
-            var document = root.Deserialize<Document>(Options);
+            Document? document;
+            try
+            {
+                document = root.Deserialize<Document>(StrictOptions);
+            }
+            catch (JsonException)
+            {
+                // Otherwise valid data with members this version doesn't know came from a newer RDCM. Saving would
+                // drop them. Damaged data still fails as invalid, so the backup can be used.
+                var lenient = root.Deserialize<Document>(Options);
+                _ = Normalize(lenient?.Views ?? throw new InvalidDataException("The saved views file does not contain a views list."));
+                throw new NotSupportedException("This saved views file contains details from a newer version of RDCM. Open it with that version.");
+            }
             return Normalize(document?.Views ?? throw new InvalidDataException("The saved views file does not contain a views list."));
         }
         catch (JsonException)

@@ -6,7 +6,7 @@
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
         <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="24,20,24,18">
+            <StackPanel Margin="24">
                 <TextBlock Text="Add filters" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
                 <Label Content="_Group" Target="{Binding ElementName=FilterGroupBox}" Margin="0,12,0,4" />
                 <ComboBox x:Name="FilterGroupBox" IsEditable="True" MaxDropDownHeight="240"
@@ -20,11 +20,10 @@
                            AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
         </ScrollViewer>
-        <Border Grid.Row="1" Padding="24,14" Background="{DynamicResource HeaderBackground}"
-                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
+        <Border Grid.Row="1" Style="{StaticResource DialogFooter}">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="ApplyFiltersButton" Content="Add filters" Click="Apply_Click" IsDefault="True" Style="{StaticResource AccentButton}" />
-                <Button Content="Cancel" IsCancel="True" Margin="8,0,0,0" MinWidth="80" />
+                <Button x:Name="ApplyFiltersButton" Content="Add filters" Click="Apply_Click" IsDefault="True" Style="{StaticResource DialogAccentButton}" />
+                <Button Content="Cancel" IsCancel="True" Margin="8,0,0,0" Style="{StaticResource DialogButton}" />
             </StackPanel>
         </Border>
     </Grid>

@@ -16,6 +16,27 @@ public interface IMsRdpExtendedSettings
     object GetProperty([MarshalAs(UnmanagedType.BStr)] string name);
 }
 
+/// <summary>
+/// IMsRdpClientNonScriptable3 (mstscax.dll), vtable only. ConnectionBarText uses slots 35 and 36,
+/// after IUnknown's 3 slots and the 32 inherited and preceding methods (IMsTscNonScriptable 10, IMsRdpClientNonScriptable
+/// 2, IMsRdpClientNonScriptable2 2, then 18 of this interface). The placeholders only keep that position and are never
+/// called; their names and signatures don't matter.
+/// </summary>
+[ComImport]
+[Guid("B3378D90-0728-45C7-8ED7-B6159FB92219")]
+[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IMsRdpClientNonScriptable3
+{
+    void Slot03(); void Slot04(); void Slot05(); void Slot06(); void Slot07(); void Slot08(); void Slot09(); void Slot10();
+    void Slot11(); void Slot12(); void Slot13(); void Slot14(); void Slot15(); void Slot16(); void Slot17(); void Slot18();
+    void Slot19(); void Slot20(); void Slot21(); void Slot22(); void Slot23(); void Slot24(); void Slot25(); void Slot26();
+    void Slot27(); void Slot28(); void Slot29(); void Slot30(); void Slot31(); void Slot32(); void Slot33(); void Slot34();
+
+    /// <summary>put_ConnectionBarText (slot 35).</summary>
+    void SetConnectionBarText([MarshalAs(UnmanagedType.BStr)] string text);
+    void GetConnectionBarText([MarshalAs(UnmanagedType.BStr)] out string text);
+}
+
 /// <summary>Extended properties of the Remote Desktop control that RDCM sets.</summary>
 public static class RdpExtendedSettings
 {
@@ -33,6 +54,35 @@ public static class RdpExtendedSettings
         object device = deviceScaleFactor;
         settings.SetProperty("DesktopScaleFactor", ref desktop);
         settings.SetProperty("DeviceScaleFactor", ref device);
+    }
+
+    /// <summary>The text on the full-screen connection bar. Must be set before entering full screen.</summary>
+    /// <exception cref="InvalidCastException">The control doesn't implement IMsRdpClientNonScriptable3.</exception>
+    /// <exception cref="COMException">The control rejected the value.</exception>
+    /// <exception cref="InvalidOperationException">The connection bar did not confirm the requested text.</exception>
+    public static void SetConnectionBarText(object control, string text)
+    {
+        var bar = (IMsRdpClientNonScriptable3)control;
+        bar.SetConnectionBarText(text);
+        bar.GetConnectionBarText(out var actual);
+        ConfirmBarText(text, actual);
+    }
+
+    internal static void ConfirmBarText(string text, string? actual)
+    {
+        if (!string.Equals(actual, text, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("Remote Desktop did not confirm the connection bar label.");
+        }
+    }
+
+    internal static bool RestrictToWindow(object control)
+    {
+        dynamic client = control;
+        dynamic advanced = client.AdvancedSettings9;
+        // IMsTscAdvancedSettings uses BOOL. S_FALSE can leave the property unchanged.
+        advanced.ContainerHandledFullScreen = 1;
+        return (int)advanced.ContainerHandledFullScreen != 0 && !(bool)client.FullScreen;
     }
 
     public static uint GetUInt32(object control, string name) =>

@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 
@@ -10,14 +11,21 @@ public partial class TemplateManagerDialog : Window
     private readonly TemplateStore _store;
     private IReadOnlyList<ConnectionTemplate> _templates;
     private ConnectionTemplate? Selected => TemplatesList.SelectedItem as ConnectionTemplate;
+    private readonly int _selectedConnections;
 
-    public TemplateManagerDialog(TemplateStore store, IReadOnlyList<ConnectionTemplate> templates)
+    /// <summary>A8: the template chosen with Apply to selected; the owner reviews it before anything changes.</summary>
+    public ConnectionTemplate? ApplyRequested { get; private set; }
+
+    /// <param name="selectedConnections">Connections selected in the main window; with any, Apply to selected is offered.</param>
+    public TemplateManagerDialog(TemplateStore store, IReadOnlyList<ConnectionTemplate> templates, int selectedConnections = 0)
     {
         _store = store;
         _templates = templates;
+        _selectedConnections = selectedConnections;
         InitializeComponent();
         ThemeManager.TrackWindow(this);
         MonitorLayout.LimitHeightToMonitorWorkArea(this);
+        ApplyTemplateButton.Visibility = selectedConnections > 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateList();
         Loaded += (_, _) =>
         {
@@ -48,6 +56,13 @@ public partial class TemplateManagerDialog : Window
             Id = Guid.NewGuid(),
             Name = ProfileValidation.CopyName(name, _templates.Select(item => item.Name))
         });
+    }
+
+    private void Apply_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedConnections == 0 || Selected is not { } template) return;
+        ApplyRequested = template;
+        DialogResult = true;
     }
 
     private void Delete_Click(object sender, RoutedEventArgs e)
@@ -90,6 +105,10 @@ public partial class TemplateManagerDialog : Window
             ChoiceDialog.ShowMessage(owner, "Templates could not be saved", TemplateError(exception), ChoiceDialogKind.Warning);
             return false;
         }
+        if (_store.PreservedNewerDataPath is { } kept)
+            ChoiceDialog.ShowMessage(owner, "Previous template backup kept",
+                "RDCM kept a backup with newer details unchanged in the same folder.",
+                ChoiceDialogKind.Information, $"Kept file: {kept}");
         _templates = templates.OrderBy(template => template.Name, StringComparer.OrdinalIgnoreCase).ToArray();
         UpdateList(selection);
         return true;
@@ -137,5 +156,9 @@ public partial class TemplateManagerDialog : Window
     {
         EditTemplateButton.IsEnabled = DeleteTemplateButton.IsEnabled = Selected is not null;
         DuplicateTemplateButton.IsEnabled = Selected is not null && _templates.Count < TemplateStore.MaxTemplates;
+        ApplyTemplateButton.IsEnabled = _selectedConnections > 0 && Selected is not null;
+        AutomationProperties.SetName(ApplyTemplateButton, Selected is { } template
+            ? $"Apply {template.Name} to {_selectedConnections} selected {(_selectedConnections == 1 ? "connection" : "connections")}"
+            : "Apply the selected template to the selected connections");
     }
 }

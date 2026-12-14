@@ -32,9 +32,10 @@ public static class ProfileValidation
         {
             return new("group", "Group cannot contain line breaks.");
         }
-        if (profile.Notes is null || ConnectionProfile.ContainsLineBreak(profile.Notes))
+        // A14: Notes may hold several lines; ConnectionProfile saves them in a form 1.5.3 still accepts.
+        if (profile.Notes is null)
         {
-            return new("notes", "Notes cannot contain line breaks.");
+            return new("notes", "Notes must be text.");
         }
         if (!profile.HasValidTags)
         {
@@ -43,6 +44,10 @@ public static class ProfileValidation
         if (profile.LocalResources is { IsValid: false })
         {
             return new("resources", "This profile contains an unsupported local resource setting.");
+        }
+        if (!profile.HasValidEnvironment)
+        {
+            return new("environment", ProfileEnvironment.Limits);
         }
         if (existingProfiles.Any(existing => existing.Id != profile.Id &&
                 string.Equals(existing.Name?.Trim(), profile.Name.Trim(), StringComparison.OrdinalIgnoreCase)))

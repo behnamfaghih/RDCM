@@ -22,7 +22,8 @@ public partial class MainWindow
         }
     }
 
-    private string[] ProfileGroups() => Profiles.Select(profile => profile.Group)
+    // A9: parents of nested groups are offered too, because group: matches a group and its children.
+    private string[] ProfileGroups() => GroupPath.Tree(Profiles.Select(profile => profile.Group)).Select(node => node.Path)
         .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToArray();
 
     private void ConnectionFilters_Click(object sender, RoutedEventArgs e) => ShowConnectionFilters();
@@ -133,6 +134,7 @@ public partial class MainWindow
         {
             var plan = _store.PreviewTagChange(Profiles, oldName, newName);
             if (!plan.CanApply) return true;
+            ForgetUndo(); // A20: an inventory-wide tag change isn't undone by Ctrl+Z; it ends the undo step.
             _store.Apply(plan);
             for (var index = 0; index < Profiles.Count; index++)
             {
@@ -142,6 +144,7 @@ public partial class MainWindow
             }
             RefreshProfileView();
             StatusText.Text = "Tags updated. A recovery point was saved.";
+            ReportKeptNewerConnections(owner);
             return true;
         }
         catch (ArgumentException exception)

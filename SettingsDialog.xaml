@@ -1,0 +1,64 @@
+<Window x:Class="RDCM.SettingsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Settings" Width="440" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Style="{StaticResource AppWindowStyle}">
+    <!-- Named elements and handlers must match SettingsDialog.xaml.cs; RDCM.Tests compares them with the compiled class. -->
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24">
+                <TextBlock Text="Settings" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock Text="Changes apply right away." Style="{StaticResource CaptionText}" Margin="0,6,0,0" TextWrapping="Wrap" />
+
+                <TextBlock x:Name="AppearanceHeading" Text="Appearance" Style="{StaticResource SubtitleText}"
+                           AutomationProperties.HeadingLevel="Level2" Margin="0,20,0,12" />
+                <Label x:Name="ThemeLabel" Content="_Theme" Target="{Binding ElementName=ThemeBox}" />
+                <ComboBox x:Name="ThemeBox" DisplayMemberPath="Label" SelectedValuePath="Value"
+                          AutomationProperties.Name="Theme"
+                          AutomationProperties.HelpText="System follows the Windows app mode. A Windows contrast theme always takes precedence."
+                          SelectionChanged="Theme_SelectionChanged" />
+                <TextBlock Text="System follows the Windows app mode. A Windows contrast theme always takes precedence."
+                           Style="{StaticResource FieldHintText}" />
+                <Label x:Name="DensityLabel" Content="Connection list _density" Target="{Binding ElementName=DensityBox}" Margin="0,16,0,6" />
+                <ComboBox x:Name="DensityBox" DisplayMemberPath="Label" SelectedValuePath="Value"
+                          AutomationProperties.Name="Connection list density"
+                          AutomationProperties.HelpText="Compact shows one line per connection, so about twice as many fit."
+                          SelectionChanged="Density_SelectionChanged" />
+                <TextBlock Text="Compact shows one line per connection, so about twice as many fit."
+                           Style="{StaticResource FieldHintText}" />
+
+                <TextBlock x:Name="ConnectionsHeading" Text="Connections" Style="{StaticResource SubtitleText}"
+                           AutomationProperties.HeadingLevel="Level2" Margin="0,20,0,12" />
+                <CheckBox x:Name="ConfirmProductionBox" Content="_Ask before connecting to Production"
+                          AutomationProperties.HelpText="RDCM asks before it connects to a connection labelled Production."
+                          Checked="ConfirmProduction_Changed" Unchecked="ConfirmProduction_Changed" />
+                <TextBlock Text="RDCM asks before it connects to a connection labelled Production."
+                           Style="{StaticResource FieldHintText}" />
+
+                <TextBlock x:Name="KeyboardHeading" Text="Keyboard" Style="{StaticResource SubtitleText}"
+                           AutomationProperties.HeadingLevel="Level2" Margin="0,20,0,12" />
+                <Button x:Name="ShortcutsButton" Content="_Keyboard shortcuts" HorizontalAlignment="Left" Click="Shortcuts_Click"
+                        ToolTip="Show keyboard shortcuts (F1)"
+                        AutomationProperties.Name="Show keyboard shortcuts" AutomationProperties.AcceleratorKey="F1" />
+
+                <TextBlock x:Name="TroubleshootingHeading" Text="Troubleshooting" Style="{StaticResource SubtitleText}"
+                           AutomationProperties.HeadingLevel="Level2" Margin="0,20,0,12" />
+                <CheckBox x:Name="DiagnosticLogBox" Content="Keep a diagnostic _log"
+                          AutomationProperties.HelpText="Off by default. Records errors and connection events on this PC only, without passwords, connection names, host names or user names. Two files of up to 512 KB each."
+                          Checked="DiagnosticLog_Changed" Unchecked="DiagnosticLog_Changed" />
+                <TextBlock Text="Off by default. Records errors and connection events on this PC only, without passwords, connection names, host names or user names. Two files of up to 512 KB each."
+                           Style="{StaticResource FieldHintText}" />
+                <Button x:Name="OpenDiagnosticsButton" Content="Open diagnostics _folder" HorizontalAlignment="Left" Margin="0,12,0,0"
+                        Click="OpenDiagnostics_Click" AutomationProperties.Name="Open diagnostics folder"
+                        AutomationProperties.HelpText="Opens the folder that holds the diagnostic log in File Explorer." />
+            </StackPanel>
+        </ScrollViewer>
+        <Border Grid.Row="1" Style="{StaticResource DialogFooter}">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="CloseSettingsButton" Content="Close" IsDefault="True" IsCancel="True" Click="Close_Click"
+                        Style="{StaticResource DialogAccentButton}" AutomationProperties.Name="Close settings" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

@@ -37,11 +37,13 @@ internal static partial class WorkspaceBackupChecks
         {
             owner.Show();
             if (monitor.Dpi.Value == 168) ApplyBackupHighContrast();
-            var toolbar = Find<Button>(owner, "WorkspaceBackupButton");
-            Require(new ButtonAutomationPeer(toolbar).GetName() == "Create workspace backup");
+            // C2: Back up workspace is in the Data menu, which keeps the old accessible name.
+            var menuItem = Find<MenuItem>(owner, "WorkspaceBackupMenuItem");
+            Require(new MenuItemAutomationPeer(menuItem).GetName() == "Create workspace backup");
+            var toolbar = Find<Button>(owner, "DataButton");
             var goTo = Find<Button>(owner, "CommandPaletteButton");
             Require(toolbar.TranslatePoint(new System.Windows.Point(toolbar.ActualWidth, 0), owner).X <=
-                    goTo.TranslatePoint(new System.Windows.Point(), owner).X, "Backup and Go to do not overlap at minimum width.");
+                    goTo.TranslatePoint(new System.Windows.Point(), owner).X, "Data and Go to do not overlap at minimum width.");
             var command = ((CommandRegistry)typeof(MainWindow).GetField("_commands",
                 BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(owner)!).Get("workspace.backup");
             Require(command.ShowInPalette && command.Shortcut is null);

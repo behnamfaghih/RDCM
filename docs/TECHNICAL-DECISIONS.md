@@ -1,0 +1,337 @@
+# RDCM technical decisions
+
+> Decision records for the roadmap · reviewed 12 December 2026 against RDCM 1.5.3 · backlog IDs refer to the [Feature backlog](FEATURE-BACKLOG.md)
+
+Each record states its **status**: *Decided* (approved and binding), *Proposed* (the planned design, confirmed when its stage is approved), *Experimental* (needs a spike with a real Remote Desktop session before any commitment), *Deferred* or *Rejected*. Facts are marked **Confirmed** (read in RDCM's code or Microsoft's documentation, linked under [Sources](#sources)) or **Assumption** (to verify during the stage).
+
+| Record | Topic | Status |
+|---|---|---|
+| [TD-01](#td-01-forward-compatible-saved-data) | Forward-compatible saved data (D1) | Decided; in progress |
+| [TD-02](#td-02-rdp-file-import) | `.rdp` file import (A1a, A2) | Proposed |
+| [TD-03](#td-03-rdcman-rdg-import-deferred) | RDCMan `.rdg` import (A1b) | Deferred |
+| [TD-04](#td-04-windows-managed-sign-in-experimental) | Windows-managed sign-in (D2) | Experimental |
+| [TD-05](#td-05-full-screen-sessions) | Full-screen sessions (B1, B3) | Proposed |
+| [TD-06](#td-06-keyboard-focus-release) | Keyboard focus release (B4) | Proposed |
+| [TD-07](#td-07-installer-and-distribution) | Installer and distribution (F4, F6) | Proposed |
+| [TD-08](#td-08-dependency-compliance) | Dependency compliance and control capabilities | Confirmed inventory |
+| [TD-09](#td-09-visual-foundation-and-airspace) | Visual foundation and HWND airspace (C6–C10) | Decided |
+| [TD-10](#td-10-single-step-undo) | Single-step undo (A20) | Proposed |
+| [TD-11](#td-11-isolated-demo-mode) | Isolated demo mode (F11) | Proposed |
+
+---
+
+## TD-01 Forward-compatible saved data
+
+**Status:** Decided 12 December 2026; S1 local implementation reviewed 13 December 2026, manual accessibility checks pending. **Backlog:** D1.
+
+### Context
+
+How each file behaves in 1.5.3 (Confirmed in the code):
+
+| File | Shape | Unknown members today | Risk |
+|---|---|---|---|
+| `connections.json` | Bare array of profiles | Read leniently and dropped, including nested ones under `LocalResources`; the next save rewrites the file without them | **Silent loss.** This is how 1.2.0 drops tags written by 1.3.0 |
+| `settings.json` | Object | Read leniently; a root `Version` member already marks the file unsupported and blocks saves | Silent loss of unknown preferences |
+| `savedviews.json` | Object with `Version: 1` | Read leniently | Silent loss |
+| `templates.json` | Object with `Version: 1`, strict | Treated as corrupt; the store recovers from `.bak` and keeps the primary as `.corrupt-*` | No silent loss, but newer data is mislabelled as corrupt |
+| Profile exports and workspace backups | Allowlisted records, strict validation | Rejected | Safe |
+| Recovery points | Written from known in-memory data | Not applicable | Safe |
+
+The persisted members only grew from 1.0.0 to 1.5.3 (address and local resources in 1.2, tags in 1.3), so a strict read never misclassifies an older file.
+
+### Options compared
+
+| Option | Prevents silent loss | Privacy and validation | Downgrade to 1.5.3 | Maintenance | Verdict |
+|---|---|---|---|---|---|
+| 1. `[JsonExtensionData]` round-trip of unknown members | Yes | **Weakens both.** Unvetted, possibly sensitive members would ride into every save, export and recovery point unless each path filtered them; a name-based credential blocklist can't prove a member is harmless; the strict backup schema would have to accept unknown members or drop them inconsistently | Works | Every new save path must remember to filter | Rejected (was the original proposal) |
+| 2. Explicit schema version in an envelope (`{ "Version": 2, "Profiles": […] }`) | Yes | Neutral | **Breaks:** 1.5.3 and older expect a bare array | Low | Rejected for `connections.json` |
+| 3. Controlled migration between versions | Yes, for planned changes | Neutral | Needs a reverse path | A migration per change | Kept for a future breaking change only, using a new file name |
+| 4. Allowlisted extension bag | Partly | An older build can't know which future keys are safe | Works | Allowlist per version | Rejected |
+| **5. Detect, report, keep the original before any overwrite** | **Yes** | **Unchanged:** unknown values are never read into the model, shown, logged or exported | Works | One detection routine per store | **Chosen** |
+
+### Decision
+
+These guarantees are binding. The exact per-store behaviour is settled in stage S1 and documented in the README's data section.
+- **Detection is structural.** A strict read (`UnmappedMemberHandling.Disallow`) is tried first. If it fails but a lenient read succeeds, the file has members this version doesn't know. Only the JSON path of the first unknown member is reported; values are never shown or logged.
+- **Nothing is dropped silently.** RDCM tells the user when a file contains details it doesn't recognise. Before it overwrites such a file it keeps the original byte-for-byte beside it (for example `connections.json.newer-<time>-<id>.json`), verified and durable, and says so.
+- **A newer format is never touched.** A `connections.json` whose root is an object rather than an array is neither loaded nor changed, and it is never replaced from `.bak`.
+- **Saved views and templates** with unrecognised details are left unchanged or kept as a separate copy, so no data is lost even where they are unavailable in the older version.
+- **Imports:** unknown members aren't imported; the preview names the first one.
+- **Exports, recovery points and workspace backups:** unchanged. They stay allowlisted and strict, so unknown members never reach them, and an export can never replace RDCM's own data files.
+
+**S1 implementation.** Profile and preference saves keep the original file byte-for-byte. The startup notice gives the expected preference retention path. If that name becomes unavailable during replacement, the retained original remains under a private name. The primary commits before ordinary backup rotation. RDCM reads displaced backups under a unique name and preserves unrecognised data. It refuses object-root inventories even without a version and checks export destinations against recovery folders and protected file identities. See [D7 to D10](FEATURE-BACKLOG.md#d-data-and-credentials).
+
+### Rules for every future data change
+
+1. Changes are **additive**: new optional members, omitted when they hold the default. Never rename, remove or change the type or meaning of an existing member.
+2. No member may hold a credential. The automated no-credentials check covers every store.
+3. The first release that writes a new member keeps a checkpoint (for example "Before 1.7 profile changes").
+4. Adding a member to exports, recovery points or workspace backups is an explicit schema change with its own checks.
+5. Release notes state what older versions do with the new member: 1.6 and later protect it; 1.5.3 and older drop it on save. The MSI blocks installing an older version over a newer one.
+6. A breaking change uses a new file name and a one-way migration with a checkpoint, never an in-place change to the shape of `connections.json`.
+
+### Verification
+
+Fixture-based checks in `RDCM.Tests`: a 1.5.3-format file loads and saves unchanged; unknown top-level and nested members are detected in every store; where replacement is allowed, the original survives under a new name with the same file identity and bytes; a newer-format `connections.json` is neither loaded nor changed; newer saved views and templates lose no data; an import names the first unknown member and imports none; existing strict export and backup checks still pass; no value of an unknown member appears in any message or log.
+
+---
+
+## TD-02 `.rdp` file import
+
+**Status:** Proposed for stages S2 and S3. **Backlog:** A1a, A2.
+
+### Context
+
+An `.rdp` file is plain text with one `name:type:value` setting per line, where type is `s` (string), `i` (integer) or `b` (binary). `full address` is the only required setting ([RDP properties](https://learn.microsoft.com/en-us/azure/virtual-desktop/rdp-properties)). Files saved by mstsc are UTF-16 with a byte-order mark (Assumption, confirmed with fixtures saved by mstsc). The Remote Desktop control can't load `.rdp` files, so RDCM parses them itself.
+
+The existing import path is reused unchanged: build a change plan, show the review dialog, save a recovery point, then save atomically. Existing plans check the SHA-256 revision of the local connections file and, when used for recovery, its backup. They do not recheck the selected import file (Confirmed: `ProfileChangePlan.SourceRevision`, `ProfileRecovery.cs`).
+
+### Parsing rules
+
+- Accept up to 1,000 files per import and 1 MiB per file; anything larger is skipped with a reason.
+- Decode by byte-order mark (UTF-16 LE, UTF-16 BE, UTF-8). Without one, use strict UTF-8; a file that doesn't decode is skipped ("Not a text file RDCM can read").
+- Split each line at the first two colons. Setting names are matched case-insensitively. Unknown settings are ignored and counted, never applied.
+- A line named `password 51` is discarded when its name matches, before its value is touched. RDCM never decodes, stores or logs it.
+- Allowlisted settings that appear twice with different values make the file skipped ("conflicting values for full address").
+- No network access, no execution, nothing logged beyond counts and skip reasons.
+
+### Allowlist
+
+| `.rdp` setting | RDCM field | Rule |
+|---|---|---|
+| `full address` | Host and port | Required. Validated with the profile editor's host rules, including bracketed IPv6 with a port |
+| `server port` | Port | Used only when `full address` has no port; a conflict skips the file |
+| `username`, `domain` | Username | `domain\username` when the username has no domain part |
+| *(file name)* | Name | File name without extension; a unique name is proposed on collision |
+| *(review dialog)* | Group | One optional target group for the whole batch |
+
+### Settings that are never applied automatically
+
+| Category | Examples | Behaviour |
+|---|---|---|
+| Credentials | `password 51` | Discarded before reading |
+| Routing that RDCM can't honour | A configured gateway (`gatewayhostname`), `loadbalanceinfo`, `kdcproxyname` | **File skipped** with a reason: connecting directly could bypass the intended route or reach a different server. Exact gateway values are checked against the RDP properties reference during the stage |
+| Execution | `remoteapplicationmode:i:1`, `alternate shell`, `shell working directory` | **File skipped** with a reason |
+| Authentication | `authentication level`, `enablecredsspsupport`, `enablerdsaadauth`, `restrictedadminmode`, `redirectedauthentication` | Not applied; RDCM keeps its secure defaults. Listed in the review |
+| Redirection | `redirectclipboard`, `redirectprinters`, `drivestoredirect`, `audiocapturemode`, devices, smart cards, cameras, WebAuthn | Not applied. Restrictions that RDCM can represent (clipboard, printers, drives, microphone) are listed, with an opt-in **Apply these restrictions as Block**. Imported values never become Allow |
+| Display | `screen mode id`, `desktopwidth`, `use multimon`, `dynamic resolution` | Not applied in 1.6; reported. Mapping to B2 display preferences can be added later as an opt-in |
+| Signing | `signature`, `signscope` | Not verified, because RDCM applies nothing beyond the allowlist. The review says so |
+
+### Duplicates and conflicts (A2)
+
+- **Identity** is host, port and username. Hosts are trimmed, lower-cased and stripped of a trailing dot; IPv6 addresses are compared in canonical form; usernames are compared case-insensitively. `user@domain` and `DOMAIN\user` are treated as different, because the NetBIOS domain can't be inferred.
+- **Exact duplicate** of a saved profile or an earlier row in the batch: default **Skip — already saved as "…"**, or **Add as copy** with a unique name. Never overwrite or merge.
+- **Same host and port, different username:** marked *Similar*, default **Add**.
+- **Comparison:** each flagged row shows the allowlisted fields that differ, and notes the RDCM-only data (tags, favourites, local resources) that the import will not change.
+- **RDCM JSON import** keeps its ID-based skip. A name-only collision whose configuration differs now offers **Add as copy** instead of skip-only, so a legitimate second profile is never silently dropped.
+
+### Tests
+
+Fixtures saved by mstsc (UTF-16 with BOM), UTF-8 with and without BOM, malformed lines, conflicting duplicates, bracketed IPv6, a port in both `full address` and `server port`, gateway, RemoteApp and alternate-shell files (skipped), a file containing `password 51:b:` (its bytes never appear in any profile, message or log), restriction opt-in, exact and similar duplicates within the batch and against saved data, Cancel leaving every file byte-identical, and 1,000 files reaching the review dialog in 2 s or less.
+
+---
+
+## TD-03 RDCMan `.rdg` import (deferred)
+
+**Status:** Deferred by decision on 12 December 2026. **Backlog:** A1b.
+
+**Evidence.** RDCMan 2.9x and 3.x files (`schemaVersion` 3) store only the values that differ from inherited or application defaults. Port, gateway and security settings resolve against RDCMan's own defaults on the machine that saved the file, so the same bytes can mean different connections on different PCs. An assessment of sample files found no rows that could be imported safely under the accepted rules (Confirmed in the 1.5 planning evidence).
+
+**Reopening requires** an owner decision plus new fixture evidence, and a design in which the user confirms the inherited defaults (port, gateway, credentials source) in the review dialog. If reopened, parsing must prohibit DTDs and external resolution (`DtdProcessing.Prohibit`, no `XmlResolver`; the CVE-2020-0765 lesson), cap file size, ignore every credential element, and skip rows with gateways or unresolvable inheritance.
+
+---
+
+## TD-04 Windows-managed sign-in (experimental)
+
+**Status:** Experimental. Needs a spike against a real Remote Desktop session and an owner product decision. **Backlog:** D2.
+
+**Goal.** Let Windows remember the sign-in so a reconnect doesn't prompt every time, while RDCM never collects, sees, stores, logs or exports a password.
+
+**What the documentation says (Confirmed):**
+- `AllowCredentialSaving` on `IMsRdpClientNonScriptable4` "specifies whether the credentials dialog box displays a check box that enables the saving of credentials". The interface is vtable-only (not available to scriptable clients), so RDCM needs a C# `ComImport` declaration, as it already has for `IMsRdpExtendedSettings`. No default is documented.
+- Saved Remote Desktop credentials are domain-password credentials. Their secret "can only be read by the authentication packages", so RDCM can't read the password even if it wanted to.
+- `CredDelete` removes a credential from the user's credential set; a credential is identified only by target name and type. Deleting `TERMSRV/<host>` therefore removes it **for every application** that uses that target, including mstsc. Persisted credentials are visible to the user's other logon sessions.
+
+**Spike protocol (1–2 days):**
+1. Declare the interface and set `AllowCredentialSaving` before connecting, only when the `DisablePasswordSaving` policy (already read by `WindowsRdpPolicy`) allows it.
+2. Connect, tick "Remember me" in Windows Security, disconnect.
+3. Reconnect in the same tab and in a new tab: does the embedded control reuse the saved credential without prompting?
+4. Confirm that the policy hides the checkbox, that Quick Connect behaves the same, and that nothing new appears in RDCM's data, logs or **Copy details**.
+
+**Decision rule.** Proceed only if step 3 works on Windows 11 and the owner approves the product change. Otherwise record the result and close D2.
+
+**If adopted:** RDCM shows no password UI at all. A **Forget saved sign-in** command is optional. If offered, it must say that Windows and other Remote Desktop apps on this account will also forget the sign-in, and ask for confirmation. The simpler alternative is to document where Windows Credential Manager keeps the entry and let users remove it there.
+
+---
+
+## TD-05 Full-screen sessions
+
+**Status:** Implemented in S6. Live sessions and accessibility still require verification. **Backlog:** B1 (B3 optional).
+
+**Control interfaces (Confirmed):**
+
+| Setting or event | Interface | Notes |
+|---|---|---|
+| `FullScreen` | `IMsRdpClient` | Can be set while connected. `IMsRdpClientNonScriptable3::ConnectionBarText` must be set before it |
+| `OnEnterFullScreenMode`, `OnLeaveFullScreenMode` | `IMsTscAxEvents` | Raised on entry and exit, including Ctrl+Alt+Break |
+| `FullScreenTitle` | `IMsTscAx` | Write-only window title in full screen; not for container-handled mode |
+| `HotKeyFullScreen` | `IMsRdpClientAdvancedSettings` | Key added to Ctrl+Alt; default `VK_CANCEL` (Ctrl+Alt+Break) |
+| `DisplayConnectionBar` | `IMsRdpClientAdvancedSettings` | Default true |
+| `PinConnectionBar` | `IMsRdpClientAdvancedSettings` | Documentation of true and false reads backwards: **test it** |
+| `ConnectionBarShowMinimizeButton`, `ConnectionBarShowRestoreButton` | `IMsRdpClientAdvancedSettings3` | Can't be set while connected: set before connecting |
+| `ContainerHandledFullScreen` | `IMsTscAdvancedSettings` | When set, the container must implement full screen itself (`OnRequestGoFullScreen`, `OnRequestLeaveFullScreen`) |
+| `KeyboardHookMode` | `IMsRdpClientSecuredSettings` | 0 local, 1 remote, 2 remote only in full screen (default). Can't be set while connected |
+
+**Design:**
+- Use native full screen when the temporary connection bar and title can be protected. If either property fails, enable ContainerHandledFullScreen before connecting, check that the control reports the restriction and is windowed, and decline requests to enter full screen. If the restriction cannot be confirmed, stop the temporary connection. A late exit callback cannot prevent disclosure. The normal saved-session path is unchanged.
+- Before connecting, set the connection-bar buttons and keep `KeyboardHookMode` at its default, so Windows key combinations go to the remote computer only in full screen. Before entering, set `ConnectionBarText` to the profile name. This needs the vtable-only `IMsRdpClientNonScriptable3`, declared like the existing `IMsRdpExtendedSettings`.
+- Full screen is available only while connected. **Full screen** in the toolbar, the tab menu and Go to… sets `FullScreen = true`; Ctrl+Alt+Break and the connection bar's Restore leave it.
+- While in full screen RDCM sends no display updates of its own. On leaving it performs one re-sync through the existing display coordinator, so the session fits the tab again without reconnecting.
+- Full-screen state belongs to a control generation. Events from a released generation are discarded by the existing generation check, and a fresh control always starts windowed. Disconnect or Reconnect during auto-reconnect first requests `FullScreen = false`, then follows the existing replacement rules.
+- A connection that drops in full screen must end in the normal failure panel with focus back in RDCM. Assumption: the control leaves full screen on disconnect. If it doesn't, RDCM leaves it explicitly.
+
+**Verify in the stage:** which monitor the control uses (expected: the one RDCM is on); whether entering full screen causes a display update or a reconnect (the acceptance criterion requires no reconnect); DPI transitions between the 100% and 175% monitors; the connection bar's behaviour; and Narrator announcements on entry and exit.
+
+**B3, monitor selection** (optional): `UseMultimon` is on a vtable-only interface and selected monitors are an extended property; both must be set before connecting. It stays out of the mandatory scope.
+
+---
+
+## TD-06 Keyboard focus release
+
+**Status:** Proposed for stage S7. **Backlog:** B4.
+
+**Confirmed:** `IMsTscAxEvents::OnFocusReleased` is "called when the release focus key combination is pressed" (Ctrl+Alt+Left Arrow or Ctrl+Alt+Right Arrow), so the container can take focus back. `HotKeyFocusReleaseLeft` and `HotKeyFocusReleaseRight` (`IMsRdpClientAdvancedSettings6`) can replace the keys; their page says they are "only supported by Remote Desktop Connection 6.1 and 7.0 clients". The page's description of the `iDirection` values contains a typo, so the value for each direction is determined by testing.
+
+**Design:** handle `OnFocusReleased` in the existing event sink (`RdpClientEvents.cs`), dispatched to the UI thread and subject to the generation check. Left moves focus to the connection list, right to the session tab strip. The keys are documented in the shortcut reference and ACCESSIBILITY.md. The existing **Release keyboard** button stays as the pointer path.
+
+**Verify in the stage:** the event fires with RDCM's late-bound sink on Windows 11, in windowed mode and in full screen; and focus lands where Narrator announces it.
+
+---
+
+## TD-07 Installer and distribution
+
+**Status:** Proposed. **Backlog:** F4, F6, F12.
+
+### Current setup (Confirmed in `installer/`)
+
+- WiX Toolset 7.0.1 (`WixToolset.Sdk`) builds a per-user MSI. It has a major upgrade scheduled after `InstallFinalize`, a downgrade error message, and same-version rebuilds allowed. The build fails if the published file list changes (`RdcmShippedFile`).
+- `WixToolset.Netfx.wixext` provides `DotNetCompatibilityCheck` for the .NET 10 Desktop Runtime (x64, roll-forward minor), used as a launch condition.
+- `WixToolset.Util.wixext` provides `CloseApplication` for a running `RDCM.exe`, rescheduled before `InstallValidate`.
+- The extension packages are pinned in `packages.lock.json`; the MSBuild SDK package is not covered by the lock file.
+- **Result:** the installed app contains no third-party code, but the MSI carries WiX extension custom-action binaries that run during installation.
+
+### Options
+
+| Option | Effect | Risk | Verdict |
+|---|---|---|---|
+| Keep the current MSI | No change | None | Baseline |
+| **Replace `CloseApplication` with Windows Installer's built-in Restart Manager support** | Removes the Util custom action | RDCM must close cleanly on `WM_QUERYENDSESSION`/`WM_ENDSESSION` with `ENDSESSION_CLOSEAPP`; the behaviour with no authored UI and with `/qn` must be proven | **Spike** (F6) |
+| Replace the .NET check with the apphost's built-in "runtime missing" prompt | Removes the Netfx custom action | Installation succeeds without the runtime and the error appears at first start, which is a worse experience | Only if the owner prefers zero installer custom actions |
+| Native `RegistrySearch` for the runtime | No custom action | Version value names can't be matched by range, so it's unreliable | Rejected |
+| **No-install ZIP** from `dotnet publish` and in-box `Compress-Archive` | Try without installing; no new tool | Uses the same data folder as the MSI build; safe once D1 protects newer data | **Adopt in 2.0** (F4) |
+| MSIX or Store | Modern packaging | Needs signing; switching technology breaks the MSI upgrade path | Rejected (X18) |
+| ClickOnce | Built-in updates | Publishing needs Visual Studio's MSBuild and a hosted update location; breaks the MSI upgrade path | Rejected |
+| Hand-built MSI through `msi.dll` | No WiX | Loses WiX authoring and validation; large maintenance | Rejected |
+| Self-contained build | No runtime prerequisite | Several times larger; .NET security fixes would wait for RDCM releases | Rejected (X19) |
+
+**Hardening (F12):** verify the WiX SDK package's SHA-256 in CI before building, run the build, checks and MSI smoke test on pull requests, and re-check WiX's licence terms (the project accepts the WiX 7 EULA in `RDCM.Installer.wixproj`) whenever WiX is upgraded.
+
+**Validation for any installer change:** clean install; upgrade with existing data; upgrade while RDCM is running (interactive and `/qn`); older version refused; same-version rebuild; uninstall keeps data; reinstall.
+
+---
+
+## TD-08 Dependency compliance
+
+**Status:** Confirmed inventory (12 December 2026).
+
+| Kind | Item | Compliant? |
+|---|---|---|
+| Runtime packages | None: `project.assets.json` lists no libraries; frameworks are `Microsoft.NETCore.App` and `Microsoft.WindowsDesktop.App` | Yes |
+| Prerequisite | .NET 10 Desktop Runtime x64 | Yes (Microsoft, in-box framework) |
+| Windows components | `mstscax.dll` (late-bound COM), Windows Security sign-in, Segoe Fluent Icons or Segoe MDL2 Assets | Yes |
+| Windows APIs | user32, shcore, dwmapi, kernel32, policy registry reads; PerMonitorV2 needs Windows 10 1607 or later | Yes |
+| External executables | None at runtime | Yes. The README's DebugView advice is replaced by E2 |
+| Build and test | .NET 10 SDK; WiX 7.0.1 with Util and Netfx extensions; the `RDCM.Tests` console runner | WiX is the only third-party build tool and is not extended ([TD-07](#td-07-installer-and-distribution)) |
+| CI | GitHub checkout, setup-dotnet and upload-artifact actions | Not shipped |
+
+**Rule for new work:** a proposal may use only .NET 10, WPF, Windows Forms interop and documented Windows APIs. Anything else is rejected at planning time.
+
+**Platform dependencies of planned features:**
+
+| Feature | Depends on | Fallback |
+|---|---|---|
+| C6 typography | Segoe UI Variable (Windows 11) | Segoe UI |
+| Icons | Segoe Fluent Icons (Windows 11) | Segoe MDL2 Assets (Windows 10) |
+| B2 fit-to-tab resolution | Dynamic display updates on the host (Windows 8.1 or Server 2012 R2 and later) | Smart sizing, or a fixed resolution |
+| B3 monitor selection | Client multi-monitor support, set before connecting | Single monitor |
+| B9 Restricted Admin, Remote Credential Guard | Domain and server configuration | Not offered |
+| B13 RD Gateway | A gateway | Not offered |
+| D2 saved sign-in | Windows Credential Manager; `DisablePasswordSaving` policy | Prompt every time |
+| A6 jump list | Windows taskbar | — |
+| C10 motion | The Windows "Animation effects" setting (`SystemParameters.ClientAreaAnimation`) | — |
+
+### What the Remote Desktop control supports
+
+| Capability | Verdict |
+|---|---|
+| Full screen | Supported natively; planned (B1, [TD-05](#td-05-full-screen-sessions)) |
+| All or selected monitors | Supported; set before connecting (B3) |
+| Keyboard focus release | Supported through `OnFocusReleased`; verify with RDCM's sink (B4) |
+| Windows-key routing, admin session, reconnect attempts | Supported; set before connecting (B8, B7, B10) |
+| Saved sign-in reuse | Documented setting; reuse by the hosted control **unverified** (D2) |
+| Restricted Admin, Remote Credential Guard | Supported; needs a domain to test (B9) |
+| RD Gateway | Supported; needs a gateway to test (B13) |
+| Send Ctrl+Alt+Del | [Reported broken on Windows 11](https://learn.microsoft.com/en-za/answers/questions/5609715/is-the-msrdpclient11notsafeforscripting-sendkeys-m) (B14, deferred) |
+| `.rdp` files | Not loadable by the control; RDCM parses an allowlist (A1a) |
+| RemoteApp | Supported, but separate windows and server setup make it out of scope (X14) |
+| Microsoft Entra sign-in, security-key redirection | Unverified for hosted controls; out of scope until verified |
+| Thumbnails | No API (B15, rejected) |
+
+---
+
+## TD-09 Visual foundation and airspace
+
+**Status:** Decided for the 1.8 UI work. **Backlog:** C6–C10, X20.
+
+**Decision.** Keep RDCM's own resource dictionaries (`Themes/Colors.xaml`, `Themes/Controls.xaml`, palettes in `ThemeManager.cs`) as the design system, and extend them with tokens ([UI and UX design](UI-UX-DESIGN.md#recommended-design-system)).
+
+**Rejected alternatives:**
+- **WPF's Fluent theme (`ThemeMode`).** `Application.ThemeMode` and `Window.ThemeMode` are still marked `[Experimental("WPF0001")]` in .NET 10. Using them from code needs the diagnostic suppressed, it restyles every control at once (a large change that is hard to review), and RDCM already supports System, Light, Dark and High Contrast with a dark title bar.
+- **Mica or acrylic backdrops.** Windows 11 only and decorative. Hosted HWND content doesn't support layering ("The HwndHost class does not support layering"), so the session area can't take part in the effect.
+
+**Airspace rules.** The remote desktop is a native HWND hosted through `WindowsFormsHost`, and WPF can't draw over it. Confirmed by the existing design: the command palette is a separate top-level window for this reason.
+1. Nothing is overlaid on a connected session: no toasts, banners, adorners or animations over the session area.
+2. Anything that must appear above a session is a separate window or a WPF `Popup`, `ContextMenu` or `ToolTip`, each of which is its own HWND.
+3. Session status, environment labels and warnings live in WPF chrome around the session (tab, toolbar, status bar) or in the state panel shown while the native surface is hidden.
+4. Drag-and-drop never targets the session area; tab reordering stays within the tab strip.
+5. No layout or render transforms are applied to the host; size changes go through the existing display coordinator.
+
+---
+
+## TD-10 Single-step undo
+
+**Status:** Proposed for stage S19. **Backlog:** A20.
+
+**Design.** After a profile operation (edit, remove, import, bulk edit, move to group), RDCM keeps the previous profile list in memory with the revision of the file it just saved. **Undo** (Ctrl+Z, or the status-bar link "Changed 30 connections · Undo") is offered only while the file's revision still matches, so it can never overwrite later changes. Undo applies the previous list through the normal plan path, with a recovery point first. Favourite membership removed with a profile is restored with it. There is one step and no redo. After a restart, or once anything else changes, **Restore profiles** remains the path back.
+
+**Tests:** undo after each operation type; refused after an external change (revision mismatch); refused after a second change; favourites restored; recovery point created.
+
+---
+
+## TD-11 Isolated demo mode
+
+**Status:** Proposed for stage S23. **Backlog:** F11.
+
+**Design.** `RDCM.exe --demo` uses a new temporary folder (`%TEMP%\RDCM-Demo-<random>`) seeded with built-in fictional profiles based on `docs/screenshots/demo-profiles.json`. Host names use reserved example domains, so connections fail safely. The single-instance name is derived from the data folder, so a demo window can run beside a normal one. The title bar says "Demo", and the folder is deleted on exit (best effort). The stores already take file paths (for example `SavedViewStore(string filePath)`), so the change is choosing the data folder once at startup.
+
+**Tests:** after a demo run, a real data folder (a temporary stand-in for `%LOCALAPPDATA%\RDCM` in the check) is byte-identical; demo and normal instances don't hand off to each other; the demo folder is removed.
+
+---
+
+## Sources
+
+Microsoft documentation, read 11–12 December 2026:
+- Remote Desktop ActiveX control: [IMsRdpClient::FullScreen](https://learn.microsoft.com/en-us/windows/win32/termserv/imsrdpclient-fullscreen), [OnEnterFullScreenMode](https://learn.microsoft.com/en-us/windows/win32/termserv/imstscaxevents-onenterfullscreenmode), [OnLeaveFullScreenMode](https://learn.microsoft.com/en-us/windows/win32/termserv/imstscaxevents-onleavefullscreenmode), [FullScreenTitle](https://learn.microsoft.com/en-us/windows/win32/termserv/imstscax-fullscreentitle), [ContainerHandledFullScreen](https://learn.microsoft.com/en-us/windows/win32/termserv/imstscadvancedsettings-containerhandledfullscreen), [DisplayConnectionBar](https://learn.microsoft.com/en-us/windows/win32/termserv/imsrdpclientadvancedsettings-displayconnectionbar), [PinConnectionBar](https://learn.microsoft.com/en-us/windows/win32/termserv/imsrdpclientadvancedsettings-pinconnectionbar), [ConnectionBarShowMinimizeButton](https://learn.microsoft.com/en-us/windows/win32/termserv/imsrdpclientadvancedsettings3-connectionbarshowminimizebutton), [ConnectionBarShowRestoreButton](https://learn.microsoft.com/en-us/windows/win32/termserv/imsrdpclientadvancedsettings3-connectionbarshowrestorebutton), [KeyboardHookMode](https://learn.microsoft.com/en-us/windows/win32/termserv/imsrdpclientsecuredsettings-keyboardhookmode), [HotKeyFullScreen](https://learn.microsoft.com/en-us/windows/win32/termserv/imsrdpclientadvancedsettings-hotkeyfullscreen), [HotKeyFocusReleaseLeft](https://learn.microsoft.com/en-us/windows/win32/termserv/imsrdpclientadvancedsettings6-hotkeyfocusreleaseleft), [HotKeyFocusReleaseRight](https://learn.microsoft.com/en-us/windows/win32/termserv/imsrdpclientadvancedsettings6-hotkeyfocusreleaseright), [OnFocusReleased](https://learn.microsoft.com/en-us/windows/win32/termserv/imstscaxevents-onfocusreleased), [AllowCredentialSaving](https://learn.microsoft.com/en-us/windows/win32/termserv/imsrdpclientnonscriptable4-allowcredentialsaving), [IMsRdpClientNonScriptable4](https://learn.microsoft.com/en-us/windows/win32/termserv/imsrdpclientnonscriptable4)
+- Credentials: [CredDeleteW](https://learn.microsoft.com/en-us/windows/win32/api/wincred/nf-wincred-creddeletew), [CREDENTIALW](https://learn.microsoft.com/en-us/windows/win32/api/wincred/ns-wincred-credentialw)
+- `.rdp` settings: [Supported RDP properties](https://learn.microsoft.com/en-us/azure/virtual-desktop/rdp-properties); redirection warnings: [Understanding security warnings](https://learn.microsoft.com/en-us/windows-server/remote/remote-desktop-services/remotepc/understanding-security-warnings)
+- WPF: [Application.ThemeMode](https://learn.microsoft.com/en-us/dotnet/api/system.windows.application.thememode?view=windowsdesktop-10.0), [What's new in WPF for .NET 10](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/whats-new/net100), [Troubleshooting hybrid applications](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/troubleshooting-hybrid-applications), [Technology regions overview](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/technology-regions-overview)

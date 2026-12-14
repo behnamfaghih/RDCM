@@ -1,8 +1,46 @@
 namespace RDCM;
 
+/// <summary>What the user can choose for one flagged import row (A2). Nothing is ever overwritten or merged.</summary>
+public enum ImportChoice
+{
+    Add,
+    AddAsCopy,
+    Skip
+}
+
+public sealed record ImportChoiceOption(ImportChoice Choice, string Label)
+{
+    public override string ToString() => Label;
+}
+
 public sealed record ProfileChangeRow(string Profile, string Action, string Reason)
 {
-    public string AccessibleName => $"{Profile}. {Action}. {Reason}";
+    /// <summary>The choices for a flagged duplicate or name collision; empty when the row has a single outcome.</summary>
+    public IReadOnlyList<ImportChoiceOption> Options { get; init; } = [];
+    public ImportChoice? Choice { get; init; }
+    /// <summary>Each differing allowlisted field, as "field: saved value, imported value".</summary>
+    public IReadOnlyList<string> Comparison { get; init; } = [];
+    public bool HasChoices => Options.Count > 1;
+    public bool HasComparison => Comparison.Count > 0;
+
+    public string AccessibleName => Comparison.Count == 0 ? $"{Profile}. {Action}. {Reason}"
+        : $"{Profile}. {Action}. {Reason} {string.Join(". ", Comparison)}.";
+}
+
+/// <summary>What a reviewed plan does; the review dialog names its title and Apply button after it.</summary>
+public enum ProfileChangeKind
+{
+    Import,
+    Restore,
+    TagChange,
+    BulkEdit,
+    BulkRemove,
+    MoveToGroup,
+    /// <summary>A20: puts back the profiles from before the last change; applied directly, never reviewed.</summary>
+    Undo,
+    ApplyTemplate,
+    /// <summary>A18: the chosen fixes from a workspace check.</summary>
+    WorkspaceCheck
 }
 
 /// <summary>A read-only review of a proposed change to the saved profile inventory.</summary>
@@ -14,10 +52,17 @@ public sealed class ProfileChangePlan
     public string Summary { get; }
     public bool CanApply { get; }
     public bool IsRestore { get; }
+    public ProfileChangeKind Kind { get; private init; }
+
+    /// <summary>A3: the profiles a bulk edit or removal changes; empty for other plans.</summary>
+    internal IReadOnlyList<Guid> ChangedIds { get; private init; } = [];
     internal IReadOnlyList<ConnectionProfile> Before { get; }
     internal IReadOnlyList<ConnectionProfile> After { get; }
     internal ProfileStore? SourceStore { get; set; }
     internal (string? Primary, string? Backup) SourceRevision { get; set; }
+    // Rebuilds the same import with other per-row choices; null for plans without choices.
+    private Func<IReadOnlyDictionary<int, ImportChoice>, ProfileChangePlan>? _rebuild;
+    private IReadOnlyDictionary<int, ImportChoice> _choices = new Dictionary<int, ImportChoice>();
 
     private ProfileChangePlan(IReadOnlyList<ConnectionProfile> before, IReadOnlyList<ConnectionProfile> after,
         List<ProfileChangeRow> rows, string summary, bool canApply, bool isRestore, bool normalizeGroups = true)
@@ -28,37 +73,276 @@ public sealed class ProfileChangePlan
         Summary = summary;
         CanApply = canApply;
         IsRestore = isRestore;
+        Kind = isRestore ? ProfileChangeKind.Restore : ProfileChangeKind.Import;
     }
 
-    public static ProfileChangePlan Import(IReadOnlyList<ConnectionProfile> current, IReadOnlyList<ConnectionProfile?> incoming)
+    public static ProfileChangePlan Import(IReadOnlyList<ConnectionProfile> current, IReadOnlyList<ConnectionProfile?> incoming,
+        string? unrecognisedField = null) =>
+        Import(current.ToArray(), incoming.ToArray(), unrecognisedField, new Dictionary<int, ImportChoice>());
+
+    /// <summary>
+    /// RDCM JSON import keeps its 1.5.3 identifier skip (TD-02). A name already in use by the same configuration is
+    /// skipped; a name already in use by a different configuration defaults to Skip and offers Add as copy, so a
+    /// legitimate second profile is never silently dropped. Saved profiles are never changed.
+    /// </summary>
+    private static ProfileChangePlan Import(ConnectionProfile[] current, ConnectionProfile?[] incoming, string? unrecognisedField,
+        IReadOnlyDictionary<int, ImportChoice> choices)
     {
         var ids = current.Select(profile => profile.Id).ToHashSet();
-        var names = current.Select(profile => profile.Name.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var savedIds = ids.ToHashSet();
+        var byName = new Dictionary<string, ConnectionProfile>(StringComparer.OrdinalIgnoreCase);
+        foreach (var profile in current) byName.TryAdd(profile.Name.Trim(), profile);
         var result = current.ToList();
-        var rows = new List<ProfileChangeRow>(incoming.Count);
-        for (var index = 0; index < incoming.Count; index++)
+        var rows = new List<ProfileChangeRow>(incoming.Length);
+        var flagged = false;
+        var kept = false;
+        for (var index = 0; index < incoming.Length; index++)
         {
             var profile = incoming[index];
             var title = RowName(profile, index);
-            var issue = InvalidReason(profile);
-            if (issue is null && profile is not null)
+            var issue = InvalidReason(profile) ?? (ids.Contains(profile!.Id) ? "A profile with this identifier is already present." : null);
+            if (issue is not null)
             {
-                issue = ids.Contains(profile.Id) ? "A profile with this identifier is already present."
-                    : names.Contains(profile.Name.Trim()) ? "A profile with this name is already present." : null;
-                if (issue is null)
-                {
-                    ids.Add(profile.Id);
-                    names.Add(profile.Name.Trim());
-                    result.Add(profile);
-                }
+                rows.Add(new(title, "Skip", issue));
+                continue;
             }
-            rows.Add(issue is null
-                ? new(title, "Add", $"Add this connection to {PreviewLabel(DisplayGroup(profile!.Group))}.{DescribeResources(profile.LocalResources)}{DescribeTags(profile.Tags)}")
-                : new(title, "Skip", issue));
+            var details = $"{DescribeResources(profile!.LocalResources)}{DescribeTags(profile.Tags)}";
+            if (byName.TryGetValue(profile.Name.Trim(), out var named))
+            {
+                var saved = savedIds.Contains(named.Id);
+                var where = saved ? "saved" : "in this import";
+                var comparison = Compare(named, profile, saved);
+                if (ProfileIdentity.Compare(named, profile) == DuplicateKind.Exact)
+                {
+                    rows.Add(new(title, "Skip",
+                        $"A profile with this name and the same computer, port and username is already {where} as {Quoted(named.Name)}.{RdcmOnlyNote(named, saved)}")
+                        { Comparison = comparison });
+                    continue;
+                }
+                flagged = true;
+                ImportChoiceOption[] options =
+                [
+                    new(ImportChoice.Skip, $"Skip — the name {Quoted(named.Name)} is already {where}"),
+                    new(ImportChoice.AddAsCopy, "Add as copy with a unique name")
+                ];
+                var choice = Pick(choices, index, options, ImportChoice.Skip);
+                if (choice == ImportChoice.Skip)
+                {
+                    rows.Add(new(title, "Skip",
+                        $"A profile with this name but a different configuration is already {where} as {Quoted(named.Name)}. Choose Add as copy to keep both.{RdcmOnlyNote(named, saved)}")
+                        { Options = options, Choice = choice, Comparison = comparison });
+                    continue;
+                }
+                var copy = profile.Copy();
+                copy.Name = ProfileValidation.CopyName(profile.Name, byName.Keys);
+                ids.Add(copy.Id);
+                byName.TryAdd(copy.Name.Trim(), copy);
+                result.Add(copy);
+                rows.Add(new(title, "Add as copy",
+                    $"Add this connection to {PreviewLabel(DisplayGroup(copy.Group))} as {Quoted(copy.Name)}, because {Quoted(named.Name)} is already {where} with a different configuration.{details}{RdcmOnlyNote(named, saved)}")
+                    { Options = options, Choice = choice, Comparison = comparison });
+                continue;
+            }
+            if (ChoseSkip(choices, index))
+            {
+                kept = true;
+                rows.Add(KeptSkip(title));
+                continue;
+            }
+            ids.Add(profile.Id);
+            byName.TryAdd(profile.Name.Trim(), profile);
+            result.Add(profile);
+            rows.Add(new(title, "Add", $"Add this connection to {PreviewLabel(DisplayGroup(profile.Group))}.{details}"));
         }
 
-        var added = result.Count - current.Count;
-        return new(current, result, rows, $"{added} to add · {incoming.Count - added} to skip", added > 0, isRestore: false);
+        var added = result.Count - current.Length;
+        // Name the first unrecognised member only. Its value is never shown or imported.
+        var note = unrecognisedField is null ? "" :
+            $" · Some details aren't recognised by this version and won't be imported, such as {ProfileStore.DescribeField(unrecognisedField)}.";
+        var choose = flagged ? " · Choose Skip or Add as copy for each name already in use." : "";
+        var plan = new ProfileChangePlan(current, result, rows, $"{added} to add · {incoming.Length - added} to skip{choose}{note}", added > 0,
+            isRestore: false);
+        if (flagged || kept)
+        {
+            plan._choices = choices;
+            plan._rebuild = next => Import(current, incoming, unrecognisedField, next);
+        }
+        return plan;
+    }
+
+    /// <summary>
+    /// Reviews parsed .rdp files. Only allowlisted values were read; skipped files keep their reason. An exact duplicate
+    /// (same computer, port and username) of a saved profile or an earlier row defaults to Skip and offers Add as copy;
+    /// a similar one (same computer and port, different username) defaults to Add and offers Skip (TD-02, A2).
+    /// </summary>
+    public static ProfileChangePlan ImportRdp(IReadOnlyList<ConnectionProfile> current, IReadOnlyList<RdpFileResult> files) =>
+        ImportRdp(current.ToArray(), files.ToArray(), new Dictionary<int, ImportChoice>());
+
+    private static ProfileChangePlan ImportRdp(ConnectionProfile[] current, RdpFileResult[] files,
+        IReadOnlyDictionary<int, ImportChoice> choices)
+    {
+        var ids = current.Select(profile => profile.Id).ToHashSet();
+        var names = current.Select(profile => profile.Name.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Keyed lookups keep a 1,000-file review linear; the first profile with a key wins, as in ProfileIdentity.Find.
+        var savedExact = new Dictionary<string, ConnectionProfile>(StringComparer.Ordinal);
+        var savedSimilar = new Dictionary<string, ConnectionProfile>(StringComparer.Ordinal);
+        foreach (var profile in current)
+        {
+            savedExact.TryAdd(ProfileIdentity.Key(profile), profile);
+            savedSimilar.TryAdd(ProfileIdentity.HostKey(profile.Host, profile.Port), profile);
+        }
+        var batchExact = new Dictionary<string, ConnectionProfile>(StringComparer.Ordinal);
+        var batchSimilar = new Dictionary<string, ConnectionProfile>(StringComparer.Ordinal);
+        var result = current.ToList();
+        var rows = new List<ProfileChangeRow>(files.Length);
+        var exactCount = 0;
+        var similarCount = 0;
+        for (var index = 0; index < files.Length; index++)
+        {
+            var file = files[index];
+            var profile = file.Profile;
+            var issue = file.SkipReason ?? InvalidReason(profile) ??
+                (ids.Contains(profile!.Id) ? "A profile with this identifier is already present." : null);
+            if (issue is not null)
+            {
+                rows.Add(new(PreviewLabel(file.FileName), "Skip", issue));
+                continue;
+            }
+
+            var candidate = profile!;
+            var key = ProfileIdentity.Key(candidate);
+            var hostKey = ProfileIdentity.HostKey(candidate.Host, candidate.Port);
+            var kind = DuplicateKind.None;
+            ConnectionProfile? existing = null;
+            var saved = false;
+            if (savedExact.TryGetValue(key, out var match)) (kind, existing, saved) = (DuplicateKind.Exact, match, true);
+            else if (batchExact.TryGetValue(key, out match)) (kind, existing) = (DuplicateKind.Exact, match);
+            else if (savedSimilar.TryGetValue(hostKey, out match)) (kind, existing, saved) = (DuplicateKind.Similar, match, true);
+            else if (batchSimilar.TryGetValue(hostKey, out match)) (kind, existing) = (DuplicateKind.Similar, match);
+            var where = saved ? "saved" : "in this import";
+            IReadOnlyList<ImportChoiceOption> options = kind switch
+            {
+                DuplicateKind.Exact =>
+                [
+                    new(ImportChoice.Skip, $"Skip — already {where} as {Quoted(existing!.Name)}"),
+                    new(ImportChoice.AddAsCopy, "Add as copy with a unique name")
+                ],
+                DuplicateKind.Similar =>
+                [
+                    new(ImportChoice.Add, "Add"),
+                    new(ImportChoice.Skip, $"Skip — similar to {Quoted(existing!.Name)}")
+                ],
+                _ => []
+            };
+            if (kind == DuplicateKind.Exact) exactCount++;
+            if (kind == DuplicateKind.Similar) similarCount++;
+            var choice = kind switch
+            {
+                DuplicateKind.Exact => Pick(choices, index, options, ImportChoice.Skip),
+                DuplicateKind.Similar => Pick(choices, index, options, ImportChoice.Add),
+                _ => ImportChoice.Add
+            };
+            IReadOnlyList<string> comparison = existing is null ? [] : Compare(existing, candidate, saved);
+            var rdcmOnly = existing is null ? "" : RdcmOnlyNote(existing, saved);
+            var flag = kind switch
+            {
+                DuplicateKind.Exact => $"Already {where} as {Quoted(existing!.Name)} with the same computer, port and username.",
+                DuplicateKind.Similar => $"Similar to {Quoted(existing!.Name)} {where}: same computer and port, different username.",
+                _ => ""
+            };
+            if (choice == ImportChoice.Skip)
+            {
+                var next = kind == DuplicateKind.Exact ? " Choose Add as copy to keep both." : " Choose Add to keep both.";
+                rows.Add(new(PreviewLabel(file.FileName), "Skip", $"{flag}{next}{rdcmOnly}")
+                    { Options = options, Choice = choice, Comparison = comparison });
+                continue;
+            }
+
+            var added = candidate.Copy();
+            var described = file;
+            if (names.Contains(added.Name.Trim()))
+            {
+                added.Name = ProfileValidation.CopyName(added.Name, names);
+                described = file with { RenamedFrom = candidate.Name };
+            }
+            ids.Add(added.Id);
+            names.Add(added.Name.Trim());
+            batchExact.TryAdd(key, added);
+            batchSimilar.TryAdd(hostKey, added);
+            result.Add(added);
+            var prefix = kind == DuplicateKind.None ? "" : $"{flag} ";
+            rows.Add(new(PreviewLabel(added.Name), choice == ImportChoice.AddAsCopy ? "Add as copy" : "Add",
+                $"{prefix}{DescribeRdp(described, added)}{rdcmOnly}")
+                { Options = options, Choice = kind == DuplicateKind.None ? null : choice, Comparison = comparison });
+        }
+
+        var addedCount = result.Count - current.Length;
+        var duplicates = exactCount + similarCount == 0 ? ""
+            : $" · {exactCount} exact duplicate{(exactCount == 1 ? "" : "s")}, {similarCount} similar";
+        var plan = new ProfileChangePlan(current, result, rows,
+            $"{addedCount} to add · {files.Length - addedCount} to skip{duplicates} · Passwords, sign-in, display and local resource settings in .rdp files are never applied.",
+            addedCount > 0, isRestore: false);
+        if (exactCount + similarCount > 0)
+        {
+            plan._choices = choices;
+            plan._rebuild = next => ImportRdp(current, files, next);
+        }
+        return plan;
+    }
+
+    /// <summary>
+    /// The same review with a different choice for one flagged row. It stays bound to the reviewed source revision,
+    /// so Apply still refuses it if the saved connections changed, and it never changes a saved profile.
+    /// </summary>
+    public ProfileChangePlan WithChoice(int row, ImportChoice choice)
+    {
+        if (_rebuild is null || row < 0 || row >= Rows.Count || Rows[row].Options.All(option => option.Choice != choice))
+            throw new ArgumentException("This row doesn't offer that choice.", nameof(choice));
+        var choices = new Dictionary<int, ImportChoice>(_choices) { [row] = choice };
+        var plan = _rebuild(choices);
+        plan.SourceStore = SourceStore;
+        plan.SourceRevision = SourceRevision;
+        return plan;
+    }
+
+    public bool HasChoices => _rebuild is not null;
+
+    private static ImportChoice Pick(IReadOnlyDictionary<int, ImportChoice> choices, int index,
+        IReadOnlyList<ImportChoiceOption> options, ImportChoice fallback) =>
+        choices.TryGetValue(index, out var chosen) && options.Any(option => option.Choice == chosen) ? chosen : fallback;
+
+    private static bool ChoseSkip(IReadOnlyDictionary<int, ImportChoice> choices, int index) =>
+        choices.TryGetValue(index, out var chosen) && chosen == ImportChoice.Skip;
+
+    private static readonly ImportChoiceOption[] KeptSkipOptions =
+        [new(ImportChoice.Add, "Add"), new(ImportChoice.Skip, "Skip — as you chose")];
+
+    // A row the reviewer explicitly skipped stays skipped when another row's choice removes its conflict (A2).
+    private static ProfileChangeRow KeptSkip(string title) =>
+        new(title, "Skip", "Skipped as you chose. After your other choices it no longer matches another profile; choose Add to include it.")
+            { Options = KeptSkipOptions, Choice = ImportChoice.Skip };
+
+    private static string Quoted(string name) => $"“{PreviewLabel(name.Trim())}”";
+
+    private static IReadOnlyList<string> Compare(ConnectionProfile existing, ConnectionProfile incoming, bool saved) => saved
+        ? ProfileIdentity.Differences(existing, incoming)
+        : ProfileIdentity.Differences(existing, incoming, "earlier row", "this row");
+
+    private static string RdcmOnlyNote(ConnectionProfile existing, bool saved) => saved
+        ? $" Tags, favourites and local resources of {Quoted(existing.Name)} are not changed."
+        : "";
+
+    private static string DescribeRdp(RdpFileResult file, ConnectionProfile profile)
+    {
+        var text = new System.Text.StringBuilder(
+            $"Add {PreviewLabel(profile.Address)} to {PreviewLabel(DisplayGroup(profile.Group))} from “{PreviewLabel(file.FileName)}”.");
+        if (profile.Username.Length > 0) text.Append($" Username: {PreviewLabel(profile.Username)}.");
+        if (file.RenamedFrom is { } original) text.Append($" Named “{PreviewLabel(profile.Name)}” because “{PreviewLabel(original)}” is already in use.");
+        if (file.PasswordDiscarded) text.Append(" A saved password was discarded unread.");
+        if (file.NotApplied.Count > 0) text.Append($" Not applied, RDCM keeps its own settings: {string.Join(", ", file.NotApplied)}.");
+        if (file.Signed) text.Append(" The file's signature isn't checked, because only the address and username are imported.");
+        if (file.IgnoredCount > 0) text.Append($" {file.IgnoredCount} other setting(s) ignored.");
+        return text.ToString();
     }
 
     public static ProfileChangePlan Restore(IReadOnlyList<ConnectionProfile> current, IReadOnlyList<ConnectionProfile?> saved)
@@ -120,6 +404,14 @@ public sealed class ProfileChangePlan
         return new(current, result, rows, summary, hasChanges, isRestore: true);
     }
 
+    /// <summary>A20 (TD-10): the restore of the in-memory list from before the last change, in its order and with its ids.</summary>
+    internal static ProfileChangePlan Undo(IReadOnlyList<ConnectionProfile> current, IReadOnlyList<ConnectionProfile> before)
+    {
+        var restore = Restore(current, before);
+        return new(restore.Before, restore.After, [.. restore.Rows], restore.Summary, restore.CanApply, isRestore: true)
+            { Kind = ProfileChangeKind.Undo };
+    }
+
     private static string? InvalidReason(ConnectionProfile? profile) =>
         profile is null ? "This entry does not contain a connection profile." : ProfileValidation.Validate(profile, [])?.Message;
 
@@ -157,8 +449,296 @@ public sealed class ProfileChangePlan
             rows.Add(new(PreviewLabel(profile.Name), replacement is null ? "Remove tag" : "Rename tag", description.TrimStart()));
         }
         return new(current, after, rows, $"{rows.Count} profiles affected", rows.Count > 0, isRestore: false,
-            normalizeGroups: false);
+            normalizeGroups: false) { Kind = ProfileChangeKind.TagChange };
     }
+
+    /// <summary>
+    /// A3: one change applied to each selected profile. Values the edit doesn't set stay as each profile has them, so
+    /// mixed values are kept. A selected profile that is no longer saved, or that the change would make invalid, is
+    /// skipped with its reason. Saved data keeps its exact form: groups aren't normalised, and the only members a 1.5.3
+    /// file lacks that it can add are a template's Display and Environment (A8), which the profile store's 1.7.0 and
+    /// 1.9.0 checkpoints cover.
+    /// </summary>
+    internal static ProfileChangePlan BulkEdit(IReadOnlyList<ConnectionProfile> current, IReadOnlyCollection<Guid> selected,
+        BulkProfileEdit edit)
+    {
+        string? group = null;
+        if (edit.Group is not null)
+        {
+            if (ConnectionProfile.ContainsLineBreak(edit.Group)) throw new ArgumentException("Group cannot contain line breaks.");
+            group = edit.Group.Trim();
+            if (group.Length == 0) group = "General";
+        }
+        string? username = null;
+        if (edit.Username is not null)
+        {
+            if (ConnectionProfile.ContainsLineBreak(edit.Username)) throw new ArgumentException("Username cannot contain line breaks.");
+            username = edit.Username.Trim();
+        }
+        var add = NormalizeTags(edit.AddTags);
+        var remove = NormalizeTags(edit.RemoveTags);
+        if (add.Any(tag => ProfileTags.Contains(remove, tag)))
+            throw new ArgumentException("A tag can't be added and removed in the same change.");
+        if (edit.Resources.Any(item => !ProfileResources.Contains(item.Key) || !Enum.IsDefined(item.Value)))
+            throw new ArgumentException("Choose Default, Allow or Block for each local resource.");
+
+        var wanted = selected.ToHashSet();
+        var rows = new List<ProfileChangeRow>();
+        var changed = new List<Guid>();
+        var after = new ConnectionProfile[current.Count];
+        var unchanged = 0;
+        var skipped = 0;
+        for (var index = 0; index < current.Count; index++)
+        {
+            var profile = current[index];
+            after[index] = profile;
+            if (!wanted.Remove(profile.Id)) continue;
+            var updated = profile.Copy();
+            if (group is not null) updated.Group = group;
+            if (username is not null) updated.Username = username;
+            if (add.Count + remove.Count > 0)
+            {
+                var tags = (profile.Tags ?? []).Where(tag => !ProfileTags.Contains(remove, tag)).Concat(add).ToArray();
+                updated.Tags = tags.Length == 0 ? null : tags;
+            }
+            if (edit.Resources.Count > 0)
+            {
+                var resources = profile.LocalResources ?? RdpLocalResources.Defaults;
+                foreach (var (resource, preference) in edit.Resources)
+                {
+                    resources = resource switch
+                    {
+                        RdpResource.Clipboard => resources with { Clipboard = preference },
+                        RdpResource.Drives => resources with { Drives = preference },
+                        RdpResource.Printers => resources with { Printers = preference },
+                        _ => resources with { Microphone = preference }
+                    };
+                }
+                // As the editor saves it: all defaults is no LocalResources member, so 1.5.3 reads the profile unchanged.
+                updated.LocalResources = resources == RdpLocalResources.Defaults ? null : resources;
+            }
+            if (edit.Display is { } display) updated.Display = display;
+            if (edit.Environment is { } environment) updated.Environment = environment;
+            var title = PreviewLabel(profile.Name);
+            if (ProfileValidation.Validate(updated, []) is { } issue)
+            {
+                skipped++;
+                rows.Add(new(title, "Skip", $"Not changed: {issue.Message}"));
+                continue;
+            }
+            var description = DescribeBulkEdit(profile, updated);
+            if (description.Length == 0)
+            {
+                unchanged++;
+                rows.Add(new(title, "Keep", "This connection already has these values."));
+                continue;
+            }
+            after[index] = updated;
+            changed.Add(profile.Id);
+            rows.Add(new(title, "Change", description));
+        }
+        foreach (var _ in wanted)
+        {
+            skipped++;
+            rows.Add(new("Selected connection", "Skip", "This connection is no longer saved, so it isn't changed."));
+        }
+        var summary = $"{changed.Count} to change · {unchanged} already match · {skipped} skipped · Open sessions stay connected; reconnect them to use the new values.";
+        return new(current, after, rows, summary, changed.Count > 0, isRestore: false, normalizeGroups: false)
+            { Kind = ProfileChangeKind.BulkEdit, ChangedIds = changed };
+    }
+
+    /// <summary>
+    /// A17: moves the selected profiles to one group, as a bulk edit of the group only. A case or spacing variant of an
+    /// existing group or parent joins that group (A9), so no near duplicate is made; the path stays one Group string.
+    /// </summary>
+    internal static ProfileChangePlan MoveToGroup(IReadOnlyList<ConnectionProfile> current, IReadOnlyCollection<Guid> selected,
+        string target)
+    {
+        if (!GroupPath.TryParseTarget(target, out var path, out var error)) throw new ArgumentException(error);
+        path = GroupPath.Canonical(path, current.Select(profile => profile.Group));
+        var plan = BulkEdit(current, selected, new BulkProfileEdit { Group = path });
+        var moved = plan.ChangedIds.Count;
+        var kept = plan.Rows.Count(row => row.Action == "Keep");
+        var skipped = plan.Rows.Count - moved - kept;
+        return new(plan.Before, plan.After, [.. plan.Rows],
+            $"{moved} to move to “{PreviewLabel(path)}” · {kept} already there · {skipped} skipped · Open sessions stay connected.",
+            plan.CanApply, isRestore: false, normalizeGroups: false)
+            { Kind = ProfileChangeKind.MoveToGroup, ChangedIds = plan.ChangedIds, TargetGroup = path };
+    }
+
+    /// <summary>A17: the group a move reviewed; null for other plans.</summary>
+    internal string? TargetGroup { get; private init; }
+
+    /// <summary>
+    /// A8: copies a template's values into the selected profiles, as a bulk edit (see <see cref="ConnectionTemplate.ToBulkEdit"/>).
+    /// Values are copied once; the profiles don't follow later changes to the template. Nothing a template doesn't hold
+    /// is cleared, and a username changes only through the row in this review that shows it.
+    /// </summary>
+    internal static ProfileChangePlan ApplyTemplate(IReadOnlyList<ConnectionProfile> current, IReadOnlyCollection<Guid> selected,
+        ConnectionTemplate template)
+    {
+        if (ConnectionTemplate.Validate(template) is { } issue) throw new ArgumentException(issue.Message);
+        var plan = BulkEdit(current, selected, template.ToBulkEdit());
+        var changed = plan.ChangedIds.Count;
+        var kept = plan.Rows.Count(row => row.Action == "Keep");
+        var skipped = plan.Rows.Count - changed - kept;
+        return new(plan.Before, plan.After, [.. plan.Rows],
+            $"Template “{PreviewLabel(template.Name)}”: {changed} to change · {kept} already match · {skipped} skipped · " +
+            "Addresses, ports, names and notes aren't changed. Open sessions stay connected; reconnect them to use the new values.",
+            plan.CanApply, isRestore: false, normalizeGroups: false)
+            { Kind = ProfileChangeKind.ApplyTemplate, ChangedIds = plan.ChangedIds, TemplateName = template.Name };
+    }
+
+    /// <summary>A8: the template an apply reviewed; null for other plans.</summary>
+    internal string? TemplateName { get; private init; }
+
+    /// <summary>A3: removes the selected profiles. Open sessions stay connected; favourites and recents are cleaned by the caller.</summary>
+    internal static ProfileChangePlan BulkRemove(IReadOnlyList<ConnectionProfile> current, IReadOnlyCollection<Guid> selected)
+    {
+        var wanted = selected.ToHashSet();
+        var rows = new List<ProfileChangeRow>();
+        var removed = new List<Guid>();
+        var after = new List<ConnectionProfile>(current.Count);
+        foreach (var profile in current)
+        {
+            if (!wanted.Remove(profile.Id))
+            {
+                after.Add(profile);
+                continue;
+            }
+            removed.Add(profile.Id);
+            rows.Add(new(PreviewLabel(profile.Name), "Remove",
+                $"Remove this saved connection from {PreviewLabel(DisplayGroup(profile.Group))}. It leaves Favourites and Recent; an open session stays connected.{DescribeTags(profile.Tags)}"));
+        }
+        foreach (var _ in wanted)
+        {
+            rows.Add(new("Selected connection", "Skip", "This connection is no longer saved, so there is nothing to remove."));
+        }
+        var summary = $"{removed.Count} to remove · {rows.Count - removed.Count} skipped · Open sessions stay connected.";
+        return new(current, after, rows, summary, removed.Count > 0, isRestore: false, normalizeGroups: false)
+            { Kind = ProfileChangeKind.BulkRemove, ChangedIds = removed };
+    }
+
+    /// <summary>A18: the profiles a workspace check's chosen fixes remove; empty for other plans.</summary>
+    internal IReadOnlyList<Guid> RemovedIds { get; private init; } = [];
+    /// <summary>A18: the saved views a workspace check's chosen fixes remove; empty for other plans.</summary>
+    internal IReadOnlyList<Guid> RemovedViewIds { get; private init; } = [];
+    /// <summary>Whether applying the plan writes the connections file; a workspace check may only remove saved views.</summary>
+    internal bool ChangesProfiles => Kind != ProfileChangeKind.WorkspaceCheck || ChangedIds.Count + RemovedIds.Count > 0;
+
+    /// <summary>
+    /// A18: one row per workspace finding, each offering its fix or Keep. Removals default to Keep and tidy-ups to the
+    /// fix. Saved data keeps its exact form: groups aren't normalised beyond the reviewed fix and no new member is
+    /// written. A profile both edited and removed is removed. Nothing is written until the reviewed plan is applied.
+    /// </summary>
+    internal static ProfileChangePlan WorkspaceFix(IReadOnlyList<ConnectionProfile> current, WorkspaceCheckResult result) =>
+        WorkspaceFix(current.ToArray(), result.Findings.ToArray(), result.Summary, new Dictionary<int, ImportChoice>());
+
+    private static ProfileChangePlan WorkspaceFix(ConnectionProfile[] current, WorkspaceFinding[] findings, string summary,
+        IReadOnlyDictionary<int, ImportChoice> choices)
+    {
+        var byId = new Dictionary<Guid, ConnectionProfile>(current.Length);
+        foreach (var profile in current) byId.TryAdd(profile.Id, profile);
+        var edits = new Dictionary<Guid, ConnectionProfile>();
+        var removed = new HashSet<Guid>();
+        var views = new List<Guid>();
+        var rows = new List<ProfileChangeRow>(findings.Length);
+        for (var index = 0; index < findings.Length; index++)
+        {
+            var finding = findings[index];
+            ImportChoiceOption[] options = [new(ImportChoice.Add, finding.FixLabel), new(ImportChoice.Skip, "Keep as it is")];
+            var choice = Pick(choices, index, options, finding.FixByDefault ? ImportChoice.Add : ImportChoice.Skip);
+            var fix = choice == ImportChoice.Add;
+            if (fix && finding.ViewId is { } view)
+            {
+                if (!views.Contains(view)) views.Add(view);
+            }
+            else if (fix && finding.ProfileId is { } id && byId.TryGetValue(id, out var profile))
+            {
+                if (finding.RemovesProfile) removed.Add(id);
+                else
+                {
+                    if (!edits.TryGetValue(id, out var edited)) edits[id] = edited = profile.Copy();
+                    if (finding.NewName is { } name) edited.Name = name;
+                    if (finding.NewGroup is { } group) edited.Group = group;
+                }
+            }
+            rows.Add(new($"{finding.Heading}: {PreviewLabel(finding.Item)}", fix ? finding.FixAction : "Keep", finding.Detail)
+                { Options = options, Choice = choice });
+        }
+
+        var after = new List<ConnectionProfile>(current.Length);
+        var changed = new List<Guid>();
+        foreach (var profile in current)
+        {
+            if (removed.Contains(profile.Id)) continue;
+            if (edits.TryGetValue(profile.Id, out var edited))
+            {
+                after.Add(edited);
+                changed.Add(profile.Id);
+            }
+            else after.Add(profile);
+        }
+        // A view's findings share one removal, so it is counted once.
+        var fixes = rows.Where((row, index) => row.Choice == ImportChoice.Add && findings[index].ViewId is null).Count() + views.Count;
+        var total = findings.Count(finding => finding.ViewId is null) + findings.Select(finding => finding.ViewId).OfType<Guid>().Distinct().Count();
+        var text = findings.Length == 0 ? summary : $"{fixes} of {total} fixes chosen · {summary}";
+        var plan = new ProfileChangePlan(current, after, rows, text, changed.Count + removed.Count + views.Count > 0, isRestore: false,
+            normalizeGroups: false)
+            { Kind = ProfileChangeKind.WorkspaceCheck, ChangedIds = changed, RemovedIds = [.. removed], RemovedViewIds = views };
+        if (findings.Length > 0)
+        {
+            plan._choices = choices;
+            plan._rebuild = next => WorkspaceFix(current, findings, summary, ShareViewChoices(findings, choices, next));
+        }
+        return plan;
+    }
+
+    // A choice made on one finding of a saved view applies to all of that view's findings, which share its removal.
+    private static IReadOnlyDictionary<int, ImportChoice> ShareViewChoices(WorkspaceFinding[] findings,
+        IReadOnlyDictionary<int, ImportChoice> previous, IReadOnlyDictionary<int, ImportChoice> next)
+    {
+        var shared = new Dictionary<int, ImportChoice>(next);
+        foreach (var (index, choice) in next)
+        {
+            if (previous.TryGetValue(index, out var before) && before == choice || findings[index].ViewId is not { } view) continue;
+            for (var other = 0; other < findings.Length; other++)
+                if (findings[other].ViewId == view) shared[other] = choice;
+        }
+        return shared;
+    }
+
+    private static IReadOnlyList<string> NormalizeTags(IReadOnlyList<string> values)
+    {
+        var tags = new List<string>(values.Count);
+        foreach (var value in values)
+        {
+            if (!ProfileTags.TryNormalizeName(value, out var tag)) throw new ArgumentException(ProfileTags.Limits);
+            if (!ProfileTags.Contains(tags, tag)) tags.Add(tag);
+        }
+        return tags;
+    }
+
+    private static string DescribeBulkEdit(ConnectionProfile before, ConnectionProfile after)
+    {
+        var text = new System.Text.StringBuilder();
+        if (!string.Equals(before.Group, after.Group, StringComparison.Ordinal))
+            text.Append($" Group: {PreviewLabel(DisplayGroup(before.Group))} → {PreviewLabel(after.Group)}.");
+        if (!string.Equals(before.Username, after.Username, StringComparison.Ordinal))
+            text.Append($" Username: {UsernameLabel(before.Username)} → {UsernameLabel(after.Username)}.");
+        text.Append(DescribeTags(after.Tags, before.Tags, compare: true));
+        text.Append(DescribeResources(after.LocalResources, before.LocalResources ?? RdpLocalResources.Defaults));
+        text.Append(DescribeDisplay(before.Display, after.Display));
+        text.Append(DescribeEnvironment(before.Environment, after.Environment));
+        return text.ToString().TrimStart();
+    }
+
+    // A8/A15: a restore brings back the environment too, so the 1.9.0 checkpoint can undo it.
+    private static string DescribeEnvironment(string? previous, string? saved) =>
+        string.Equals(previous, saved, StringComparison.Ordinal) ? ""
+            : $" Environment: {PreviewLabel(previous ?? "none")} → {PreviewLabel(saved ?? "none")}.";
+
+    private static string UsernameLabel(string username) => username.Length == 0 ? "none" : $"“{PreviewLabel(username)}”";
 
     private static ConnectionProfile Copy(ConnectionProfile profile, bool normalizeGroups)
     {
@@ -170,7 +750,8 @@ public sealed class ProfileChangePlan
     private static string? DescribeReplacement(ConnectionProfile previous, ConnectionProfile saved)
     {
         var metadataChanges = DescribeResources(saved.LocalResources, previous.LocalResources ?? RdpLocalResources.Defaults) +
-            DescribeTags(saved.Tags, previous.Tags, compare: true);
+            DescribeTags(saved.Tags, previous.Tags, compare: true) + DescribeDisplay(previous.Display, saved.Display) +
+            DescribeEnvironment(previous.Environment, saved.Environment);
         var fields = new[]
         {
             previous.Name != saved.Name ? $"name (was {PreviewLabel(previous.Name)})" : null,
@@ -191,6 +772,24 @@ public sealed class ProfileChangePlan
             ? string.Join(", ", list.Select(tag => $"“{tag}”")) : "none";
         return compare ? $" Tags: {Display(previous)} → {Display(tags)}."
             : tags is null ? "" : $" Tags: {Display(tags)}.";
+    }
+
+    // B2: a restore must bring back display preferences too, so the 1.7.0 checkpoint can undo them.
+    private static string DescribeDisplay(ProfileDisplay? previous, ProfileDisplay? saved)
+    {
+        previous = ProfileDisplay.Normalize(previous);
+        saved = ProfileDisplay.Normalize(saved);
+        return previous == saved ? "" : $" Display preferences for new tabs: {FormatDisplay(previous)} → {FormatDisplay(saved)}.";
+    }
+
+    private static string FormatDisplay(ProfileDisplay? display)
+    {
+        if (display is null) return "defaults";
+        var parts = new List<string>();
+        if (display.Width != 0 || display.Height != 0) parts.Add($"{display.Width} × {display.Height}");
+        if (display.Scale != 0) parts.Add($"{display.Scale}%");
+        if (display.StartFullScreen) parts.Add("start in full screen");
+        return string.Join(", ", parts);
     }
 
     private static string DescribeResources(RdpLocalResources? saved, RdpLocalResources? previous = null)

@@ -22,20 +22,25 @@ public sealed class ShortcutReferenceDialog : Window
         ResizeMode = ResizeMode.CanResizeWithGrip;
         ShowInTaskbar = false;
         ThemeManager.TrackWindow(this);
+        MonitorLayout.LimitHeightToMonitorWorkArea(this);
 
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        var list = new StackPanel { Margin = new Thickness(24, 18, 24, 20) };
-        list.Children.Add(new TextBlock
+        var list = new StackPanel { Margin = new Thickness(24) };
+        var heading = new TextBlock
         {
             Text = "Keyboard shortcuts",
-            Style = (Style)Application.Current.FindResource("SubtitleText")
-        });
+            Style = (Style)Application.Current.FindResource("TitleText")
+        };
+        AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level1);
+        list.Children.Add(heading);
         list.Children.Add(new TextBlock
         {
-            Text = "Shortcuts work while RDCM has keyboard focus. While you type in a remote desktop, keys go to the remote computer.",
+            Text = "RDCM shortcuts work when RDCM has keyboard focus. In a windowed remote desktop, " +
+                   $"{SessionFocusRelease.LeftKeys} and {SessionFocusRelease.RightKeys} can return focus to RDCM. " +
+                   "If focus stays in the session, select the keyboard icon beside Disconnect (Release keyboard).",
             Style = (Style)Application.Current.FindResource("CaptionText"),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 4, 0, 4)
@@ -63,33 +68,27 @@ public sealed class ShortcutReferenceDialog : Window
         {
             Content = list,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Focusable = false
+            Focusable = true
         };
+        AutomationProperties.SetName(scroll, "Keyboard shortcut list");
         root.Children.Add(scroll);
 
-        var footer = new Border
-        {
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            Padding = new Thickness(24, 14, 24, 14)
-        };
-        footer.SetResourceReference(Border.BackgroundProperty, "HeaderBackground");
-        footer.SetResourceReference(Border.BorderBrushProperty, "DividerBrush");
+        var footer = new Border { Style = (Style)Application.Current.FindResource("DialogFooter") };
         Grid.SetRow(footer, 1);
         var close = new Button
         {
             Content = "Close",
-            MinWidth = 96,
             IsDefault = true,
             IsCancel = true,
             HorizontalAlignment = HorizontalAlignment.Right,
-            Style = (Style)Application.Current.FindResource("AccentButton")
+            Style = (Style)Application.Current.FindResource("DialogAccentButton")
         };
         AutomationProperties.SetName(close, "Close keyboard shortcuts");
         close.Click += (_, _) => Close();
         footer.Child = close;
         root.Children.Add(footer);
         Content = root;
-        Loaded += (_, _) => close.Focus();
+        Loaded += (_, _) => scroll.Focus();
     }
 
     private static Grid CreateRow(string title, string shortcut)

@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Forms.Integration;
 using System.Windows.Media;
@@ -38,6 +39,13 @@ public partial class SessionView : System.Windows.Controls.UserControl
         UpdateSessionAreaSize();
     }
 
+    /// <summary>A15: shows the session's environment badge on the toolbar, plus the top line for Production.</summary>
+    public void SetEnvironment(string? environment)
+    {
+        EnvironmentBadge.Environment = environment;
+        ProductionStripe.Visibility = ProfileEnvironment.IsProduction(environment) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     public void Apply(RdpSessionSnapshot snapshot)
     {
         _snapshot = snapshot;
@@ -46,9 +54,8 @@ public partial class SessionView : System.Windows.Controls.UserControl
         StateDot.Tag = indicator;
         StatusTextBlock.SetResourceReference(TextBlock.ForegroundProperty,
             snapshot.State == RdpSessionState.Failed ? "ErrorBrush" : "PrimaryText");
-        ActivityBar.Visibility = indicator == SessionIndicator.Busy && SystemParameters.ClientAreaAnimation
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+        // The bar follows the busy state; its template (bound to MotionPolicy) decides whether it shows and moves.
+        ActivityBar.Visibility = indicator == SessionIndicator.Busy ? Visibility.Visible : Visibility.Collapsed;
 
         // The native surface stays up while the control auto-reconnects, so keyboard focus survives the interruption.
         var showSession = snapshot.State is RdpSessionState.Connected or RdpSessionState.AutoReconnecting;
@@ -137,6 +144,81 @@ public partial class SessionView : System.Windows.Controls.UserControl
         StateActions.Visibility = canRetry || canCancel ? Visibility.Visible : Visibility.Collapsed;
         PanelCopyButton.Visibility = failed ? Visibility.Visible : Visibility.Collapsed;
         ResetCopyButton();
+        ShowRecoveryForState(failed, canCancel);
+    }
+
+    /// <summary>
+    /// Recovery (B5, B6) belongs to a failure only. Outside one its controls are hidden, and focus on them moves to Cancel
+    /// while connecting. MainWindow fills in a failure's results and progress through <see cref="ShowRecovery"/>.
+    /// </summary>
+    private void ShowRecoveryForState(bool failed, bool canCancel)
+    {
+        if (failed)
+        {
+            RecoveryActions.Visibility = WaitingPanel.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            return;
+        }
+        var focused = RecoveryActions.IsKeyboardFocusWithin || WaitingPanel.IsKeyboardFocusWithin;
+        RecoveryActions.Visibility = Visibility.Collapsed;
+        WaitingPanel.Visibility = Visibility.Collapsed;
+        RecoveryResults.Visibility = Visibility.Collapsed;
+        RecoveryResults.Text = "";
+        WaitingText.Text = "";
+        if (focused && canCancel)
+        {
+            PanelCancelButton.Focus();
+        }
+    }
+
+    /// <summary>
+    /// Shows a failure's recovery state (B5, B6): check results, waiting progress with Cancel, and whether Edit… is available
+    /// and why not. The text never names the host or user. When the focused action is replaced, focus moves to its
+    /// replacement; announcements are polite.
+    /// </summary>
+    internal void ShowRecovery(string? results, string? waiting, bool checking, string? editUnavailableReason, bool announce)
+    {
+        var failed = _snapshot?.State == RdpSessionState.Failed;
+        var isWaiting = failed && waiting is not null;
+        var isChecking = failed && checking && !isWaiting;
+        var waitFocused = WaitButton.IsKeyboardFocusWithin;
+        var stopFocused = StopWaitingButton.IsKeyboardFocusWithin;
+        var checkFocused = CheckConnectionButton.IsKeyboardFocusWithin;
+        var cancelCheckFocused = CancelCheckButton.IsKeyboardFocusWithin;
+        // While a check runs, Cancel check takes Check connection's place.
+        CheckConnectionButton.Visibility = isChecking ? Visibility.Collapsed : Visibility.Visible;
+        CancelCheckButton.Visibility = isChecking ? Visibility.Visible : Visibility.Collapsed;
+        if (isChecking && checkFocused)
+        {
+            CancelCheckButton.Focus();
+        }
+        else if (!isChecking && cancelCheckFocused && failed && !isWaiting)
+        {
+            CheckConnectionButton.Focus();
+        }
+        RecoveryResults.Text = failed ? results ?? "" : "";
+        RecoveryResults.Visibility = RecoveryResults.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        WaitingText.Text = isWaiting ? waiting ?? "" : "";
+        WaitingPanel.Visibility = isWaiting ? Visibility.Visible : Visibility.Collapsed;
+        RecoveryActions.Visibility = failed && !isWaiting ? Visibility.Visible : Visibility.Collapsed;
+        var editHelp = editUnavailableReason ?? "Edit this connection's saved profile. Save & connect tries again in this tab.";
+        EditProfileButton.IsEnabled = editUnavailableReason is null;
+        EditProfileButton.ToolTip = editHelp;
+        AutomationProperties.SetHelpText(EditProfileButton, editHelp);
+        if (isWaiting && waitFocused)
+        {
+            StopWaitingButton.Focus();
+        }
+        else if (!isWaiting && stopFocused)
+        {
+            UIElement target = failed ? WaitButton
+                : PanelCancelButton.Visibility == Visibility.Visible ? PanelCancelButton : FocusTargetWhenSessionHides;
+            target.Focus();
+        }
+        if (announce)
+        {
+            UIElementAutomationPeer.CreatePeerForElement(isWaiting ? WaitingText : RecoveryResults)?
+                .RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        }
     }
 
     /// <summary>Raised with a short message for the application status bar.</summary>
@@ -311,6 +393,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
         ResolutionLabel.Visibility = labelVisibility;
         ScaleLabel.Visibility = labelVisibility;
         ScalePicker.Margin = new Thickness(compact ? 6 : 0, 0, 0, 0);
+        FullScreenButton.Content = compact ? null : "Full screen";
         ReconnectButton.Content = compact ? null : "Reconnect";
         DisconnectButton.Content = compact ? null : "Disconnect";
         ProfileChangedText.Visibility = width < NarrowWidth ? Visibility.Collapsed : Visibility.Visible;

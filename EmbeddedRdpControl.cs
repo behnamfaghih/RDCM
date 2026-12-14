@@ -10,7 +10,7 @@ namespace RDCM;
 /// lifecycle decisions live in <see cref="RdpConnectionController"/>, which can ask for the native control to be
 /// replaced (the only way to end its own reconnection at once); this class performs the replacement on the UI thread.
 /// </summary>
-public sealed class EmbeddedRdpControl : Panel
+public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusReleaseSource, ISessionReconnectTarget
 {
     private const string RdpClientClassId = "{8B918B82-7985-4C24-89DF-C33AD2BBFBCD}";
     private const int TransitionPollInterval = 250;
@@ -21,6 +21,8 @@ public sealed class EmbeddedRdpControl : Panel
     private readonly RemoteDisplayCoordinator _display;
     private readonly System.Windows.Forms.Timer _pollTimer;
     private readonly System.Windows.Forms.Timer _resizeTimer;
+    private readonly SessionFullScreen _fullScreen;
+    private bool _fullScreenExitScheduled;
     private RdpSessionState _lastPublishedState = RdpSessionState.Created;
     private bool _pendingWorkScheduled;
     private int _lastStaleGenerationLogged;
@@ -34,6 +36,15 @@ public sealed class EmbeddedRdpControl : Panel
     /// to tell the user: a failure is reported once until a display change succeeds again.
     /// </summary>
     public event Action<string, bool>? DisplayError;
+
+    /// <summary>Raised, with whether the session is now full screen, when it enters or leaves the control's own full screen.</summary>
+    public event Action<bool>? FullScreenChanged;
+
+    /// <summary>
+    /// The current control generation released keyboard focus (Ctrl+Alt+Left or Ctrl+Alt+Right in the session), with that
+    /// generation and where focus should go. Raised inside the native callback: the receiver only schedules the move.
+    /// </summary>
+    public event Action<int, FocusReleaseTarget>? FocusReleased;
 
     public RdpSessionSnapshot Snapshot => _controller.Snapshot;
     public bool HasActiveSession => _controller.HasActiveSession;
@@ -54,7 +65,27 @@ public sealed class EmbeddedRdpControl : Panel
     /// <summary>The current native control generation (0 when there is none). Diagnostics only.</summary>
     public int ControlGeneration => _slot.Current?.Generation ?? 0;
 
+    /// <summary>Full screen was requested, or the control reported it, for the current generation.</summary>
+    public bool IsFullScreen => _fullScreen.IsActive;
+
+    /// <summary>Why full screen was left without being asked (a temporary session's private label), or null.</summary>
+    public string? FullScreenExitReason => _fullScreen.ExitReason;
+
+    /// <summary>Why full screen can't be entered now (for a tooltip or the status bar), or null when it can.</summary>
+    public string? FullScreenUnavailableReason(bool closing) =>
+        SessionFullScreen.UnavailableReason(_disposed ? RdpSessionState.Disposed : _controller.State, closing,
+            IsFullScreenReady, _fullScreen.IsActive) ??
+        (_fullScreen.IsWindowedOnly(_slot.Current?.Generation ?? 0) ? SessionFullScreen.PrivateLabelUnavailableMessage : null);
+
+    /// <summary>Full screen needs the current generation started and its events connected, to know when it ends.</summary>
+    private bool IsFullScreenReady => !_disposed && _controller.NativeEventsAvailable &&
+                                      _slot.Current is { Started: true, IsHandleCreated: true };
+
     private bool IsSessionConnected => _controller.State == RdpSessionState.Connected;
+
+    /// <summary>States in which the control may stay full screen (it keeps the session up while it reconnects).</summary>
+    private bool IsFullScreenSessionState =>
+        _controller.State is RdpSessionState.Connected or RdpSessionState.AutoReconnecting;
 
     public EmbeddedRdpControl(SessionIdentity identity)
     {
@@ -75,6 +106,10 @@ public sealed class EmbeddedRdpControl : Panel
             () => new SessionAreaMetrics(Width, Height, Dpi.IsPlausible(DeviceDpi) ? new Dpi(DeviceDpi) : Dpi.Default));
         _display.StatusChanged += message => _controller.UpdateConnectedMessage(message);
         _display.UpdateFailed += ReportDisplayError;
+        _fullScreen = new SessionFullScreen(new FullScreenClient(this), _display, _slot.IsCurrent,
+            message => AppLog.Warning($"Session {_controller.Identity.SessionId}: {message}"),
+            () => _controller.Identity.IsTransient);
+        _fullScreen.Changed += () => FullScreenChanged?.Invoke(_fullScreen.IsActive);
         _resizeTimer.Tick += (_, _) =>
         {
             _resizeTimer.Stop();
@@ -103,7 +138,13 @@ public sealed class EmbeddedRdpControl : Panel
 
     public void DisconnectSession()
     {
-        if (!_disposed && _controller.Disconnect())
+        if (_disposed)
+        {
+            return;
+        }
+        // Leave full screen first, so the session ends in its tab with focus in RDCM.
+        _fullScreen.RequestExit();
+        if (_controller.Disconnect())
         {
             UpdatePolling();
             SchedulePendingWork();
@@ -134,7 +175,12 @@ public sealed class EmbeddedRdpControl : Panel
 
     public void ReconnectWithIdentity(SessionIdentity? identity)
     {
-        if (!_disposed && _controller.Reconnect(identity))
+        if (_disposed)
+        {
+            return;
+        }
+        _fullScreen.RequestExit();
+        if (_controller.Reconnect(identity))
         {
             UpdatePolling();
             SchedulePendingWork();
@@ -143,6 +189,135 @@ public sealed class EmbeddedRdpControl : Panel
 
     /// <summary>Moves keyboard focus into the remote desktop.</summary>
     public bool FocusRemoteDesktop() => !_disposed && _slot.Current is { } native && native.Focus();
+
+    /// <summary>
+    /// Asks the control to show the connected session in its own full screen, on the monitor RDCM is on. Leaving it
+    /// (Ctrl+Alt+Break or the connection bar's Restore) returns to this tab without reconnecting. Returns null when
+    /// requested, otherwise a message for the user.
+    /// </summary>
+    public string? EnterFullScreen(bool closing)
+    {
+        if (FullScreenUnavailableReason(closing) is { } reason)
+        {
+            return reason;
+        }
+        var result = _fullScreen.Enter(_slot.Current?.Generation ?? 0, _controller.State, IsFullScreenReady,
+            SessionFullScreen.ConnectionBarText(_controller.Identity));
+        if (result is null)
+        {
+            AppLog.Information($"Session {_controller.Identity.SessionId}: full screen requested.");
+        }
+        return result;
+    }
+
+    /// <summary>OnEnterFullScreenMode or OnLeaveFullScreenMode from a control generation. Nothing escapes into COM.</summary>
+    private void OnNativeFullScreenChanged(int generation, bool entered)
+    {
+        try
+        {
+            if (_disposed)
+            {
+                return;
+            }
+            var changed = false;
+            if (!_slot.Route(generation, () => changed = entered
+                    ? _fullScreen.OnEntered(generation)
+                    : _fullScreen.OnLeft(generation, IsSessionConnected)))
+            {
+                LogStaleEvent(generation);
+                return;
+            }
+            if (changed)
+            {
+                AppLog.Information($"Session {_controller.Identity.SessionId}: {(entered ? "entered" : "left")} full screen.");
+            }
+            if (entered && (!IsFullScreenSessionState || _fullScreen.ExitRequired))
+            {
+                ScheduleFullScreenExit();
+            }
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            AppLog.Error($"Handling a Remote Desktop full-screen event failed (0x{exception.HResult:X8}).");
+        }
+    }
+
+    /// <summary>
+    /// OnFocusReleased from a control generation (B4): only the current generation raises <see cref="FocusReleased"/>, and
+    /// the direction value is logged so the documented mapping can be confirmed. Nothing escapes into COM.
+    /// </summary>
+    private void OnNativeFocusReleased(int generation, int direction)
+    {
+        try
+        {
+            if (_disposed)
+            {
+                return;
+            }
+            if (!_slot.Route(generation, static () => { }))
+            {
+                LogStaleEvent(generation);
+                return;
+            }
+            var target = SessionFocusRelease.TargetFor(direction);
+            AppLog.Information($"Session {_controller.Identity.SessionId}: the remote desktop released keyboard focus (direction " +
+                               $"{direction}{(SessionFocusRelease.IsKnownDirection(direction) ? "" : ", not recognised")}; {target}).");
+            FocusReleased?.Invoke(generation, target);
+        }
+        catch (Exception exception)
+        {
+            // Nothing may escape into COM, not even a failure to log this one (the sink contains it as well).
+            try
+            {
+                AppLog.Error($"Handling a Remote Desktop focus release failed (0x{exception.HResult:X8}).");
+            }
+            catch
+            {
+                // Dropped: focus stays where it is.
+            }
+        }
+    }
+
+    /// <summary>
+    /// The session stopped being connected while full screen (for example the connection dropped). Leaves full screen
+    /// outside the native callback that reported it, so the tab's state panel shows with focus back in RDCM.
+    /// </summary>
+    private void ScheduleFullScreenExit()
+    {
+        if (_disposed || _fullScreenExitScheduled)
+        {
+            return;
+        }
+        _fullScreenExitScheduled = true;
+        System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(
+            System.Windows.Threading.DispatcherPriority.Background,
+            new Action(() =>
+            {
+                _fullScreenExitScheduled = false;
+                if (_disposed)
+                {
+                    return;
+                }
+                if (!IsFullScreenSessionState)
+                {
+                    LeaveFullScreenNow();
+                    return;
+                }
+                // Entered unprotected: ask to leave. Poll asks again until the control's leave event (or the watchdog)
+                // confirms it, which re-syncs once.
+                _fullScreen.RequestPrivateExit();
+            }));
+    }
+
+    /// <summary>Asks the control to leave full screen and returns the session to windowed without a display update.</summary>
+    private void LeaveFullScreenNow()
+    {
+        if (_fullScreen.IsActive)
+        {
+            _fullScreen.RequestExit();
+            _fullScreen.Reset();
+        }
+    }
 
     /// <summary>Called when a generation's window exists; it starts once the current message has been handled.</summary>
     private void OnNativeHandleCreated(NativeRdpControl native)
@@ -300,6 +475,11 @@ public sealed class EmbeddedRdpControl : Panel
             return;
         }
         _controller.Poll();
+        if (_fullScreen.IsActive && _slot.Current is { } native)
+        {
+            _fullScreen.Reconcile(native.Generation, IsSessionConnected);
+            _fullScreen.RequestPrivateExit();
+        }
         UpdatePolling();
     }
 
@@ -327,6 +507,10 @@ public sealed class EmbeddedRdpControl : Panel
                                _lastPublishedState != RdpSessionState.Connected;
         _lastPublishedState = snapshot.State;
         SessionChanged?.Invoke(snapshot);
+        if (_fullScreen.IsActive && !IsFullScreenSessionState)
+        {
+            ScheduleFullScreenExit();
+        }
         if (!enteredConnected)
         {
             return;
@@ -354,6 +538,8 @@ public sealed class EmbeddedRdpControl : Panel
         {
             // Same order as before control replacement existed (live-verified to end auto-reconnect at once): the
             // controller asks a connected control to disconnect, then events are detached and the control released.
+            // A full-screen session is asked to leave full screen first (best effort).
+            _fullScreen.RequestExit();
             _controller.Shutdown();
             _disposed = true;
             _pollTimer.Dispose();
@@ -373,6 +559,8 @@ public sealed class EmbeddedRdpControl : Panel
             return false;
         }
         var previous = _slot.Current?.Generation ?? 0;
+        // The released generation's full screen goes with it; a fresh control always starts windowed.
+        LeaveFullScreenNow();
         var replaced = _slot.Replace();
         AppLog.Warning($"Session {_controller.Identity.SessionId}: Remote Desktop control generation {previous} released; " +
                        (replaced ? $"generation {_slot.Current!.Generation} created." : "no new generation could be created."));
@@ -442,7 +630,9 @@ public sealed class EmbeddedRdpControl : Panel
                     new RdpClientEventSink(
                         handler => owner.DispatchNativeEvent(generation, handler),
                         attempt => owner.ContinueAutoReconnect(generation, attempt),
-                        (width, height) => owner.OnRemoteDesktopSizeChanged(generation, width, height)),
+                        (width, height) => owner.OnRemoteDesktopSizeChanged(generation, width, height),
+                        entered => owner.OnNativeFullScreenChanged(generation, entered),
+                        direction => owner.OnNativeFocusReleased(generation, direction)),
                     typeof(IMsTscAxEvents));
                 owner._controller.NativeEventsAvailable = true;
             }
@@ -509,6 +699,64 @@ public sealed class EmbeddedRdpControl : Panel
         }
     }
 
+    /// <summary>Full screen on the current control generation only; native failures become <see cref="RdpClientException"/>.</summary>
+    private sealed class FullScreenClient(EmbeddedRdpControl owner) : IFullScreenControl
+    {
+        public void SetConnectionBarText(string text) =>
+            Invoke(control => RdpExtendedSettings.SetConnectionBarText(control, text), "The connection bar text couldn't be set.");
+
+        public void SetFullScreen(bool fullScreen) => Invoke(control =>
+        {
+            dynamic client = control;
+            client.FullScreen = fullScreen;
+        }, "Remote Desktop rejected the full-screen request.");
+
+        public bool RestrictToWindow()
+        {
+            var confirmed = false;
+            Invoke(control => confirmed = RdpExtendedSettings.RestrictToWindow(control),
+                "Remote Desktop could not confirm windowed mode.");
+            return confirmed;
+        }
+
+        public void SetFullScreenTitle(string title) => Invoke(control =>
+        {
+            dynamic client = control;
+            client.FullScreenTitle = title;
+        }, "The full-screen title couldn't be set.");
+
+        public bool? ReadFullScreen()
+        {
+            try
+            {
+                dynamic client = Ocx();
+                return (bool)client.FullScreen;
+            }
+            catch (Exception exception) when (NativeClient.IsNativeFailure(exception))
+            {
+                return null;
+            }
+        }
+
+        private object Ocx() => (owner._disposed ? null : owner._slot.Current?.GetOcx())
+            ?? throw new InvalidOperationException("The Remote Desktop control is unavailable.");
+
+        private void Invoke(Action<object> action, string message) =>
+            InvokeFullScreen(() => action(Ocx()), message);
+    }
+
+    internal static void InvokeFullScreen(Action action, string message)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception exception) when (NativeClient.IsNativeFailure(exception) || exception is ArgumentException)
+        {
+            throw new RdpClientException(message, exception);
+        }
+    }
+
     /// <summary>Adapts the ActiveX automation interface; translates native failures to <see cref="RdpClientException"/>.</summary>
     private sealed class NativeClient(EmbeddedRdpControl owner) : IRdpNativeClient
     {
@@ -556,6 +804,7 @@ public sealed class EmbeddedRdpControl : Panel
                 AppLog.Warning($"The remote scaling couldn't be set before connecting (0x{exception.HResult:X8}).");
                 owner._display.OnConnectScaleUnavailable();
             }
+            ConfigureFullScreenSupport((object)client, (object)advanced);
             AppLog.Information($"Connecting with a {display.DesktopWidth} × {display.DesktopHeight} remote desktop; " +
                                $"desktop scale {display.DesktopScaleFactor}%, device scale {display.DeviceScaleFactor}%.");
             advanced.RDPPort = identity.Port;
@@ -586,8 +835,39 @@ public sealed class EmbeddedRdpControl : Panel
             instance.ResourceOverrides = requested;
             SecurityObservation = new(instance.Generation, credSsp, policy, resources, status);
             advanced.SmartSizing = true;
-            client.Connect();
+            owner._fullScreen.ConnectSafely(instance.Generation, SessionFullScreen.ConnectionBarText(identity),
+                () => client.Connect());
             return status;
+        }
+
+        // IMsRdpClientSecuredSettings.KeyboardHookMode: Windows key combinations go to the remote computer only in full
+        // screen. This is the control's default, set explicitly because full screen depends on it.
+        private const int FullScreenKeyboardHookMode = 2;
+
+        /// <summary>
+        /// Before connecting (the control refuses these while connected): the connection bar's Restore and Minimize
+        /// buttons and the full-screen keyboard mode. Each is optional: a control that refuses one still connects in the
+        /// tab. SessionFullScreen.ConnectSafely applies the mandatory temporary-session privacy policy last.
+        /// </summary>
+        private static void ConfigureFullScreenSupport(dynamic client, dynamic advanced)
+        {
+            TrySet(() => advanced.ConnectionBarShowRestoreButton = true, "the connection bar's Restore button");
+            TrySet(() => advanced.ConnectionBarShowMinimizeButton = true, "the connection bar's Minimize button");
+            TrySet(() => client.SecuredSettings2.KeyboardHookMode = FullScreenKeyboardHookMode, "the full-screen keyboard mode");
+        }
+
+        private static bool TrySet(Action set, string what)
+        {
+            try
+            {
+                set();
+                return true;
+            }
+            catch (Exception exception) when (IsNativeFailure(exception) || exception is ArgumentException)
+            {
+                AppLog.Warning($"Remote Desktop didn't accept {what} before connecting (0x{exception.HResult:X8}).");
+                return false;
+            }
         }
 
         private static T? TryRead<T>(Func<T?> action) where T : struct
@@ -670,7 +950,7 @@ public sealed class EmbeddedRdpControl : Panel
             }
         }
 
-        private static bool IsNativeFailure(Exception exception) =>
+        internal static bool IsNativeFailure(Exception exception) =>
             exception is COMException or InvalidComObjectException or RuntimeBinderException
                 or InvalidOperationException or InvalidCastException;
     }

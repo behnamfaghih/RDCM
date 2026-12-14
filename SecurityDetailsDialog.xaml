@@ -10,11 +10,17 @@
         </Grid.RowDefinitions>
         <ScrollViewer x:Name="DetailsScroll" VerticalScrollBarVisibility="Auto" Focusable="True"
                       AutomationProperties.Name="Connection security observations">
-            <StackPanel Margin="24,20,24,16">
+            <StackPanel Margin="24">
                 <TextBlock Text="Connection security" Style="{StaticResource TitleText}"
                            AutomationProperties.HeadingLevel="Level1" />
                 <TextBlock x:Name="ScopeText" Style="{StaticResource CaptionText}" Margin="0,6,0,16" TextWrapping="Wrap" />
-                <ItemsControl x:Name="DetailsRows">
+                <ItemsControl x:Name="DetailsRows" Focusable="False"
+                              AutomationProperties.Name="Connection security details">
+                    <ItemsControl.ItemContainerStyle>
+                        <Style TargetType="ContentPresenter">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                        </Style>
+                    </ItemsControl.ItemContainerStyle>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Margin="0,0,0,12">
@@ -28,12 +34,11 @@
                 </ItemsControl>
             </StackPanel>
         </ScrollViewer>
-        <Border Grid.Row="1" Padding="24,14" Background="{DynamicResource HeaderBackground}"
-                BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerBrush}">
+        <Border Grid.Row="1" Style="{StaticResource DialogFooter}">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="SecurityCopyButton" Content="Copy details" Click="Copy_Click" MinWidth="108"
+                <Button x:Name="SecurityCopyButton" Content="Copy details" Click="Copy_Click" Style="{StaticResource DialogButton}"
                         AutomationProperties.Name="Copy sanitized connection diagnostics" />
-                <Button Content="Close" IsCancel="True" MinWidth="84" Margin="8,0,0,0" />
+                <Button Content="Close" IsCancel="True" Style="{StaticResource DialogButton}" Margin="8,0,0,0" />
             </StackPanel>
         </Border>
     </Grid>

@@ -116,6 +116,15 @@ public partial class CommandPalette : Window
             .RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
+    /// <summary>Switches to Sessions mode, as the Sessions button does; used by the tab overflow list (B19).</summary>
+    internal void ShowSessions()
+    {
+        if (!_sessionsMode && _readSessions is not null)
+        {
+            SessionsMode_Click(this, new RoutedEventArgs());
+        }
+    }
+
     private void SessionsMode_Click(object sender, RoutedEventArgs e)
     {
         if (_readSessions is null) return;

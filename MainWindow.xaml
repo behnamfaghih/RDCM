@@ -10,12 +10,14 @@
         MinWidth="900"
         Style="{StaticResource AppWindowStyle}"
         WindowStartupLocation="CenterScreen"
+        AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop"
         Closing="Window_Closing">
     <Window.Resources>
         <local:ProfileSessionIndicatorConverter x:Key="SessionIndicatorConverter" />
         <local:ProfileIdInSetConverter x:Key="IdInSetConverter" />
         <local:ProfileAutomationStatusConverter x:Key="AutomationStatusConverter" />
         <local:GroupExpansionConverter x:Key="GroupExpansionConverter" />
+        <local:GroupHeaderNameConverter x:Key="GroupHeaderNameConverter" />
     </Window.Resources>
 
     <Grid>
@@ -35,39 +37,79 @@
                         ToolTip="Hide connections (Ctrl+B)"
                         AutomationProperties.Name="Hide connections sidebar" />
                 <Border Style="{StaticResource VerticalDivider}" />
-                <Button Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE710;"
+                <!-- C2: daily actions stay visible; Connect is the bar's one accent action. Menu items run registry
+                     commands (Tag = command id), so each keeps its Go to… entry and shortcut. Menus are popups, so
+                     they open above a session. -->
+                <Button x:Name="NewButton" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE710;"
                         Content="New" Click="Add_Click"
                         ToolTip="New connection (Ctrl+N)"
                         AutomationProperties.Name="Create new connection profile" />
-                <Button x:Name="ConnectButton" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE768;"
+                <Button x:Name="ConnectButton" Style="{StaticResource AccentButton}" local:UiAssist.Icon="&#xE768;"
                         Content="Connect" Click="Connect_Click" IsEnabled="False" Margin="2,0,0,0"
+                        Padding="8,0" MinHeight="28" FocusVisualStyle="{StaticResource FocusRingInset}"
                         ToolTip="Connect to the selected profile (Enter or Ctrl+Enter)"
                         AutomationProperties.Name="Connect selected profile in a workspace tab" />
                 <Button x:Name="EditButton" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE70F;"
                         Content="Edit" Click="Edit_Click" IsEnabled="False" Margin="2,0,0,0"
                         ToolTip="Edit the selected profile (F2)"
                         AutomationProperties.Name="Edit selected connection profile" />
-                <Button x:Name="RemoveButton" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE74D;"
-                        Content="Remove" Click="Remove_Click" IsEnabled="False" Margin="2,0,0,0"
-                        ToolTip="Remove the selected profile (Delete)"
-                        AutomationProperties.Name="Remove selected connection profile" />
+                <Button x:Name="MoreButton" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE712;"
+                        Content="More" Click="CommandMenuButton_Click" Margin="2,0,0,0"
+                        ToolTip="Duplicate, favourite, remove, Quick Connect and templates"
+                        AutomationProperties.Name="More connection commands"
+                        AutomationProperties.HelpText="Opens a menu">
+                    <Button.ContextMenu>
+                        <ContextMenu x:Name="MoreMenu" Opened="CommandMenu_Opened">
+                            <MenuItem Header="Edit selected together…" Tag="connection.bulkedit" Click="CommandMenuItem_Click"
+                                      local:UiAssist.Icon="&#xE70F;"
+                                      AutomationProperties.Name="Edit the selected profiles together" />
+                            <MenuItem Header="Duplicate…" Tag="connection.duplicate" Click="CommandMenuItem_Click"
+                                      local:UiAssist.Icon="&#xE8C8;"
+                                      AutomationProperties.Name="Duplicate selected profile" />
+                            <MenuItem x:Name="MoreFavoriteMenuItem" Header="Add to favourites" Tag="connection.favorite"
+                                      Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xE734;"
+                                      AutomationProperties.Name="Add selected profile to favourites" />
+                            <MenuItem x:Name="RemoveMenuItem" Header="Remove…" Tag="connection.remove" Click="CommandMenuItem_Click"
+                                      local:UiAssist.Icon="&#xE74D;"
+                                      AutomationProperties.Name="Remove selected connection profile" />
+                            <Separator />
+                            <MenuItem Header="Quick Connect…" Tag="connection.quick" Click="CommandMenuItem_Click"
+                                      local:UiAssist.Icon="&#xE768;"
+                                      AutomationProperties.Name="Quick Connect without saving a profile" />
+                            <MenuItem Header="Manage connection templates…" Tag="connection.templates" Click="CommandMenuItem_Click"
+                                      local:UiAssist.Icon="&#xE8B7;"
+                                      AutomationProperties.Name="Manage connection templates" />
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                </Button>
                 <Border Style="{StaticResource VerticalDivider}" />
-                <Button Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE8B5;"
-                        Content="Import" Click="Import_Click"
-                        ToolTip="Import profiles from an RDCM JSON export"
-                        AutomationProperties.Name="Import connection profiles" />
-                <Button Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xEDE1;"
-                        Content="Export" Click="Export_Click" Margin="2,0,0,0"
-                        ToolTip="Export all profiles to a JSON file"
-                        AutomationProperties.Name="Export connection profiles" />
-                <Button x:Name="RestoreProfilesButton" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE81C;"
-                        Content="Restore profiles" Click="RestoreProfiles_Click" Margin="2,0,0,0"
-                        ToolTip="Review and restore a profile recovery point"
-                        AutomationProperties.Name="Restore connection profiles" />
-                <Button x:Name="WorkspaceBackupButton" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE74E;"
-                        Content="Back up workspace" Click="WorkspaceBackup_Click" Margin="2,0,0,0"
-                        ToolTip="Create workspace backup…"
-                        AutomationProperties.Name="Create workspace backup" />
+                <Button x:Name="DataButton" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE8B7;"
+                        Content="Data" Click="CommandMenuButton_Click"
+                        ToolTip="Import, export, restore profiles and back up the workspace"
+                        AutomationProperties.Name="Data commands"
+                        AutomationProperties.HelpText="Opens a menu: Import, Export, Restore profiles and Back up workspace">
+                    <Button.ContextMenu>
+                        <ContextMenu x:Name="DataMenu" Opened="CommandMenu_Opened">
+                            <MenuItem x:Name="ImportMenuItem" Header="Import connections…" Tag="connection.import"
+                                      Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xE8B5;"
+                                      ToolTip="Import .rdp files or an RDCM JSON export (or drop files on the window)"
+                                      AutomationProperties.Name="Import connection profiles" />
+                            <MenuItem x:Name="ExportMenuItem" Header="Export connections…" Tag="connection.export"
+                                      Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xEDE1;"
+                                      ToolTip="Export all profiles to a JSON file"
+                                      AutomationProperties.Name="Export connection profiles" />
+                            <Separator />
+                            <MenuItem x:Name="RestoreProfilesMenuItem" Header="Restore profiles…" Tag="connection.restore"
+                                      Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xE81C;"
+                                      ToolTip="Review and restore a profile recovery point"
+                                      AutomationProperties.Name="Restore connection profiles" />
+                            <MenuItem x:Name="WorkspaceBackupMenuItem" Header="Back up workspace…" Tag="workspace.backup"
+                                      Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xE74E;"
+                                      ToolTip="Create workspace backup…"
+                                      AutomationProperties.Name="Create workspace backup" />
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                </Button>
 
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,2,0">
                     <Button x:Name="CommandPaletteButton" Style="{StaticResource SubtleButton}"
@@ -82,22 +124,12 @@
                             <Border Style="{StaticResource Keycap}" Margin="0"><TextBlock Text="P" /></Border>
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource IconButton}" local:UiAssist.Icon="&#xE897;" Margin="2,0,0,0"
-                            Click="ShortcutReference_Click"
-                            ToolTip="Keyboard shortcuts (F1)"
-                            AutomationProperties.Name="Show keyboard shortcuts"
-                            AutomationProperties.AcceleratorKey="F1" />
-                    <Border Style="{StaticResource VerticalDivider}" />
-                    <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE790;"
-                               Foreground="{DynamicResource SecondaryText}" Margin="0,0,8,0" />
-                    <ComboBox x:Name="AppearanceBox" Width="100" MinHeight="28" SelectedIndex="0"
-                              SelectionChanged="AppearanceBox_SelectionChanged"
-                              AutomationProperties.Name="Application appearance"
-                              ToolTip="Appearance: System, Light, or Dark">
-                        <ComboBoxItem Content="System" />
-                        <ComboBoxItem Content="Light" />
-                        <ComboBoxItem Content="Dark" />
-                    </ComboBox>
+                    <Button x:Name="SettingsButton" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE713;"
+                            Content="Settings" Click="Settings_Click" Margin="2,0,0,0"
+                            ToolTip="Appearance, list density and keyboard shortcuts (Ctrl+,)"
+                            AutomationProperties.Name="Settings"
+                            AutomationProperties.AcceleratorKey="Ctrl+,"
+                            AutomationProperties.HelpText="Opens Settings: appearance, connection list density and keyboard shortcuts" />
                 </StackPanel>
             </local:CommandBarPanel>
         </Border>
@@ -115,8 +147,14 @@
                 <DockPanel>
                     <Grid DockPanel.Dock="Top" Margin="16,12,14,8">
                         <TextBlock Text="Connections" Style="{StaticResource BodyStrongText}" VerticalAlignment="Center" />
-                        <TextBlock x:Name="ConnectionCountText" Style="{StaticResource CaptionText}"
-                                   HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <!-- A3: "N selected" while more than one connection is selected; a polite live region announces it. -->
+                            <TextBlock x:Name="SelectionCountText" Style="{StaticResource CaptionText}" Margin="0,0,8,0"
+                                       VerticalAlignment="Center" Visibility="Collapsed"
+                                       AutomationProperties.LiveSetting="Polite" />
+                            <TextBlock x:Name="ConnectionCountText" Style="{StaticResource CaptionText}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
                     </Grid>
 
                     <Grid DockPanel.Dock="Top" Margin="12,0,12,6">
@@ -147,8 +185,13 @@
                     </StackPanel>
 
                     <!-- List filter (All / Favourites / Recent) and density toggle -->
+                    <!-- C7: each section shows its size; the segments wrap rather than clip at the narrowest sidebar. -->
                     <Grid DockPanel.Dock="Top" Margin="12,0,10,6">
-                        <StackPanel Orientation="Horizontal"
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <WrapPanel x:Name="ConnectionSections" Orientation="Horizontal"
                                     KeyboardNavigation.TabNavigation="Once"
                                     KeyboardNavigation.DirectionalNavigation="Cycle"
                                     AutomationProperties.Name="Connection list filter">
@@ -164,8 +207,8 @@
                                          Style="{StaticResource SegmentButton}" Checked="ConnectionFilter_Checked"
                                          Margin="2,0,0,0" ToolTip="Recently connected, most recent first"
                                          AutomationProperties.Name="Show recent connections" />
-                        </StackPanel>
-                        <ToggleButton x:Name="CompactListToggle" HorizontalAlignment="Right"
+                        </WrapPanel>
+                        <ToggleButton x:Name="CompactListToggle" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top"
                                       Style="{StaticResource IconToggleButton}" Width="26" Height="26"
                                       local:UiAssist.Icon="&#xE8FD;" local:UiAssist.IconSize="14"
                                       Checked="CompactListToggle_Changed" Unchecked="CompactListToggle_Changed"
@@ -175,6 +218,7 @@
 
                     <Grid>
                         <ListBox x:Name="ConnectionsList" ItemsSource="{Binding ProfileView}" Padding="8,0,8,8"
+                                 SelectionMode="Extended"
                                  VirtualizingPanel.IsVirtualizing="True"
                                  VirtualizingPanel.IsVirtualizingWhenGrouping="True"
                                  VirtualizingPanel.ScrollUnit="Pixel"
@@ -187,20 +231,27 @@
                                  AutomationProperties.Name="Connection profiles">
                             <ListBox.ContextMenu>
                                 <ContextMenu>
-                                    <MenuItem Header="Connect" Tag="selection" Click="Connect_Click"
+                                    <!-- A3: Tag "single" items need exactly one selected connection; "selection" items act on all. -->
+                                    <MenuItem Header="Connect" Tag="single" Click="Connect_Click"
                                               local:UiAssist.Icon="&#xE768;" InputGestureText="Enter"
                                               AutomationProperties.Name="Connect selected profile" />
-                                    <MenuItem Header="Edit…" Tag="selection" Click="Edit_Click"
+                                    <MenuItem Header="Edit…" Tag="single" Click="Edit_Click"
                                               local:UiAssist.Icon="&#xE70F;" InputGestureText="F2"
                                               AutomationProperties.Name="Edit selected profile" />
-                                    <MenuItem Header="Duplicate…" Tag="selection" Click="Duplicate_Click"
+                                    <MenuItem x:Name="BulkEditMenuItem" Header="Edit selected together…" Tag="multiple"
+                                              Click="BulkEdit_Click" local:UiAssist.Icon="&#xE70F;"
+                                              AutomationProperties.Name="Edit the selected profiles together" />
+                                    <MenuItem x:Name="MoveMenuItem" Header="Move to group…" Tag="selection"
+                                              Click="MoveToGroup_Click" local:UiAssist.Icon="&#xE8DE;"
+                                              AutomationProperties.Name="Move the selected profiles to a group" />
+                                    <MenuItem Header="Duplicate…" Tag="single" Click="Duplicate_Click"
                                               local:UiAssist.Icon="&#xE8C8;"
                                               AutomationProperties.Name="Duplicate selected profile" />
-                                    <MenuItem x:Name="FavoriteMenuItem" Header="Add to favourites" Tag="selection"
+                                    <MenuItem x:Name="FavoriteMenuItem" Header="Add to favourites" Tag="single"
                                               Click="ToggleFavorite_Click"
                                               local:UiAssist.Icon="&#xE734;" InputGestureText="Ctrl+D"
                                               AutomationProperties.Name="Add selected profile to favourites" />
-                                    <MenuItem Header="Remove" Tag="selection" Click="Remove_Click"
+                                    <MenuItem x:Name="ListRemoveMenuItem" Header="Remove" Tag="selection" Click="Remove_Click"
                                               local:UiAssist.Icon="&#xE74D;" InputGestureText="Del"
                                               AutomationProperties.Name="Remove selected profile" />
                                     <Separator />
@@ -213,18 +264,28 @@
                             <ListBox.GroupStyle>
                                 <GroupStyle>
                                     <GroupStyle.ContainerStyle>
+                                        <!-- A9: one level per "/" part. The header shows the last part and counts the
+                                             group's children too; the full path keys the collapsed state. A group's own
+                                             connections (no deeper part) sit above its child groups without a header. -->
                                         <Style TargetType="{x:Type GroupItem}">
                                             <Setter Property="Template">
                                                 <Setter.Value>
                                                     <ControlTemplate TargetType="{x:Type GroupItem}">
                                                         <Expander Style="{StaticResource GroupExpander}" Margin="0,4,0,0"
                                                                   IsExpanded="{Binding Name, Mode=OneTime, Converter={StaticResource GroupExpansionConverter}}">
+                                                            <AutomationProperties.Name>
+                                                                <MultiBinding Converter="{StaticResource GroupHeaderNameConverter}">
+                                                                    <Binding Path="Name" />
+                                                                    <Binding Path="ItemCount" />
+                                                                </MultiBinding>
+                                                            </AutomationProperties.Name>
                                                             <Expander.Header>
                                                                 <DockPanel>
                                                                     <TextBlock DockPanel.Dock="Right" Text="{Binding ItemCount}"
                                                                                Style="{StaticResource CaptionText}"
                                                                                VerticalAlignment="Center" Margin="8,0,0,0" />
-                                                                    <TextBlock Text="{Binding Name}" Style="{StaticResource BodyStrongText}"
+                                                                    <TextBlock Text="{Binding Name, Converter={StaticResource GroupHeaderNameConverter}}"
+                                                                               Style="{StaticResource BodyStrongText}"
                                                                                Foreground="{DynamicResource PrimaryText}"
                                                                                FontSize="{StaticResource FontSizeBody}"
                                                                                TextTrimming="CharacterEllipsis" />
@@ -235,6 +296,17 @@
                                                     </ControlTemplate>
                                                 </Setter.Value>
                                             </Setter>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Name}" Value="{x:Null}">
+                                                    <Setter Property="Template">
+                                                        <Setter.Value>
+                                                            <ControlTemplate TargetType="{x:Type GroupItem}">
+                                                                <ItemsPresenter />
+                                                            </ControlTemplate>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </DataTrigger>
+                                            </Style.Triggers>
                                         </Style>
                                     </GroupStyle.ContainerStyle>
                                 </GroupStyle>
@@ -250,6 +322,7 @@
                                                 <Binding Path="Id" />
                                                 <Binding Path="DataContext.SessionIndicators" RelativeSource="{RelativeSource AncestorType=ListBox}" />
                                                 <Binding Path="DataContext.FavoriteIds" RelativeSource="{RelativeSource AncestorType=ListBox}" />
+                                                <Binding Path="Environment" />
                                             </MultiBinding>
                                         </Setter.Value>
                                     </Setter>
@@ -293,7 +366,12 @@
                                                    Foreground="{DynamicResource SecondaryText}"
                                                    VerticalAlignment="Top" Margin="0,2,10,0" />
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                            <!-- A15: the environment badge (text on its colour) after the name; collapsed when none. -->
+                                            <DockPanel>
+                                                <local:EnvironmentBadge x:Name="RowEnvironmentBadge" DockPanel.Dock="Right"
+                                                                        Environment="{Binding Environment}" Margin="6,0,0,0" />
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
                                             <TextBlock x:Name="Subtitle" Style="{StaticResource CaptionText}"
                                                        TextTrimming="CharacterEllipsis" Margin="0,1,0,0">
                                                 <TextBlock.Text>
@@ -383,13 +461,40 @@
                 <Grid x:Name="EmptyWorkspace" Background="{DynamicResource WindowBackground}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440" Margin="24">
-                        <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE7F4;" FontSize="40"
-                                   Foreground="{DynamicResource TertiaryText}" HorizontalAlignment="Center" />
-                        <TextBlock Text="No open sessions" Style="{StaticResource SubtitleText}"
-                                   HorizontalAlignment="Center" Margin="0,16,0,0" />
-                        <TextBlock Text="Double-click a connection or press Enter to open it in a new tab."
-                                   Foreground="{DynamicResource SecondaryText}" TextAlignment="Center"
-                                   TextWrapping="Wrap" Margin="0,6,0,0" />
+                        <!-- First run (C1): shown only while no profile exists; nothing about it is stored. -->
+                        <StackPanel x:Name="FirstRunWelcome" Visibility="Collapsed"
+                                    AutomationProperties.Name="Welcome to RDCM">
+                            <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE7F4;" FontSize="40"
+                                       Foreground="{DynamicResource TertiaryText}" HorizontalAlignment="Center" />
+                            <TextBlock x:Name="FirstRunTitle" Text="Welcome to RDCM" Style="{StaticResource SubtitleText}"
+                                       HorizontalAlignment="Center" Margin="0,16,0,0"
+                                       AutomationProperties.HeadingLevel="Level1" />
+                            <TextBlock Text="Bring your saved connections over from .rdp or RDCM files, add the first one, or connect once without saving."
+                                       Foreground="{DynamicResource SecondaryText}" TextAlignment="Center"
+                                       TextWrapping="Wrap" Margin="0,6,0,0" />
+                            <!-- Reading and Tab order: Import, New connection, Quick Connect. Titles, names and shortcuts come from the command registry. -->
+                            <WrapPanel x:Name="FirstRunActions" HorizontalAlignment="Center" Margin="0,20,0,0">
+                                <Button x:Name="FirstRunImport" Tag="connection.import" Margin="4"
+                                        Click="FirstRunAction_Click" />
+                                <Button x:Name="FirstRunNew" Tag="connection.new" Margin="4"
+                                        Style="{StaticResource AccentButton}" Click="FirstRunAction_Click" />
+                                <Button x:Name="FirstRunQuick" Tag="connection.quick" Margin="4"
+                                        Click="FirstRunAction_Click" />
+                            </WrapPanel>
+                            <TextBlock x:Name="FirstRunPasswordNote" Style="{StaticResource CaptionText}"
+                                       Text="RDCM never stores passwords. Windows Security asks for them when you connect."
+                                       TextAlignment="Center" TextWrapping="Wrap" Margin="0,16,0,0" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="NoSessionsIntro">
+                            <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE7F4;" FontSize="40"
+                                       Foreground="{DynamicResource TertiaryText}" HorizontalAlignment="Center" />
+                            <TextBlock Text="No open sessions" Style="{StaticResource SubtitleText}"
+                                       HorizontalAlignment="Center" Margin="0,16,0,0" />
+                            <TextBlock Text="Double-click a connection or press Enter to open it in a new tab."
+                                       Foreground="{DynamicResource SecondaryText}" TextAlignment="Center"
+                                       TextWrapping="Wrap" Margin="0,6,0,0" />
+                        </StackPanel>
 
                         <!-- Quick access to recently used connections -->
                         <StackPanel x:Name="RecentConnectionsPanel" Margin="0,24,0,0" Visibility="Collapsed">
@@ -494,15 +599,21 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Name="StatusText" Text="Ready" Style="{StaticResource CaptionText}"
                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                            AutomationProperties.LiveSetting="Polite"
                            AutomationProperties.HelpText="Application and session status" />
-                <TextBlock x:Name="SessionSummaryText" Grid.Column="1" Style="{StaticResource CaptionText}"
+                <!-- C7: a status message can carry one action; it disappears when the message is replaced. -->
+                <Button x:Name="StatusActionButton" Grid.Column="1" Style="{StaticResource SubtleButton}"
+                        MinHeight="22" Padding="8,0" Margin="8,2,0,2" VerticalAlignment="Center"
+                        FontSize="{StaticResource FontSizeCaption}" Visibility="Collapsed"
+                        Click="StatusAction_Click" />
+                <TextBlock x:Name="SessionSummaryText" Grid.Column="2" Style="{StaticResource CaptionText}"
                            VerticalAlignment="Center" Margin="16,0,0,0" Text="No open sessions" />
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="16,0,0,0" Background="Transparent"
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="16,0,0,0" Background="{StaticResource TransparentBrush}"
                             ToolTip="Profiles are stored locally in %LOCALAPPDATA%\RDCM. Passwords are never saved; Remote Desktop prompts for credentials when needed.">
                     <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE72E;" FontSize="11"
                                Foreground="{DynamicResource SecondaryText}" Margin="0,0,6,0" />

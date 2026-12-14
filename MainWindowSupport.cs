@@ -21,41 +21,90 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>Opens Template Manager. With connections selected it also offers Apply to selected (A8), which goes through the review.</summary>
     private void ShowTemplates()
     {
+        var selected = SelectedProfiles;
+        ConnectionTemplate? apply;
         try
         {
             var store = new TemplateStore(_templateStore.WorkspaceFilePath);
-            var dialog = new TemplateManagerDialog(store, store.Load()) { Owner = this };
+            var dialog = new TemplateManagerDialog(store, store.Load(), selected.Count) { Owner = this };
             dialog.ShowDialog();
+            apply = dialog.ApplyRequested;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
         {
             ChoiceDialog.ShowMessage(this, "Templates unavailable", TemplateManagerDialog.TemplateError(exception), ChoiceDialogKind.Warning);
+            return;
         }
+        if (apply is not null) ApplyTemplateToSelected(apply, selected);
     }
 
     private void Import_Click(object sender, RoutedEventArgs e)
     {
+        if (DemoFilesUnavailable()) return;
         if (!CanModifyProfiles()) return;
         var picker = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Import RDCM profiles",
-            Filter = "RDCM profile JSON (*.json)|*.json|All files (*.*)|*.*",
-            CheckFileExists = true
+            Title = "Import connections",
+            Filter = "Connection files (*.rdp;*.json)|*.rdp;*.json|Remote Desktop files (*.rdp)|*.rdp|" +
+                "RDCM profile JSON (*.json)|*.json|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = true
         };
         if (picker.ShowDialog(this) != true)
         {
             return;
         }
+        ImportFiles(picker.FileNames);
+    }
 
+    // Dropping files on the window starts the same import as the picker. Text drops keep their usual targets.
+    private void Window_DragOver(object sender, System.Windows.DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(System.Windows.DataFormats.FileDrop)) return;
+        if (IsDemo)
+        {
+            e.Effects = System.Windows.DragDropEffects.None;
+            e.Handled = true;
+            return;
+        }
+        e.Effects = System.Windows.DragDropEffects.Copy;
+        e.Handled = true;
+    }
+
+    private void Window_Drop(object sender, System.Windows.DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(System.Windows.DataFormats.FileDrop)) return;
+        if (IsDemo)
+        {
+            e.Effects = System.Windows.DragDropEffects.None;
+            e.Handled = true;
+            return;
+        }
+        if (e.Data.GetData(System.Windows.DataFormats.FileDrop) is not string[] { Length: > 0 } paths) return;
+        e.Handled = true;
+        // Review after the drop completes, so the program the files came from isn't held by the modal review.
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (CanModifyProfiles()) ImportFiles(paths);
+        });
+    }
+
+    /// <summary>One RDCM JSON export, or any number of .rdp files, goes through the review and a recovery point.</summary>
+    internal void ImportFiles(IReadOnlyList<string> paths)
+    {
+        if (DemoFilesUnavailable() || paths.Count == 0) return;
+        var jsonExport = RdpFileImport.IsJsonExportSelection(paths);
         try
         {
-            var plan = _store.PreviewImport(Profiles, picker.FileName);
+            var plan = jsonExport ? _store.PreviewImport(Profiles, paths[0]) : _store.PreviewRdpImport(Profiles, paths);
             var preview = new ProfileReviewDialog(plan) { Owner = this };
-            if (preview.ShowDialog() == true)
+            // Apply what was reviewed, including each Skip, Add or Add as copy choice; it keeps the reviewed revision.
+            if (preview.ShowDialog() == true && preview.Plan is { CanApply: true } reviewed)
             {
-                ApplyReviewedProfileChange(plan);
+                ApplyReviewedProfileChange(reviewed);
             }
         }
         catch (ProfileSourceChangedException exception)
@@ -109,13 +158,21 @@ public partial class MainWindow
 
     private void ApplyReviewedProfileChange(ProfileChangePlan plan)
     {
+        var before = CaptureBeforeChange();
         try
         {
+            ForgetUndo();
+            ProtectDiagnosticIdentities(plan.After);
             _store.Apply(plan);
         }
         catch (ProfileSourceChangedException exception)
         {
             ChoiceDialog.ShowMessage(this, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+            return;
+        }
+        catch (NotSupportedException exception)
+        {
+            ChoiceDialog.ShowMessage(this, "Profile change could not be saved", exception.Message, ChoiceDialogKind.Warning);
             return;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
@@ -132,9 +189,13 @@ public partial class MainWindow
 
         _profilesLoaded = true;
         _workspaceProfilesSkipped = false;
-        StatusText.Text = plan.IsRestore
-            ? "Profiles restored. A new recovery point was saved."
-            : $"Imported {plan.After.Count - plan.Before.Count} profile(s). A recovery point was saved.";
+        // A20: an import can be undone; a restore is itself the way back, so it ends the undo step.
+        var imported = plan.After.Count - plan.Before.Count;
+        if (plan.IsRestore)
+            StatusText.Text = "Profiles restored. A new recovery point was saved.";
+        else
+            OfferUndo($"imported {imported} connection(s)", before, $"Imported {imported} profile(s). A recovery point was saved.");
+        ReportKeptNewerConnections(this);
         if (plan.IsRestore)
         {
             SavePreferences();
@@ -168,6 +229,7 @@ public partial class MainWindow
 
     private void Export_Click(object sender, RoutedEventArgs e)
     {
+        if (DemoFilesUnavailable()) return;
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
             Title = "Export RDCM profiles",
@@ -178,6 +240,12 @@ public partial class MainWindow
         };
         if (dialog.ShowDialog(this) != true)
         {
+            return;
+        }
+        if (IsWorkspaceFile(dialog.FileName))
+        {
+            ChoiceDialog.ShowMessage(this, "Export unavailable",
+                "Choose a different file. RDCM uses this file for its own saved data.", ChoiceDialogKind.Warning);
             return;
         }
 
@@ -198,16 +266,6 @@ public partial class MainWindow
         {
             ShowError("Export failed", "Access to the selected location was denied.", exception, $"File: {dialog.FileName}");
         }
-    }
-
-    private void AppearanceBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!IsLoaded || AppearanceBox.SelectedItem is not ComboBoxItem { Content: string appearance })
-        {
-            return;
-        }
-        _settings.Appearance = appearance;
-        ThemeManager.Apply(appearance);
     }
 
     private void SystemParameters_StaticPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

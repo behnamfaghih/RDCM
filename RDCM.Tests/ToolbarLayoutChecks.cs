@@ -34,10 +34,10 @@ internal static class ToolbarLayoutChecks
             window.Show();
             Require((int)Math.Round(VisualTreeHelper.GetDpi(window).PixelsPerInchX) == monitor.Dpi.Value,
                 $"Window DPI on a {monitor.Dpi.Value} DPI monitor.");
-            // Restore and Backup act on different data, so their visible labels say which.
-            foreach (var (button, scope) in new[] { ("RestoreProfilesButton", "profiles"), ("WorkspaceBackupButton", "workspace") })
-                Require(((Button)window.FindName(button)).Content is string label && label.Contains(scope, StringComparison.OrdinalIgnoreCase),
-                    $"{button}'s visible label doesn't name the {scope} it acts on.");
+            // Restore and Backup act on different data, so their visible labels (now in the Data menu) say which.
+            foreach (var (item, scope) in new[] { ("RestoreProfilesMenuItem", "profiles"), ("WorkspaceBackupMenuItem", "workspace") })
+                Require(((MenuItem)window.FindName(item)).Header is string label && label.Contains(scope, StringComparison.OrdinalIgnoreCase),
+                    $"{item}'s visible label doesn't name the {scope} it acts on.");
             foreach (var width in new[] { MinimumWidth, DefaultWidth, MinimumWidth })
             {
                 window.Width = width;
@@ -54,7 +54,7 @@ internal static class ToolbarLayoutChecks
 
     private static void VerifyToolbar(MainWindow window, string context)
     {
-        var bar = (Panel)VisualTreeHelper.GetParent((Button)window.FindName("WorkspaceBackupButton"));
+        var bar = (Panel)VisualTreeHelper.GetParent((Button)window.FindName("DataButton"));
         var trailing = bar.Children.OfType<StackPanel>().Single();
         var commands = bar.Children.Cast<FrameworkElement>().Where(child => child != trailing)
             .Concat(trailing.Children.Cast<FrameworkElement>());

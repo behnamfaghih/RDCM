@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace RDCM;
 
@@ -15,6 +16,13 @@ public sealed class AppSettings
     public bool CompactConnectionList { get; set; }
     public WindowPlacementSettings? MainWindow { get; set; }
 
+    /// <summary>
+    /// E2: the opt-in diagnostic log. Omitted while off (the default), so a default file keeps the 1.5.3 shape; 1.5.3 and
+    /// older drop it on save, which turns the log off. Not part of workspace backups.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DiagnosticLogEnabled { get; set; }
+
     /// <summary>Group names (case-insensitive) collapsed in the connection list. Groups are expanded by default.</summary>
     public List<string> CollapsedGroups { get; set; } = [];
 
@@ -23,6 +31,66 @@ public sealed class AppSettings
 
     /// <summary>Most recent first. Profile ids and timestamps only; never credentials.</summary>
     public List<RecentConnection> RecentConnections { get; set; } = [];
+
+    /// <summary>A15: ask before connecting to a profile labelled Production. On by default; Settings turns it off.</summary>
+    [JsonIgnore]
+    public bool ConfirmProductionConnections { get; set; } = true;
+
+    // TD-01 rule 1: saved only while turned off, so preferences that keep the default are written exactly as before.
+    [JsonInclude, JsonPropertyName("ConfirmProductionConnections"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    internal bool? StoredConfirmProductionConnections
+    {
+        get => ConfirmProductionConnections ? null : false;
+        set => ConfirmProductionConnections = value ?? true;
+    }
+
+    /// <summary>The most connection dates kept; the newest are kept.</summary>
+    public const int MaxConnectionDates = 20000;
+
+    /// <summary>
+    /// A18: when each connection last reached Connected, for every connection rather than only the
+    /// <see cref="MaxRecentConnections"/> recent ones. Profile ids and timestamps only. Omitted until the first connection
+    /// is recorded, so a default file keeps the 1.5.3 shape; 1.5.3 ignores it and drops it on save, after which dates are
+    /// unknown again. Removing a connection keeps its date so Undo and restore still find it.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<RecentConnection>? ConnectionDates { get; set; }
+
+    /// <summary>
+    /// A18: since when <see cref="ConnectionDates"/> is complete; written and dropped together with it. A connection
+    /// without a date has not been connected from RDCM since then. It starts at the first recorded connection and moves
+    /// forward to the newest date dropped at <see cref="MaxConnectionDates"/>, so a dropped date is never mistaken for
+    /// "not connected".
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? ConnectionDatesSince { get; set; }
+
+    /// <summary>Records a connection in Recent and in the connection dates.</summary>
+    public void RecordConnection(Guid profileId, DateTimeOffset connectedAt)
+    {
+        RecentConnections = RecentConnectionList.Record(RecentConnections, profileId, connectedAt);
+        KeepConnectionDates(RecentConnectionList.Record(ConnectionDates ?? [], profileId, connectedAt, int.MaxValue));
+    }
+
+    // Newest first, one per profile, at most MaxConnectionDates. Dropping dates moves the start of complete history to
+    // the newest dropped date; a start later than a kept date moves back to it.
+    private void KeepConnectionDates(IEnumerable<RecentConnection?> dates)
+    {
+        var kept = RecentConnectionList.Normalize(dates, int.MaxValue);
+        if (kept.Count == 0)
+        {
+            (ConnectionDates, ConnectionDatesSince) = (null, null);
+            return;
+        }
+        if (kept.Count > MaxConnectionDates)
+        {
+            var newestDropped = kept[MaxConnectionDates].LastConnected;
+            kept.RemoveRange(MaxConnectionDates, kept.Count - MaxConnectionDates);
+            if (ConnectionDatesSince is not { } start || start < newestDropped) ConnectionDatesSince = newestDropped;
+        }
+        if (ConnectionDatesSince is not { } since || since > kept[^1].LastConnected) ConnectionDatesSince = kept[^1].LastConnected;
+        ConnectionDates = kept;
+    }
 
     /// <summary>Repairs values from older, hand-edited, or partially corrupted settings files.</summary>
     public void Normalize()
@@ -37,6 +105,8 @@ public sealed class AppSettings
             .ToList();
         FavoriteProfileIds = (FavoriteProfileIds ?? []).Where(id => id != Guid.Empty).Distinct().ToList();
         RecentConnections = RecentConnectionList.Normalize(RecentConnections);
+        // The dates and their start are kept together.
+        KeepConnectionDates(ConnectionDates ?? []);
         MainWindow = MainWindow is { } placement && placement.HasPlausibleSize ? placement : null;
     }
 
@@ -83,7 +153,9 @@ public static class RecentConnectionList
 public sealed class AppSettingsStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
-    private enum SourceState { Unknown, Absent, Loaded, ReadFailed, Invalid, Unsupported, Changed }
+    private static readonly JsonSerializerOptions StrictJsonOptions = new() { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
+    // Newer: the file has members this version doesn't recognise. The next save keeps it aside unchanged.
+    private enum SourceState { Unknown, Absent, Loaded, Newer, ReadFailed, Invalid, Unsupported, Changed }
     private SourceState _state;
     private string? _revision;
 
@@ -99,11 +171,24 @@ public sealed class AppSettingsStore
     public string InvalidCopyPath => $"{FilePath}.invalid";
     internal string? PreservedInvalidPath { get; private set; }
 
+    /// <summary>JSON path of the first preference this version doesn't recognise, or null.</summary>
+    internal string? UnrecognisedField { get; private set; }
+
+    /// <summary>The previous file the last save kept aside, unchanged, because it had unrecognised preferences.</summary>
+    internal string? PreservedNewerDataPath { get; private set; }
+
+    /// <summary>Where the next save will keep the current file, which has unrecognised preferences. Chosen when the file
+    /// is read, so the startup notice can name it even when the only save happens as RDCM closes. Nothing is stored.</summary>
+    internal string? PendingNewerDataPath { get; private set; }
+
     public AppSettings Load()
     {
         _state = SourceState.ReadFailed;
         _revision = null;
         PreservedInvalidPath = null;
+        UnrecognisedField = null;
+        PreservedNewerDataPath = null;
+        PendingNewerDataPath = null;
         using var source = WorkspaceFileWrite.OpenIfPresent(FilePath);
         if (source is null)
         {
@@ -123,17 +208,19 @@ public sealed class AppSettingsStore
             // The supported settings object is unversioned. A versioned envelope needs its own reader.
             if (document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("Version", out _))
                 throw new NotSupportedException("The preferences use an unsupported format.");
-            var settings = document.RootElement.Deserialize<AppSettings>()
-                ?? throw new JsonException("The settings file must contain a JSON object.");
+            var settings = Read(document.RootElement, out var unrecognised);
             settings.Normalize();
-            _state = SourceState.Loaded;
+            UnrecognisedField = unrecognised;
+            _state = unrecognised is null ? SourceState.Loaded : SourceState.Newer;
+            PendingNewerDataPath = unrecognised is null ? null : NewerDataPath();
             return settings;
         }
-        catch (JsonException)
+        catch (JsonException exception)
         {
             _state = SourceState.Invalid;
             TryPreserveInvalidFile(bytes);
-            throw;
+            // The reader's own message can quote member names from the file.
+            throw ProfileStore.SafeJsonException(exception);
         }
         catch (NotSupportedException)
         {
@@ -150,16 +237,60 @@ public sealed class AppSettingsStore
             throw Blocked();
 
         var invalidCopy = _state == SourceState.Invalid ? PreservedInvalidPath : null;
+        // The replaced file is kept unchanged under a new name instead of being discarded. Moving it duplicates nothing.
+        var newerCopy = _state == SourceState.Newer ? PendingNewerDataPath ??= NewerDataPath() : null;
+        var privateCopy = newerCopy is null ? null : NewerDataPath();
         _revision = WorkspaceFileWrite.Commit(FilePath, _revision, Conflict,
             () => JsonSerializer.SerializeToUtf8Bytes(settings, JsonOptions),
-            checkedFile: invalidCopy, checkedRevision: _revision);
+            replaceBackup: privateCopy,
+            checkedFile: invalidCopy, checkedRevision: _revision,
+            beforeReplace: () =>
+            {
+                // The startup notice revealed this name. Refuse if another writer has since taken it.
+                if (newerCopy is not null && File.Exists(newerCopy)) throw new SettingsSaveBlockedException("The original preferences filename is already in use. Choose another time to save or reopen RDCM.");
+            });
         _state = SourceState.Loaded;
         PreservedInvalidPath = null;
+        PreservedNewerDataPath = privateCopy;
+        if (privateCopy is not null && newerCopy is not null)
+        {
+            try
+            {
+                File.Move(privateCopy, newerCopy);
+                PreservedNewerDataPath = newerCopy;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                AppLog.Warning($"Original preferences retained as {Path.GetFileName(privateCopy)}.", exception);
+            }
+        }
+        PendingNewerDataPath = null;
+        UnrecognisedField = null;
         return true;
     });
 
+    private string NewerDataPath() => $"{FilePath}.newer-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.json";
+
     internal bool MatchesWorkspaceRevision(string? revision) =>
-        (_state is SourceState.Absent or SourceState.Loaded) && _revision == revision;
+        (_state is SourceState.Absent or SourceState.Loaded or SourceState.Newer) && _revision == revision;
+
+    private static AppSettings Read(JsonElement root, out string? unrecognisedField)
+    {
+        unrecognisedField = null;
+        try
+        {
+            return Deserialize(root, StrictJsonOptions);
+        }
+        catch (JsonException strict)
+        {
+            var settings = Deserialize(root, null);
+            unrecognisedField = strict.Path ?? "$";
+            return settings;
+        }
+
+        static AppSettings Deserialize(JsonElement root, JsonSerializerOptions? options) =>
+            root.Deserialize<AppSettings>(options) ?? throw new JsonException("The settings file must contain a JSON object.");
+    }
 
     private SettingsSaveBlockedException Conflict()
     {

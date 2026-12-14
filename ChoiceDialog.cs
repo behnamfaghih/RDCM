@@ -46,7 +46,7 @@ public sealed class ChoiceDialog : Window
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        var body = new Grid { Margin = new Thickness(24, 22, 24, 24) };
+        var body = new Grid { Margin = new Thickness(24) };
         body.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
@@ -69,12 +69,14 @@ public sealed class ChoiceDialog : Window
 
         var text = new StackPanel();
         Grid.SetColumn(text, 1);
-        text.Children.Add(new TextBlock
+        var heading = new TextBlock
         {
             Text = title,
-            Style = (Style)Application.Current.FindResource("SubtitleText"),
+            Style = (Style)Application.Current.FindResource("TitleText"),
             TextWrapping = TextWrapping.Wrap
-        });
+        };
+        AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level1);
+        text.Children.Add(heading);
         var messageText = new TextBlock
         {
             Text = message,
@@ -91,13 +93,7 @@ public sealed class ChoiceDialog : Window
         body.Children.Add(text);
         root.Children.Add(body);
 
-        var footer = new Border
-        {
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            Padding = new Thickness(24, 14, 24, 14)
-        };
-        footer.SetResourceReference(Border.BackgroundProperty, "HeaderBackground");
-        footer.SetResourceReference(Border.BorderBrushProperty, "DividerBrush");
+        var footer = new Border { Style = (Style)Application.Current.FindResource("DialogFooter") };
         Grid.SetRow(footer, 1);
 
         var buttons = new StackPanel
@@ -114,15 +110,12 @@ public sealed class ChoiceDialog : Window
             var button = new Button
             {
                 Content = choice.Label,
-                MinWidth = 96,
+                Style = (Style)Application.Current.FindResource(
+                    choice.IsDefault && (!isCancel || choices.Count == 1) ? "DialogAccentButton" : "DialogButton"),
                 Margin = new Thickness(index == 0 ? 0 : 8, 0, 0, 0),
                 IsDefault = choice.IsDefault,
                 IsCancel = isCancel
             };
-            if (choice.IsDefault && (!isCancel || choices.Count == 1))
-            {
-                button.Style = (Style)Application.Current.FindResource("AccentButton");
-            }
             if (choice.IsDefault)
             {
                 defaultButton = button;
@@ -150,8 +143,7 @@ public sealed class ChoiceDialog : Window
         ChoiceDialogKind kind,
         string? details = null)
     {
-        var dialog = new ChoiceDialog(title, message,
-            [new DialogChoice("OK", "Close this message", IsDefault: true, IsCancel: true)], kind, details);
+        var dialog = CreateMessage(title, message, kind, details);
         if (owner is { IsVisible: true })
         {
             dialog.Owner = owner;
@@ -162,6 +154,13 @@ public sealed class ChoiceDialog : Window
         }
         dialog.ShowDialog();
     }
+
+    /// <summary>
+    /// Builds a single-button message without showing it. The button says Close (copy rule 2: no bare OK)
+    /// and is both the default and the Esc button.
+    /// </summary>
+    public static ChoiceDialog CreateMessage(string title, string message, ChoiceDialogKind kind, string? details = null) =>
+        new(title, message, [new DialogChoice("Close", "Close this message", IsDefault: true, IsCancel: true)], kind, details);
 
     private static StackPanel CreateDetails(string details)
     {

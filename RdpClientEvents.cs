@@ -15,6 +15,9 @@ public interface IMsTscAxEvents
     [DispId(2)] void OnConnected();
     [DispId(3)] void OnLoginComplete();
     [DispId(4)] void OnDisconnected(int discReason);
+    [DispId(5)] void OnEnterFullScreenMode();
+    [DispId(6)] void OnLeaveFullScreenMode();
+    [DispId(8)] void OnRequestGoFullScreen();
     [DispId(10)] void OnFatalError(int errorCode);
     [DispId(12)] void OnRemoteDesktopSizeChange(int width, int height);
     // OnAutoReconnecting(disconnectReason, attemptCount, [out] pArcContinueStatus). Observed live (mstscax 10.0.26100):
@@ -23,6 +26,9 @@ public interface IMsTscAxEvents
     [DispId(17)] void OnAutoReconnecting(ref int first, int attemptCount, ref int last);
     [DispId(18)] void OnAuthenticationWarningDisplayed();
     [DispId(19)] void OnAuthenticationWarningDismissed();
+    // The control's focus-release keys (Ctrl+Alt+Left and Ctrl+Alt+Right by default). The direction values are documented
+    // ambiguously; see SessionFocusRelease.
+    [DispId(23)] void OnFocusReleased(int iDirection);
     [DispId(33)] void OnAutoReconnected();
     [DispId(34)] void OnAutoReconnecting2(int disconnectReason, bool networkAvailable, int attemptCount, int maxAttemptCount);
 }
@@ -31,13 +37,17 @@ public interface IMsTscAxEvents
 /// Forwards native events to the owning control. Exceptions never propagate back into COM.
 /// <paramref name="continueAutoReconnect"/> answers, for an attempt number, whether the control may keep reconnecting.
 /// <paramref name="remoteDesktopSizeChanged"/> receives the size the remote session reports (diagnostics only).
+/// <paramref name="fullScreenChanged"/> receives true when the control enters its own full screen and false when it leaves.
+/// <paramref name="focusReleased"/> receives the direction value of the control's OnFocusReleased, unchanged.
 /// </summary>
 [ComVisible(true)]
 [ClassInterface(ClassInterfaceType.None)]
 public sealed class RdpClientEventSink(
     Action<Action<RdpConnectionController>> dispatch,
     Func<int, bool> continueAutoReconnect,
-    Action<int, int>? remoteDesktopSizeChanged = null)
+    Action<int, int>? remoteDesktopSizeChanged = null,
+    Action<bool>? fullScreenChanged = null,
+    Action<int>? focusReleased = null)
     : IMsTscAxEvents
 {
     // AutoReconnectContinueState.autoReconnectContinueStop
@@ -49,6 +59,31 @@ public sealed class RdpClientEventSink(
     public void OnDisconnected(int discReason) => dispatch(controller => controller.OnNativeDisconnected(discReason));
     public void OnFatalError(int errorCode) => dispatch(controller => controller.OnNativeFatalError(errorCode));
     public void OnRemoteDesktopSizeChange(int width, int height) => remoteDesktopSizeChanged?.Invoke(width, height);
+
+    // Raised on entering and leaving the control's own full screen, including Ctrl+Alt+Break and the connection bar's
+    // Restore. The receiver must not throw: nothing may cross back into COM.
+    public void OnEnterFullScreenMode() => fullScreenChanged?.Invoke(true);
+    public void OnLeaveFullScreenMode() => fullScreenChanged?.Invoke(false);
+
+    public void OnRequestGoFullScreen()
+    {
+        // Request-only mode protects temporary sessions. Never honour a request to leave the tab.
+    }
+
+    // Raised when the user presses the control's focus-release keys in the session; the control handles the keys itself.
+    // Not part of the connection lifecycle. Nothing may cross back into COM: the receiver logs its own failures, and any
+    // failure that still reaches this boundary (including one while logging, or out of memory) is dropped here.
+    public void OnFocusReleased(int iDirection)
+    {
+        try
+        {
+            focusReleased?.Invoke(iDirection);
+        }
+        catch
+        {
+            // Contained at the COM boundary; focus simply stays where it is.
+        }
+    }
 
     // Raised around the control's own modal dialogs. With this control version they bracket the Windows Security
     // credential prompt, which runs outside RDCM while the control waits for it.

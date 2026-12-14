@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:RDCM"
         Title="New connection"
-        Width="520"
+        Width="680"
         SizeToContent="Height"
         ResizeMode="NoResize"
         ShowInTaskbar="False"
@@ -11,152 +11,244 @@
         Style="{StaticResource AppWindowStyle}">
     <Grid>
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-            <StackPanel Margin="24,20,24,24">
-                <TextBlock x:Name="HeadingText" Text="New connection" Style="{StaticResource TitleText}" />
-                <TextBlock x:Name="SubheadingText" Text="Save a reusable Remote Desktop profile."
-                           Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,4,0,20" />
+        <StackPanel x:Name="EditorHeader" Margin="24,24,24,16">
+            <TextBlock x:Name="HeadingText" Text="New connection" Style="{StaticResource TitleText}"
+                       AutomationProperties.HeadingLevel="Level1" />
+            <TextBlock x:Name="SubheadingText" Text="Save a reusable Remote Desktop profile."
+                       Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,4,0,0" />
+        </StackPanel>
 
-                <Label Content="Connection _name" Target="{Binding ElementName=NameBox}" />
-                <TextBox x:Name="NameBox" AutomationProperties.Name="Connection name"
-                         local:UiAssist.Placeholder="e.g. Build server" />
-                <TextBlock x:Name="NameError" Style="{StaticResource FieldErrorText}" />
+        <!--
+            C3: one form in sections. The list on the left previews a section with the arrow keys and goes to it with Enter
+            or a click; Tab still moves through every field in order. Every section starts with a level 2 heading.
+        -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="160" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <ListBox x:Name="SectionList" Margin="16,0,8,16" VerticalAlignment="Top"
+                     KeyboardNavigation.TabNavigation="Once"
+                     AutomationProperties.Name="Connection editor sections"
+                     AutomationProperties.HelpText="Use the arrow keys to choose a section, then press Enter to go to it."
+                     ItemContainerStyle="{StaticResource NavListItem}"
+                     SelectionChanged="SectionList_SelectionChanged"
+                     PreviewKeyDown="SectionList_PreviewKeyDown"
+                     PreviewMouseLeftButtonUp="SectionList_PreviewMouseLeftButtonUp">
+                <ListBoxItem Content="General" />
+                <ListBoxItem Content="Sign-in" />
+                <ListBoxItem Content="Display" />
+                <ListBoxItem Content="Local resources" />
+                <ListBoxItem Content="Notes" />
+            </ListBox>
 
-                <StackPanel x:Name="TemplatePanel" Visibility="Collapsed" Margin="0,16,0,0">
-                    <Label Content="_Template (optional)" Target="{Binding ElementName=ProfileTemplateBox}" />
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <ComboBox x:Name="ProfileTemplateBox" DisplayMemberPath="Name" AutomationProperties.Name="Connection template, optional"
-                                  SelectionChanged="ProfileTemplate_SelectionChanged" />
-                        <Button x:Name="CopyTemplateButton" Grid.Column="1" Content="Copy defaults" Click="CopyTemplate_Click"
-                                IsEnabled="False" Margin="8,0,0,0" MinHeight="28"
-                                AutomationProperties.Name="Copy selected template defaults" />
-                    </Grid>
-                    <TextBlock Text="Copies port and group into this new profile." Style="{StaticResource CaptionText}"
-                               TextWrapping="Wrap" Margin="0,6,0,0" />
-                    <TextBlock x:Name="ProfileTemplateValues" Style="{StaticResource CaptionText}" TextWrapping="Wrap"
-                               AutomationProperties.LiveSetting="Polite" Margin="0,6,0,0" />
-                </StackPanel>
+            <ScrollViewer x:Name="EditorScroller" Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <StackPanel x:Name="SectionsPanel" Margin="8,0,24,24">
+                    <StackPanel x:Name="GeneralSection">
+                        <TextBlock x:Name="GeneralHeading" Text="General" Style="{StaticResource SubtitleText}"
+                                   AutomationProperties.HeadingLevel="Level2" Margin="0,0,0,12" />
 
-                <Grid Margin="0,16,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="12" />
-                        <ColumnDefinition Width="96" />
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <Label Content="_Computer name or IP address" Target="{Binding ElementName=HostBox}" />
-                    <TextBox x:Name="HostBox" Grid.Row="1" AutomationProperties.Name="Computer name or IP address"
-                             local:UiAssist.Placeholder="server.example.com or 10.0.0.5" />
-                    <Label Grid.Column="2" Content="_Port" Target="{Binding ElementName=PortBox}" />
-                    <TextBox x:Name="PortBox" Grid.Row="1" Grid.Column="2" Text="3389"
-                             AutomationProperties.Name="Port" />
-                    <StackPanel Grid.Row="2" Grid.ColumnSpan="3">
-                        <TextBlock x:Name="HostError" Style="{StaticResource FieldErrorText}" />
-                        <TextBlock x:Name="PortError" Style="{StaticResource FieldErrorText}" />
-                    </StackPanel>
-                </Grid>
+                        <Label Content="Connection _name" Target="{Binding ElementName=NameBox}" />
+                        <TextBox x:Name="NameBox" AutomationProperties.Name="Connection name"
+                                 local:UiAssist.Placeholder="e.g. Build server" />
+                        <TextBlock x:Name="NameError" Style="{StaticResource FieldErrorText}" />
 
-                <Label Content="_Username" Target="{Binding ElementName=UsernameBox}" Margin="0,16,0,6" />
-                <TextBox x:Name="UsernameBox" AutomationProperties.Name="Username (optional)"
-                         AutomationProperties.HelpText="Optional. Passwords are never stored; Remote Desktop prompts when connecting."
-                         local:UiAssist.Placeholder="Optional, e.g. DOMAIN\user" />
-                <TextBlock x:Name="UsernameError" Style="{StaticResource FieldErrorText}" />
-                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                    <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE72E;" FontSize="11"
-                               Foreground="{DynamicResource SecondaryText}" Margin="0,0,6,0" />
-                    <TextBlock Text="Passwords are never stored. You'll be prompted when connecting."
-                               Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
-                </StackPanel>
+                        <StackPanel x:Name="TemplatePanel" Visibility="Collapsed" Margin="0,16,0,0">
+                            <Label Content="Te_mplate (optional)" Target="{Binding ElementName=ProfileTemplateBox}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox x:Name="ProfileTemplateBox" DisplayMemberPath="Name" AutomationProperties.Name="Connection template, optional"
+                                          SelectionChanged="ProfileTemplate_SelectionChanged" />
+                                <Button x:Name="CopyTemplateButton" Grid.Column="1" Content="Copy defaults" Click="CopyTemplate_Click"
+                                        IsEnabled="False" Margin="8,0,0,0" MinHeight="28"
+                                        AutomationProperties.Name="Copy selected template defaults" />
+                            </Grid>
+                            <TextBlock Text="Copies port and group into this new profile." Style="{StaticResource CaptionText}"
+                                       TextWrapping="Wrap" Margin="0,6,0,0" />
+                            <TextBlock x:Name="ProfileTemplateValues" Style="{StaticResource CaptionText}" TextWrapping="Wrap"
+                                       AutomationProperties.LiveSetting="Polite" Margin="0,6,0,0" />
+                        </StackPanel>
 
-                <Label Content="_Group" Target="{Binding ElementName=GroupBox}" Margin="0,16,0,6" />
-                <ComboBox x:Name="GroupBox" IsEditable="True" Text="General" AutomationProperties.Name="Group"
-                          AutomationProperties.HelpText="Choose an existing group or type a new one." />
-                <TextBlock x:Name="GroupError" Style="{StaticResource FieldErrorText}" />
-
-                <Label Content="No_tes" Target="{Binding ElementName=NotesBox}" Margin="0,16,0,6" />
-                <TextBox x:Name="NotesBox" Height="56" TextWrapping="Wrap" AcceptsReturn="False"
-                         VerticalContentAlignment="Top" Padding="8,6" VerticalScrollBarVisibility="Auto"
-                         AutomationProperties.Name="Notes (optional)"
-                         local:UiAssist.Placeholder="Optional" />
-                <TextBlock x:Name="NotesError" Style="{StaticResource FieldErrorText}" />
-
-                <Expander x:Name="TagsExpander" Header="Tags" Margin="0,16,0,0" AutomationProperties.Name="Connection tags">
-                    <StackPanel Margin="0,8,0,0">
-                        <Label x:Name="TagInputLabel" Content="_Tag to add" Target="{Binding ElementName=TagBox}" />
-                        <Grid Margin="0,4,0,0">
+                        <Grid Margin="0,16,0,0">
                             <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="96" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Label Content="_Computer name or IP address" Target="{Binding ElementName=HostBox}" />
+                            <TextBox x:Name="HostBox" Grid.Row="1" AutomationProperties.Name="Computer name or IP address"
+                                     local:UiAssist.Placeholder="server.example.com or 10.0.0.5" />
+                            <Label Grid.Column="2" Content="_Port" Target="{Binding ElementName=PortBox}" />
+                            <TextBox x:Name="PortBox" Grid.Row="1" Grid.Column="2" Text="3389"
+                                     AutomationProperties.Name="Port" />
+                            <StackPanel Grid.Row="2" Grid.ColumnSpan="3">
+                                <TextBlock x:Name="HostError" Style="{StaticResource FieldErrorText}" />
+                                <TextBlock x:Name="PortError" Style="{StaticResource FieldErrorText}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid x:Name="DuplicateWarning" Visibility="Collapsed" Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <ComboBox x:Name="TagBox" IsEditable="True" IsTextSearchEnabled="True" MaxDropDownHeight="240"
-                                      Style="{StaticResource VirtualizedFilterPicker}"
-                                      AutomationProperties.Name="Tag to add"
-                                      AutomationProperties.LabeledBy="{Binding ElementName=TagInputLabel}"
-                                      AutomationProperties.HelpText="Choose a suggestion or type a new tag, then press Enter or Add." />
-                            <Button x:Name="AddTagButton" Grid.Column="1" Content="_Add" Margin="8,0,0,0" Click="AddTag_Click"
-                                    AutomationProperties.Name="Add tag to connection" />
+                            <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE7BA;" FontSize="{StaticResource FontSizeCaption}"
+                                         Foreground="{DynamicResource SecondaryText}" Margin="0,2,6,0" VerticalAlignment="Top" />
+                            <TextBlock x:Name="DuplicateText" Grid.Column="1" Style="{StaticResource CaptionText}" TextWrapping="Wrap"
+                                       VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                            <Button x:Name="OpenDuplicateButton" Grid.Column="2" Content="_Open it" Click="OpenDuplicate_Click"
+                                    Margin="8,0,0,0" MinHeight="28" />
                         </Grid>
-                        <Label Content="Assigned tags" Target="{Binding ElementName=AssignedTags}" Margin="0,8,0,0" />
-                        <ListBox x:Name="AssignedTags" MaxHeight="100" MinHeight="32" Margin="0,4,0,0"
-                                 AutomationProperties.Name="Assigned tags"
-                                 AutomationProperties.HelpText="Use the arrow keys to choose a tag. Press Delete to remove it."
-                                 SelectionChanged="AssignedTags_SelectionChanged" PreviewKeyDown="AssignedTags_PreviewKeyDown">
-                            <ListBox.ItemContainerStyle>
-                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource NavListItem}">
-                                    <Setter Property="AutomationProperties.Name" Value="{Binding}" />
-                                </Style>
-                            </ListBox.ItemContainerStyle>
-                        </ListBox>
-                        <Button x:Name="RemoveTagButton" Content="_Remove tag" HorizontalAlignment="Left"
-                                IsEnabled="False" Margin="0,6,0,0" Click="RemoveTag_Click"
-                                AutomationProperties.Name="Remove tag" />
-                        <TextBlock x:Name="TagStatus" Style="{StaticResource CaptionText}" Margin="0,4,0,0"
-                                   AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
-                    </StackPanel>
-                </Expander>
 
-                <Expander x:Name="LocalResourcesExpander" Header="Local resources" Margin="0,16,0,0"
-                          AutomationProperties.Name="Local resources for this connection">
-                    <StackPanel Margin="0,8,0,0">
-                        <TextBlock Style="{StaticResource CaptionText}" TextWrapping="Wrap"
-                                   Text="Default uses the Remote Desktop control's settings. Allow for local drives can expose files to the remote session. Remote policy can limit access." />
-                        <Label Content="Clipboard" Target="{Binding ElementName=ClipboardPreference}" Margin="0,8,0,0" />
-                        <ComboBox x:Name="ClipboardPreference" AutomationProperties.Name="Clipboard redirection" />
-                        <Label Content="Local drives" Target="{Binding ElementName=DrivePreference}" Margin="0,8,0,0" />
-                        <ComboBox x:Name="DrivePreference" AutomationProperties.Name="All local drive redirection" />
-                        <Label Content="Printers" Target="{Binding ElementName=PrinterPreference}" Margin="0,8,0,0" />
-                        <ComboBox x:Name="PrinterPreference" AutomationProperties.Name="Printer redirection" />
-                        <Label Content="Microphone" Target="{Binding ElementName=MicrophonePreference}" Margin="0,8,0,0" />
-                        <ComboBox x:Name="MicrophonePreference" AutomationProperties.Name="Microphone redirection" />
-                        <TextBlock x:Name="ResourcesError" Style="{StaticResource FieldErrorText}" TextWrapping="Wrap"
-                                   AutomationProperties.LiveSetting="Polite" />
-                    </StackPanel>
-                </Expander>
-            </StackPanel>
-        </ScrollViewer>
+                        <Label Content="_Group" Target="{Binding ElementName=GroupBox}" Margin="0,16,0,6" />
+                        <ComboBox x:Name="GroupBox" IsEditable="True" Text="General" AutomationProperties.Name="Group"
+                                  AutomationProperties.HelpText="Choose an existing group or type a new one." />
+                        <TextBlock x:Name="GroupError" Style="{StaticResource FieldErrorText}" />
 
-        <Border Grid.Row="1" Background="{DynamicResource HeaderBackground}"
-                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="24,14">
+                        <!-- A15: an optional label shown on rows, tabs and the session toolbar. -->
+                        <DockPanel Margin="0,8,0,0">
+                            <Label x:Name="EnvironmentLabel" Content="En_vironment" Target="{Binding ElementName=EnvironmentBox}"
+                                   VerticalAlignment="Center" Margin="0,0,12,0" />
+                            <ComboBox x:Name="EnvironmentBox" AutomationProperties.Name="Environment"
+                                      AutomationProperties.LabeledBy="{Binding ElementName=EnvironmentLabel}"
+                                      AutomationProperties.HelpText="Shown as text on the connection, its tabs and the session toolbar. RDCM can ask before connecting to Production." />
+                        </DockPanel>
+                        <TextBlock Text="Shown as text on the connection, its tabs and the session toolbar. RDCM can ask before connecting to Production."
+                                   Style="{StaticResource FieldHintText}" />
+                        <TextBlock x:Name="EnvironmentError" Style="{StaticResource FieldErrorText}" />
+
+                        <Expander x:Name="TagsExpander" Header="Tags" Margin="0,16,0,0" AutomationProperties.Name="Connection tags">
+                            <StackPanel Margin="0,8,0,0">
+                                <!-- Alt+A stays on Add (as in 1.5.3); the field takes Alt+Y, a letter no other editor control uses. -->
+                                <Label x:Name="TagInputLabel" Content="T_ype a tag to add" Target="{Binding ElementName=TagBox}" />
+                                <Grid Margin="0,4,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox x:Name="TagBox" IsEditable="True" IsTextSearchEnabled="True" MaxDropDownHeight="240"
+                                              Style="{StaticResource VirtualizedFilterPicker}"
+                                              AutomationProperties.Name="Type a tag to add"
+                                              AutomationProperties.LabeledBy="{Binding ElementName=TagInputLabel}"
+                                              AutomationProperties.HelpText="Choose a suggestion or type a new tag, then press Enter or Add." />
+                                    <Button x:Name="AddTagButton" Grid.Column="1" Content="_Add" Margin="8,0,0,0" Click="AddTag_Click"
+                                            AutomationProperties.Name="Add tag to connection" />
+                                </Grid>
+                                <Label Content="Assigned tags" Target="{Binding ElementName=AssignedTags}" Margin="0,8,0,0" />
+                                <ListBox x:Name="AssignedTags" MaxHeight="100" MinHeight="32" Margin="0,4,0,0"
+                                         AutomationProperties.Name="Assigned tags"
+                                         AutomationProperties.HelpText="Use the arrow keys to choose a tag. Press Delete to remove it."
+                                         SelectionChanged="AssignedTags_SelectionChanged" PreviewKeyDown="AssignedTags_PreviewKeyDown">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource NavListItem}">
+                                            <Setter Property="AutomationProperties.Name" Value="{Binding}" />
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                </ListBox>
+                                <Button x:Name="RemoveTagButton" Content="_Remove tag" HorizontalAlignment="Left"
+                                        IsEnabled="False" Margin="0,6,0,0" Click="RemoveTag_Click"
+                                        AutomationProperties.Name="Remove tag" />
+                                <TextBlock x:Name="TagStatus" Style="{StaticResource CaptionText}" Margin="0,4,0,0"
+                                           AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Expander>
+                    </StackPanel>
+
+                    <StackPanel x:Name="SignInSection" Margin="0,24,0,0">
+                        <TextBlock x:Name="SignInHeading" Text="Sign-in" Style="{StaticResource SubtitleText}"
+                                   AutomationProperties.HeadingLevel="Level2" Margin="0,0,0,12" />
+                        <Label Content="_Username" Target="{Binding ElementName=UsernameBox}" />
+                        <TextBox x:Name="UsernameBox" AutomationProperties.Name="Username (optional)"
+                                 AutomationProperties.HelpText="Optional. Passwords are never stored; Remote Desktop prompts when connecting."
+                                 local:UiAssist.Placeholder="Optional, e.g. DOMAIN\user" />
+                        <TextBlock x:Name="UsernameError" Style="{StaticResource FieldErrorText}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE72E;" FontSize="11"
+                                       Foreground="{DynamicResource SecondaryText}" Margin="0,0,6,0" />
+                            <TextBlock Text="Passwords are never stored. You'll be prompted when connecting."
+                                       Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- The Display and Local resources expanders are their sections' level 2 headings. -->
+                    <Expander x:Name="DisplayExpander" Header="Display" Margin="0,24,0,0"
+                              AutomationProperties.Name="Display preferences for new tabs"
+                              AutomationProperties.HeadingLevel="Level2">
+                        <StackPanel Margin="0,8,0,0">
+                            <TextBlock Style="{StaticResource CaptionText}" TextWrapping="Wrap"
+                                       Text="Used when a new tab opens for this connection. The session toolbar can still change resolution and scale in that tab." />
+                            <Label Content="R_esolution" Target="{Binding ElementName=DisplayResolution}" Margin="0,8,0,0" />
+                            <ComboBox x:Name="DisplayResolution" DisplayMemberPath="Label"
+                                      AutomationProperties.Name="Resolution for new tabs" />
+                            <Label Content="_DPI scale" Target="{Binding ElementName=DisplayScale}" Margin="0,8,0,0" />
+                            <ComboBox x:Name="DisplayScale" DisplayMemberPath="Label"
+                                      AutomationProperties.Name="DPI scale for new tabs" />
+                            <CheckBox x:Name="DisplayStartFullScreen" Content="Start in _full screen" Margin="0,12,0,0"
+                                      AutomationProperties.Name="Start in full screen"
+                                      AutomationProperties.HelpText="When a new tab for this connection first connects while it's the selected tab, the session goes full screen. Press Ctrl+Alt+Break to return to the tab." />
+                        </StackPanel>
+                    </Expander>
+
+                    <Expander x:Name="LocalResourcesExpander" Header="Local resources" Margin="0,24,0,0"
+                              AutomationProperties.Name="Local resources for this connection"
+                              AutomationProperties.HeadingLevel="Level2">
+                        <StackPanel Margin="0,8,0,0">
+                            <TextBlock Style="{StaticResource CaptionText}" TextWrapping="Wrap"
+                                       Text="Default uses the Remote Desktop control's settings. Allow for local drives can expose files to the remote session. Remote policy can limit access." />
+                            <Label Content="Clipboard" Target="{Binding ElementName=ClipboardPreference}" Margin="0,8,0,0" />
+                            <ComboBox x:Name="ClipboardPreference" AutomationProperties.Name="Clipboard redirection" />
+                            <Label Content="Local drives" Target="{Binding ElementName=DrivePreference}" Margin="0,8,0,0" />
+                            <ComboBox x:Name="DrivePreference" AutomationProperties.Name="All local drive redirection" />
+                            <Label Content="Printers" Target="{Binding ElementName=PrinterPreference}" Margin="0,8,0,0" />
+                            <ComboBox x:Name="PrinterPreference" AutomationProperties.Name="Printer redirection" />
+                            <Label Content="Microphone" Target="{Binding ElementName=MicrophonePreference}" Margin="0,8,0,0" />
+                            <ComboBox x:Name="MicrophonePreference" AutomationProperties.Name="Microphone redirection" />
+                            <TextBlock x:Name="ResourcesError" Style="{StaticResource FieldErrorText}" TextWrapping="Wrap"
+                                       AutomationProperties.LiveSetting="Polite" />
+                        </StackPanel>
+                    </Expander>
+
+                    <StackPanel x:Name="NotesSection" Margin="0,24,0,0">
+                        <TextBlock x:Name="NotesHeading" Text="Notes" Style="{StaticResource SubtitleText}"
+                                   AutomationProperties.HeadingLevel="Level2" Margin="0,0,0,12" />
+                        <Label Content="No_tes" Target="{Binding ElementName=NotesBox}" />
+                        <!-- A14: Enter adds a line here; Ctrl+Enter still saves and connects; Tab leaves the box. -->
+                        <TextBox x:Name="NotesBox" Height="96" TextWrapping="Wrap" AcceptsReturn="True" AcceptsTab="False"
+                                 VerticalContentAlignment="Top" Padding="8,6" VerticalScrollBarVisibility="Auto"
+                                 AutomationProperties.Name="Notes (optional)"
+                                 AutomationProperties.HelpText="Optional. Enter starts a new line. Ctrl+Enter saves and connects."
+                                 local:UiAssist.Placeholder="Optional" />
+                        <TextBlock x:Name="NotesError" Style="{StaticResource FieldErrorText}" />
+                        <TextBlock x:Name="NotesKeysHint" Text="Enter starts a new line. Ctrl+Enter saves and connects."
+                                   Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <Border x:Name="EditorFooter" Grid.Row="2" Style="{StaticResource DialogFooter}">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="SaveProfileButton" Content="Save" IsDefault="True" Click="Save_Click" Style="{StaticResource AccentButton}"
-                        MinWidth="96" ToolTip="Save without connecting (Enter)"
+                <Button x:Name="SaveProfileButton" Content="Save" IsDefault="True" Click="Save_Click" Style="{StaticResource DialogAccentButton}"
+                        ToolTip="Save without connecting (Enter)"
                         AutomationProperties.Name="Save profile without connecting" />
-                <Button Content="Save &amp; connect" Click="SaveAndConnect_Click" MinWidth="96" Margin="8,0,0,0"
+                <Button Content="Save &amp; connect" Click="SaveAndConnect_Click" Style="{StaticResource DialogButton}" Margin="8,0,0,0"
                         ToolTip="Save and open a session (Ctrl+Enter)"
                         AutomationProperties.Name="Save profile and connect" />
-                <Button Content="Cancel" IsCancel="True" MinWidth="96" Margin="8,0,0,0"
+                <Button Content="Cancel" IsCancel="True" Style="{StaticResource DialogButton}" Margin="8,0,0,0"
                         AutomationProperties.Name="Cancel profile editing" />
             </StackPanel>
         </Border>

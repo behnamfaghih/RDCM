@@ -39,11 +39,23 @@ public static class ThemeManager
             app.Resources[key] = brush;
         }
 
+        // C10: motion follows the Windows "Animation effects" setting. MainWindow calls Apply again when it changes.
+        MotionPolicy.Apply(app.Resources, SystemParameters.ClientAreaAnimation);
+
         foreach (Window window in app.Windows)
         {
             ApplyWindowChrome(window);
         }
     }
+
+    /// <summary>The colour roles of the "Light", "Dark" or "HighContrast" palette.</summary>
+    public static IReadOnlyDictionary<string, Color> GetPalette(string name) => name switch
+    {
+        "Light" => LightPalette(),
+        "Dark" => DarkPalette(),
+        "HighContrast" => HighContrastPalette(),
+        _ => throw new ArgumentOutOfRangeException(nameof(name), name, "Expected Light, Dark or HighContrast.")
+    };
 
     /// <summary>
     /// Matches the native title bar to the active palette (dark mode on Windows 10 20H1+,
@@ -91,7 +103,7 @@ public static class ThemeManager
         ["ControlPressed"] = Rgb(0x26282C),
         ["InputFocusBackground"] = Rgb(0x1E1F23),
         ["BorderBrushColor"] = Rgb(0x3D4046),
-        ["StrongBorderBrush"] = Rgb(0x5A5E66),
+        ["StrongBorderBrush"] = Rgb(0x8E949D),
         ["DividerBrush"] = Rgb(0x313338),
         ["PanelHover"] = Rgb(0x2C2E33),
         ["SelectedBackground"] = Rgb(0x2D3B50),
@@ -116,7 +128,17 @@ public static class ThemeManager
         ["PopupBorder"] = Rgb(0x45484F),
         ["ScrollThumb"] = Rgb(0x5A5E66),
         ["ScrollThumbHover"] = Rgb(0x7A7F88),
-        ["IconBackground"] = Rgb(0x26364C)
+        ["IconBackground"] = Rgb(0x26364C),
+        ["InputStrokeBrush"] = Rgb(0x7A808A),
+        ["FocusStrokeBrush"] = Rgb(0xFFFFFF),
+        ["EnvironmentProductionBrush"] = Rgb(0xF07A74),
+        ["EnvironmentStagingBrush"] = Rgb(0xE5AE4A),
+        ["EnvironmentTestBrush"] = Rgb(0x5CC8D6),
+        ["EnvironmentDevelopmentBrush"] = Rgb(0x4CC38A),
+        ["EnvironmentProductionTextBrush"] = Rgb(0x1A1B1E),
+        ["EnvironmentStagingTextBrush"] = Rgb(0x1A1B1E),
+        ["EnvironmentTestTextBrush"] = Rgb(0x1A1B1E),
+        ["EnvironmentDevelopmentTextBrush"] = Rgb(0x1A1B1E)
     };
 
     private static Dictionary<string, Color> LightPalette() => new()
@@ -130,7 +152,7 @@ public static class ThemeManager
         ["ControlPressed"] = Rgb(0xEBECEF),
         ["InputFocusBackground"] = Rgb(0xFFFFFF),
         ["BorderBrushColor"] = Rgb(0xC9CDD3),
-        ["StrongBorderBrush"] = Rgb(0x9DA2AA),
+        ["StrongBorderBrush"] = Rgb(0x656B75),
         ["DividerBrush"] = Rgb(0xDFE1E5),
         ["PanelHover"] = Rgb(0xE6E8EC),
         ["SelectedBackground"] = Rgb(0xDAE6F7),
@@ -155,9 +177,20 @@ public static class ThemeManager
         ["PopupBorder"] = Rgb(0xC9CDD3),
         ["ScrollThumb"] = Rgb(0xA3A8B0),
         ["ScrollThumbHover"] = Rgb(0x81868F),
-        ["IconBackground"] = Rgb(0xDAE6F7)
+        ["IconBackground"] = Rgb(0xDAE6F7),
+        ["InputStrokeBrush"] = Rgb(0x7B818A),
+        ["FocusStrokeBrush"] = Rgb(0x1B1D21),
+        ["EnvironmentProductionBrush"] = Rgb(0xC42B1C),
+        ["EnvironmentStagingBrush"] = Rgb(0x985A00),
+        ["EnvironmentTestBrush"] = Rgb(0x00727F),
+        ["EnvironmentDevelopmentBrush"] = Rgb(0x0E7A3E),
+        ["EnvironmentProductionTextBrush"] = Rgb(0xFFFFFF),
+        ["EnvironmentStagingTextBrush"] = Rgb(0xFFFFFF),
+        ["EnvironmentTestTextBrush"] = Rgb(0xFFFFFF),
+        ["EnvironmentDevelopmentTextBrush"] = Rgb(0xFFFFFF)
     };
 
+    /// <summary>High Contrast maps every role to a Windows system colour; environment badges are WindowText on Window.</summary>
     private static Dictionary<string, Color> HighContrastPalette() => new()
     {
         ["WindowBackground"] = SystemColors.WindowColor,
@@ -194,7 +227,17 @@ public static class ThemeManager
         ["PopupBorder"] = SystemColors.WindowTextColor,
         ["ScrollThumb"] = SystemColors.WindowTextColor,
         ["ScrollThumbHover"] = SystemColors.HighlightColor,
-        ["IconBackground"] = SystemColors.ControlColor
+        ["IconBackground"] = SystemColors.ControlColor,
+        ["InputStrokeBrush"] = SystemColors.WindowTextColor,
+        ["FocusStrokeBrush"] = SystemColors.WindowTextColor,
+        ["EnvironmentProductionBrush"] = SystemColors.WindowColor,
+        ["EnvironmentStagingBrush"] = SystemColors.WindowColor,
+        ["EnvironmentTestBrush"] = SystemColors.WindowColor,
+        ["EnvironmentDevelopmentBrush"] = SystemColors.WindowColor,
+        ["EnvironmentProductionTextBrush"] = SystemColors.WindowTextColor,
+        ["EnvironmentStagingTextBrush"] = SystemColors.WindowTextColor,
+        ["EnvironmentTestTextBrush"] = SystemColors.WindowTextColor,
+        ["EnvironmentDevelopmentTextBrush"] = SystemColors.WindowTextColor
     };
 
     private static Color Rgb(int value) =>
