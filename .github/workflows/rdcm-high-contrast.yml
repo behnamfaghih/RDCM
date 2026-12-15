@@ -1,0 +1,79 @@
+name: RDCM genuine High Contrast (opt-in)
+
+# Intended location: .github/workflows/rdcm-high-contrast.yml (script: .github/scripts/Test-RdcmHighContrast.ps1).
+# It turns on Windows High Contrast in the hosted runner's own session (SPI_SETHIGHCONTRAST with SPIF_SENDCHANGE,
+# no profile write) and restores the captured state in `finally`. The script refuses to run anywhere except a
+# GitHub-hosted runner. Never point it at a self-hosted runner.
+# Triggers: a pull request (draft included) that changes one of these two files, so the PR that adds them validates
+# itself with the defaults below; and manual dispatch with typed confirmation. Deliberately not pull_request_target:
+# PR code runs only with the read-only token below and no secrets. Path-filtered, so don't make it a required check.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/rdcm-high-contrast.yml'
+      - '.github/scripts/Test-RdcmHighContrast.ps1'
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type disposable-runner to allow the High Contrast change on the hosted runner'
+        required: true
+        type: string
+      runner_image:
+        description: 'Hosted Windows image'
+        type: choice
+        options: [windows-2022, windows-2025]
+        default: windows-2022
+      scheme:
+        description: 'Windows High Contrast scheme name passed to SPI_SETHIGHCONTRAST'
+        type: string
+        default: 'High Contrast Black'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rdcm-high-contrast-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  high-contrast:
+    name: Genuine Windows High Contrast (${{ inputs.runner_image || 'windows-2022' }})
+    if: github.event_name == 'pull_request' || inputs.confirm == 'disposable-runner'
+    # Hosted images only; pull requests use windows-2022 (inputs are empty outside workflow_dispatch).
+    runs-on: ${{ inputs.runner_image || 'windows-2022' }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Run genuine High Contrast check
+        timeout-minutes: 15
+        env:
+          # Passed through env, never interpolated into the script; pull requests use the safe default.
+          RDCM_HC_SCHEME: ${{ inputs.scheme || 'High Contrast Black' }}
+        run: |
+          $params = @{
+            RepoRoot                = $env:GITHUB_WORKSPACE
+            LogRoot                 = Join-Path $env:RUNNER_TEMP "rdcm-high-contrast-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+            Scheme                  = $env:RDCM_HC_SCHEME
+            StepTimeoutSeconds      = 45
+            ConfirmDisposableRunner = $true
+          }
+          ./.github/scripts/Test-RdcmHighContrast.ps1 @params
+
+      - name: Upload High Contrast evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rdcm-high-contrast-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rdcm-high-contrast-${{ github.run_id }}-${{ github.run_attempt }}/
+          if-no-files-found: warn
+          retention-days: 14
