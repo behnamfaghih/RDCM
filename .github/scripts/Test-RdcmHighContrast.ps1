@@ -14,8 +14,8 @@
        fictional profiles in a new temp folder), checks every ThemeManager role, checks named surfaces (ProfileSidebar,
        StatusText) and a probe-owned resource fill in rendered pixels, and signals this script to turn High Contrast
        off and on again while RDCM runs.
-    6. Restores the captured flags and scheme in `finally` and verifies flags (settable bits), scheme and the seven
-       system colours (bounded).
+    6. Restores the captured flags and scheme in `finally` and verifies mode, flags (settable bits), scheme and the
+       seven system colours (bounded). One narrow, logged exception for the inactive scheme name: see Get-RestoreCheck.
     Exit 0 only when the probe passed, both live toggles were sent and the restore verified.
 #>
 [CmdletBinding()]
@@ -119,18 +119,33 @@ function Format-State([RdcmHcState]$State) { @{ flags = ('0x{0:X}' -f $State.Fla
 #   HCF_AVAILABLE 0x2 and HCF_HOTKEYAVAILABLE 0x40: read-only status bits that Windows reports, not caller state;
 #   HCF_OPTION_NOTHEMECHANGE 0x1000: a set-time option, not stored state, so Get need not echo it.
 $IgnoredRestoreFlags = [uint32]0x1042
-function Get-RestoreDifferences {
+# Scheme: exact (case-insensitive) compare, with one narrow exception. Hosted run 49462131320 (win22 20348) started
+# with High Contrast off and an empty scheme. After SPI_SETHIGHCONTRAST with an empty name, Windows still reported this
+# run's requested scheme as the inactive last-scheme field, while mode, flags and all seven colours were restored.
+# That one case is logged as an informational residual and never reported as a restored scheme. It applies only when
+# all of these hold: initially off, initial scheme empty, mode now off, and the reported name equals -Scheme.
+# Any other scheme difference, including a different name, fails. Flags and colours are always compared exactly.
+function Get-RestoreCheck {
     $now = [RdcmHcNative]::Get()
     $differences = [Collections.Generic.List[string]]::new()
+    $residual = $null
     $want = [uint32]($initial.Flags - ($initial.Flags -band $IgnoredRestoreFlags))
     $have = [uint32]($now.Flags - ($now.Flags -band $IgnoredRestoreFlags))
     if ($want -ne $have) { $differences.Add(('flags 0x{0:X} (compared 0x{1:X}) expected 0x{2:X} (compared 0x{3:X})' -f $now.Flags, $have, $initial.Flags, $want)) }
-    if (-not [string]::Equals([string]$now.Scheme, [string]$initial.Scheme, [StringComparison]::OrdinalIgnoreCase)) {
-        $differences.Add("scheme '$($now.Scheme)' expected '$($initial.Scheme)'")
+    if ($now.On -ne $initial.On) { $differences.Add("mode on=$($now.On) expected on=$($initial.On)") }
+    $initialScheme = [string]$initial.Scheme
+    $nowScheme = [string]$now.Scheme
+    if (-not [string]::Equals($nowScheme, $initialScheme, [StringComparison]::OrdinalIgnoreCase)) {
+        if (-not $initial.On -and $initialScheme -eq '' -and -not $now.On -and
+            [string]::Equals($nowScheme, $Scheme, [StringComparison]::OrdinalIgnoreCase)) {
+            $residual = "inactive last-scheme field reports '$nowScheme' (this run's requested scheme); initial value was empty " +
+                'and was NOT restored. High Contrast mode is off. Informational only; no registry or setting was changed to clear it.'
+        }
+        else { $differences.Add("scheme '$nowScheme' expected '$initialScheme'") }
     }
     $colours = Get-SysColours
     if ($colours -ne $baseline) { $differences.Add("colours $colours expected $baseline") }
-    , $differences
+    [pscustomobject]@{ Differences = $differences; Residual = $residual }
 }
 
 New-Item -ItemType Directory -Force -Path $LogRoot | Out-Null
@@ -579,15 +594,20 @@ finally {
     if ($changed) {
         try {
             [RdcmHcNative]::Set($initial.Flags, [string]$initial.Scheme)
-            $restored = Wait-Until { (Get-RestoreDifferences).Count -eq 0 } $StepTimeoutSeconds
-            $remaining = Get-RestoreDifferences
+            $restored = Wait-Until { (Get-RestoreCheck).Differences.Count -eq 0 } $StepTimeoutSeconds
+            $check = Get-RestoreCheck
             $summary.restored = (Format-State ([RdcmHcNative]::Get())) + @{
-                colours = Get-SysColours; ignoredFlagMask = ('0x{0:X}' -f $IgnoredRestoreFlags); differences = @($remaining)
+                colours = Get-SysColours; ignoredFlagMask = ('0x{0:X}' -f $IgnoredRestoreFlags); differences = @($check.Differences)
             }
-            $summary.restore = if ($restored -and $remaining.Count -eq 0) { 'OK' } else { 'MISMATCH: ' + ($remaining -join '; ') }
+            if ($check.Residual) { $summary.restoreResidualInformational = $check.Residual }
+            # Restore reports mode, flags and colours only. It never says the scheme field was restored.
+            $summary.restore = if (-not $restored -or $check.Differences.Count -gt 0) { 'MISMATCH: ' + ($check.Differences -join '; ') }
+                elseif ($check.Residual) { 'OK_MODE_FLAGS_COLOURS (scheme field NOT restored; informational residual recorded)' }
+                else { 'OK' }
         }
         catch { $summary.restore = "ERROR: $($_.Exception.Message)" }
-        if ($summary.restore -ne 'OK') { $exitCode = 1; Write-Host "::error::Restore $($summary.restore)" }
+        if ($summary.Contains('restoreResidualInformational')) { Write-Host "::notice::Restore residual: $($summary.restoreResidualInformational)" }
+        if ($summary.restore -notlike 'OK*') { $exitCode = 1; Write-Host "::error::Restore $($summary.restore)" }
     }
     else { $summary.restore = 'NOT_NEEDED (no change made)' }
 
@@ -601,6 +621,7 @@ finally {
             "## RDCM genuine High Contrast: $($summary.result)"
             "Image $($summary.imageOS) $($summary.imageVersion), $($summary.osVersion), session $($summary.sessionId). Restore: $($summary.restore)."
             if ($summary.Contains('error')) { "Error: $($summary.error)" }
+            if ($summary.Contains('restoreResidualInformational')) { "Informational residual: $($summary.restoreResidualInformational)" }
             ''
             $steps | ForEach-Object { "- $_" }
             if ($summary.Contains('probe') -and $summary.probe) {
