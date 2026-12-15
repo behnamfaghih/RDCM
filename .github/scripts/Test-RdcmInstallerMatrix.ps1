@@ -45,10 +45,16 @@ New-Item -ItemType Directory -Path $LogRoot | Out-Null
 # --- Package reader (same COM query as SmokeTest-RdcmInstaller.ps1) -----------------------------------------------
 $wi = New-Object -ComObject WindowsInstaller.Installer
 function Get-MsiValue([string] $Msi, [string] $Query) {
+    # COM calls write their results to the pipeline, so Execute and Close are discarded and one string is returned.
     $db = $wi.OpenDatabase($Msi, 0)
-    $view = $db.OpenView($Query); $view.Execute(); $row = $view.Fetch()
-    $value = if ($null -ne $row) { [string]$row.StringData(1) } else { '' }
-    $view.Close(); $value
+    $view = $db.OpenView($Query)
+    try {
+        [void]$view.Execute()
+        $row = $view.Fetch()
+        [string]$value = if ($null -ne $row) { [string]$row.StringData(1) } else { '' }
+    }
+    finally { [void]$view.Close() }
+    return $value
 }
 function Get-Property([string] $Msi, [string] $Name) {
     Get-MsiValue $Msi ('SELECT `Value` FROM `Property` WHERE `Property` = ''{0}''' -f $Name)
@@ -236,7 +242,10 @@ try {
 }
 catch {
     $failed = $true
-    if ($_.Exception.Message -notlike 'Stopped:*') { Add-Row 'Unexpected error' 'FAIL' $_.Exception.Message }
+    if ($_.Exception.Message -notlike 'Stopped:*') {
+        $where = "line $($_.InvocationInfo.ScriptLineNumber): $($_.InvocationInfo.Line.Trim())"
+        Add-Row 'Unexpected error' 'FAIL' "$($_.Exception.Message) | $where | $($_.ScriptStackTrace -replace '\r?\n', ' <- ')"
+    }
 }
 finally {
     if ($script:probe -and -not $script:probe.HasExited) { $script:probe.Kill() }  # own retained process object only
