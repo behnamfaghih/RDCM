@@ -1,0 +1,89 @@
+name: RDCM installer matrix
+
+# Runtime installer matrix on a disposable hosted runner. Independent of first-source-release.yml.
+# Path-filtered, so don't make it a required check.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/rdcm-installer-matrix.yml'
+      - '.github/scripts/Test-RdcmInstallerMatrix.ps1'
+      - 'installer/**'
+      - 'Directory.Build.props'
+      # Application source: packaged files and RDCM's close behaviour (running-client upgrade) come from it.
+      - '*.cs'
+      - '*.xaml'
+      - 'Themes/**'
+      - 'Assets/**'
+      - 'RDCM.csproj'
+      - 'app.manifest'
+  workflow_dispatch:
+    inputs:
+      fail_on_not_proven:
+        description: 'Fail when interactive checks cannot be proven on the runner'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rdcm-installer-matrix-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer-matrix:
+    name: Installed MSI matrix (windows-2022)
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # Scratch versions are build properties only; no file changes. Each MSI is copied out with the SHA-256 of the
+      # exact files it packaged (installer/obj/publish/Release) before the next build replaces that folder.
+      - name: Build scratch candidates (1.5.3 and 2.0.0)
+        run: |
+          foreach ($build in @(@{ Version = '1.5.3'; Dir = 'same-version' }, @{ Version = '2.0.0'; Dir = 'upgrade' })) {
+            dotnet build .\installer\RDCM.Installer.wixproj -c Release --nologo "-p:Version=$($build.Version)"
+            if ($LASTEXITCODE -ne 0) { throw "$($build.Version) candidate build failed ($LASTEXITCODE)" }
+            $out = Join-Path $env:RUNNER_TEMP "rdcm-candidates\$($build.Dir)"
+            New-Item -ItemType Directory -Path $out | Out-Null
+            Copy-Item -LiteralPath ".\installer\bin\x64\Release\RDCM-$($build.Version)-win-x64.msi" -Destination $out
+            $publish = '.\installer\obj\publish\Release'
+            'RDCM.exe', 'RDCM.dll', 'RDCM.runtimeconfig.json', 'RDCM.deps.json' | ForEach-Object {
+              "$((Get-FileHash -LiteralPath (Join-Path $publish $_) -Algorithm SHA256).Hash.ToLowerInvariant())  $_"
+            } | Set-Content -LiteralPath (Join-Path $out 'publish-sha256.txt') -Encoding ascii
+          }
+          $changed = git status --porcelain --untracked-files=no
+          if ($LASTEXITCODE -ne 0) { throw "git status failed ($LASTEXITCODE)" }
+          if ($changed) { $changed | Write-Host; throw 'Tracked files changed while building the scratch candidates.' }
+
+      - name: Run installer matrix
+        env:
+          RDCM_FAIL_ON_NOT_PROVEN: ${{ inputs.fail_on_not_proven == true && 'true' || 'false' }}
+        run: |
+          $params = @{
+            SameVersionDir          = Join-Path $env:RUNNER_TEMP 'rdcm-candidates\same-version'
+            UpgradeDir              = Join-Path $env:RUNNER_TEMP 'rdcm-candidates\upgrade'
+            LogRoot                 = Join-Path $env:RUNNER_TEMP "rdcm-installer-matrix-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+            ConfirmDisposableRunner = $true
+            FailOnNotProven         = $env:RDCM_FAIL_ON_NOT_PROVEN -eq 'true'
+          }
+          ./.github/scripts/Test-RdcmInstallerMatrix.ps1 @params
+
+      - name: Upload matrix logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rdcm-installer-matrix-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rdcm-installer-matrix-${{ github.run_id }}-${{ github.run_attempt }}/
+          if-no-files-found: warn
+          retention-days: 14

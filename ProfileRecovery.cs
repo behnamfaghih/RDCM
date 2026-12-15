@@ -285,7 +285,8 @@ public sealed partial class ProfileStore
                 // A restore over damaged profiles keeps the damaged file as its own copy; there is nothing recognised to keep.
                 return;
             }
-            if (profiles.All(writesNoNewerMember))
+            // Null entries are invalid rows the window skips; they hold no member.
+            if (profiles.OfType<ConnectionProfile>().All(writesNoNewerMember))
             {
                 CreateRecoveryPoint(unrecognised is null ? bytes : JsonSerializer.SerializeToUtf8Bytes(profiles, JsonOptions), directory);
             }

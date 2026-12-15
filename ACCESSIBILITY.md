@@ -33,14 +33,14 @@ Each pass is recorded with the Windows build it ran on. A pass that hasn't been 
 | Keyboard only, with a physical keyboard and no mouse | 26300.10253 | Partial. Settings opened and closed, Notes accepted Enter and Tab, and the command palette search cleared with Esc. See C11 and C12 below. |
 | High Contrast, with a real Windows contrast theme | — | Not yet performed |
 | 100% and 175% monitors | — | Not yet performed |
-| Automated audit (offline `RDCM.Tests` S14 checks) | 26300.10253 | Passed on 14 December 2026. The auditor self-test, window audit and keyboard shortcut paging check passed in Release. |
+| Automated audit (offline `RDCM.Tests` S14 checks) | 26300.10253 | Passed on 14 December 2026. The auditor self-test, window audit and keyboard shortcut paging check passed in Release. Before 15 December 2026, the final S14 Release run passed all 353 checks at `bd3cbb9e7eef`, including a simulated, app-local High Contrast palette applied to the actual dialogs. Windows settings were not changed, so this is not a High Contrast pass. |
 
 **What the automated audit covers.** It opens every dialog, the main window with one synthetic connection, and **Go to…**, and walks WPF's UI Automation tree. It fails when an enabled, visible control that takes keyboard focus has no name, when any control's name is a programming type name (such as `RDCM.ConnectionProfile`), or when a button RDCM places itself is outside the `Tab` order. One button is outside the `Tab` order on purpose: the connection search box's clear button, because `Esc` in the search box clears the search. The audit can't tell what Narrator says, whether names are meaningful, how High Contrast looks, or anything inside a remote session.
 
 **Keyboard findings on Windows build 26300.10253** (14 December 2026). See the [feature backlog](docs/FEATURE-BACKLOG.md).
 
 - **C11**. Page Down and Page Up did not scroll the F1 reference because Close had focus and the list could not take it. The list now takes initial focus. In a separate test window the scroll offset moved from the top to the bottom and back. The regression check verifies both directions and tabbing to Close.
-- **C12** remains open. Neither focus-release shortcut worked in a windowed Windows XP test session. RDCM recorded no focus-release notification. Clicking **Release keyboard** returned focus to the local toolbar. The cause is still unknown.
+- **C12** remains open. Neither focus-release shortcut worked in a windowed Windows XP test session, before or after reconnect. RDCM recorded no focus-release notification. Clicking **Release keyboard** returned focus to the local toolbar. The cause is still unknown.
 
 Fixed after the automated audit's first run: in **Connection security**, the list of observations was an extra `Tab` stop with no name, and each row was announced as program text (`SecurityDetailRow { Name = …, Description = … }`). The list no longer takes focus: the scrolling area named "Connection security observations" still does, and the arrow keys scroll it. The list is named "Connection security details", and each row is named by its heading, such as "Server identity". Not yet verified: what Narrator reads for these rows.
 
