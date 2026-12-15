@@ -37,6 +37,347 @@ internal static class ForwardCompatibilityChecks
         run("forward compatibility: ordinary edits, deletions and older-only data keep no extra copy of the backup", DroppedDetailsNegativeControls);
         run("forward compatibility: a save adding a later detail or removing profiles keeps the dropped details first, across failure, contention and reopening", DroppedDetailsProtectedBeforeCommit);
         run("forward compatibility: a protected backup goes back after a failed save only while the primary is provably unchanged", ProtectedBackupRollback);
+        run("forward compatibility: null entries load, recover, rotate and checkpoint as invalid rows without failing the store", NullEntries);
+        run("forward compatibility: well-formed data nested beyond the supported depth is newer data, never damage, and is kept", OverDepth);
+        run("forward compatibility: an object-root profile file nested beyond the scan is refused, never recovered over, saved or restored over", ObjectRootBeyondScan);
+        run("forward compatibility: an over-depth saved-views backup keeps its exact bytes across contention and retry", OverDepthSavedViewsBackup);
+    }
+
+    // A profile file whose top level is an object is a newer format however deep it is. Nesting beyond the bounded
+    // scan must not turn it into damage that a usable backup recovers over.
+    private static void ObjectRootBeyondScan() => WithFolder(folder =>
+    {
+        var path = SeedProfiles(folder, "Lab");
+        var seed = new ProfileStore(path);
+        seed.Apply(seed.PreviewImport(seed.Load(), WriteImport(folder, """[{"Name":"Imported","Host":"fictional.example.test"}]""")));
+        Require(new ProfileStore(path + ".bak").Load().Count > 0, "The fixture's backup isn't usable.");
+        File.WriteAllText(path, "{\"Profiles\":[],\"" + Canary + "\":" + Nest(StoredJson.ScanDepth + 10) + "}");
+        var before = Fingerprints(path, path + ".bak");
+        var points = RecoveryFiles(folder).Length;
+        var others = Directory.GetFiles(folder).Length;
+
+        var store = new ProfileStore(path);
+        var load = Try(() => store.Load());
+        Require(load is NotSupportedException && !store.RecoveredFromBackup && !load.Message.Contains(Canary) &&
+            !store.MatchesWorkspaceRevision(Hash(File.ReadAllBytes(path))),
+            "An object root nested beyond the scan was treated as damage and recovered over from the backup.");
+        var save = Try(() => store.Save([Profile("Replacement")]));
+        Require(save is NotSupportedException && !save.Message.Contains(Canary), "An ordinary save replaced the object root nested beyond the scan.");
+        var restore = Try(() => store.Apply(store.PreviewRestore([], store.GetRecoveryPoints().First())));
+        Require(restore is NotSupportedException && !restore.Message.Contains(Canary), "A reviewed restore replaced the object root nested beyond the scan.");
+        Require(Fingerprints(path, path + ".bak").SequenceEqual(before) && RecoveryFiles(folder).Length == points &&
+            Directory.GetFiles(folder).Length == others, "A refused change wrote, moved or added a file.");
+
+        // Negative control: an object root damaged within the supported depth is ordinary damage. It still recovers from
+        // the backup, and the next save keeps it by its bytes.
+        File.WriteAllText(path, "{\"Profiles\":[{\"" + Canary + "\":");
+        var damaged = File.ReadAllBytes(path);
+        var recovering = new ProfileStore(path);
+        var recovered = recovering.Load();
+        Require(recovering.RecoveredFromBackup && recovered.Count > 0, "A shallowly damaged object root didn't recover from the backup.");
+        recovering.Save(recovered);
+        Require(File.ReadAllBytes(recovering.PreservedCorruptPath!).SequenceEqual(damaged), "The shallowly damaged object root wasn't kept.");
+    });
+
+    // Saved views rotate the previous primary into the backup on an ordinary save. Well-formed data nested beyond the
+    // supported depth is a later version's, so the backup's exact bytes must survive: refused or kept aside, once.
+    private static void OverDepthSavedViewsBackup()
+    {
+        static (string Path, string Valid) Seed(string folder)
+        {
+            var path = Path.Combine(folder, "savedviews.json");
+            var writer = new SavedViewStore(path);
+            writer.Save([new SavedView(Guid.NewGuid(), "First", "", ConnectionListMode.All)]);
+            writer.Save([new SavedView(Guid.NewGuid(), "Second", "", ConnectionListMode.All)]);
+            return (path, File.ReadAllText(path));
+        }
+        static int Holding(string folder, byte[] data) =>
+            Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Count(file => File.ReadAllBytes(file).SequenceEqual(data));
+
+        // Control: an ordinarily damaged backup, or a well-formed one this version reads but rejects, is replaced by the
+        // previous primary, and nothing extra is kept.
+        foreach (var ordinary in new[] { "{ damaged", """{"Version":1,"Views":null}""" })
+            WithFolder(folder =>
+            {
+                var (path, _) = Seed(folder);
+                File.WriteAllText(path + ".bak", ordinary);
+                var previous = File.ReadAllBytes(path);
+                var store = new SavedViewStore(path);
+                store.Save([.. store.Load(), new SavedView(Guid.NewGuid(), "Third", "", ConnectionListMode.All)]);
+                Require(File.ReadAllBytes(path + ".bak").SequenceEqual(previous) && Directory.GetFiles(folder).Length == 2,
+                    "A damaged saved-views backup wasn't replaced normally.");
+            });
+
+        WithFolder(folder =>
+        {
+            var (path, valid) = Seed(folder);
+            File.WriteAllText(path + ".bak", "{\"Version\":1,\"Views\":[],\"" + Canary + "\":" + Nest(200) + "}");
+            var deep = File.ReadAllBytes(path + ".bak");
+
+            // Contention: another writer changes the primary after this window read it. The save is refused before
+            // anything moves.
+            var store = new SavedViewStore(path);
+            var views = store.Load();
+            var outside = valid.Replace("Second", "Outside", StringComparison.Ordinal);
+            File.WriteAllText(path, outside);
+            Require(Try(() => store.Save([.. views, new SavedView(Guid.NewGuid(), "Third", "", ConnectionListMode.All)])) is InvalidDataException &&
+                File.ReadAllText(path) == outside && File.ReadAllBytes(path + ".bak").SequenceEqual(deep),
+                "A contended save changed the primary or the over-depth backup.");
+
+            // Retry, twice: each ordinary save is either refused or completes, and the backup's bytes survive exactly once.
+            for (var attempt = 1; attempt <= 2; attempt++)
+            {
+                var retry = new SavedViewStore(path);
+                var failure = Try(() => retry.Save([.. retry.Load(), new SavedView(Guid.NewGuid(), $"Retry {attempt}", "", ConnectionListMode.All)]));
+                Require(failure is null or NotSupportedException && (failure is null || !failure.Message.Contains(Canary)),
+                    $"Retry {attempt}: the save failed unexpectedly or quoted the backup.");
+                Require(Holding(folder, deep) == 1, $"Retry {attempt}: the over-depth saved-views backup was lost or copied again.");
+            }
+        });
+    }
+
+    // A JSON row for a 1.5.3-format profile, with extra members appended verbatim.
+    private static string Row(Guid id, string extra = "") =>
+        "{\"Id\":\"" + id + "\",\"Name\":\"Lab\",\"Host\":\"fictional.example.test\",\"Port\":3389,\"Username\":\"\",\"Group\":\"Lab\",\"Notes\":\"\"" + extra + "}";
+
+    private static string Nest(int depth) => new string('[', depth) + new string(']', depth);
+
+    private static StoredJson.Shape Classify(string json) => StoredJson.Classify(System.Text.Encoding.UTF8.GetBytes(json));
+
+    // A null entry is an invalid row: the store returns it and the window skips and counts it, as in 1.5.3. The store's
+    // own bookkeeping must skip it too: on load, when judging a displaced backup, and when keeping an upgrade checkpoint.
+    private static void NullEntries()
+    {
+        // Primary load, then ordinary saves: the rows come back as before, the next save rotates the file into the backup
+        // by its bytes, and an outside change is still refused.
+        WithFolder(folder =>
+        {
+            var path = Path.Combine(folder, "connections.json");
+            var id = Guid.NewGuid();
+            File.WriteAllText(path, $"[null,{Row(id)},null]");
+            var original = File.ReadAllBytes(path);
+            var store = new ProfileStore(path);
+            var loaded = store.Load();
+            Require(loaded.Count == 3 && loaded[0] is null && loaded[2] is null && loaded[1].Id == id && store.UnrecognisedField is null &&
+                !store.RecoveredFromBackup && store.MatchesWorkspaceRevision(Hash(original)),
+                "A primary with null entries didn't load its rows as before.");
+            var usable = loaded.OfType<ConnectionProfile>().ToList();
+            usable[0].Notes = "Edited";
+            store.Save(usable);
+            Require(File.ReadAllBytes(path + ".bak").SequenceEqual(original) && NewerCopies(folder).Length == 0 &&
+                store.PreservedNewerDataPath is null, "The save didn't rotate the primary with null entries into the backup unchanged.");
+            var outside = $"[null,{Row(id)}]";
+            File.WriteAllText(path, outside);
+            Require(Try(() => store.Save(usable)) is ProfileSourceChangedException && File.ReadAllText(path) == outside,
+                "A save after an outside change wasn't refused.");
+        });
+
+        // A backup with a null entry and details 1.5.3 dropped is still kept, byte for byte, by the next save.
+        WithFolder(folder =>
+        {
+            var path = SeedLaterDetails(folder);
+            SaveAsRelease153(path, _ => { });
+            var backup = path + ".bak";
+            var rows = (JsonArray)JsonNode.Parse(File.ReadAllText(backup))!;
+            rows.Insert(0, null);
+            File.WriteAllText(backup, rows.ToJsonString());
+            var expected = File.ReadAllBytes(backup);
+            var store = new ProfileStore(path);
+            store.Save(store.Load());
+            Require(NewerCopies(folder) is [var kept] && File.ReadAllBytes(kept).SequenceEqual(expected) &&
+                SamePath(store.PreservedNewerDataPath, kept) && store.PreservedBackupHadDroppedDetails,
+                "A backup with a null entry and dropped details wasn't kept by its bytes.");
+        });
+
+        // Recovery from a backup with a null entry keeps the damaged file, and the following ordinary save rotates normally.
+        WithFolder(folder =>
+        {
+            var path = Path.Combine(folder, "connections.json");
+            var id = Guid.NewGuid();
+            File.WriteAllText(path + ".bak", $"[null,{Row(id)}]");
+            File.WriteAllText(path, "[{ damaged");
+            var damaged = File.ReadAllBytes(path);
+            var backup = File.ReadAllBytes(path + ".bak");
+            var store = new ProfileStore(path);
+            var recovered = store.Load();
+            Require(store.RecoveredFromBackup && recovered.Count == 2 && recovered[0] is null && recovered[1].Id == id,
+                "The backup with a null entry wasn't recovered as before.");
+            store.Save(recovered.OfType<ConnectionProfile>().ToList());
+            Require(File.ReadAllBytes(store.PreservedCorruptPath!).SequenceEqual(damaged) && File.ReadAllBytes(path + ".bak").SequenceEqual(backup),
+                "Recovering lost the damaged file or changed the backup.");
+            var saved = File.ReadAllBytes(path);
+            store.Save(store.Load());
+            Require(File.ReadAllBytes(path + ".bak").SequenceEqual(saved) && NewerCopies(folder).Length == 0,
+                "The save after recovery didn't replace the recognised backup with a null entry normally.");
+        });
+
+        // The first save with display preferences keeps the file with its null entry, unchanged, as the 1.7.0 checkpoint.
+        WithFolder(folder =>
+        {
+            var path = Path.Combine(folder, "connections.json");
+            File.WriteAllText(path, $"[null,{Row(Guid.NewGuid())}]");
+            var original = File.ReadAllBytes(path);
+            var store = new ProfileStore(path, preserveUpgradeCheckpoint: true);
+            var usable = store.Load().OfType<ConnectionProfile>().ToList();
+            usable[0].Display = LaterDisplay;
+            store.Save(usable);
+            var directory = Path.Combine(folder, "profile-recovery", $"before-{ProfileStore.DisplayCheckpointVersion}");
+            Require(Directory.GetFiles(directory, "*.json") is [var checkpoint] && File.ReadAllBytes(checkpoint).SequenceEqual(original),
+                "The display checkpoint wasn't kept from the file with a null entry.");
+        });
+    }
+
+    // System.Text.Json reads 64 nested containers. Well-formed data nested deeper came from a later version or another
+    // program, so it is newer data: never recovered over, replaced or rotated away. Data damaged only beyond that depth,
+    // or nested beyond the bounded scan, is uncertain: a backup like it is kept, a primary like it stays recoverable.
+    private static void OverDepth()
+    {
+        var deep = Nest(200);
+        Require(Try(() => System.Text.Json.JsonDocument.Parse(Nest(64)).Dispose()) is null &&
+            Try(() => System.Text.Json.JsonDocument.Parse(Nest(65)).Dispose()) is System.Text.Json.JsonException &&
+            Classify(Nest(64)) == StoredJson.Shape.Damaged && Classify(Nest(65)) == StoredJson.Shape.Newer &&
+            Classify("﻿{\"Future\":1}") == StoredJson.Shape.Newer && Classify(deep) == StoredJson.Shape.Newer &&
+            Classify(new string('[', 200)) == StoredJson.Shape.Uncertain &&
+            Classify(Nest(StoredJson.ScanDepth + 10)) == StoredJson.Shape.Uncertain &&
+            Classify("[{ damaged") == StoredJson.Shape.Damaged && Classify("{") == StoredJson.Shape.Damaged &&
+            Classify("[1]") == StoredJson.Shape.Damaged && Classify("") == StoredJson.Shape.Damaged &&
+            Classify(Nest(3) + " trailing") == StoredJson.Shape.Damaged,
+            "Stored JSON was classified against the wrong depth, or shallow damage was taken for newer data.");
+
+        var objectRoot = "{\"Profiles\":[],\"" + Canary + "\":" + deep + "}";
+        var arrayRoot = "[" + Row(Guid.NewGuid(), ",\"" + Canary + "\":" + deep) + "]";
+
+        // An over-depth primary is refused like a newer format: not recovered over, saved over or restored over, and
+        // the refusal quotes nothing from the file.
+        foreach (var future in new[] { objectRoot, arrayRoot })
+            WithFolder(folder =>
+            {
+                var path = SeedProfiles(folder, "Lab");
+                var seed = new ProfileStore(path);
+                seed.Apply(seed.PreviewImport(seed.Load(), WriteImport(folder, """[{"Name":"Imported","Host":"fictional.example.test"}]""")));
+                File.WriteAllText(path, future);
+                var before = Fingerprints(path, path + ".bak");
+                var points = RecoveryFiles(folder).Length;
+                var store = new ProfileStore(path);
+                var failure = Try(() => store.Load());
+                Require(failure is NotSupportedException && !store.RecoveredFromBackup && !failure.Message.Contains(Canary) &&
+                    !store.MatchesWorkspaceRevision(Hash(File.ReadAllBytes(path))), "An over-depth primary was treated as damage.");
+                var restore = store.PreviewRestore([], store.GetRecoveryPoints().First());
+                Require(Try(() => store.Apply(restore)) is NotSupportedException && Try(() => store.Save([Profile("Replacement")])) is NotSupportedException &&
+                    Fingerprints(path, path + ".bak").SequenceEqual(before) && RecoveryFiles(folder).Length == points && NewerCopies(folder).Length == 0,
+                    "A restore or save replaced an over-depth primary, or wrote a file.");
+            });
+
+        // A primary damaged only beyond the supported depth stays recoverable, and is kept by its bytes.
+        WithFolder(folder =>
+        {
+            var path = SeedProfiles(folder, "Lab");
+            File.WriteAllText(path, "[" + Row(Guid.NewGuid(), ",\"Future\":" + new string('[', 200)));
+            var damaged = File.ReadAllBytes(path);
+            var store = new ProfileStore(path);
+            var recovered = store.Load();
+            Require(store.RecoveredFromBackup && recovered.Single().Name == "Lab", "A primary damaged beyond the depth didn't recover.");
+            store.Save(recovered);
+            Require(File.ReadAllBytes(store.PreservedCorruptPath!).SequenceEqual(damaged), "The damaged over-depth primary wasn't kept.");
+        });
+
+        // A backup displaced by an ordinary save: over-depth and uncertain data is kept once, byte for byte, and reported;
+        // ordinary damage is replaced as before.
+        foreach (var (name, content, kept) in new (string, string, bool)[]
+        {
+            ("over-depth object", objectRoot, true),
+            ("over-depth array", arrayRoot, true),
+            ("damaged beyond the supported depth", "[" + new string('[', 200), true),
+            ("nested beyond the scan", Nest(StoredJson.ScanDepth + 10), true),
+            ("shallow damage", "[{ damaged", false),
+            ("well-formed but invalid", "[1]", false),
+            ("truncated object", "{", false),
+        })
+            WithFolder(folder =>
+            {
+                var path = SeedProfiles(folder, "Lab");
+                File.WriteAllText(path + ".bak", content);
+                var backup = File.ReadAllBytes(path + ".bak");
+                var primary = File.ReadAllBytes(path);
+                var store = new ProfileStore(path);
+                var profiles = store.Load();
+                Require(!store.RecoveredFromBackup && profiles.Single().Name == "Lab", $"{name}: the valid primary wasn't used.");
+                profiles[0].Notes = "Edited";
+                store.Save(profiles);
+                Require(File.ReadAllBytes(path + ".bak").SequenceEqual(primary), $"{name}: the previous primary didn't rotate into the backup.");
+                if (kept)
+                    Require(NewerCopies(folder) is [var copy] && File.ReadAllBytes(copy).SequenceEqual(backup) &&
+                        SamePath(store.PreservedNewerDataPath, copy) && !store.PreservedBackupHadDroppedDetails,
+                        $"{name}: the backup wasn't kept by its bytes and reported.");
+                else
+                    Require(NewerCopies(folder).Length == 0 && store.PreservedNewerDataPath is null, $"{name}: ordinary damage was kept.");
+                store.Save(profiles);
+                Require(NewerCopies(folder).Length == (kept ? 1 : 0), $"{name}: a later save kept another copy.");
+            });
+
+        // A failed rotation puts the over-depth backup back unchanged; the retry keeps it once.
+        WithFolder(folder =>
+        {
+            var path = SeedProfiles(folder, "Lab");
+            File.WriteAllText(path + ".bak", arrayRoot);
+            var backup = File.ReadAllBytes(path + ".bak");
+            var store = new ProfileStore(path);
+            var profiles = store.Load();
+            store.RotationProbe = step =>
+            {
+                if (step == BackupRotationStep.MovedAside) throw new IOException("Simulated failure after displacement.");
+            };
+            store.Save(profiles);
+            Require(File.ReadAllBytes(path + ".bak").SequenceEqual(backup) && NewerCopies(folder).Length == 0 && store.PreservedNewerDataPath is null,
+                "A failed rotation lost or moved the over-depth backup.");
+            store.RotationProbe = null;
+            store.Save(store.Load());
+            Require(NewerCopies(folder) is [var copy] && File.ReadAllBytes(copy).SequenceEqual(backup) && SamePath(store.PreservedNewerDataPath, copy),
+                "The retry didn't keep the over-depth backup.");
+        });
+
+        // Damaged primary with an over-depth backup: the backup can't repair it and doesn't block a restore; it is kept, and
+        // neither message quotes the files.
+        WithFolder(folder =>
+        {
+            var path = SeedProfiles(folder, "Lab");
+            var seed = new ProfileStore(path);
+            seed.Apply(seed.PreviewImport(seed.Load(), WriteImport(folder, """[{"Name":"Imported","Host":"fictional.example.test"}]""")));
+            File.WriteAllText(path + ".bak", objectRoot);
+            File.WriteAllText(path, "[{\"" + Canary + "\":" + new string('[', 200));
+            var damaged = File.ReadAllBytes(path);
+            var backup = File.ReadAllBytes(path + ".bak");
+            var store = new ProfileStore(path);
+            var failure = Try(() => store.Load());
+            Require(failure is System.Text.Json.JsonException && !store.RecoveredFromBackup && !failure.Message.Contains(Canary) &&
+                failure.Message.Length < 600, "An over-depth backup was recovered from, or a message quoted the files.");
+            store.Apply(store.PreviewRestore([], store.GetRecoveryPoints().First()));
+            var restored = store.Load();
+            Require(restored.Single().Name == "Lab" &&
+                File.ReadAllBytes(Directory.GetFiles(folder, "connections.json.corrupt-*.json").Single()).SequenceEqual(damaged) &&
+                File.ReadAllBytes(path + ".bak").SequenceEqual(backup), "The restore lost the damaged file or the over-depth backup.");
+            restored[0].Notes = "After restore";
+            store.Save(restored);
+            Require(NewerCopies(folder) is [var copy] && File.ReadAllBytes(copy).SequenceEqual(backup),
+                "The next save rotated over the over-depth backup.");
+        });
+
+        // Templates: an over-depth backup is kept by the same rotation; ordinary damage is still replaced.
+        WithFolder(folder =>
+        {
+            var templates = Path.Combine(folder, "templates.json");
+            var library = new TemplateStore(templates);
+            library.Load();
+            library.Save([new ConnectionTemplate(Guid.NewGuid(), "Lab", 3389, "Lab")]);
+            File.WriteAllText(templates + ".bak", "{\"Version\":1,\"Templates\":[],\"Extra\":" + deep + "}");
+            var expected = File.ReadAllBytes(templates + ".bak");
+            library.Save(library.Load());
+            Require(library.PreservedNewerDataPath is { } kept && File.ReadAllBytes(kept).SequenceEqual(expected),
+                "The over-depth template backup was not preserved.");
+            File.WriteAllText(templates + ".bak", "{ damaged");
+            library.Save(library.Load());
+            Require(library.PreservedNewerDataPath is null, "A damaged template backup was kept.");
+        });
     }
 
     // The backup with dropped details was kept before commit, then the save failed. It may go back under the backup name

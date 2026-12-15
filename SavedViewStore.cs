@@ -100,11 +100,24 @@ public sealed class SavedViewStore(string filePath)
             throw new InvalidDataException("Saved views changed outside this window. Reopen Saved Views and try again.");
 
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(filePath))!);
+        var data = JsonSerializer.SerializeToUtf8Bytes(new Document(Version, normalized), Options);
+        if (data.Length > MaxBytes) throw new InvalidDataException("Saved views exceed the local storage limit.");
+        if (!state.Recovered && state.Revision.Primary is not null)
+        {
+            // An ordinary save refuses a backup this version can't safely replace, then rotates the previous primary into
+            // the backup through the shared rotation: whatever is at the backup name when it commits is moved aside and
+            // judged by its actual bytes, so a later version's backup written meanwhile is kept, never overwritten.
+            RefuseNewerBackup();
+            _loadedRevision = (WorkspaceFileWrite.Commit(filePath, state.Revision.Primary,
+                () => new InvalidDataException("Saved views changed outside this window. Reopen Saved Views and try again."),
+                () => data, rotation: new BackupRotation(BackupPath, HoldsNewerData,
+                    () => $"{filePath}.newer-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.json")), null);
+            RecoveredFromBackup = false;
+            return;
+        }
         var temporary = filePath + $".{Guid.NewGuid():N}.tmp";
         try
         {
-            var data = JsonSerializer.SerializeToUtf8Bytes(new Document(Version, normalized), Options);
-            if (data.Length > MaxBytes) throw new InvalidDataException("Saved views exceed the local storage limit.");
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 stream.Write(data);
@@ -115,18 +128,8 @@ public sealed class SavedViewStore(string filePath)
             {
                 if (ReadState().Revision != state.Revision)
                     throw new InvalidDataException("Saved views changed outside this window. Reopen Saved Views and try again.");
-                if (state.Recovered)
-                {
-                    if (state.Revision.Primary is not null)
-                        File.Replace(temporary, filePath, filePath + $".corrupt-{Guid.NewGuid():N}");
-                    else
-                        File.Move(temporary, filePath);
-                }
-                else if (state.Revision.Primary is not null)
-                {
-                    PreserveNewerBackup();
-                    File.Replace(temporary, filePath, BackupPath);
-                }
+                if (state.Recovered && state.Revision.Primary is not null)
+                    File.Replace(temporary, filePath, filePath + $".corrupt-{Guid.NewGuid():N}");
                 else
                     File.Move(temporary, filePath);
             });
@@ -157,14 +160,41 @@ public sealed class SavedViewStore(string filePath)
             : new(Parse(previous), (null, previous.Revision), true);
     }
 
-    private void PreserveNewerBackup()
+    // As before, a save is refused while the backup holds data this version can't safely replace. The message quotes
+    // nothing from the file.
+    private void RefuseNewerBackup()
     {
         var backup = Read(BackupPath);
         if (backup is null) return;
         if (backup.Data is null)
             throw new InvalidDataException("The saved views backup exceeds the storage limit. Move it to a safe location before replacing it.");
-        try { _ = Parse(backup); }
-        catch (InvalidDataException) { /* The verified primary can replace an invalid backup. */ }
+        if (HoldsNewerData(backup.Data))
+            throw new NotSupportedException("The saved views backup holds data from a newer version of RDCM, or data nested deeper " +
+                "than this version reads. Open it with that version, or move it to a safe location, before saving here.");
+    }
+
+    // Judged on a backup's own bytes. Kept: a newer version or members, data over the size limit, and well-formed data
+    // nested deeper than this version reads or damaged only beyond that depth (see StoredJson). A view file always has an
+    // object root, so a well-formed file this version parses but rejects is ordinary damage and is replaced as before.
+    private static bool HoldsNewerData(byte[] data)
+    {
+        if (data.Length > MaxBytes) return true;
+        try
+        {
+            _ = Parse(new StoredFile(data, ""));
+            return false;
+        }
+        catch (NotSupportedException) { return true; }
+        catch (InvalidDataException)
+        {
+            var json = data.AsMemory();
+            if (json.Span.StartsWith(new byte[] { 0xef, 0xbb, 0xbf })) json = json[3..];
+            try
+            {
+                using (JsonDocument.Parse(json)) return false;
+            }
+            catch (JsonException) { return StoredJson.Classify(data) != StoredJson.Shape.Damaged; }
+        }
     }
 
     private static StoredFile? Read(string path)

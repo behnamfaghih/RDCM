@@ -342,15 +342,8 @@ public sealed class TemplateStore(string filePath)
             return false;
         }
         catch (NotSupportedException) { return true; }
-        catch (InvalidDataException)
-        {
-            try
-            {
-                using var json = JsonDocument.Parse(new MemoryStream(data));
-                return json.RootElement.ValueKind == JsonValueKind.Object;
-            }
-            catch (JsonException) { return false; }
-        }
+        // A well-formed object, data nested deeper than this version reads, or data damaged only beyond that depth.
+        catch (InvalidDataException) { return StoredJson.Classify(data) != StoredJson.Shape.Damaged; }
     }
 
     private static ConnectionTemplate[] Normalize(IReadOnlyList<ConnectionTemplate> templates)

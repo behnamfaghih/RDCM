@@ -242,6 +242,8 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         AccessibilityAuditChecks.Auditor);
     Run("S14 accessibility audit: every dialog, the main window and Go to… name each focusable control, use no type names and keep RDCM's own buttons in the Tab order",
         AccessibilityAuditChecks.Windows);
+    Run("S14 accessibility audit: with RDCM's High Contrast palette applied as application brushes, every dialog passes the same audit, keeps that palette while shown, and the prior resources are restored (not a Windows High Contrast pass)",
+        AccessibilityAuditChecks.HighContrastDialogs);
     Run("S15 selection UI: Extended selection, a polite 'N selected', Edit and Connect for one, the context menu, Enter with several, Select All, and every selection-dependent command declares single-only or all-selected with its reason",
         BulkEditChecks.SelectionDesktop);
     Run("S15 bulk UI: the editor shows mixed values, Cancel in the editor or review writes nothing, a stale review is refused, Apply and Remove save a recovery point first, keep mixed values and selection, clean Favourites and Recent, and leave session tabs open",

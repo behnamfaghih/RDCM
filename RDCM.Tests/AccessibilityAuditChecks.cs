@@ -85,22 +85,7 @@ internal static class AccessibilityAuditChecks
         var problems = new List<string>();
         try
         {
-            foreach (var (name, create) in DialogTemplateChecks.Dialogs(folder.FullName))
-            {
-                var window = create();
-                window.ShowActivated = false;
-                window.ShowInTaskbar = false;
-                try
-                {
-                    window.Show();
-                    Idle(window);
-                    problems.AddRange(Audit(window).Select(problem => $"{name}: {problem}"));
-                }
-                finally
-                {
-                    window.Close();
-                }
-            }
+            problems.AddRange(AuditDialogs(folder.FullName, null));
 
             var store = new ProfileStore(Path.Combine(folder.FullName, "connections.json"));
             store.Save([new ConnectionProfile { Name = "Synthetic audit", Host = "synthetic-audit.example.invalid", Group = "Synthetic" }]);
@@ -124,6 +109,72 @@ internal static class AccessibilityAuditChecks
             folder.Delete(recursive: true);
         }
         Check(problems.Count == 0, $"accessibility audit found {problems.Count} problem(s): {string.Join("; ", problems)}");
+    }
+
+    /// <summary>
+    /// The same audit of every dialog with RDCM's real High Contrast palette applied as application brushes. It doesn't
+    /// switch the Windows contrast setting, so it doesn't replace the manual High Contrast pass in ACCESSIBILITY.md.
+    /// The main window and Go to… are left out: MainWindow's constructor reapplies the palette for the current Windows setting.
+    /// Every application resource the palette touches is restored afterwards, including keys that weren't there before.
+    /// </summary>
+    public static void HighContrastDialogs()
+    {
+        var contrast = (IReadOnlyDictionary<string, System.Windows.Media.Color>)typeof(ThemeManager)
+            .GetMethod("HighContrastPalette", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, null)!;
+        Check(contrast.Count > 0, "the High Contrast palette has colours");
+        var resources = Application.Current.Resources;
+        var prior = contrast.Keys.ToDictionary(key => key, key => resources.Contains(key) ? (true, resources[key]) : (false, (object?)null));
+        var folder = Directory.CreateTempSubdirectory("rdcm-s14-contrast-");
+        var problems = new List<string>();
+        try
+        {
+            foreach (var (key, colour) in contrast) resources[key] = new SolidColorBrush(colour);
+            problems.AddRange(AuditDialogs(folder.FullName, (name, window) =>
+            {
+                // The palette must still be the one in effect while the dialog is shown, or this audit proves nothing.
+                var changed = contrast.Where(pair => (Application.Current.Resources[pair.Key] as SolidColorBrush)?.Color != pair.Value)
+                    .Select(pair => pair.Key).ToArray();
+                return changed.Length == 0 ? [] : [$"the High Contrast palette was replaced while shown ({string.Join(", ", changed)})"];
+            }));
+        }
+        finally
+        {
+            foreach (var (key, (existed, value)) in prior)
+            {
+                if (existed) resources[key] = value!;
+                else resources.Remove(key);
+            }
+            folder.Delete(recursive: true);
+        }
+        Check(prior.All(pair => pair.Value.Item1
+                ? ReferenceEquals(resources[pair.Key], pair.Value.Item2)
+                : !resources.Contains(pair.Key)),
+            "the application resources are restored after the High Contrast audit");
+        Check(problems.Count == 0, $"High Contrast accessibility audit found {problems.Count} problem(s): {string.Join("; ", problems)}");
+    }
+
+    /// <summary>Shows and audits every dialog in turn; <paramref name="extra"/> adds checks while each one is shown.</summary>
+    private static List<string> AuditDialogs(string folder, Func<string, Window, string[]>? extra)
+    {
+        var problems = new List<string>();
+        foreach (var (name, create) in DialogTemplateChecks.Dialogs(folder))
+        {
+            var window = create();
+            window.ShowActivated = false;
+            window.ShowInTaskbar = false;
+            try
+            {
+                window.Show();
+                Idle(window);
+                problems.AddRange(Audit(window).Select(problem => $"{name}: {problem}"));
+                if (extra is not null) problems.AddRange(extra(name, window).Select(problem => $"{name}: {problem}"));
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        return problems;
     }
 
     /// <summary>The audit's findings for one shown window; empty when it passes.</summary>

@@ -217,10 +217,13 @@ public sealed partial class ProfileStore
         }
         catch (JsonException)
         {
-            return false; // A damaged backup is replaced as before.
+            // A damaged backup is replaced as before. Well-formed data nested deeper than this version reads, or data
+            // damaged only beyond that depth, may be a later version's, so it is kept (see StoredJson).
+            return Classify(json) != StoredJson.Shape.Damaged;
         }
+        // Null entries are skipped here, as on load; they hold no detail.
         if (_primaryIds is not { Count: > 0 } ids || _primaryHasLaterDetails ||
-            !backup.Any(profile => HasLaterDetails(profile) && ids.Contains(profile.Id)))
+            !backup.Any(profile => profile is not null && HasLaterDetails(profile) && ids.Contains(profile.Id)))
             return false;
         _keptDroppedDetails = true;
         return true;
@@ -245,7 +248,8 @@ public sealed partial class ProfileStore
     {
         _primaryIds = [];
         _primaryHasLaterDetails = false;
-        foreach (var profile in profiles)
+        // A null entry in the file is an invalid row the window skips on load; it has no identifier or detail.
+        foreach (var profile in profiles.OfType<ConnectionProfile>())
         {
             _primaryIds.Add(profile.Id);
             _primaryHasLaterDetails |= HasLaterDetails(profile);
@@ -380,31 +384,36 @@ public sealed partial class ProfileStore
     // newer format that this version must not read partially, recover over or replace; a damaged object is still a
     // damaged file. A newer-format backup can't repair a damaged primary, but it mustn't block restoring a recovery
     // point either; restoring leaves the backup in place.
+    // Well-formed data nested deeper than this version reads is treated the same way: it isn't damage, so it is neither
+    // recovered over nor replaced. An array root damaged only beyond that depth, or nested beyond the scan, stays a
+    // damaged file, kept by its bytes on save; an object root like that is refused (see IsNewerFormat).
     private List<ConnectionProfile> ReadStoredInventory(byte[] data, bool isBackup = false)
     {
         var json = Decode(data);
-        if (IsNewerFormat(json))
+        if (!IsNewerFormat(json))
         {
-            if (isBackup)
-                throw new JsonException("The recovery backup was saved in a newer format by a later version of RDCM.");
-            _newerFormat = true;
-            throw new NotSupportedException(NewerFormatMessage);
+            try
+            {
+                var profiles = DeserializeInventory(json, out var unrecognised);
+                UnrecognisedField = unrecognised;
+                return profiles;
+            }
+            catch (JsonException) when (Classify(json) == StoredJson.Shape.Newer) { }
         }
-        var profiles = DeserializeInventory(json, out var unrecognised);
-        UnrecognisedField = unrecognised;
-        return profiles;
+        if (isBackup)
+            throw new JsonException("The recovery backup was saved in a newer format by a later version of RDCM.");
+        _newerFormat = true;
+        throw new NotSupportedException(NewerFormatMessage);
     }
 
-    private static bool IsNewerFormat(string json)
-    {
-        if (!json.AsSpan().TrimStart().StartsWith("{")) return false;
-        try
-        {
-            using var document = JsonDocument.Parse(json);
-            return document.RootElement.ValueKind == JsonValueKind.Object;
-        }
-        catch (JsonException) { return false; }
-    }
+    // An object root is never this version's format. Unless it is damaged within the depth this version reads (ordinary
+    // damage, such as a truncated "{"), it is refused like a newer format: well-formed, or uncertain because it is nested
+    // beyond the bounded scan or damaged only beyond the supported depth. Being conservative, such a file is never
+    // recovered over or replaced; the owner opens it with the later version or moves it aside.
+    private static bool IsNewerFormat(string json) =>
+        json.AsSpan().TrimStart().StartsWith("{") && Classify(json) != StoredJson.Shape.Damaged;
+
+    private static StoredJson.Shape Classify(string json) => StoredJson.Classify(Encoding.UTF8.GetBytes(json));
 
     private static string Decode(byte[] data)
     {
@@ -431,5 +440,51 @@ public sealed partial class ProfileStore
         {
             throw new ProfileSourceChangedException();
         }
+    }
+}
+
+/// <summary>Bounded classification of stored JSON a store couldn't read as its own format. It reads tokens one at a
+/// time without recursion or building a document, follows nesting only to <see cref="ScanDepth"/>, and never
+/// reports member names or values.</summary>
+internal static class StoredJson
+{
+    /// <summary>The nesting System.Text.Json reads by default, which every RDCM reader uses.</summary>
+    internal const int SupportedDepth = 64;
+
+    /// <summary>How deep the classification follows nesting. Deeper input is uncertain.</summary>
+    internal const int ScanDepth = 1024;
+
+    internal enum Shape
+    {
+        /// <summary>Ordinary damage, or well-formed data this version reads but rejects. Replaced or recovered as before.</summary>
+        Damaged,
+        /// <summary>Well-formed, with an object root or nesting deeper than this version reads: a later version's data.</summary>
+        Newer,
+        /// <summary>Damaged only after nesting deeper than this version reads, or nested beyond the scan. It may be a
+        /// later version's data, so a backup like this is kept by its bytes instead of being replaced.</summary>
+        Uncertain
+    }
+
+    internal static Shape Classify(ReadOnlySpan<byte> utf8)
+    {
+        if (utf8.StartsWith("﻿"u8)) utf8 = utf8[3..];
+        var reader = new Utf8JsonReader(utf8, new JsonReaderOptions { MaxDepth = ScanDepth });
+        var root = JsonTokenType.None;
+        var deepest = 0;
+        try
+        {
+            while (reader.Read())
+            {
+                if (root == JsonTokenType.None) root = reader.TokenType;
+                if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
+                    deepest = Math.Max(deepest, reader.CurrentDepth + 1);
+            }
+        }
+        catch (JsonException)
+        {
+            return deepest > SupportedDepth ? Shape.Uncertain : Shape.Damaged;
+        }
+        if (root == JsonTokenType.None) return Shape.Damaged;
+        return root == JsonTokenType.StartObject || deepest > SupportedDepth ? Shape.Newer : Shape.Damaged;
     }
 }

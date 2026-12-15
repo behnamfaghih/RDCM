@@ -2,6 +2,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
+using System.Xml.Linq;
 
 // F4 readiness (TD-07): the contract a future no-install ZIP must meet, proven on synthetic files only.
 // Nothing here builds, publishes or reads a real release.
@@ -14,9 +15,12 @@ internal static class NoInstallZipChecks
         run("F4 no-install ZIP: a changed archive, wrong file name or malformed checksum fails SHA-256 validation", ChecksumRejected);
         run("F4 no-install ZIP: the publish folder must hold exactly the reviewed shipped-file list", PublishFolderRejected);
         run("F4 no-install ZIP: folder containment respects directory boundaries, not raw string prefixes", DirectoryBoundaries);
+        run("F4 no-install ZIP: the shipped-file list matches the installer's RdcmShippedFile list and Package.wxs files", MatchesInstallerList);
     }
 
-    private static readonly string[] Shipped = ["RDCM.exe", "RDCM.dll", "RDCM.deps.json", "RDCM.runtimeconfig.json", "Assets/RDCM.ico"];
+    // The four files the MSI installs. The icon is not one of them: it is embedded in RDCM.exe (ApplicationIcon and a WPF
+    // resource) and the MSI uses it only for its Add/Remove Programs entry. MatchesInstallerList keeps this list in step.
+    private static readonly string[] Shipped = ["RDCM.exe", "RDCM.dll", "RDCM.deps.json", "RDCM.runtimeconfig.json"];
 
     /// <summary>Returns every way the archive breaks the contract; an empty list means it is acceptable.</summary>
     internal static List<string> Verify(string zipPath, string publishFolder, IReadOnlyCollection<string> shippedFiles, string checksumText)
@@ -91,8 +95,13 @@ internal static class NoInstallZipChecks
         Expect(publish, zip, entries => entries["connections.json"] = "[]"u8.ToArray(), "extra entry connections.json");
         Expect(publish, zip, entries => entries["settings.json"] = "{}"u8.ToArray(), "extra entry settings.json");
         Expect(publish, zip, entries => entries["Assets/"] = [], "extra entry Assets/");
+        Expect(publish, zip, entries => entries["Assets/RDCM.ico"] = "icon"u8.ToArray(), "extra entry Assets/RDCM.ico");
         Expect(publish, zip, entries => entries["RDCM.dll"] = "tampered"u8.ToArray(), "entry RDCM.dll differs from the published file");
-        Expect(publish, zip, entries => entries["Assets\\RDCM.ico"] = entries["Assets/RDCM.ico"], "extra entry Assets\\RDCM.ico");
+        // A shipped file under a different name or path separator is not the shipped file.
+        Expect(publish, zip, entries => { entries[".\\RDCM.dll"] = entries["RDCM.dll"]; entries.Remove("RDCM.dll"); },
+            "extra entry .\\RDCM.dll", "missing entry RDCM.dll");
+        Expect(publish, zip, entries => { entries["bin/RDCM.dll"] = entries["RDCM.dll"]; entries.Remove("RDCM.dll"); },
+            "extra entry bin/RDCM.dll", "missing entry RDCM.dll");
 
         // A second entry with the same name (or differing only by case) is rejected.
         WriteZip(zip, ReadPublish(publish), duplicate: "rdcm.exe");
@@ -125,7 +134,71 @@ internal static class NoInstallZipChecks
         File.Delete(Path.Combine(publish, "RDCM.pdb"));
         File.Delete(Path.Combine(publish, "RDCM.deps.json"));
         Require(Verify(zip, publish, Shipped, checksum).SequenceEqual(["publish output lacks RDCM.deps.json"]));
+        WriteFile(publish, "RDCM.deps.json");
+        WriteFile(publish, "Assets/RDCM.ico");
+        Require(Verify(zip, publish, Shipped, checksum).SequenceEqual(["publish output has unreviewed Assets/RDCM.ico", "entry RDCM.deps.json differs from the published file"]));
     });
+
+    private static void MatchesInstallerList()
+    {
+        var root = RepositoryRoot();
+        var project = XDocument.Load(Path.Combine(root, "installer", "RDCM.Installer.wixproj"));
+        var reviewed = project.Descendants("RdcmShippedFile")
+            .SelectMany(item => ((string?)item.Attribute("Include") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .ToList();
+
+        XNamespace wix = "http://wixtoolset.org/schemas/v4/wxs";
+        const string publishPrefix = "$(var.PublishDir)";
+        var installed = XDocument.Load(Path.Combine(root, "installer", "Package.wxs")).Descendants(wix + "File")
+            .Select(file => (string?)file.Attribute("Source") ?? "").ToList();
+        if (installed.Count == 0 || installed.Any(source => !source.StartsWith(publishPrefix, StringComparison.Ordinal)))
+            throw new InvalidOperationException($"Package.wxs must install only files from the publish folder: {string.Join(", ", installed)}");
+        var installedNames = installed.Select(source => source[publishPrefix.Length..].Replace('\\', '/')).ToList();
+
+        if (!SameMembers(reviewed, Shipped))
+            throw new InvalidOperationException($"RdcmShippedFile lists [{Describe(reviewed)}] but the ZIP contract expects [{Describe(Shipped)}].");
+        if (!SameMembers(installedNames, Shipped))
+            throw new InvalidOperationException($"Package.wxs installs [{Describe(installedNames)}] but the ZIP contract expects [{Describe(Shipped)}].");
+
+        // The comparison is element by element, never on rendered text: one name containing ", " must not pass for two.
+        Require(SameMembers(["RDCM.runtimeconfig.json", "RDCM.exe", "RDCM.deps.json", "RDCM.dll"], Shipped));
+        Require(!SameMembers(["RDCM.deps.json, RDCM.dll", "RDCM.exe", "RDCM.runtimeconfig.json"], Shipped));
+        Require(!SameMembers(["RDCM.exe", "RDCM.dll", "RDCM.deps.json", "RDCM.deps.json", "RDCM.runtimeconfig.json"], Shipped));
+        Require(!SameMembers(["RDCM.exe", "rdcm.exe", "RDCM.dll", "RDCM.deps.json", "RDCM.runtimeconfig.json"], [.. Shipped, "rdcm.exe"]));
+        Require(!SameMembers(["rdcm.exe", "RDCM.dll", "RDCM.deps.json", "RDCM.runtimeconfig.json"], Shipped));
+        Require(!SameMembers(["RDCM.exe", "RDCM.dll", "RDCM.deps.json"], Shipped));
+    }
+
+    /// <summary>True when both lists hold the same names, compared ordinally one by one after sorting, with no duplicates
+    /// (ignoring case, as Windows file names do).</summary>
+    internal static bool SameMembers(IReadOnlyCollection<string> actual, IReadOnlyCollection<string> expected)
+    {
+        if (actual.Distinct(StringComparer.OrdinalIgnoreCase).Count() != actual.Count ||
+            expected.Distinct(StringComparer.OrdinalIgnoreCase).Count() != expected.Count)
+            return false;
+        return actual.Order(StringComparer.Ordinal).SequenceEqual(expected.Order(StringComparer.Ordinal), StringComparer.Ordinal);
+    }
+
+    /// <summary>Diagnostic text only; never used to decide equality.</summary>
+    private static string Describe(IEnumerable<string> names) => string.Join(", ", names.Order(StringComparer.Ordinal));
+
+    private static void WriteFile(string publish, string name)
+    {
+        var path = Path.Combine(publish, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, Encoding.UTF8.GetBytes($"synthetic {name} {Guid.NewGuid()}"));
+    }
+
+    private static string RepositoryRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "RDCM.sln")) &&
+                File.Exists(Path.Combine(directory.FullName, "installer", "Package.wxs")))
+                return directory.FullName;
+        }
+        throw new InvalidOperationException("The RDCM source folder (RDCM.sln with installer\\Package.wxs) wasn't found above the test runner.");
+    }
 
     private static void DirectoryBoundaries()
     {
@@ -151,14 +224,14 @@ internal static class NoInstallZipChecks
         Require(!IsWithinFolder(drive, Path.Combine(drive, "RDCM")));
     }
 
-    private static void Expect(string publish, string zip, Action<Dictionary<string, byte[]>> change, string problem)
+    private static void Expect(string publish, string zip, Action<Dictionary<string, byte[]>> change, params string[] expected)
     {
         var entries = ReadPublish(publish);
         change(entries);
         WriteZip(zip, entries);
         var problems = Verify(zip, publish, Shipped, ChecksumLine(zip));
-        if (!problems.SequenceEqual([problem]))
-            throw new InvalidOperationException($"Expected only '{problem}' but got: {string.Join("; ", problems)}");
+        if (!problems.SequenceEqual(expected))
+            throw new InvalidOperationException($"Expected only '{string.Join("; ", expected)}' but got: {string.Join("; ", problems)}");
     }
 
     private static void WithFixture(Action<string, string, string> test)
