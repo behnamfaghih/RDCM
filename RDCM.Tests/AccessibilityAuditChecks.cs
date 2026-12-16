@@ -153,6 +153,39 @@ internal static class AccessibilityAuditChecks
         Check(problems.Count == 0, $"High Contrast accessibility audit found {problems.Count} problem(s): {string.Join("; ", problems)}");
     }
 
+    /// <summary>
+    /// Hosted genuine High Contrast only (Program.cs --high-contrast-dialogs, run by Test-RdcmHighContrast.ps1 while Windows
+    /// High Contrast is on). Unlike <see cref="HighContrastDialogs"/>, nothing is substituted: ThemeManager builds the palette
+    /// from the live Windows colours, and every dialog must pass the same audit with that palette in effect. It reads WPF's
+    /// UI Automation peers in this process. It is not a Narrator pass and says nothing about what is spoken.
+    /// </summary>
+    public static void LiveHighContrastDialogs(string expectedColours)
+    {
+        var expected = expectedColours.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(pair => pair.Split('=', 2))
+            .ToDictionary(pair => pair[0], pair => pair[1], StringComparer.Ordinal);
+        static string Hex(System.Windows.Media.Color colour) => $"{colour.R:X2}{colour.G:X2}{colour.B:X2}";
+        var (window, text) = (Hex(System.Windows.SystemColors.WindowColor), Hex(System.Windows.SystemColors.WindowTextColor));
+        Check(SystemParameters.HighContrast && expected.GetValueOrDefault("Window") == window && expected.GetValueOrDefault("WindowText") == text,
+            $"Windows High Contrast is on in this process with the runner's scheme: HighContrast={SystemParameters.HighContrast}, Window {window}, WindowText {text}; expected {expectedColours}");
+        ThemeManager.Apply("System");
+        var contrast = ThemeManager.GetPalette("HighContrast");
+        var folder = Directory.CreateTempSubdirectory("rdcm-s14-live-contrast-");
+        try
+        {
+            var problems = AuditDialogs(folder.FullName, (_, _) =>
+            {
+                var stale = contrast.Where(pair => (Application.Current.Resources[pair.Key] as SolidColorBrush)?.Color != pair.Value)
+                    .Select(pair => pair.Key).ToArray();
+                return stale.Length == 0 ? [] : [$"the live High Contrast palette was not in effect while shown ({string.Join(", ", stale)})"];
+            });
+            Check(problems.Count == 0, $"live High Contrast accessibility audit found {problems.Count} problem(s): {string.Join("; ", problems)}");
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     /// <summary>Shows and audits every dialog in turn; <paramref name="extra"/> adds checks while each one is shown.</summary>
     private static List<string> AuditDialogs(string folder, Func<string, Window, string[]>? extra)
     {

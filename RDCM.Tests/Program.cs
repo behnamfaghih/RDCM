@@ -35,6 +35,19 @@ if (args is ["--workspace-backup-narrator", "100" or "175", var stateFile])
     return 0;
 }
 
+// Hosted genuine High Contrast only (.github/scripts/Test-RdcmHighContrast.ps1), after the script has turned it on.
+// The argument is the script's Window=…;WindowText=…;… colours read from Windows.
+if (args is ["--high-contrast-dialogs", var expectedColours])
+{
+    SidebarLayoutChecks.RunOnDispatcher(() =>
+    {
+        AccessibilityAuditChecks.LiveHighContrastDialogs(expectedColours);
+        DialogTemplateChecks.Template();
+    });
+    Console.WriteLine("PASS high contrast dialogs: S13 template and S14 UI Automation audit of every dialog under the live Windows palette");
+    return 0;
+}
+
 var testCount = 0;
 var failedTests = new List<string>();
 string? currentTest = null;

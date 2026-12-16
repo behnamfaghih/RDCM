@@ -14,9 +14,11 @@
        fictional profiles in a new temp folder), checks every ThemeManager role, checks named surfaces (ProfileSidebar,
        StatusText) and a probe-owned resource fill in rendered pixels, and signals this script to turn High Contrast
        off and on again while RDCM runs.
+    5a. With High Contrast back on, runs RDCM.Tests --high-contrast-dialogs (built in step 3 into RUNNER_TEMP): the existing
+       S13 dialog template and S14 UI Automation audit of every production dialog under the live palette. Not Narrator.
     6. Restores the captured flags and scheme in `finally` and verifies mode, flags (settable bits), scheme and the
        seven system colours (bounded). One narrow, logged exception for the inactive scheme name: see Get-RestoreCheck.
-    Exit 0 only when the probe passed, both live toggles were sent and the restore verified.
+    Exit 0 only when the probe and dialog checks passed, both live toggles were sent and the restore verified.
 #>
 [CmdletBinding()]
 param(
@@ -175,6 +177,7 @@ $changed = $false
 $probe = $null
 $offSent = $false
 $onSent = $false
+$dialogs = $null
 try {
     if ($summary.sessionId -eq 0 -or -not $summary.userInteractive) {
         throw 'HC_UNAVAILABLE: the step is not running in an interactive desktop session.'
@@ -518,6 +521,14 @@ internal static class Program
     $buildLog = Join-Path $LogRoot 'probe-build.log'
     & dotnet build (Join-Path $probeDir 'RdcmHcProbe.csproj') -c Release --nologo *> $buildLog
     if ($LASTEXITCODE -ne 0) { throw "BUILD: probe build failed ($LASTEXITCODE); see probe-build.log" }
+    # RDCM.Tests holds the dialog checks. Build it now, with the runner's normal theme, outside the checkout.
+    $testsProject = Join-Path $repo 'RDCM.Tests\RDCM.Tests.csproj'
+    if (-not (Test-Path -LiteralPath $testsProject)) { throw "BUILD: $testsProject not found" }
+    $testsOut = Join-Path $probeDir 'tests'
+    & dotnet build $testsProject -c Release --nologo -o $testsOut *> (Join-Path $LogRoot 'tests-build.log')
+    if ($LASTEXITCODE -ne 0) { throw "BUILD: RDCM.Tests build failed ($LASTEXITCODE); see tests-build.log" }
+    $testsExe = Join-Path $testsOut 'RDCM.Tests.exe'
+    if (-not (Test-Path -LiteralPath $testsExe)) { throw "BUILD: $testsExe not found" }
     $dirty = git -C $repo status --porcelain --untracked-files=no
     if ($LASTEXITCODE -ne 0) { throw "BUILD: git status failed ($LASTEXITCODE)" }
     if ($dirty) { throw "BUILD: tracked files changed while building the probe: $($dirty -join '; ')" }
@@ -581,8 +592,33 @@ internal static class Program
     Set-Content -LiteralPath (Join-Path $LogRoot 'probe-output.log') -Encoding utf8 -Value ($stdout.Result + $stderr.Result)
     $summary.probeExitCode = $probe.ExitCode
     if (Test-Path -LiteralPath $resultPath) { $summary.probe = Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json }
-    if ($probe.ExitCode -eq 0 -and $offSent -and $onSent) { $exitCode = 0 }
-    else { throw "PROBE_FAILED: exit $($probe.ExitCode), off sent $offSent, on sent $onSent; see probe-result.json" }
+    if ($probe.ExitCode -ne 0 -or -not $offSent -or -not $onSent) {
+        throw "PROBE_FAILED: exit $($probe.ExitCode), off sent $offSent, on sent $onSent; see probe-result.json"
+    }
+
+    # Production dialogs under the same live scheme: existing S13 template and S14 UI Automation checks (not Narrator).
+    if (-not ([RdcmHcNative]::Get().On -and (Get-SysColours) -eq $hcColours)) {
+        throw "DIALOGS: High Contrast was not back on with the runner scheme after the probe ($(Get-SysColours))."
+    }
+    $dialogStart = [Diagnostics.ProcessStartInfo]::new($testsExe)
+    foreach ($argument in @('--high-contrast-dialogs', $hcColours)) { $dialogStart.ArgumentList.Add($argument) }
+    $dialogStart.UseShellExecute = $false
+    $dialogStart.RedirectStandardOutput = $true
+    $dialogStart.RedirectStandardError = $true
+    $dialogs = [Diagnostics.Process]::Start($dialogStart)
+    $dialogOut = $dialogs.StandardOutput.ReadToEndAsync()
+    $dialogErr = $dialogs.StandardError.ReadToEndAsync()
+    if (-not $dialogs.WaitForExit(4 * $StepTimeoutSeconds * 1000)) {
+        $dialogs.Kill($true)
+        [void]$dialogs.WaitForExit(10000)
+        throw "DIALOGS_TIMEOUT: no exit within $(4 * $StepTimeoutSeconds) s"
+    }
+    $dialogs.WaitForExit()
+    Set-Content -LiteralPath (Join-Path $LogRoot 'dialogs-output.log') -Encoding utf8 -Value ($dialogOut.Result + $dialogErr.Result)
+    $summary.dialogsExitCode = $dialogs.ExitCode
+    if ($dialogs.ExitCode -ne 0) { throw "DIALOGS_FAILED: exit $($dialogs.ExitCode); see dialogs-output.log" }
+    Step 'Dialogs: S13 template and S14 UI Automation audit passed for every production dialog under the live scheme.'
+    $exitCode = 0
 }
 catch {
     $summary.error = $_.Exception.Message
@@ -591,6 +627,7 @@ catch {
 }
 finally {
     if ($probe -and -not $probe.HasExited) { try { $probe.Kill($true) } catch { } }
+    if ($dialogs -and -not $dialogs.HasExited) { try { $dialogs.Kill($true) } catch { } }
     if ($changed) {
         try {
             [RdcmHcNative]::Set($initial.Flags, [string]$initial.Scheme)
