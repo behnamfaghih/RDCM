@@ -608,13 +608,20 @@ internal static class Program
     $dialogs = [Diagnostics.Process]::Start($dialogStart)
     $dialogOut = $dialogs.StandardOutput.ReadToEndAsync()
     $dialogErr = $dialogs.StandardError.ReadToEndAsync()
+    $dialogLog = Join-Path $LogRoot 'dialogs-output.log'
     if (-not $dialogs.WaitForExit(4 * $StepTimeoutSeconds * 1000)) {
         $dialogs.Kill($true)
         [void]$dialogs.WaitForExit(10000)
-        throw "DIALOGS_TIMEOUT: no exit within $(4 * $StepTimeoutSeconds) s"
+        # Keep what the process wrote (PROGRESS and STALL lines) before failing; its pipes close when it exits.
+        try { [void][Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($dialogOut, $dialogErr), 10000) } catch { }
+        $out = if ($dialogOut.IsCompleted -and -not $dialogOut.IsFaulted) { $dialogOut.Result } else { "(stdout not drained)`n" }
+        $err = if ($dialogErr.IsCompleted -and -not $dialogErr.IsFaulted) { $dialogErr.Result } else { "(stderr not drained)`n" }
+        Set-Content -LiteralPath $dialogLog -Encoding utf8 -Value ($out + $err)
+        $summary.dialogsTrail = @(($out -split "`r?`n") | Where-Object { $_ -match '^(PROGRESS|STALL) ' } | Select-Object -Last 8)
+        throw "DIALOGS_TIMEOUT: no exit within $(4 * $StepTimeoutSeconds) s; see dialogs-output.log"
     }
     $dialogs.WaitForExit()
-    Set-Content -LiteralPath (Join-Path $LogRoot 'dialogs-output.log') -Encoding utf8 -Value ($dialogOut.Result + $dialogErr.Result)
+    Set-Content -LiteralPath $dialogLog -Encoding utf8 -Value ($dialogOut.Result + $dialogErr.Result)
     $summary.dialogsExitCode = $dialogs.ExitCode
     if ($dialogs.ExitCode -ne 0) { throw "DIALOGS_FAILED: exit $($dialogs.ExitCode); see dialogs-output.log" }
     Step 'Dialogs: S13 template and S14 UI Automation audit passed for every production dialog under the live scheme.'

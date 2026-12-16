@@ -192,19 +192,26 @@ internal static class AccessibilityAuditChecks
         var problems = new List<string>();
         foreach (var (name, create) in DialogTemplateChecks.Dialogs(folder))
         {
+            HcProgress.Mark($"audit {name}: create");
             var window = create();
             window.ShowActivated = false;
             window.ShowInTaskbar = false;
             try
             {
+                HcProgress.Mark($"audit {name}: show");
                 window.Show();
+                HcProgress.Mark($"audit {name}: idle");
                 Idle(window);
+                HcProgress.Mark($"audit {name}: UI Automation peers");
                 problems.AddRange(Audit(window).Select(problem => $"{name}: {problem}"));
+                HcProgress.Mark($"audit {name}: palette");
                 if (extra is not null) problems.AddRange(extra(name, window).Select(problem => $"{name}: {problem}"));
             }
             finally
             {
+                HcProgress.Mark($"audit {name}: close");
                 window.Close();
+                HcProgress.Mark($"audit {name}: closed");
             }
         }
         return problems;
@@ -323,5 +330,51 @@ internal static class AccessibilityAuditChecks
     private static void Check(bool okay, string scenario)
     {
         if (!okay) throw new InvalidOperationException(scenario);
+    }
+}
+
+/// <summary>
+/// Stage markers for the hosted --high-contrast-dialogs run; silent in the normal suite. A pool-thread timer reports a
+/// stage that hasn't moved for 15 s without touching WPF objects: it posts to the dispatcher at several priorities and
+/// lists which ran. None: the UI thread is blocked inside the stage. Not ApplicationIdle: idle starvation.
+/// All: the thread is pumping a nested loop, so look for a modal in the window list.
+/// </summary>
+internal static class HcProgress
+{
+    private static readonly DispatcherPriority[] Probes =
+        [DispatcherPriority.Send, DispatcherPriority.Normal, DispatcherPriority.Background, DispatcherPriority.ContextIdle, DispatcherPriority.ApplicationIdle];
+    private static volatile string _stage = "not started";
+    private static long _since;
+    private static Dispatcher? _dispatcher;
+
+    private static System.Threading.Timer? StallTimer { get; set; }
+
+    public static void Start(Dispatcher dispatcher)
+    {
+        _dispatcher = dispatcher;
+        Interlocked.Exchange(ref _since, Environment.TickCount64);
+        StallTimer = new System.Threading.Timer(_ => Report(), null, TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(20));
+    }
+
+    public static void Mark(string stage)
+    {
+        if (_dispatcher is null) return;
+        _stage = stage;
+        Interlocked.Exchange(ref _since, Environment.TickCount64);
+        Console.WriteLine($"PROGRESS {DateTime.UtcNow:HH:mm:ss.fff} {stage}");
+    }
+
+    private static void Report()
+    {
+        var stuck = (Environment.TickCount64 - Interlocked.Read(ref _since)) / 1000;
+        if (stuck < 15 || _dispatcher is not { } dispatcher) return;
+        var ran = new System.Collections.Concurrent.ConcurrentQueue<DispatcherPriority>();
+        var windows = "(no answer at Send)";
+        foreach (var priority in Probes) dispatcher.BeginInvoke(priority, () => ran.Enqueue(priority));
+        dispatcher.BeginInvoke(DispatcherPriority.Send, () => windows = string.Join(" | ", Application.Current.Windows.Cast<Window>()
+            .Select(window => $"{window.GetType().Name} '{window.Title}' visible={window.IsVisible} owner={window.Owner?.GetType().Name ?? "none"}")));
+        Thread.Sleep(3000);
+        Console.WriteLine($"STALL {stuck}s at '{_stage}': dispatcher ran [{string.Join(", ", ran)}] of [{string.Join(", ", Probes)}]; " +
+            $"UIA clients listening={System.Windows.Automation.Provider.AutomationInteropProvider.ClientsAreListening}; windows: {windows}");
     }
 }

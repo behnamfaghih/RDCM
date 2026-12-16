@@ -41,8 +41,12 @@ if (args is ["--high-contrast-dialogs", var expectedColours])
 {
     SidebarLayoutChecks.RunOnDispatcher(() =>
     {
+        HcProgress.Start(System.Windows.Threading.Dispatcher.CurrentDispatcher);
+        HcProgress.Mark("live palette gate, then UI Automation audit of every dialog");
         AccessibilityAuditChecks.LiveHighContrastDialogs(expectedColours);
+        HcProgress.Mark("S13 template of every dialog");
         DialogTemplateChecks.Template();
+        HcProgress.Mark("done");
     });
     Console.WriteLine("PASS high contrast dialogs: S13 template and S14 UI Automation audit of every dialog under the live Windows palette");
     return 0;
