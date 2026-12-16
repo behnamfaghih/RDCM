@@ -40,6 +40,7 @@ internal static class DialogTemplateChecks
             {
                 foreach (var (name, create) in Dialogs(folder.FullName))
                 {
+                    HcProgress.Mark($"template {name}: create");
                     var window = create();
                     covered.Add(window.GetType());
                     RequireTemplate(window, name, monitor);
@@ -446,22 +447,28 @@ internal static class DialogTemplateChecks
         window.WindowStartupLocation = WindowStartupLocation.Manual;
         try
         {
+            HcProgress.Mark($"template {context}: show");
             window.Show();
             TestWindows.MoveWithoutResizing(new WindowInteropHelper(window).Handle, monitor.WorkArea.Left + 40, monitor.WorkArea.Top + 40);
+            HcProgress.Mark($"template {context}: idle");
             Idle(window);
             Check((int)Math.Round(VisualTreeHelper.GetDpi(window).PixelsPerInchX) == monitor.Dpi.Value, $"window DPI for {context}");
+            HcProgress.Mark($"template {context}: layout");
             RequireLayout(window, monitor, context);
             if (window.ResizeMode is ResizeMode.CanResize or ResizeMode.CanResizeWithGrip)
             {
                 if (window.MinWidth > 0) window.Width = window.MinWidth;
                 if (window.MinHeight > 0) window.Height = window.MinHeight;
+                HcProgress.Mark($"template {context}: min-size idle and layout");
                 Idle(window);
                 RequireLayout(window, monitor, $"{context} at its minimum size");
             }
         }
         finally
         {
+            HcProgress.Mark($"template {context}: close");
             window.Close();
+            HcProgress.Mark($"template {context}: closed");
         }
     }
 

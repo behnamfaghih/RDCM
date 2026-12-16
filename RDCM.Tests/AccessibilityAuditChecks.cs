@@ -153,25 +153,83 @@ internal static class AccessibilityAuditChecks
         Check(problems.Count == 0, $"High Contrast accessibility audit found {problems.Count} problem(s): {string.Join("; ", problems)}");
     }
 
+    /// <summary>
+    /// Hosted genuine High Contrast only (Program.cs --high-contrast-dialogs, run by Test-RdcmHighContrast.ps1 while Windows
+    /// High Contrast is on), first in each phase's fresh process. Unlike <see cref="HighContrastDialogs"/>, nothing is
+    /// substituted: Windows must report the script's colours, and ThemeManager builds its palette from them.
+    /// </summary>
+    public static void RequireLiveHighContrast(string expectedColours)
+    {
+        var expected = expectedColours.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(pair => pair.Split('=', 2))
+            .ToDictionary(pair => pair[0], pair => pair[1], StringComparer.Ordinal);
+        static string Hex(System.Windows.Media.Color colour) => $"{colour.R:X2}{colour.G:X2}{colour.B:X2}";
+        var (window, text) = (Hex(System.Windows.SystemColors.WindowColor), Hex(System.Windows.SystemColors.WindowTextColor));
+        Check(SystemParameters.HighContrast && expected.GetValueOrDefault("Window") == window && expected.GetValueOrDefault("WindowText") == text,
+            $"Windows High Contrast is on in this process with the runner's scheme: HighContrast={SystemParameters.HighContrast}, Window {window}, WindowText {text}; expected {expectedColours}");
+        ThemeManager.Apply("System");
+        _livePalette = ThemeManager.GetPalette("HighContrast");
+        RequireLivePalette("after it was applied");
+    }
+
+    /// <summary>The application resources are still the High Contrast palette captured from the live Windows colours.</summary>
+    public static void RequireLivePalette(string when)
+    {
+        var stale = StaleLivePalette();
+        Check(stale.Length == 0, $"the live High Contrast palette is in effect {when}; differing: {string.Join(", ", stale)}");
+    }
+
+    private static IReadOnlyDictionary<string, System.Windows.Media.Color>? _livePalette;
+
+    private static string[] StaleLivePalette() => (_livePalette ?? throw new InvalidOperationException("The live High Contrast gate has not run."))
+        .Where(pair => (Application.Current.Resources[pair.Key] as SolidColorBrush)?.Color != pair.Value)
+        .Select(pair => pair.Key).ToArray();
+
+    /// <summary>
+    /// The audit phase: every dialog passes the same UI Automation audit with the live palette in effect while it is shown.
+    /// It reads WPF's peers in this process. It is not a Narrator pass and says nothing about what is spoken.
+    /// </summary>
+    public static void LiveHighContrastDialogs()
+    {
+        var folder = Directory.CreateTempSubdirectory("rdcm-s14-live-contrast-");
+        try
+        {
+            var problems = AuditDialogs(folder.FullName, (_, _) => StaleLivePalette() is { Length: > 0 } stale
+                ? [$"the live High Contrast palette was not in effect while shown ({string.Join(", ", stale)})"]
+                : []);
+            Check(problems.Count == 0, $"live High Contrast accessibility audit found {problems.Count} problem(s): {string.Join("; ", problems)}");
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     /// <summary>Shows and audits every dialog in turn; <paramref name="extra"/> adds checks while each one is shown.</summary>
     private static List<string> AuditDialogs(string folder, Func<string, Window, string[]>? extra)
     {
         var problems = new List<string>();
         foreach (var (name, create) in DialogTemplateChecks.Dialogs(folder))
         {
+            HcProgress.Mark($"audit {name}: create");
             var window = create();
             window.ShowActivated = false;
             window.ShowInTaskbar = false;
             try
             {
+                HcProgress.Mark($"audit {name}: show");
                 window.Show();
+                HcProgress.Mark($"audit {name}: idle");
                 Idle(window);
+                HcProgress.Mark($"audit {name}: UI Automation peers");
                 problems.AddRange(Audit(window).Select(problem => $"{name}: {problem}"));
+                HcProgress.Mark($"audit {name}: palette");
                 if (extra is not null) problems.AddRange(extra(name, window).Select(problem => $"{name}: {problem}"));
             }
             finally
             {
+                HcProgress.Mark($"audit {name}: close");
                 window.Close();
+                HcProgress.Mark($"audit {name}: closed");
             }
         }
         return problems;
@@ -291,4 +349,71 @@ internal static class AccessibilityAuditChecks
     {
         if (!okay) throw new InvalidOperationException(scenario);
     }
+}
+
+/// <summary>
+/// Stage markers for the hosted --high-contrast-dialogs run; silent in the normal suite. A pool-thread timer reports a
+/// stage that hasn't moved for 15 s without touching WPF objects: it posts to the dispatcher at several priorities and
+/// lists which ran. None: the UI thread is blocked inside the stage. Not ApplicationIdle: idle starvation.
+/// All: the thread is pumping a nested loop, so look for a modal in the window list.
+/// </summary>
+internal static class HcProgress
+{
+    private static readonly DispatcherPriority[] Probes =
+        [DispatcherPriority.Send, DispatcherPriority.Normal, DispatcherPriority.Background, DispatcherPriority.ContextIdle, DispatcherPriority.ApplicationIdle];
+    private static volatile string _stage = "not started";
+    private static long _since;
+    private static Dispatcher? _dispatcher;
+
+    private static System.Threading.Timer? StallTimer { get; set; }
+
+    public static void Start(Dispatcher dispatcher)
+    {
+        _dispatcher = dispatcher;
+        Interlocked.Exchange(ref _since, Environment.TickCount64);
+        StallTimer = new System.Threading.Timer(_ => Report(), null, TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(20));
+    }
+
+    public static void Mark(string stage)
+    {
+        if (_dispatcher is null) return;
+        _stage = stage;
+        Interlocked.Exchange(ref _since, Environment.TickCount64);
+        Console.WriteLine($"PROGRESS {DateTime.UtcNow:HH:mm:ss.fff} {stage}");
+    }
+
+    private static void Report()
+    {
+        var stuck = (Environment.TickCount64 - Interlocked.Read(ref _since)) / 1000;
+        if (stuck < 15 || _dispatcher is not { } dispatcher) return;
+        var ran = new System.Collections.Concurrent.ConcurrentQueue<DispatcherPriority>();
+        var windows = "(no answer at Send)";
+        var input = "(no answer at Send)";
+        var layouts = 0;
+        EventHandler counter = (_, _) => Interlocked.Increment(ref layouts);
+        foreach (var priority in Probes) dispatcher.BeginInvoke(priority, () => ran.Enqueue(priority));
+        dispatcher.BeginInvoke(DispatcherPriority.Send, () =>
+        {
+            // On the UI thread: the input types its queue holds (WPF defers Background and lower while input is pending),
+            // and a layout pass counter for the next 3 s (a layout loop keeps Render-priority work queued instead).
+            input = $"0x{GetQueueStatus(QsInput) >> 16:X}";
+            var open = Application.Current.Windows.Cast<Window>().ToArray();
+            foreach (var window in open) window.LayoutUpdated += counter;
+            windows = string.Join(" | ", open.Select(window =>
+                $"{window.GetType().Name} '{window.Title}' visible={window.IsVisible} owner={window.Owner?.GetType().Name ?? "none"}"));
+        });
+        Thread.Sleep(3000);
+        dispatcher.BeginInvoke(DispatcherPriority.Send, () =>
+        {
+            foreach (var window in Application.Current.Windows.Cast<Window>()) window.LayoutUpdated -= counter;
+        });
+        Console.WriteLine($"STALL {stuck}s at '{_stage}': dispatcher ran [{string.Join(", ", ran)}] of [{string.Join(", ", Probes)}]; " +
+            $"input queued {input}; layout passes in 3 s, per open window {Volatile.Read(ref layouts)}; " +
+            $"UIA clients listening={System.Windows.Automation.Provider.AutomationInteropProvider.ClientsAreListening}; windows: {windows}");
+    }
+
+    private const uint QsInput = 0x1C07; // QS_KEY | QS_MOUSE | QS_RAWINPUT | QS_TOUCH | QS_POINTER
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetQueueStatus(uint flags);
 }
