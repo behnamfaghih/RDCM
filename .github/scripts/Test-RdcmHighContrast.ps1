@@ -596,35 +596,43 @@ internal static class Program
         throw "PROBE_FAILED: exit $($probe.ExitCode), off sent $offSent, on sent $onSent; see probe-result.json"
     }
 
-    # Production dialogs under the same live scheme: existing S13 template and S14 UI Automation checks (not Narrator).
-    if (-not ([RdcmHcNative]::Get().On -and (Get-SysColours) -eq $hcColours)) {
-        throw "DIALOGS: High Contrast was not back on with the runner scheme after the probe ($(Get-SysColours))."
-    }
-    $dialogStart = [Diagnostics.ProcessStartInfo]::new($testsExe)
-    foreach ($argument in @('--high-contrast-dialogs', $hcColours)) { $dialogStart.ArgumentList.Add($argument) }
-    $dialogStart.UseShellExecute = $false
-    $dialogStart.RedirectStandardOutput = $true
-    $dialogStart.RedirectStandardError = $true
-    $dialogs = [Diagnostics.Process]::Start($dialogStart)
-    $dialogOut = $dialogs.StandardOutput.ReadToEndAsync()
-    $dialogErr = $dialogs.StandardError.ReadToEndAsync()
-    $dialogLog = Join-Path $LogRoot 'dialogs-output.log'
-    if (-not $dialogs.WaitForExit(4 * $StepTimeoutSeconds * 1000)) {
-        $dialogs.Kill($true)
-        [void]$dialogs.WaitForExit(10000)
-        # Keep what the process wrote (PROGRESS and STALL lines) before failing; its pipes close when it exits.
+    # Production dialogs under the same live scheme, one fresh process per phase: the existing S14 UI Automation audit,
+    # then the existing S13 template (not Narrator). Each phase re-checks the scheme first and keeps its log, even on timeout.
+    $dialogFailures = [Collections.Generic.List[string]]::new()
+    $summary.dialogs = [ordered]@{}
+    foreach ($phase in 'audit', 'template') {
+        if (-not ([RdcmHcNative]::Get().On -and (Get-SysColours) -eq $hcColours)) {
+            throw "DIALOGS: High Contrast was not on with the runner scheme before the $phase phase ($(Get-SysColours))."
+        }
+        $dialogStart = [Diagnostics.ProcessStartInfo]::new($testsExe)
+        foreach ($argument in @('--high-contrast-dialogs', $phase, $hcColours)) { $dialogStart.ArgumentList.Add($argument) }
+        $dialogStart.UseShellExecute = $false
+        $dialogStart.RedirectStandardOutput = $true
+        $dialogStart.RedirectStandardError = $true
+        $dialogs = [Diagnostics.Process]::Start($dialogStart)
+        $dialogOut = $dialogs.StandardOutput.ReadToEndAsync()
+        $dialogErr = $dialogs.StandardError.ReadToEndAsync()
+        $dialogLog = Join-Path $LogRoot "dialogs-$phase-output.log"
+        $finished = $dialogs.WaitForExit(4 * $StepTimeoutSeconds * 1000)
+        if (-not $finished) {
+            $dialogs.Kill($true)
+            [void]$dialogs.WaitForExit(10000)
+        }
+        else { $dialogs.WaitForExit() }
+        # Keep what the process wrote (PROGRESS, STALL and PASS lines) in every case; its pipes close when it exits.
         try { [void][Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($dialogOut, $dialogErr), 10000) } catch { }
         $out = if ($dialogOut.IsCompleted -and -not $dialogOut.IsFaulted) { $dialogOut.Result } else { "(stdout not drained)`n" }
         $err = if ($dialogErr.IsCompleted -and -not $dialogErr.IsFaulted) { $dialogErr.Result } else { "(stderr not drained)`n" }
         Set-Content -LiteralPath $dialogLog -Encoding utf8 -Value ($out + $err)
-        $summary.dialogsTrail = @(($out -split "`r?`n") | Where-Object { $_ -match '^(PROGRESS|STALL) ' } | Select-Object -Last 8)
-        throw "DIALOGS_TIMEOUT: no exit within $(4 * $StepTimeoutSeconds) s; see dialogs-output.log"
+        $summary.dialogs[$phase] = [ordered]@{
+            exitCode = if ($finished) { $dialogs.ExitCode } else { $null }
+            trail    = @(($out -split "`r?`n") | Where-Object { $_ -match '^(PROGRESS|STALL|PASS) ' } | Select-Object -Last 8)
+        }
+        if (-not $finished) { $dialogFailures.Add("DIALOGS_TIMEOUT ($phase): no exit within $(4 * $StepTimeoutSeconds) s; see dialogs-$phase-output.log") }
+        elseif ($dialogs.ExitCode -ne 0) { $dialogFailures.Add("DIALOGS_FAILED ($phase): exit $($dialogs.ExitCode); see dialogs-$phase-output.log") }
+        else { Step "Dialogs ($phase): passed for every production dialog under the live scheme." }
     }
-    $dialogs.WaitForExit()
-    Set-Content -LiteralPath $dialogLog -Encoding utf8 -Value ($dialogOut.Result + $dialogErr.Result)
-    $summary.dialogsExitCode = $dialogs.ExitCode
-    if ($dialogs.ExitCode -ne 0) { throw "DIALOGS_FAILED: exit $($dialogs.ExitCode); see dialogs-output.log" }
-    Step 'Dialogs: S13 template and S14 UI Automation audit passed for every production dialog under the live scheme.'
+    if ($dialogFailures.Count -gt 0) { throw ($dialogFailures -join ' | ') }
     $exitCode = 0
 }
 catch {

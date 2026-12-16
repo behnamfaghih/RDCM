@@ -36,19 +36,30 @@ if (args is ["--workspace-backup-narrator", "100" or "175", var stateFile])
 }
 
 // Hosted genuine High Contrast only (.github/scripts/Test-RdcmHighContrast.ps1), after the script has turned it on.
-// The argument is the script's Window=…;WindowText=…;… colours read from Windows.
-if (args is ["--high-contrast-dialogs", var expectedColours])
+// One phase per fresh process: "audit" (S14 UI Automation audit) or "template" (S13 template). Each phase first requires
+// Windows High Contrast with the script's Window=…;WindowText=…;… colours and applies the live palette.
+if (args is ["--high-contrast-dialogs", "audit" or "template", var expectedColours])
 {
+    var phase = args[1];
     SidebarLayoutChecks.RunOnDispatcher(() =>
     {
         HcProgress.Start(System.Windows.Threading.Dispatcher.CurrentDispatcher);
-        HcProgress.Mark("live palette gate, then UI Automation audit of every dialog");
-        AccessibilityAuditChecks.LiveHighContrastDialogs(expectedColours);
-        HcProgress.Mark("S13 template of every dialog");
-        DialogTemplateChecks.Template();
-        HcProgress.Mark("done");
+        HcProgress.Mark($"{phase}: live palette gate");
+        AccessibilityAuditChecks.RequireLiveHighContrast(expectedColours);
+        if (phase == "audit")
+        {
+            HcProgress.Mark("audit: UI Automation audit of every dialog");
+            AccessibilityAuditChecks.LiveHighContrastDialogs();
+        }
+        else
+        {
+            HcProgress.Mark("template: S13 template of every dialog");
+            DialogTemplateChecks.Template();
+            AccessibilityAuditChecks.RequireLivePalette("after the S13 template");
+        }
+        HcProgress.Mark($"{phase}: done");
     });
-    Console.WriteLine("PASS high contrast dialogs: S13 template and S14 UI Automation audit of every dialog under the live Windows palette");
+    Console.WriteLine($"PASS high contrast dialogs ({phase}): every dialog under the live Windows palette");
     return 0;
 }
 
