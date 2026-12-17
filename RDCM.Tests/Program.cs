@@ -50,6 +50,11 @@ if (args is ["--high-contrast-dialogs", "audit" or "template", var expectedColou
         {
             HcProgress.Mark("audit: UI Automation audit of every dialog");
             AccessibilityAuditChecks.LiveHighContrastDialogs();
+            if (Environment.GetEnvironmentVariable("RDCM_HC_SCREENSHOTS") is { Length: > 0 })
+            {
+                HcProgress.Mark("audit: failed tab panel screenshot");
+                ConnectionRecoveryChecks.SaveFailedPanelScreenshot();
+            }
         }
         else
         {

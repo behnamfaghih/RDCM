@@ -204,6 +204,27 @@ internal static class AccessibilityAuditChecks
         }
     }
 
+    /// <summary>
+    /// Hosted High Contrast only (L4): with RDCM_HC_SCREENSHOTS set, saves the window as rendered by WPF (no other window can
+    /// appear in it) for the screenshot review. Does nothing otherwise, so the ordinary suite writes no files.
+    /// </summary>
+    internal static void SaveScreenshot(Window window, string name)
+    {
+        if (Environment.GetEnvironmentVariable("RDCM_HC_SCREENSHOTS") is not { Length: > 0 } folder) return;
+        Directory.CreateDirectory(folder);
+        window.UpdateLayout();
+        var root = (FrameworkElement)VisualTreeHelper.GetChild(window, 0);
+        var dpi = VisualTreeHelper.GetDpi(window);
+        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)Math.Ceiling(root.ActualWidth * dpi.DpiScaleX),
+            (int)Math.Ceiling(root.ActualHeight * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+        bitmap.Render(root);
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+        var file = string.Concat(name.Select(c => char.IsLetterOrDigit(c) ? char.ToLowerInvariant(c) : '-')) + ".png";
+        using var stream = File.Create(Path.Combine(folder, file));
+        encoder.Save(stream);
+    }
+
     /// <summary>Shows and audits every dialog in turn; <paramref name="extra"/> adds checks while each one is shown.</summary>
     private static List<string> AuditDialogs(string folder, Func<string, Window, string[]>? extra)
     {
@@ -220,6 +241,7 @@ internal static class AccessibilityAuditChecks
                 window.Show();
                 HcProgress.Mark($"audit {name}: idle");
                 Idle(window);
+                SaveScreenshot(window, $"dialog-{name}");
                 HcProgress.Mark($"audit {name}: UI Automation peers");
                 problems.AddRange(Audit(window).Select(problem => $"{name}: {problem}"));
                 HcProgress.Mark($"audit {name}: palette");
