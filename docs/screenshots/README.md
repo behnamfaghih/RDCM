@@ -38,6 +38,26 @@ Favourite connections and application commands, available from Go to… or Ctrl+
 
 ![RDCM command palette with favourite connections and commands](command-palette.jpg)
 
+## A live session
+
+A connected session in its tab, beside the grouped list, in the dark and light appearances.
+
+![RDCM in dark mode with a connected Remote Desktop session in a tab](session-connected-dark.jpg)
+
+![RDCM in light mode with a connected Remote Desktop session in a tab](session-connected-light.jpg)
+
+## Failure and recovery
+
+With the remote computer's Remote Desktop Services stopped, the tab explains the failure. **Check connection** adds what it found (the name resolves, port 3389 doesn't answer), and **Reconnect when available** waits and reconnects the same tab once the service is back.
+
+![The failure panel after Check connection, with Try again, Reconnect when available and Copy details](session-check-connection.jpg)
+
+![Reconnect when available waiting for the remote computer, with Cancel](session-reconnect-when-available.jpg)
+
+[session-find-connect-recover.mp4](session-find-connect-recover.mp4) (50 seconds) shows the whole sequence: find the connection, connect with Ctrl+Enter, the failure, Check connection, Reconnect when available, and the same tab reconnecting.
+
+These four pictures and the video come from the opt-in live lab (`.github/workflows/rdcm-live-lab.yml`, run 49992091433): a disposable GitHub-hosted Windows Server 2022 runner that connects to itself with a throwaway account created inside the job. "Lab Desktop" is the only connection that isn't one of the fictional demo profiles; its address is the runner's generated computer name, and the remote desktop is the runner's own (its desktop shortcuts were moved aside). Keys and clicks were synthetic. Frames are captures of RDCM's window only, taken twice a second and assembled in the job by an ffmpeg build downloaded there with a pinned SHA-256; RDCM doesn't use or ship it.
+
 ## Demo profiles and capture notes
 
 [demo-profiles.json](demo-profiles.json) can be loaded with **Import** to reproduce the connection list. Import adds profiles; use an empty demo workspace to avoid mixing them with your own. Mark Developer Workstation, Database Server and Web Server 01 as favourites to reproduce the starred entries.

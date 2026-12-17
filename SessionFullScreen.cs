@@ -193,6 +193,24 @@ public sealed class SessionFullScreen
     /// <summary>The control confirmed full screen (OnEnterFullScreenMode, or its FullScreen property).</summary>
     public bool IsEntered { get; private set; }
 
+    /// <summary>
+    /// R1-D4: the control shows full screen in its own top-level window and gives that window keyboard focus without
+    /// activating it, so RDCM's main window stays the foreground window behind it. The window holding keyboard focus is
+    /// activated when it is this process's own top-level window, and only while RDCM's main window is the foreground
+    /// window, so another program never loses the foreground. Zero when nothing should change.
+    /// </summary>
+    public static IntPtr WindowToActivateAfterEntering(IntPtr main, IntPtr foreground, IntPtr focusRoot, bool focusRootIsOwn) =>
+        main != IntPtr.Zero && foreground == main && focusRoot != IntPtr.Zero && focusRoot != main && focusRootIsOwn
+            ? focusRoot : IntPtr.Zero;
+
+    /// <summary>
+    /// R1-D4: leaving full screen puts the control's window back inside its tab, but the foreground can stay on it, which
+    /// leaves RDCM's main window inactive (focus release is then ignored). RDCM activates itself again, with keyboard focus
+    /// in the session, when the session is still connected in the selected tab and the foreground belongs to RDCM.
+    /// </summary>
+    public static bool ReturnsToTabAfterLeaving(bool connected, bool tabSelected, bool foregroundIsOwn) =>
+        connected && tabSelected && foregroundIsOwn;
+
     /// <summary>Why full screen can't be entered now, or null when it can.</summary>
     public static string? UnavailableReason(RdpSessionState state, bool closing, bool controlReady, bool active) =>
         closing || state == RdpSessionState.Disposed ? ClosingReason

@@ -31,6 +31,31 @@ internal static class LiveLabChecks
     internal static void Enter(string text, TimeSpan budget) =>
         _phase = new(text, DateTime.UtcNow + budget + TimeSpan.FromSeconds(30));
 
+    /// <summary>Undo steps for runner changes a scenario made (a stopped service, a redirected folder, a child process).
+    /// The watchdog runs them before it ends a stalled run, because Environment.Exit skips every finally block.</summary>
+    private static readonly List<Action> StallCleanups = [];
+
+    internal static void OnStall(Action cleanup)
+    {
+        lock (StallCleanups) StallCleanups.Add(cleanup);
+    }
+
+    internal static void RemoveOnStall(Action cleanup)
+    {
+        lock (StallCleanups) StallCleanups.Remove(cleanup);
+    }
+
+    private static void RunStallCleanups()
+    {
+        Action[] cleanups;
+        lock (StallCleanups) cleanups = [.. StallCleanups];
+        foreach (var cleanup in cleanups)
+        {
+            try { cleanup(); }
+            catch (Exception exception) { Console.WriteLine($"Live lab: a cleanup after the stall failed: {exception.GetType().Name}"); }
+        }
+    }
+
     public static int Run(string outputDirectory, int cycles)
     {
         var host = Environment.GetEnvironmentVariable("RDCM_LAB_HOST");
@@ -213,6 +238,7 @@ internal static class LiveLabChecks
             File.WriteAllText(Path.Combine(outputDirectory, "stalled.txt"), report);
             Console.WriteLine($"FAIL live lab: {report}");
             Console.Out.Flush();
+            RunStallCleanups();
             Environment.Exit(3);
         }) { IsBackground = true, Name = "Live lab watchdog" };
         thread.Start();
@@ -253,6 +279,9 @@ internal static class LiveLabChecks
     /// <summary>RDCM's own window only, from the screen (the session area is a native child window).</summary>
     internal static string? Screenshot(Window window, string outputDirectory, string name) =>
         Screenshot(new WindowInteropHelper(window).Handle, outputDirectory, name);
+
+    /// <summary>One top-level window by handle (a dialog of this process, or the first RDCM.exe in S19), from the screen.</summary>
+    internal static string? ScreenshotOf(IntPtr handle, string outputDirectory, string name) => Screenshot(handle, outputDirectory, name);
 
     /// <summary>One window of this process only, from the screen.</summary>
     private static string? Screenshot(IntPtr handle, string outputDirectory, string name)
