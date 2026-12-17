@@ -68,6 +68,15 @@ if (args is ["--high-contrast-dialogs", "audit" or "template", var expectedColou
     return 0;
 }
 
+// L7 hosted Axe.Windows scan only (.github/scripts/Test-RdcmAxeWindows.ps1): holds the main window and then each production
+// dialog open, one at a time, while the script scans it from outside this process. Never part of the ordinary suite.
+if (args is ["--axe-surfaces", var axeSignals])
+{
+    SidebarLayoutChecks.RunOnDispatcher(() => AxeScanHost.Run(axeSignals));
+    Console.WriteLine("PASS axe surfaces: every surface was held open until its scan finished");
+    return 0;
+}
+
 // L1 live RDP lab only (.github/workflows/rdcm-live-lab.yml), after Initialize-RdcmLiveLab.ps1 has prepared the hosted
 // runner as its own Remote Desktop host. Opt-in: the ordinary suite never connects to a host. Bad arguments exit 2.
 if (args is ["--live-lab", ..])
@@ -80,6 +89,10 @@ if (args is ["--live-lab", ..])
 // L2 and L3 live scenarios on the same hosted lab only (refused anywhere else). Opt-in, never part of the ordinary suite.
 if (args is ["--live-scenarios", var scenarioOutput, .. var scenarioNames])
     return LiveScenarioChecks.Run(scenarioOutput, scenarioNames);
+
+// The same scenarios against the owner's two test servers (D7), from the owner's PC only. Opt-in, never run by CI.
+if (args is ["--test-servers", var serverOutput, var serverChoice, .. var serverScenarios])
+    return LiveTestServerChecks.Run(serverOutput, serverChoice, serverScenarios);
 
 var testCount = 0;
 var failedTests = new List<string>();
@@ -377,6 +390,7 @@ NoInstallZipChecks.RunAll(Run);
 FullScreenChecks.RunAll(Run);
 DisplayPreferenceChecks.RunAll(Run);
 FocusReleaseChecks.RunAll(Run);
+LiveTestServerChecks.RunAll(Run);
 ConnectionRecoveryChecks.RunAll(Run);
 BulkEditChecks.RunAll(Run);
 GroupTreeChecks.RunAll(Run);
