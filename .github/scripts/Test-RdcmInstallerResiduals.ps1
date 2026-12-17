@@ -620,11 +620,12 @@ try {
         Check 'Upgrade log: restart required and deferred, not forced' ($logText -match 'requires a system restart' -and $logText -match 'restart was deferred')
         $scheduled = @([regex]::Matches($logText, 'Scheduling reboot operation: Deleting file (.+?)\. Must reboot') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
         Check 'Upgrade log schedules the old in-use copies for deletion at restart' ($scheduled.Count -ge $heldInUse.Count) ($scheduled -join ', ')
-        # Read as plain strings: deletions are pairs with an empty target, which a multi-string can drop.
-        $pending = @((Get-Item -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager').GetValue('PendingFileRenameOperations') |
-            Where-Object { $_ } | ForEach-Object { $_ -replace '^!?\\\?\?\\', '' })
-        $pending | Where-Object { $_ -like '*\Config.Msi\*' -or $_ -like '*\Programs\RDCM\*' } |
+        # Read as plain strings: deletions are pairs with an empty target, which a multi-string can drop. Entries carry a
+        # prefix before \??\ ("*1\??\C:\Config.Msi\..." in run 49991366061), so everything up to \??\ is dropped.
+        $raw = @((Get-Item -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager').GetValue('PendingFileRenameOperations') | Where-Object { $_ })
+        $raw | Where-Object { $_ -like '*\Config.Msi\*' -or $_ -like '*\Programs\RDCM\*' } |
             Set-Content -LiteralPath (Join-Path $LogRoot 'pending-file-operations.txt') -Encoding utf8NoBOM
+        $pending = @($raw | ForEach-Object { $_ -replace '^.*?\\\?\?\\', '' })
         foreach ($path in $scheduled) {
             Check "PendingFileRenameOperations deletes $path at restart" ($pending -contains $path)
         }
