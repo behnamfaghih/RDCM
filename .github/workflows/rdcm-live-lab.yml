@@ -14,6 +14,9 @@ on:
       - '.github/workflows/rdcm-live-lab.yml'
       - '.github/scripts/Initialize-RdcmLiveLab.ps1'
       - 'RDCM.Tests/LiveLab*.cs'
+      - 'RDCM.Tests/LiveScenarioChecks.cs'
+      - 'MainWindow.Recovery.cs'
+      - 'ConnectionRecovery.cs'
       # The harness opens and closes tabs through MainWindow's own methods.
       - 'MainWindow.xaml.cs'
       - 'EmbeddedRdpControl.cs'
@@ -62,7 +65,7 @@ jobs:
     name: Live RDP lab (${{ inputs.runner_image || 'windows-2022' }})
     if: github.event_name == 'pull_request' || inputs.confirm == 'disposable-runner'
     runs-on: ${{ inputs.runner_image || 'windows-2022' }}
-    timeout-minutes: 30
+    timeout-minutes: 50
     defaults:
       run:
         shell: pwsh
@@ -92,6 +95,14 @@ jobs:
         timeout-minutes: 15
         run: |
           & .\RDCM.Tests\bin\Release\net10.0-windows\RDCM.Tests.exe --live-lab $env:LAB_LOG $env:LAB_CYCLES
+          exit $LASTEXITCODE
+
+      - name: Live scenarios (L2) and the C12 trace (L3)
+        timeout-minutes: 25
+        # Keys and clicks are synthetic (SendInput). s9 stops and starts this runner's Remote Desktop Services, so it runs last.
+        # s6 (full screen) is opt-in by name only: the control doesn't act on injected Ctrl+Alt+Break (PROGRESS L2).
+        run: |
+          & .\RDCM.Tests\bin\Release\net10.0-windows\RDCM.Tests.exe --live-scenarios (Join-Path $env:LAB_LOG 'scenarios') c12 c12-bare s8 s18 s9
           exit $LASTEXITCODE
 
       - name: Upload live lab evidence
