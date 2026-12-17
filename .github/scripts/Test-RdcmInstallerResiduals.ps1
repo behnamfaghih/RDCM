@@ -306,10 +306,12 @@ function Get-Package([string] $Msi, [string] $Label, [string] $PinnedSha, [strin
             '[ProductName]', (Get-Property $path 'ProductName'))
     }
     if ($HashFile) {
-        foreach ($line in Get-Content -LiteralPath $HashFile) {
+        $lines = @(Get-Content -LiteralPath $HashFile)
+        foreach ($line in $lines) {
             if ($line -match '^([0-9a-f]{64})  ([^\\/:]+)$' -and $Shipped -ccontains $Matches[2]) { $pkg.Hashes[$Matches[2]] = $Matches[1] }
         }
-        Check "$Label publish manifest lists the four shipped files" ($pkg.Hashes.Count -eq $Shipped.Count) ($pkg.Hashes.Keys -join ', ')
+        # Only the four shipped file names, once each: no other line, duplicate or path.
+        Check "$Label publish manifest lists exactly the four shipped files once each" ($lines.Count -eq $Shipped.Count -and $pkg.Hashes.Count -eq $Shipped.Count) ($pkg.Hashes.Keys -join ', ')
     }
     $pkg
 }
@@ -542,6 +544,8 @@ try {
         $app = Start-Rdcm "$($candidate.Version) after the upgrade"
         $list = Assert-ProfilesListed "$($candidate.Version) after the upgrade" $app
         $connectionsBefore = Get-Sha (Join-Path $userdata 'connections.json')
+        # The checkpoint must hold the file 1.5.3 left, not one the candidate rewrote when it started.
+        Check 'connections.json still as 1.5.3 left it before the first candidate save' ($connectionsBefore -eq $script:data['connections.json'])
         Select-Element (Find-Element $list $EditName $CT::ListItem 10)
         $edit = Find-Element ($UiaElement::FromHandle($app.MainWindowHandle)) 'Edit selected connection profile' $CT::Button
         Check 'Edit button enabled for the selected profile' ($null -ne (Wait-Until { $edit.Current.IsEnabled } 10))
@@ -598,12 +602,14 @@ try {
 
         $script:step = '6d'
         $log = Install-Quiet 'refuse-published-1.5.3' $baseline 1603
-        Check 'Log shows the downgrade launch-condition message' ((Get-Content -LiteralPath $log -Raw).Contains($baseline.Downgrade)) $baseline.Downgrade
+        Check 'Log shows the downgrade launch-condition message' ($baseline.Downgrade -and (Get-Content -LiteralPath $log -Raw).Contains($baseline.Downgrade)) $baseline.Downgrade
         Assert-Installed $candidate 'After the refusal'
         Assert-Data 'After the refusal'
     }
     else {
         Wait-Msi $upgrade 3010
+        $unexpected = @($prompts | Where-Object Kind -eq 'rdcm-other')
+        Check 'No unexpected RDCM window' ($unexpected.Count -eq 0) (($unexpected | ForEach-Object Title) -join ', ')
         Check 'RDCM 1.5.3 still running: the installer never terminated it' (-not $rdcm.HasExited)
         Check 'Lab session still active' ((Get-LabSession) -eq 'Active') "quser state: $(Get-LabSession)"
         Add-Shot 'RDCM 1.5.3 window after the installer finished' $rdcmMain 'rdcm-1.5.3-still-connected'
@@ -617,7 +623,8 @@ try {
             Set-Content -LiteralPath (Join-Path $LogRoot 'restart-log-excerpt.txt') -Encoding utf8NoBOM
         $heldInUse = @([regex]::Matches($logText, 'The file (.+?) is being held in use') | ForEach-Object { Split-Path $_.Groups[1].Value -Leaf } | Select-Object -Unique)
         Check 'Upgrade log names RDCM files held in use' ($heldInUse.Count -gt 0 -and @($heldInUse | Where-Object { $Shipped -notcontains $_ }).Count -eq 0) ($heldInUse -join ', ')
-        Check 'Upgrade log: restart required and deferred, not forced' ($logText -match 'requires a system restart' -and $logText -match 'restart was deferred')
+        # The deferral itself comes from /norestart; the check is that Windows Installer reports the restart as needed.
+        Check 'Upgrade log: Windows Installer reports a restart is required' ($logText -match 'requires a system restart' -and $logText -match 'restart was deferred')
         $scheduled = @([regex]::Matches($logText, 'Scheduling reboot operation: Deleting file (.+?)\. Must reboot') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
         Check 'Upgrade log schedules the old in-use copies for deletion at restart' ($scheduled.Count -ge $heldInUse.Count) ($scheduled -join ', ')
         # Read as plain strings: deletions are pairs with an empty target, which a multi-string can drop. Entries carry a
@@ -626,13 +633,17 @@ try {
         $raw | Where-Object { $_ -like '*\Config.Msi\*' -or $_ -like '*\Programs\RDCM\*' } |
             Set-Content -LiteralPath (Join-Path $LogRoot 'pending-file-operations.txt') -Encoding utf8NoBOM
         $pending = @($raw | ForEach-Object { $_ -replace '^.*?\\\?\?\\', '' })
+        # The log says each entry is a deletion; the registry check is that Windows holds it for the restart.
         foreach ($path in $scheduled) {
-            Check "PendingFileRenameOperations deletes $path at restart" ($pending -contains $path)
+            Check "PendingFileRenameOperations holds $path for the restart" ($pending -contains $path)
         }
+        # Nothing may rename or delete an installed RDCM file at restart: the candidate's files are already in place.
+        $touching = @($pending | Where-Object { $_ -like '*\Programs\RDCM\*' })
+        Check 'No pending restart operation touches the install folder' ($touching.Count -eq 0) ($touching -join ', ')
         Assert-Installed $candidate 'Restart path, before the restart'
         Add-Row 'Restart itself' 'NOTE' 'A GitHub-hosted runner cannot restart inside a job, so the deletion of the old copies at restart was not observed.'
-        $script:step = '5'
-        Assert-Data 'Restart path (RDCM still open)'
+        # 1.5.3 ran and connected in step 3, so it may have recorded the recent connection in settings.json.
+        Assert-Data 'Restart path (RDCM still open)' -AppRan
     }
 }
 catch {

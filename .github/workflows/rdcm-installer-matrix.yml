@@ -126,6 +126,9 @@ jobs:
           'RDCM.exe', 'RDCM.dll', 'RDCM.runtimeconfig.json', 'RDCM.deps.json' | ForEach-Object {
             "$((Get-FileHash -LiteralPath (Join-Path $publish $_) -Algorithm SHA256).Hash.ToLowerInvariant())  $_"
           } | Set-Content -LiteralPath (Join-Path $out 'publish-sha256.txt') -Encoding ascii
+          $changed = git status --porcelain --untracked-files=no
+          if ($LASTEXITCODE -ne 0) { throw "git status failed ($LASTEXITCODE)" }
+          if ($changed) { $changed | Write-Host; throw 'Tracked files changed while building the candidate.' }
 
       - name: Prepare the runner as its own Remote Desktop host
         run: |
