@@ -254,6 +254,8 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         DisplayPreferenceChecks.NewTabs);
     Run("display preferences UI: start in full screen enters once, on the selected tab's first connection, through the S6 path",
         DisplayPreferenceChecks.StartFullScreen);
+    Run("B8 Windows keys: where Windows key combinations go is saved with the display preferences, chosen in both editors and given to a new tab's session",
+        DisplayPreferenceChecks.WindowsKeys);
     Run("focus release UI: Ctrl+Alt+Left and Ctrl+Alt+Right reach the connection list and session tab only for the current session, and are listed in F1",
         FocusReleaseChecks.Desktop);
     Run("failure recovery UI: Check connection, Reconnect when available, Cancel and Edit… are named, private, keyboard reachable, and ignore stale results",

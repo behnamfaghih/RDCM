@@ -253,7 +253,7 @@ internal static class DialogTemplateChecks
     [
         ("NameBox", 'N'), ("ProfileTemplateBox", 'M'), ("HostBox", 'C'), ("PortBox", 'P'), ("OpenDuplicateButton", 'O'),
         ("GroupBox", 'G'), ("TagBox", 'Y'), ("AddTagButton", 'A'), ("RemoveTagButton", 'R'), ("UsernameBox", 'U'),
-        ("DisplayResolution", 'E'), ("DisplayScale", 'D'), ("DisplayStartFullScreen", 'F'), ("NotesBox", 'T')
+        ("DisplayResolution", 'E'), ("DisplayScale", 'D'), ("DisplayStartFullScreen", 'F'), ("DisplayWindowsKeys", 'W'), ("NotesBox", 'T')
     ];
 
     public static void EditorAccessKeys()
@@ -325,7 +325,7 @@ internal static class DialogTemplateChecks
     }
 
     /// <summary>The name UI Automation gives the picker's one selected item, through the Selection pattern.</summary>
-    private static string? SelectedName(ComboBox box)
+    internal static string? SelectedName(ComboBox box)
     {
         ConnectToAutomation(Window.GetWindow(box)!);
         var peer = UIElementAutomationPeer.CreatePeerForElement(box);

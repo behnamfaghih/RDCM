@@ -297,6 +297,116 @@ internal static class DisplayPreferenceChecks
         finally { window.Close(); }
     }
 
+    /// <summary>
+    /// B8: where Windows key combinations go, saved with the display preferences, chosen in both editors, and given to a new
+    /// tab's session, which sets it before each connection (the hosted lab's b8 scenario reads it back from the control).
+    /// </summary>
+    public static void WindowsKeys()
+    {
+        var fit = RemoteDisplayOptions.Resolutions[0];
+        var hundred = RemoteDisplayOptions.Scales[0];
+        Require(ProfileDisplay.From(fit, hundred, false, WindowsKeyTarget.FullScreen) is null, "Only in full screen is the default and isn't saved.");
+        var localOnly = new ConnectionProfile { Name = "Keys", Host = "keys.example.invalid", Display = ProfileDisplay.From(fit, hundred, false, WindowsKeyTarget.Local) };
+        var json = Member(localOnly);
+        Require(Names(json).SequenceEqual(["WindowsKeys"]) && json.GetProperty("WindowsKeys").GetInt32() == 2, $"Only the choice is written ({json}).");
+        Require(RemoteDisplayOptions.KeyboardHookMode(WindowsKeyTarget.FullScreen) == 2 && RemoteDisplayOptions.KeyboardHookMode(WindowsKeyTarget.Remote) == 1 &&
+                RemoteDisplayOptions.KeyboardHookMode(WindowsKeyTarget.Local) == 0 && RemoteDisplayOptions.KeyboardHookMode((WindowsKeyTarget)7) == 2,
+            "Each choice is the control's keyboard mode; one this version doesn't offer uses the default.");
+        var format = typeof(ProfileChangePlan).GetMethod("FormatDisplay", NonPublicStatic)!;
+        Require((string)format.Invoke(null, [localOnly.Display])! == "Windows key combinations on this computer" &&
+                (string)format.Invoke(null, [new ProfileDisplay { WindowsKeys = (WindowsKeyTarget)7 }])! == "Windows key combinations set by a later version",
+            "A restore preview names the choice.");
+
+        // A reserved loopback port, in case anything connects: nothing listens there. The tabs close before they start.
+        using var reserved = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        reserved.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        var port = ((IPEndPoint)reserved.LocalEndPoint!).Port;
+        using var fixture = new Fixture();
+        var local = new ConnectionProfile { Name = "Local keys", Host = "127.0.0.1", Port = port, Display = new ProfileDisplay { WindowsKeys = WindowsKeyTarget.Local } };
+        var future = new ConnectionProfile { Name = "Future keys", Host = "127.0.0.1", Port = port, Display = new ProfileDisplay { WindowsKeys = (WindowsKeyTarget)7 } };
+        var plain = new ConnectionProfile { Name = "Plain keys", Host = "127.0.0.1", Port = port };
+        fixture.Profiles.Save([local, future, plain]);
+        var window = fixture.Open();
+        try
+        {
+            var list = (ListBox)window.FindName("ConnectionsList");
+            var commands = (CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(window)!;
+            var close = typeof(MainWindow).GetMethod("CloseTab", NonPublicInstance)!;
+            var open = typeof(MainWindow).GetMethod("OpenTab", NonPublicInstance, [typeof(ConnectionProfile)])!;
+            WindowsKeyTarget OpenAndClose(ConnectionProfile profile)
+            {
+                open.Invoke(window, [window.Profiles.Single(item => item.Id == profile.Id)]);
+                var tab = window.Tabs.Single();
+                var target = tab.Session.WindowsKeys;
+                close.Invoke(window, [tab, false]);
+                return target;
+            }
+            Require(OpenAndClose(local) == WindowsKeyTarget.Local && OpenAndClose(plain) == WindowsKeyTarget.FullScreen &&
+                    OpenAndClose(future) == (WindowsKeyTarget)7,
+                "A new tab's session gets the saved choice before it connects; without one, the default.");
+            typeof(MainWindow).GetMethod("OpenQuickConnect", NonPublicInstance)!.Invoke(window, [new QuickConnectEndpoint("127.0.0.1", port, "")]);
+            var temporary = window.Tabs.Single();
+            Require(temporary.Session.WindowsKeys == WindowsKeyTarget.FullScreen, "Quick Connect keeps the default.");
+            close.Invoke(window, [temporary, false]);
+
+            list.SelectedItem = window.Profiles.Single(item => item.Id == local.Id);
+            Modal<ProfileDialog>(window, commands.Get("connection.edit").Execute, dialog =>
+            {
+                ((Expander)dialog.FindName("DisplayExpander")).IsExpanded = true;
+                Idle(dialog);
+                var keys = (ComboBox)dialog.FindName("DisplayWindowsKeys");
+                Require(new ComboBoxAutomationPeer(keys).GetName() == "Windows key combinations" &&
+                        AutomationProperties.GetHelpText(keys).Contains("Alt+Tab", StringComparison.Ordinal) &&
+                        Descendants<Label>(dialog).Any(label => label.Target == keys && Equals(label.Content, "_Windows key combinations")) &&
+                        keys.Focusable && keys.IsTabStop,
+                    "The picker is named, explained, labelled with an access key and keyboard reachable.");
+                Require(DialogTemplateChecks.SelectedName(keys) == "On this computer", $"Screen readers hear the choice ({DialogTemplateChecks.SelectedName(keys)}).");
+                Require(AutomationProperties.GetHelpText(keys).Contains("Release keyboard", StringComparison.Ordinal), "The help names the way back to RDCM.");
+                Require(keys.SelectedItem is WindowsKeyChoice { Target: WindowsKeyTarget.Local, Label: "On this computer" } &&
+                        keys.Items.Cast<WindowsKeyChoice>().Select(item => item.Label).SequenceEqual(["Only in full screen", "On the remote computer", "On this computer"]),
+                    "The saved choice is selected from mstsc's three.");
+                keys.SelectedItem = RemoteDisplayOptions.WindowsKeyChoices.Single(item => item.Target == WindowsKeyTarget.Remote);
+                Invoke((Button)dialog.FindName("SaveProfileButton"));
+            });
+            Require(fixture.Profiles.Load().Single(item => item.Id == local.Id).Display == new ProfileDisplay { WindowsKeys = WindowsKeyTarget.Remote },
+                "Saving a choice saves only it.");
+
+            list.SelectedItem = window.Profiles.Single(item => item.Id == future.Id);
+            Modal<ProfileDialog>(window, commands.Get("connection.edit").Execute, dialog =>
+            {
+                Require(((ComboBox)dialog.FindName("DisplayWindowsKeys")).SelectedItem is WindowsKeyChoice { Target: (WindowsKeyTarget)7 } shown &&
+                        shown.Label == "Set by a later version (saved)", "A choice this version doesn't offer is shown as saved.");
+                ((TextBox)dialog.FindName("NotesBox")).Text = "Kept";
+                Invoke((Button)dialog.FindName("SaveProfileButton"));
+            });
+            Require(fixture.Profiles.Load().Single(item => item.Id == future.Id).Display == future.Display, "Editing keeps a choice this version doesn't offer.");
+
+            list.SelectedItem = window.Profiles.Single(item => item.Id == local.Id);
+            Modal<ProfileDialog>(window, commands.Get("connection.edit").Execute, dialog =>
+            {
+                ((ComboBox)dialog.FindName("DisplayWindowsKeys")).SelectedItem = RemoteDisplayOptions.WindowsKeyChoices[0];
+                Invoke((Button)dialog.FindName("SaveProfileButton"));
+            });
+            Require(fixture.Profiles.Load().Single(item => item.Id == local.Id).Display is null, "Choosing the default removes the member.");
+
+            // The template editor offers the same choice and keeps it.
+            var template = new ConnectionTemplate(Guid.NewGuid(), "Keys template", 3389, "Lab") { Display = new ProfileDisplay { WindowsKeys = WindowsKeyTarget.Remote } };
+            var editor = new TemplateEditorDialog("Edit template", [template], template) { Owner = window, ShowInTaskbar = false };
+            Modal<TemplateEditorDialog>(window, () => editor.ShowDialog(), dialog =>
+            {
+                var keys = (ComboBox)dialog.FindName("TemplateWindowsKeysBox");
+                Require(keys.SelectedItem is WindowsKeyChoice { Target: WindowsKeyTarget.Remote } &&
+                        new ComboBoxAutomationPeer(keys).GetName() == "Template Windows key combinations" &&
+                        Descendants<Label>(dialog).Any(label => label.Target == keys),
+                    "The template editor shows the saved choice, named and labelled.");
+                keys.SelectedItem = RemoteDisplayOptions.WindowsKeyChoices.Single(item => item.Target == WindowsKeyTarget.Local);
+                Invoke((Button)dialog.FindName("TemplateSaveButton"));
+            });
+            Require(editor.Result?.Display == new ProfileDisplay { WindowsKeys = WindowsKeyTarget.Local }, "The template saves the choice.");
+        }
+        finally { window.Close(); }
+    }
+
     /// <summary>A saved profile's preferences reach a new tab's pickers and session; Quick Connect keeps the defaults.</summary>
     public static void NewTabs()
     {

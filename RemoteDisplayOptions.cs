@@ -10,8 +10,26 @@ public sealed record RemoteResolution(string Label, int Width, int Height)
 public sealed record RemoteScale(string Label, uint Percent);
 
 /// <summary>
+/// B8: where Windows key combinations such as Alt+Tab go, as mstsc's "Apply Windows key combinations" offers. Saved as a
+/// number; <see cref="FullScreen"/>, the Remote Desktop control's own default, is omitted.
+/// </summary>
+public enum WindowsKeyTarget
+{
+    FullScreen = 0,
+    Remote = 1,
+    Local = 2
+}
+
+/// <summary>A B8 picker choice; ToString gives screen readers the label.</summary>
+public sealed record WindowsKeyChoice(string Label, WindowsKeyTarget Target)
+{
+    public override string ToString() => Label;
+}
+
+/// <summary>
 /// B2: a saved profile's display preferences, used when a new tab opens for it. Saved as the profile's optional
-/// <c>Display</c> member, with each value only when it differs from its default (Fit to tab, 100%, windowed), so a profile
+/// <c>Display</c> member, with each value only when it differs from its default (Fit to tab, 100%, windowed, Windows key
+/// combinations only in full screen), so a profile
 /// without preferences is written exactly as 1.5.3 wrote it (TD-01). Values this version doesn't offer are kept unchanged;
 /// a new tab uses the default for them.
 /// </summary>
@@ -34,8 +52,13 @@ public sealed record ProfileDisplay
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool StartFullScreen { get; init; }
 
+    /// <summary>B8: where Windows key combinations go in the new tab, set before each connection it makes.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public WindowsKeyTarget WindowsKeys { get; init; }
+
     [JsonIgnore]
-    public bool IsDefault => Width == 0 && Height == 0 && (Scale == 0 || Scale == DefaultScale) && !StartFullScreen;
+    public bool IsDefault => Width == 0 && Height == 0 && (Scale == 0 || Scale == DefaultScale) && !StartFullScreen &&
+        WindowsKeys == WindowsKeyTarget.FullScreen;
 
     /// <summary>The preferences as saved: null when every value is the default, and 100% written as omitted.</summary>
     public static ProfileDisplay? Normalize(ProfileDisplay? display) =>
@@ -43,8 +66,10 @@ public sealed record ProfileDisplay
         : display.Scale == DefaultScale ? display with { Scale = 0 }
         : display;
 
-    public static ProfileDisplay? From(RemoteResolution resolution, RemoteScale scale, bool startFullScreen) =>
-        Normalize(new() { Width = resolution.Width, Height = resolution.Height, Scale = scale.Percent, StartFullScreen = startFullScreen });
+    public static ProfileDisplay? From(RemoteResolution resolution, RemoteScale scale, bool startFullScreen,
+        WindowsKeyTarget windowsKeys = WindowsKeyTarget.FullScreen) =>
+        Normalize(new() { Width = resolution.Width, Height = resolution.Height, Scale = scale.Percent, StartFullScreen = startFullScreen,
+            WindowsKeys = windowsKeys });
 }
 
 public static class RemoteDisplayOptions
@@ -69,6 +94,40 @@ public static class RemoteDisplayOptions
         new("200%", 200),
         new("250%", 250)
     ];
+
+    /// <summary>B8: the choices, in mstsc's words, the default first.</summary>
+    public static IReadOnlyList<WindowsKeyChoice> WindowsKeyChoices { get; } =
+    [
+        new("Only in full screen", WindowsKeyTarget.FullScreen),
+        new("On the remote computer", WindowsKeyTarget.Remote),
+        new("On this computer", WindowsKeyTarget.Local)
+    ];
+
+    /// <summary>
+    /// B8: an editor's choices with the saved one selected. A value this version doesn't offer (saved by a later one) is
+    /// listed as saved, so saving the form keeps it unless the user picks another.
+    /// </summary>
+    internal static (IReadOnlyList<WindowsKeyChoice> Choices, WindowsKeyChoice Selected) WindowsKeysFor(ProfileDisplay? display)
+    {
+        var target = display?.WindowsKeys ?? WindowsKeyTarget.FullScreen;
+        if (WindowsKeyChoices.FirstOrDefault(choice => choice.Target == target) is { } listed)
+        {
+            return (WindowsKeyChoices, listed);
+        }
+        var saved = new WindowsKeyChoice("Set by a later version (saved)", target);
+        return ([.. WindowsKeyChoices, saved], saved);
+    }
+
+    /// <summary>
+    /// B8: IMsRdpClientSecuredSettings.KeyboardHookMode for a choice: 0 this computer, 1 the remote computer, 2 the remote
+    /// computer only in full screen. A value this version doesn't offer uses the default, 2.
+    /// </summary>
+    internal static int KeyboardHookMode(WindowsKeyTarget target) => target switch
+    {
+        WindowsKeyTarget.Local => 0,
+        WindowsKeyTarget.Remote => 1,
+        _ => 2
+    };
 
     /// <summary>The listed resolution a new tab starts with: Fit to tab when none is saved or the saved size isn't offered.</summary>
     public static RemoteResolution ResolutionFor(ProfileDisplay? display) =>

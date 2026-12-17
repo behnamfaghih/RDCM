@@ -81,6 +81,7 @@ public partial class TemplateEditorDialog : Window
         TemplateScaleBox.ItemsSource = scales;
         TemplateScaleBox.SelectedItem = scale;
         TemplateFullScreenBox.IsChecked = display?.StartFullScreen == true;
+        (TemplateWindowsKeysBox.ItemsSource, TemplateWindowsKeysBox.SelectedItem) = RemoteDisplayOptions.WindowsKeysFor(display);
     }
 
     private static RedirectionPreference ReadPreference(ComboBox box) =>
@@ -111,7 +112,8 @@ public partial class TemplateEditorDialog : Window
             Display = ProfileDisplay.From(
                 TemplateResolutionBox.SelectedItem as RemoteResolution ?? RemoteDisplayOptions.Resolutions[0],
                 TemplateScaleBox.SelectedItem as RemoteScale ?? RemoteDisplayOptions.Scales[0],
-                TemplateFullScreenBox.IsChecked == true),
+                TemplateFullScreenBox.IsChecked == true,
+                (TemplateWindowsKeysBox.SelectedItem as WindowsKeyChoice)?.Target ?? WindowsKeyTarget.FullScreen),
             Environment = ProfileEnvironment.FromChoice(TemplateEnvironmentBox.SelectedItem)
         };
         var issue = ConnectionTemplate.Validate(draft);

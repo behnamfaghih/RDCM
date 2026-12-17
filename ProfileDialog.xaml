@@ -200,6 +200,11 @@
                             <CheckBox x:Name="DisplayStartFullScreen" Content="Start in _full screen" Margin="0,12,0,0"
                                       AutomationProperties.Name="Start in full screen"
                                       AutomationProperties.HelpText="When a new tab for this connection first connects while it's the selected tab, the session goes full screen. Press Ctrl+Alt+Break to return to the tab." />
+                            <!-- B8: as mstsc's "Apply Windows key combinations"; set before each connection in the new tab. -->
+                            <Label Content="_Windows key combinations" Target="{Binding ElementName=DisplayWindowsKeys}" Margin="0,12,0,0" />
+                            <ComboBox x:Name="DisplayWindowsKeys" DisplayMemberPath="Label"
+                                      AutomationProperties.Name="Windows key combinations"
+                                      AutomationProperties.HelpText="Where shortcuts such as Alt+Tab and the Windows key go while you work in the session. Only in full screen is the default. With On the remote computer, press Ctrl+Alt+Left or Ctrl+Alt+Right where the remote computer reports them, or use Release keyboard, to return to RDCM." />
                         </StackPanel>
                     </Expander>
 

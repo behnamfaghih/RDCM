@@ -759,6 +759,11 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
 
     public bool SetResolution(RemoteResolution resolution) => _display.SetResolution(resolution);
 
+    /// <summary>B8: where Windows key combinations go, set before each connection this tab makes.</summary>
+    public WindowsKeyTarget WindowsKeys { get; private set; }
+
+    public void SetWindowsKeys(WindowsKeyTarget target) => WindowsKeys = target;
+
     public bool SetScale(RemoteScale scale) => _display.SetScale(scale);
 
     private void ReportDisplayError(string message, Exception exception, bool notifyUser)
@@ -1105,7 +1110,7 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
                 AppLog.Warning($"The remote scaling couldn't be set before connecting (0x{exception.HResult:X8}).");
                 owner._display.OnConnectScaleUnavailable();
             }
-            ConfigureFullScreenSupport((object)client, (object)advanced);
+            ConfigureFullScreenSupport((object)client, (object)advanced, RemoteDisplayOptions.KeyboardHookMode(owner.WindowsKeys));
             ConfigureRedirection((object)client);
             AppLog.Information($"Connecting with a {display.DesktopWidth} × {display.DesktopHeight} remote desktop; " +
                                $"desktop scale {display.DesktopScaleFactor}%, device scale {display.DeviceScaleFactor}%.");
@@ -1142,20 +1147,17 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             return status;
         }
 
-        // IMsRdpClientSecuredSettings.KeyboardHookMode: Windows key combinations go to the remote computer only in full
-        // screen. This is the control's default, set explicitly because full screen depends on it.
-        private const int FullScreenKeyboardHookMode = 2;
-
         /// <summary>
         /// Before connecting (the control refuses these while connected): the connection bar's Restore and Minimize
-        /// buttons and the full-screen keyboard mode. Each is optional: a control that refuses one still connects in the
-        /// tab. SessionFullScreen.ConnectSafely applies the mandatory temporary-session privacy policy last.
+        /// buttons and where Windows key combinations go (B8: the profile's choice; by default the remote computer only in
+        /// full screen, the control's own default, set explicitly). Each is optional: a control that refuses one still
+        /// connects in the tab. SessionFullScreen.ConnectSafely applies the mandatory temporary-session privacy policy last.
         /// </summary>
-        private static void ConfigureFullScreenSupport(dynamic client, dynamic advanced)
+        private static void ConfigureFullScreenSupport(dynamic client, dynamic advanced, int keyboardHookMode)
         {
             TrySet(() => advanced.ConnectionBarShowRestoreButton = true, "the connection bar's Restore button");
             TrySet(() => advanced.ConnectionBarShowMinimizeButton = true, "the connection bar's Minimize button");
-            TrySet(() => client.SecuredSettings2.KeyboardHookMode = FullScreenKeyboardHookMode, "the full-screen keyboard mode");
+            TrySet(() => client.SecuredSettings2.KeyboardHookMode = keyboardHookMode, "where Windows key combinations go");
         }
 
         /// <summary>

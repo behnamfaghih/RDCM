@@ -26,7 +26,7 @@ internal static class LiveScenarioChecks
     private const string RdpClientClassId = "{8B918B82-7985-4C24-89DF-C33AD2BBFBCD}";
     private static readonly TimeSpan LoginTimeout = TimeSpan.FromSeconds(150);
 
-    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare"];
+    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare"];
 
     public static int Run(string outputDirectory, IReadOnlyList<string> names)
     {
@@ -109,6 +109,7 @@ internal static class LiveScenarioChecks
             case "s6": FullScreen(folder, host, user, result); break;
             case "s6-bare": FullScreenBareControl(host, user, result); break;
             case "s8": DisplayPreference(folder, host, user, result); break;
+            case "b8": WindowsKeys(host, user, result); break;
             case "s9": ReconnectWhenAvailable(folder, host, user, result); break;
             case "s11": KeyboardRouting(folder, host, user, result); break;
             case "s18": ProductionConfirmation(folder, host, user, result); break;
@@ -1438,6 +1439,43 @@ internal static class LiveScenarioChecks
         else
         {
             result.Fail($"control size {size}, host report logged {reported}");
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // B8: a profile's Windows key choice reaches the control before connecting, and again when the tab reconnects.
+    // ------------------------------------------------------------------------------------------------------------
+
+    private static void WindowsKeys(string host, string user, ScenarioResult result)
+    {
+        using var lab = Lab.Open(host, user, new ProfileDisplay { WindowsKeys = WindowsKeyTarget.Local });
+        var tab = lab.Connect(result);
+        if (tab is null)
+        {
+            return;
+        }
+        dynamic client = Ocx(tab.Session)!;
+        var first = ReadSetting(() => (object)client.SecuredSettings2.KeyboardHookMode);
+        result.Note("KeyboardHookMode", first);
+        LiveLabChecks.Enter("b8: reconnecting", TimeSpan.FromSeconds(150));
+        tab.Session.DisconnectSession();
+        LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Disconnected or RdpSessionState.Failed, TimeSpan.FromSeconds(60));
+        tab.ReconnectTarget!.ReconnectWithIdentity(null);
+        if (!LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State == RdpSessionState.Connected, TimeSpan.FromSeconds(90)))
+        {
+            result.Fail($"reconnect didn't reach Connected ({tab.Session.Snapshot.State})");
+            return;
+        }
+        client = Ocx(tab.Session)!;
+        var again = ReadSetting(() => (object)client.SecuredSettings2.KeyboardHookMode);
+        result.Note("KeyboardHookMode after reconnect", again);
+        if (first == "0" && again == "0")
+        {
+            result.Pass("On this computer reached the control as KeyboardHookMode 0, before and after a reconnect");
+        }
+        else
+        {
+            result.Fail($"KeyboardHookMode {first}, after reconnect {again}");
         }
     }
 

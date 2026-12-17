@@ -50,7 +50,8 @@ public sealed class SessionFullScreen
 
     public const string Help =
         "Show this session full screen on the monitor RDCM is on. Press Ctrl+Alt+Break, or Restore on the connection " +
-        "bar, to return to this tab. Windows key combinations go to the remote computer only while it is full screen.";
+        "bar, to return to this tab. Windows key combinations go where the connection's Windows key combinations setting " +
+        "says; by default, to the remote computer only while it is full screen.";
 
     public const string NotConnectedReason = "Full screen is available once the session is connected.";
     public const string ClosingReason = "Full screen isn't available because this tab is closing.";
