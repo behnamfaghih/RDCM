@@ -1,0 +1,82 @@
+name: RDCM display scale (opt-in)
+
+# PLAN L5, hosted runner part. Sets the runner's single display to 1920x1080 and each scale in turn with
+# .github/scripts/Set-RdcmDisplayScale.ps1 (display-configuration API, read back with GetDpiForMonitor), then runs the full
+# RDCM.Tests suite through its apphost (per-monitor DPI manifest) at that scale. The VM is discarded afterwards.
+# Path-filtered, so don't make it a required check.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/rdcm-display-scale.yml'
+      - '.github/scripts/Set-RdcmDisplayScale.ps1'
+      - 'app.manifest'
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type disposable-runner to allow display changes on the hosted runner'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rdcm-display-scale-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scale:
+    name: Suite at 100, 150 and 175 % (windows-2022)
+    if: github.event_name == 'pull_request' || inputs.confirm == 'disposable-runner'
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the checks
+        run: dotnet build .\RDCM.Tests\RDCM.Tests.csproj -c Release --nologo
+      - name: Run the suite at each scale
+        timeout-minutes: 35
+        run: |
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Hosted runners only.' }
+          $log = Join-Path $env:RUNNER_TEMP 'rdcm-display-scale'
+          New-Item -ItemType Directory -Force -Path $log | Out-Null
+          $exe = '.\RDCM.Tests\bin\Release\net10.0-windows\RDCM.Tests.exe'
+          $results = @()
+          ./.github/scripts/Set-RdcmDisplayScale.ps1 | Tee-Object -FilePath (Join-Path $log 'displays-initial.txt')
+          foreach ($percent in 100, 150, 175) {
+            $set = ./.github/scripts/Set-RdcmDisplayScale.ps1 -Percent $percent -Width 1920 -Height 1080 *>&1 | Out-String
+            $setExit = $LASTEXITCODE
+            Write-Host $set
+            $output = ''
+            $exit = $null
+            if ($setExit -eq 0) {
+              $output = & $exe *>&1 | Out-String
+              $exit = $LASTEXITCODE
+              Set-Content -LiteralPath (Join-Path $log "suite-$percent.log") -Value $output -Encoding utf8
+            }
+            $passed = [regex]::Match($output, 'Passed (\d+) RDCM checks').Groups[1].Value
+            $dpi = @([regex]::Matches($output, 'dpi=(\d+)') | ForEach-Object { [int]$_.Groups[1].Value } | Sort-Object -Unique)
+            $failures = @(($output -split "`r?`n") | Where-Object { $_ -match '^FAIL' })
+            $results += [ordered]@{ percent = $percent; scaleSet = $setExit -eq 0; setOutput = $set.Trim(); suiteExit = $exit
+                                    passed = $passed; dpiSeen = $dpi; failures = $failures }
+            Write-Host "SCALE $percent %: set $($setExit -eq 0), suite exit $exit, passed $passed, dpi $($dpi -join '/'), failures $($failures.Count)"
+          }
+          $results | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $log 'summary.json') -Encoding utf8
+          if ($results | Where-Object { -not $_.scaleSet -or $_.suiteExit -ne 0 }) { exit 1 }
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rdcm-display-scale-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rdcm-display-scale/
+          if-no-files-found: warn
+          retention-days: 14
