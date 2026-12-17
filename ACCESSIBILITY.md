@@ -64,3 +64,9 @@ Windows provides the embedded remote desktop and the sign-in prompt. Keyboard an
 ## Report an accessibility issue
 
 Include your RDCM and Windows versions, what you were trying to do, and how you were navigating. If relevant, mention assistive technology, High Contrast or display scaling. Tell us where the problem occurred in RDCM, the Windows sign-in prompt or the remote desktop. [Open a bug report](https://github.com/behnamfaghih/RDCM/issues/new?template=bug_report.yml)
+
+## Hosted evidence, 17 December 2026
+
+- **Genuine High Contrast Black and White** (hosted runner run 49959257267): Windows reported each requested scheme before RDCM started (White needs its theme file applied). The main window, the live off and on change, and the UI Automation audit of every production dialog passed in both schemes. Screenshots of the main window with environment labels, Settings, the connection editor, import review, keyboard shortcuts and the failed-tab panel were reviewed in both schemes: text visible, borders and selection distinguishable, disabled commands in GrayText, no fixed colours. Focus visuals aren't visible in static captures. The separate template phase stalls on the Saved views dialog in both schemes (known defect, also seen on 16 December).
+- **Display scale** (hosted runner run 49960922171): the full suite passed at 100 %, 150 % and 175 % on one 1920 × 1080 display. On the owner's PC, 175 % beside a 100 % monitor was applied and restored, but the run stopped in the dialog audit (known defect), so mixed 100 % and 175 % on physical monitors isn't proven.
+- **Not done:** Narrator, Axe.Windows, physical-keyboard checks of full screen and focus release.

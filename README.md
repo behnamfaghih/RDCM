@@ -1,5 +1,7 @@
 # RDCM
 
+[![Windows build and validation](https://github.com/behnamfaghih/RDCM/actions/workflows/first-source-release.yml/badge.svg?branch=main)](https://github.com/behnamfaghih/RDCM/actions/workflows/first-source-release.yml)
+
 RDCM keeps saved Windows Remote Desktop connections and open sessions in one window. Search by name, host or tag, check the environment label, then open the desktop in a tab. Windows handles sign-in. RDCM saves no passwords.
 
 ## Quick start
@@ -25,6 +27,10 @@ For your own connections, run `dotnet run --project .\RDCM.csproj` without the d
 RDCM embeds the Windows Remote Desktop control. Use `Ctrl+Shift+N` for a one-off **Quick Connect**, or import supported settings from an `.rdp` file. Review skipped settings before connecting. Use `Ctrl+Shift+P` to find a command and `F1` for the shortcuts.
 
 To return from full screen, use the connection bar's **Restore** button or `Ctrl+Alt+Break`. If a host rejects resizing and leaves margins, choose a fixed resolution matching the monitor in **Edit > Display**, save any work in the session, then disconnect and close the tab. Open the profile again. An existing tab keeps its previous display choices. On the Windows XP test desktop, a new tab at 1920 × 1080 filled the monitor.
+
+## Coming from RDCMan
+
+RDCM doesn't read RDCMan `.rdg` files. To move across, export each server's connection from Remote Desktop Connection as an `.rdp` file and import them together (up to 1,000 at once), or create profiles with **New** and **Templates**. RDCMan groups map to RDCM groups; type `Parent/Child` to nest them, and use **Move to group…** for many at once. Each tab is a separate session, as in RDCMan. RDCM stores no passwords: Windows asks for or reuses your saved sign-in.
 
 ## Screenshots
 
