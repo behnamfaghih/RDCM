@@ -6,8 +6,10 @@
   3. Creates a throwaway local account, adds it to Remote Desktop Users (S-1-5-32-555), enables Remote Desktop and
      waits for the listener.
   4. Stores the sign-in for TERMSRV/<LabHost> in Windows Credential Manager (cmdkey), so Windows, not RDCM, supplies it.
-  5. Records the listener's certificate hash for <LabHost> in the current user's Remote Desktop client settings, the
-     same value mstsc writes after "Don't ask me again", so the self-signed certificate doesn't stop the run.
+  5. Trusts the listener's self-signed certificate on this runner only (LocalMachine\Root), so the Remote Desktop
+     control's "identity of the remote computer cannot be verified" warning doesn't stop the run. Hosted run
+     49954180484 showed that warning even with the certificate hash pre-recorded the way mstsc's "Don't ask me again"
+     stores it, so the certificate itself is trusted instead.
   6. Exports RDCM_LAB_HOST and RDCM_LAB_USER for the harness. With -ExportPassword the masked password is also exported
      as RDCM_LAB_PASSWORD for the test harness only (fallback when the control ignores the saved credential).
   Writes lab-setup.json (no secrets) to -LogRoot.
@@ -61,18 +63,16 @@ if (-not $listening) { throw "Remote Desktop isn't listening on ${LabHost}:3389 
 & cmdkey.exe "/generic:TERMSRV/$LabHost" "/user:$qualifiedUser" "/pass:$password" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "cmdkey couldn't store the lab sign-in (exit $LASTEXITCODE)." }
 
-# 5. Trust this listener's certificate for the lab host, as mstsc does after "Don't ask me again".
+# 5. Trust this runner's own listener certificate (disposable runner only).
 $setting = Get-CimInstance -Namespace 'root\cimv2\TerminalServices' -ClassName Win32_TSGeneralSetting -Filter "TerminalName='RDP-Tcp'"
 $thumbprint = [string]$setting.SSLCertificateSHA1Hash
-$certHashRecorded = $false
-if ($thumbprint -match '^[0-9A-Fa-f]{40}$') {
-    $hashBytes = [byte[]]($thumbprint -split '(..)' -ne '' | ForEach-Object { [Convert]::ToByte($_, 16) })
-    $serverKey = "HKCU:\Software\Microsoft\Terminal Server Client\Servers\$LabHost"
-    New-Item -Path $serverKey -Force | Out-Null
-    New-ItemProperty -Path $serverKey -Name CertHash -PropertyType Binary -Value $hashBytes -Force | Out-Null
-    New-ItemProperty -Path $serverKey -Name UsernameHint -PropertyType String -Value $qualifiedUser -Force | Out-Null
-    $certHashRecorded = $true
-}
+if ($thumbprint -notmatch '^[0-9A-Fa-f]{40}$') { throw "The Remote Desktop listener reports no certificate thumbprint." }
+$certificate = Get-Item -LiteralPath "Cert:\LocalMachine\Remote Desktop\$thumbprint"
+$root = [System.Security.Cryptography.X509Certificates.X509Store]::new('Root', 'LocalMachine')
+$root.Open('ReadWrite')
+try { $root.Add($certificate) } finally { $root.Close() }
+$certificateTrusted = Test-Path -LiteralPath "Cert:\LocalMachine\Root\$thumbprint"
+if (-not $certificateTrusted) { throw "The listener's certificate couldn't be added to the runner's trusted roots." }
 
 # 6. Hand-off to the harness.
 "RDCM_LAB_HOST=$LabHost" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
@@ -84,10 +84,10 @@ if ($ExportPassword) { "RDCM_LAB_PASSWORD=$password" | Out-File -FilePath $env:G
     user             = $UserName
     authentication   = $Authentication
     listening        = $listening
-    certHashRecorded = $certHashRecorded
+    certificateTrusted = $certificateTrusted
     passwordExported = [bool]$ExportPassword
     osVersion        = [Environment]::OSVersion.VersionString
     image            = $env:ImageOS
     imageVersion     = $env:ImageVersion
 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $LogRoot 'lab-setup.json') -Encoding UTF8
-Write-Output "Lab host $LabHost ready (authentication $Authentication, certificate hash recorded: $certHashRecorded)."
+Write-Output "Lab host $LabHost ready (authentication $Authentication, listener certificate trusted: $certificateTrusted)."
