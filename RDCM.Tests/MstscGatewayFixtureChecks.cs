@@ -1,0 +1,169 @@
+using System.IO;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using RDCM;
+
+/// <summary>
+/// G8 (S2, TD-02): RD Gateway choices in files saved by mstsc itself, not written by hand. Each fixture under
+/// RDCM.Tests/Fixtures/mstsc-gateway was produced by .github/scripts/New-RdcmGatewayFixtures.ps1 on a hosted windows-2022
+/// runner (mstsc 10.0.20348.5386, runs 49986469169 and 49986903537, byte-identical): a seed holding only a fictional
+/// address and username was opened with "mstsc /edit", the choice was set in mstsc's own RD Gateway Server Settings
+/// dialog, and mstsc's Save wrote the file. Only .example.test names appear.
+/// </summary>
+internal static class MstscGatewayFixtureChecks
+{
+    public static void RunAll(Action<string, Action> run) =>
+        run("rdp import (G8): RD Gateway choices saved by mstsc itself: a used gateway skips the file; without one only the address and username are saved, sign-in, resource and display settings are listed, and no gateway or credential setting is kept",
+            MstscGatewayFiles);
+
+    private const string SeedAddress = "app.example.test";
+    private const string SeedUsername = @"EXAMPLE\ops";
+    private const string FictionalGateway = "gw.example.test";
+    private const string ImportedFileName = "server.rdp";
+
+    // The gateway lines mstsc wrote for each dialog choice, and RDCM's outcome (null: the file is added).
+    private static readonly (string File, string[] Written, string? SkipReason)[] Fixtures =
+    [
+        // Saved without opening the gateway dialog: byte-identical to "Automatically detect".
+        ("mstsc-gateway-default.rdp", NoGateway(profileUsage: 0), null),
+        ("mstsc-gateway-auto-detect.rdp", NoGateway(profileUsage: 0), null),
+        // "Use these settings" with a server, then "Do not use": mstsc clears the server name.
+        ("mstsc-gateway-not-used-after-server.rdp", NoGateway(profileUsage: 1), null),
+        // "Use these settings": bypass for local addresses is usage method 2, without it 1. The logon method is the
+        // credential source (0 ask for password, 1 smart card, 4 select later); "use my RD Gateway credentials for the
+        // remote computer" is promptcredentialonce.
+        ("mstsc-gateway-ntlm-always.rdp", UsedGateway(usage: 1, source: 0, sameCredentials: 0), RdpFileImport.RoutingReason),
+        ("mstsc-gateway-ntlm-bypass-same-credentials.rdp", UsedGateway(usage: 2, source: 0, sameCredentials: 1), RdpFileImport.RoutingReason),
+        ("mstsc-gateway-smart-card-bypass.rdp", UsedGateway(usage: 2, source: 1, sameCredentials: 0), RdpFileImport.RoutingReason),
+        ("mstsc-gateway-select-later-same-credentials.rdp", UsedGateway(usage: 1, source: 4, sameCredentials: 1), RdpFileImport.RoutingReason)
+    ];
+
+    private static string[] NoGateway(int profileUsage) =>
+    [
+        "gatewayhostname:s:", "gatewayusagemethod:i:4", "gatewaycredentialssource:i:4",
+        $"gatewayprofileusagemethod:i:{profileUsage}", "promptcredentialonce:i:0", "gatewaybrokeringtype:i:0"
+    ];
+
+    private static string[] UsedGateway(int usage, int source, int sameCredentials) =>
+    [
+        $"gatewayhostname:s:{FictionalGateway}", $"gatewayusagemethod:i:{usage}", $"gatewaycredentialssource:i:{source}",
+        "gatewayprofileusagemethod:i:1", $"promptcredentialonce:i:{sameCredentials}", "gatewaybrokeringtype:i:0"
+    ];
+
+    private static readonly string[] KeptMembers = ["Id", "Name", "Host", "Port", "Username", "Group", "Notes"];
+    // Saved data never holds these; the review may name sign-in and passwords in general, never the gateway.
+    private static readonly string[] NeverSaved = ["gateway", FictionalGateway, "credential", "password", "authentication", "prompt"];
+    private static readonly string[] NeverReviewed = ["gateway", FictionalGateway, "credentialssource", "promptcredentialonce"];
+
+    private static void MstscGatewayFiles()
+    {
+        var source = Path.Combine(RepositoryRoot(), "RDCM.Tests", "Fixtures", "mstsc-gateway");
+        Check(Directory.GetFiles(source).Select(Path.GetFileName).Order(StringComparer.Ordinal)
+                .SequenceEqual(Fixtures.Select(fixture => fixture.File).Order(StringComparer.Ordinal)),
+            "Every mstsc fixture has an expectation here, and every expectation has its fixture.");
+        Check(typeof(ConnectionProfile).GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+                .All(property => !new[] { "gateway", "credential", "password", "authentication" }
+                    .Any(word => property.Name.Contains(word, StringComparison.OrdinalIgnoreCase))),
+            "A profile has no gateway, credential, password or authentication member to keep.");
+
+        var directory = Directory.CreateTempSubdirectory("rdcm-mstsc-gateway-");
+        try
+        {
+            foreach (var (file, written, skipReason) in Fixtures)
+            {
+                var bytes = File.ReadAllBytes(Path.Combine(source, file));
+                CheckMstscShape(file, bytes, written);
+
+                // Each file in its own import, so the three files without a gateway aren't flagged as duplicates, and under a
+                // neutral name, because the profile is named after the file and the fixture names say "gateway".
+                var folder = Directory.CreateDirectory(Path.Combine(directory.FullName, Path.GetFileNameWithoutExtension(file))).FullName;
+                var path = Path.Combine(folder, ImportedFileName);
+                File.WriteAllBytes(path, bytes);
+                var writtenAt = File.GetLastWriteTimeUtc(path);
+                var store = new ProfileStore(Path.Combine(folder, "connections.json"));
+                store.Load();
+                var result = RdpFileImport.ReadAll([path], []).Single();
+                var plan = store.PreviewRdpImport(store.Load(), [path]);
+                var row = plan.Rows.Single();
+
+                if (skipReason is not null)
+                {
+                    Check(result is { Profile: null } && result.SkipReason == skipReason && !plan.CanApply && plan.After.Count == 0 &&
+                          row.Action == "Skip" && row.Reason == skipReason,
+                        $"{file}: a used gateway skips the file with the routing reason, found {row.Action}: {row.Reason}");
+                }
+                else
+                {
+                    Check(result.Profile is { Host: SeedAddress, Port: 3389, Username: SeedUsername, Group: "General", Notes: "", Tags: null,
+                              LocalResources: null, Display: null, Environment: null } profile &&
+                          profile.Name == Path.GetFileNameWithoutExtension(ImportedFileName),
+                        $"{file}: without a gateway the address and username map, and nothing else.");
+                    Check(result.NotApplied.SequenceEqual(["sign-in and authentication", "local resources", "display"]) &&
+                          result.IgnoredCount == 15 && !result.PasswordDiscarded && !result.Signed,
+                        $"{file}: sign-in, resource and display settings are listed and the 15 other settings ignored, " +
+                        $"found [{string.Join(", ", result.NotApplied)}] and {result.IgnoredCount}.");
+                    Check(plan.CanApply && row.Action == "Add" &&
+                          row.Reason.Contains("Not applied, RDCM keeps its own settings: sign-in and authentication, local resources, display.") &&
+                          row.Reason.Contains("15 other setting(s) ignored.") &&
+                          !NeverReviewed.Any(word => row.Reason.Contains(word, StringComparison.OrdinalIgnoreCase) ||
+                                                     plan.Summary.Contains(word, StringComparison.OrdinalIgnoreCase)),
+                        $"{file}: the review adds it, says what isn't applied and never mentions the gateway, found: {row.Reason}");
+
+                    store.Apply(plan);
+                    using var saved = JsonDocument.Parse(File.ReadAllText(store.FilePath));
+                    var members = saved.RootElement.EnumerateArray().Single().EnumerateObject().Select(member => member.Name).ToArray();
+                    Check(members.Order(StringComparer.Ordinal).SequenceEqual(KeptMembers.Order(StringComparer.Ordinal)),
+                        $"{file}: the saved profile holds only {string.Join(", ", KeptMembers)}, found {string.Join(", ", members)}.");
+                    var savedTexts = new[] { File.ReadAllText(store.FilePath), JsonSerializer.Serialize(plan.After) }
+                        .Concat(store.GetRecoveryPoints().Select(point => File.ReadAllText(point.FilePath)));
+                    foreach (var text in savedTexts)
+                    {
+                        Check(NeverSaved.FirstOrDefault(word => text.Contains(word, StringComparison.OrdinalIgnoreCase)) is null,
+                            $"{file}: a gateway, credential or sign-in value reached saved data.");
+                    }
+                }
+                Check(File.ReadAllBytes(path).SequenceEqual(bytes) && File.GetLastWriteTimeUtc(path) == writtenAt,
+                    $"{file}: importing never changes the selected file.");
+            }
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    // What mstsc's Save writes: UTF-16 LE with a byte-order mark, CRLF only, the seed's address and username first.
+    private static void CheckMstscShape(string file, byte[] bytes, string[] written)
+    {
+        Check(bytes is [0xFF, 0xFE, ..], $"{file} should be UTF-16 LE with a byte-order mark, as mstsc saves.");
+        var text = Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
+        var lines = text.Split("\r\n");
+        Check(text.EndsWith("\r\n", StringComparison.Ordinal) && lines.All(line => !line.Contains('\r') && !line.Contains('\n')),
+            $"{file} should use CRLF line ends only.");
+        Check(lines[0] == $"full address:s:{SeedAddress}" && lines[1] == $"username:s:{SeedUsername}",
+            $"{file} should start with the seed's address and username.");
+        foreach (var line in written) Check(lines.Contains(line), $"{file}: mstsc should have written '{line}'.");
+        Check(lines.All(line => !line.StartsWith("password", StringComparison.OrdinalIgnoreCase)), $"{file} must not hold a password setting.");
+        Check(text.Contains(FictionalGateway) == written.Contains($"gatewayhostname:s:{FictionalGateway}"),
+            $"{file} names the gateway only when it is used.");
+    }
+
+    private static string RepositoryRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "RDCM.sln")) &&
+                Directory.Exists(Path.Combine(directory.FullName, "RDCM.Tests", "Fixtures", "mstsc-gateway")))
+            {
+                return directory.FullName;
+            }
+        }
+        throw new InvalidOperationException("The RDCM source folder (RDCM.sln with RDCM.Tests/Fixtures/mstsc-gateway) wasn't found above the test runner.");
+    }
+
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+}
