@@ -1,4 +1,4 @@
-#Requires -Version 7.2
+#Requires -Version 7.4
 <#
 .SYNOPSIS
     Builds the F4 no-install ZIP from the MSI's own publish step and checks its contents (G9, S21). Changes nothing outside
@@ -92,7 +92,9 @@ if ($line -notmatch '^(?<h>[0-9a-f]{64})  (?<n>\S+)$' -or $Matches.n -cne $zipNa
 
 $manifest = [ordered]@{
     version   = $version
-    commit    = if ($env:GITHUB_SHA) { $env:GITHUB_SHA } else { (git -C $RepoRoot rev-parse HEAD).Trim() }
+    # On pull_request, GITHUB_SHA is the test merge commit; the workflow passes the PR head as RDCM_HEAD_SHA.
+    commit    = if ($env:RDCM_HEAD_SHA) { $env:RDCM_HEAD_SHA } else { (git -C $RepoRoot rev-parse HEAD).Trim() }
+    checkout  = (git -C $RepoRoot rev-parse HEAD).Trim()
     zip       = $zipName
     zipSize   = (Get-Item -LiteralPath $zip).Length
     zipSha256 = $zipHash

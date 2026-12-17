@@ -17,9 +17,11 @@
        no-dotnet: then the whole <root> renamed, as on a PC without .NET.
        For each, RDCM.exe (no arguments, as a user starts it) must show the apphost's dialog (a task dialog in apphost
        10.0: "Download it now", "See details", "Close"). Its title, text and named elements are read through UI Automation
-       and the dialog alone is captured, then again with "See details" open. The dialog's own Close is pressed (so no
-       browser opens) and the exit code must be non-zero. A second, quiet start with COREHOST_TRACE=1 and
-       DOTNET_DISABLE_GUI_ERRORS=1 keeps the host's own resolution trace.
+       and the dialog alone is captured, then again with "See details" open. It is dismissed with its Close command when
+       UI Automation exposes that as a button, otherwise like the title bar's X (apphost 10.0.15 exposes Close as a
+       pane), so no browser opens. The text must mention .NET, the dialog capture must exist, and the exit code must be the
+       host status for the case: 0x80008096 (framework missing) or 0x80008083 (hostfxr not found). A second, quiet start
+       with COREHOST_TRACE=1 and DOTNET_DISABLE_GUI_ERRORS=1 keeps the host's own resolution trace.
     5. Restores both names in `finally`, verifies them, then requires the present case to pass again (restored).
     Writes summary.json, the PNG files, the host traces and the .NET Runtime event log entries to -LogRoot.
     Exit 0 only when every case behaved as described and the restore verified.
@@ -174,15 +176,15 @@ function Test-Starts([string]$Case) {
     }
     finally { Stop-Leftover $process $result }
     $result.appFolderAfter = Get-AppFolderFiles
-    $result.passed = [bool]($found -and $result.window.processId -eq $process.Id -and -not $result.killed -and $result.exitCode -eq 0 -and
+    $result.passed = [bool]($found -and $result.window.processId -eq $process.Id -and $result.screenshot -and -not $result.killed -and $result.exitCode -eq 0 -and
         (($result.appFolderAfter -join '|') -ceq ($script:zipEntries -join '|')))
     Write-Host "CASE ${Case}: passed $($result.passed), window '$(if ($found) { $result.window.title })', exit $($result.exitCodeHex)"
     $result
 }
 
-function Test-RuntimeMessage([string]$Case, [string]$Hidden) {
-    $result = [ordered]@{ case = $Case; hidden = $Hidden; command = 'RDCM.exe'; passed = $false; killed = $false; dialog = $null; screenshot = $null
-                          details = $null; pressed = $null }
+function Test-RuntimeMessage([string]$Case, [string]$Hidden, [string]$ExpectedExit) {
+    $result = [ordered]@{ case = $Case; hidden = $Hidden; command = 'RDCM.exe'; expectedExit = $ExpectedExit; passed = $false; killed = $false
+                          dialog = $null; screenshot = $null; details = $null; pressed = $null }
     $process = Start-Rdcm @()
     try {
         $result.processId = $process.Id
@@ -206,7 +208,8 @@ function Test-RuntimeMessage([string]$Case, [string]$Hidden) {
                 catch { $result.details = [ordered]@{ error = "$_" } }
             }
 
-            # Dismiss with the dialog's own Close button (not the title bar's), so no browser opens.
+            # Dismiss with the dialog's own Close button (not the title bar's) when it is a button; otherwise close the
+            # window as the title bar's X does. Either way no browser opens.
             $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
             $close = @(Find-Descendants $dialog $Uia::NameProperty 'Close' | Where-Object {
                 $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and
@@ -222,8 +225,8 @@ function Test-RuntimeMessage([string]$Case, [string]$Hidden) {
         }
     }
     finally { Stop-Leftover $process $result }
-    $result.passed = [bool]($found -and $result.dialog.processId -eq $process.Id -and $result.dialog.text.Count -gt 0 -and
-        $result.pressed -and -not $result.killed -and $result.exitCode -ne 0)
+    $result.passed = [bool]($found -and $result.dialog.processId -eq $process.Id -and (@($result.dialog.text) -match '\.NET').Count -gt 0 -and
+        $result.screenshot -and $result.pressed -and -not $result.killed -and $result.exitCodeHex -eq $ExpectedExit)
     Write-Host "CASE ${Case}: passed $($result.passed), title '$(if ($found) { $result.dialog.title })', pressed '$($result.pressed)', exit $($result.exitCodeHex)"
     if ($found) { $result.dialog.text | ForEach-Object { Write-Host "  text: $_" } }
 
@@ -296,11 +299,11 @@ try {
     try {
         Rename-WithRetry $desktop ("Microsoft.WindowsDesktop.App$HiddenSuffix")
         $renamed.Add($desktop)
-        $summary.cases.Add((Test-RuntimeMessage 'desktop-runtime-missing' "$desktop renamed"))
+        $summary.cases.Add((Test-RuntimeMessage 'desktop-runtime-missing' "$desktop renamed" '0x80008096'))
 
         Rename-WithRetry $root ((Split-Path -Leaf $root) + $HiddenSuffix)
         $renamed.Add($root)
-        $summary.cases.Add((Test-RuntimeMessage 'no-dotnet' "$root renamed"))
+        $summary.cases.Add((Test-RuntimeMessage 'no-dotnet' "$root renamed" '0x80008083'))
     }
     finally {
         # 5. Restore in reverse order and verify.
