@@ -2,7 +2,14 @@ using System.ComponentModel;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Automation.Peers;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
+using System.Windows.Media;
+using ContextMenu = System.Windows.Controls.ContextMenu;
+using MenuItem = System.Windows.Controls.MenuItem;
 
 namespace RDCM;
 
@@ -52,6 +59,132 @@ public partial class MainWindow
 
     private void MoveToGroup_Click(object sender, RoutedEventArgs e) => MoveSelectedToGroup();
 
+    private void ConnectSelected_Click(object sender, RoutedEventArgs e) => ConnectSelected();
+
+    private void ConnectSelected()
+    {
+        var selected = SelectedProfilesOnScreen;
+        ConnectProfiles(selected, selected.Count == 1 ? selected[0].Name : $"{selected.Count} selected connections");
+    }
+
+    /// <summary>Every selected connection in the list's order (its groups, Recent's order), which Profiles doesn't follow.</summary>
+    private IReadOnlyList<ConnectionProfile> SelectedProfilesOnScreen
+    {
+        get
+        {
+            var chosen = ConnectionsList.SelectedItems.OfType<ConnectionProfile>().ToHashSet();
+            return ConnectionsList.Items.OfType<ConnectionProfile>().Where(chosen.Contains).ToList();
+        }
+    }
+
+    /// <summary>A4 test seam: replaces the confirmation; gets the number of new tabs and returns true to open them.</summary>
+    internal Func<int, bool>? BulkConnectPrompt { get; set; }
+
+    /// <summary>
+    /// A4: opens a tab for each connection that has none, in the order given, then shows the first one's tab. Above
+    /// <see cref="ProfileSelection.BulkConnectLimit"/> new tabs it asks once; each Production connection still asks in
+    /// <see cref="OpenTab(ConnectionProfile)"/> (A15), and a declined one is counted as not connected.
+    /// </summary>
+    private void ConnectProfiles(IReadOnlyList<ConnectionProfile> profiles, string what)
+    {
+        if (profiles.Count == 0) return;
+        if (IsDemo)
+        {
+            // The demo shows one simulated session in its own window and never opens tabs.
+            OpenTab(profiles[0]);
+            return;
+        }
+        WorkspaceTab? TabOf(ConnectionProfile profile) => Tabs.FirstOrDefault(tab => tab.Identity.ProfileId == profile.Id);
+        var fresh = profiles.Where(profile => TabOf(profile) is null).ToList();
+        if (ProfileSelection.NeedsBulkConfirmation(fresh.Count) && !ConfirmBulkConnect(fresh.Count, what))
+        {
+            StatusText.Text = $"Didn't connect to {what}.";
+            return;
+        }
+        foreach (var profile in fresh) OpenTab(profile);
+        if (profiles.Select(TabOf).FirstOrDefault(tab => tab is not null) is { } first)
+        {
+            WorkspaceTabs.SelectedItem = first.Container;
+        }
+        var opened = fresh.Count(profile => TabOf(profile) is not null);
+        var summary = ProfileSelection.BulkConnectSummary(what, opened, profiles.Count - fresh.Count, fresh.Count - opened);
+        // After the shown tab's "Connecting to…", which it reports as its host loads, so the summary is what's announced.
+        Dispatcher.BeginInvoke(() => StatusText.Text = summary, System.Windows.Threading.DispatcherPriority.ContextIdle);
+    }
+
+    private bool ConfirmBulkConnect(int count, string what)
+    {
+        if (BulkConnectPrompt is { } prompt) return prompt(count);
+        var dialog = CreateBulkConnectDialog(count, what);
+        dialog.Owner = this;
+        return dialog.ShowDialog() == true && dialog.SelectedChoice == 0;
+    }
+
+    /// <summary>A4: Open first, Cancel last and the default, so Enter or Esc never opens the tabs.</summary>
+    internal static ChoiceDialog CreateBulkConnectDialog(int count, string what) => new(
+        $"Open {count} tabs?",
+        $"Connecting to {what} opens {count} new tabs at once, each with its own session. Connections that are already " +
+        "open aren't opened again.",
+        [
+            new DialogChoice($"Open {count} tabs", $"Open {count} new tabs"),
+            new DialogChoice("Cancel", "Don't connect", IsDefault: true, IsCancel: true)
+        ],
+        ChoiceDialogKind.Warning);
+
+    /// <summary>
+    /// A4: a group header's menu (right-click, Shift+F10 or the Menu key on the header) connects to the group's
+    /// connections as the list shows them, subgroups included. Rows keep the connection menu.
+    /// </summary>
+    private void ConnectionsList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (e.OriginalSource is not DependencyObject source ||
+            GroupHeaderOf(source) is not { } header ||
+            header.TemplatedParent is not FrameworkElement { DataContext: CollectionViewGroup { Name: string name } group })
+        {
+            return;
+        }
+        e.Handled = true;
+        var leaf = GroupPath.Leaf(name);
+        var count = GroupMembers(group).Count();
+        if (header.ContextMenu is not { } menu)
+        {
+            var item = new MenuItem { Header = "Connect to all in group" };
+            UiAssist.SetIcon(item, "\uE768");
+            // The group as of this opening, so a refreshed list never connects an earlier set.
+            item.Click += (sender, _) =>
+            {
+                if (((MenuItem)sender).Tag is CollectionViewGroup { Name: string current } target)
+                    ConnectProfiles([.. GroupMembers(target)], $"the {GroupPath.Leaf(current)} group");
+            };
+            menu = new ContextMenu { PlacementTarget = header, Items = { item } };
+            header.ContextMenu = menu;
+        }
+        var connect = (MenuItem)menu.Items[0];
+        connect.Tag = group;
+        connect.IsEnabled = count > 0;
+        AutomationProperties.SetName(connect, $"Connect to all {count} connection{(count == 1 ? "" : "s")} in the {leaf} group");
+        menu.Placement = e.CursorLeft < 0 ? PlacementMode.Bottom : PlacementMode.MousePoint;
+        menu.IsOpen = true;
+    }
+
+    /// <summary>The group header an element is in; a row never has one, as headers sit beside their group's rows.</summary>
+    private static ToggleButton? GroupHeaderOf(DependencyObject? element)
+    {
+        for (; element is Visual and not GroupItem; element = VisualTreeHelper.GetParent(element))
+        {
+            if (element is ToggleButton { TemplatedParent: Expander } header) return header;
+        }
+        return null;
+    }
+
+    private static IEnumerable<ConnectionProfile> GroupMembers(CollectionViewGroup group) =>
+        group.Items.SelectMany(item => item switch
+        {
+            CollectionViewGroup child => GroupMembers(child),
+            ConnectionProfile profile => [profile],
+            _ => []
+        });
+
     private void CopyAddress_Click(object sender, RoutedEventArgs e) => CopySelectedAddresses();
 
     /// <summary>A21 test seam: replaces the clipboard, so checks never touch the user's.</summary>
@@ -60,9 +193,7 @@ public partial class MainWindow
     /// <summary>A21: the selected connections' addresses as the list shows them, one per line in the order on screen.</summary>
     private void CopySelectedAddresses()
     {
-        // The list's items follow its view (groups, Recent's order), which Profiles doesn't.
-        var chosen = ConnectionsList.SelectedItems.OfType<ConnectionProfile>().ToHashSet();
-        var selected = ConnectionsList.Items.OfType<ConnectionProfile>().Where(chosen.Contains).ToList();
+        var selected = SelectedProfilesOnScreen;
         if (selected.Count == 0) return;
         try
         {

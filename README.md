@@ -147,7 +147,7 @@ Before RDCM connects to a profile labelled Production from **Connect**, `Enter`,
 
 A connection belongs to one group and can have up to 20 tags for overlapping classifications. In the profile editor, expand **Tags**. Type a new tag or choose a suggestion, then press **Enter** or **Add**. Select an assigned tag and press **Delete** or **Remove tag** to remove it. Tags support Unicode and collapse extra whitespace. Each tag can be up to 48 characters. RDCM treats case variants as duplicates.
 
-Write a group as `Parent/Child` to nest it; the list shows a tree whose counts include children, and older RDCM versions show the path as one flat group name. **Move to group…** moves one or several selected connections after a review. If the group you type differs from an existing one only by case or spaces around `/`, the move joins the existing group. An exact match always wins, so existing groups that differ only by case, such as `Prod` and `prod`, stay separate.
+Write a group as `Parent/Child` to nest it; the list shows a tree whose counts include children, and older RDCM versions show the path as one flat group name. To open several sessions at once, select the connections and press `Ctrl+Shift+Enter`, or choose **Connect to all selected** in the list's menu or **Connect to selected connections** in **Go to…**. To connect a whole group, choose **Connect to all in group** in its header's menu (right-click the header, or press `Shift+F10` or the Menu key on it). That opens the connections the group shows, its subgroups included. A tab opens for each connection that isn't open yet and the first one is shown; the status bar says how many opened. More than 10 new tabs asks first, and each Production connection still asks on its own. **Move to group…** moves one or several selected connections after a review. If the group you type differs from an existing one only by case or spaces around `/`, the move joins the existing group. An exact match always wins, so existing groups that differ only by case, such as `Prod` and `prod`, stay separate.
 
 Search matches tags along with the existing profile fields. Use **Filters** to add group, tag, favourite, or recent filters. You can also type them directly. All terms and filters must match.
 
@@ -228,6 +228,7 @@ Keyboard shortcuts (press `F1` for the full list, generated from the same comman
 - `Ctrl+F`: Focus profile search (shows the sidebar if hidden); `Down` moves from search into the list
 - `Escape`: Clear search
 - `Enter` (in the list) or `Ctrl+Enter`: Connect selected profile
+- `Ctrl+Shift+Enter`: Connect to every selected connection (asks first above 10 new tabs)
 - `Ctrl+Enter` (in the profile editor): Save & connect
 - `Ctrl+B`: Show or hide the connections sidebar
 - `Ctrl+W` or middle-click a tab: Close selected session tab (with confirmation when active)

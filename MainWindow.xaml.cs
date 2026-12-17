@@ -500,8 +500,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             }
             else if (ProfileSelection.SingleOnlyReason(ConnectionsList.SelectedItems.Count) is { } reason)
             {
-                // A3: Connect needs one connection; several selected explain why Enter didn't connect.
-                StatusText.Text = reason;
+                // A3: Connect needs one connection; several selected explain why Enter didn't connect (A4: and what does).
+                StatusText.Text = $"{reason} Press {_commands.Get("connection.connectselected").DisplayShortcut} to connect to all of them.";
             }
             e.Handled = true;
         }
@@ -1440,6 +1440,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             }
             AutomationProperties.SetName(ListRemoveMenuItem,
                 count > 1 ? $"Remove {count} selected profiles" : "Remove selected profile");
+            ConnectSelectedMenuItem.Header = count > 1 ? $"Connect to all {count} selected" : "Connect to all selected";
+            AutomationProperties.SetName(ConnectSelectedMenuItem,
+                count > 1 ? $"Connect to all {count} selected profiles" : "Connect to all selected profiles");
         }
         UpdateSelectionAnnouncement(count);
         var isFavorite = selected is not null && _favoriteIds.Contains(selected.Id);

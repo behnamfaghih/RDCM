@@ -274,6 +274,10 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         ContextPaletteChecks.Ordering);
     Run("C8 context Go to UI: the selected connection's or focused session's actions lead, Actions for … names the item (never a Quick Connect address), announces the mode and switches back",
         ContextPaletteChecks.Desktop);
+    Run("A4 connect many: more than ten new tabs ask first, and the status bar says what opened, what was already open and what wasn't connected",
+        BulkConnectChecks.Pure);
+    Run("A4 connect many UI: Ctrl+Shift+Enter, Go to… and the list menu connect every selected connection, a group header's menu connects the group, open ones aren't reopened, Production still asks, above ten asks once",
+        BulkConnectChecks.Desktop);
     Run("focus release UI: Ctrl+Alt+Left and Ctrl+Alt+Right reach the connection list and session tab only for the current session, and are listed in F1",
         FocusReleaseChecks.Desktop);
     Run("failure recovery UI: Check connection, Reconnect when available, Cancel and Edit… are named, private, keyboard reachable, and ignore stale results",
