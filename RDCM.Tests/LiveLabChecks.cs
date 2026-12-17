@@ -23,8 +23,13 @@ internal static class LiveLabChecks
     private static readonly TimeSpan SettleAfterConnect = TimeSpan.FromSeconds(5);
     private const BindingFlags NonPublicInstance = BindingFlags.NonPublic | BindingFlags.Instance;
 
-    /// <summary>What the harness is doing now; the watchdog reports it if the run stalls.</summary>
-    private static volatile string _progress = "starting";
+    /// <summary>What the harness is doing now and until when; the watchdog reports it if that phase overruns.</summary>
+    private static volatile Phase _phase = new("starting", DateTime.UtcNow + TimeSpan.FromMinutes(2));
+
+    private sealed record Phase(string Text, DateTime DeadlineUtc);
+
+    private static void Enter(string text, TimeSpan budget) =>
+        _phase = new(text, DateTime.UtcNow + budget + TimeSpan.FromSeconds(30));
 
     public static int Run(string outputDirectory, int cycles)
     {
@@ -42,8 +47,7 @@ internal static class LiveLabChecks
         var results = new List<CycleResult>();
         // A modal dialog from the Remote Desktop control (certificate or sign-in) blocks this thread inside its own
         // message loop, where the harness's timeouts can't run; the watchdog reports what is on screen and ends the run.
-        StartWatchdog(outputDirectory, TimeSpan.FromTicks((ConnectTimeout + DisconnectTimeout + TimeSpan.FromSeconds(30)).Ticks * cycles)
-                                       + TimeSpan.FromSeconds(30));
+        StartWatchdog(outputDirectory);
         try
         {
             SidebarLayoutChecks.RunOnDispatcher(() => RunCycles(outputDirectory, host.Trim(), user.Trim(), cycles, results));
@@ -55,6 +59,7 @@ internal static class LiveLabChecks
         finally
         {
             Trace.Listeners.Remove(trace);
+            Enter("writing the summary", TimeSpan.FromSeconds(60));
         }
 
         var passed = results.Count == cycles && results.All(result => result.Passed);
@@ -103,6 +108,7 @@ internal static class LiveLabChecks
             }
             finally
             {
+                Enter("closing RDCM", TimeSpan.FromSeconds(60));
                 window.Close();
             }
         }
@@ -115,12 +121,12 @@ internal static class LiveLabChecks
     private static CycleResult RunCycle(string outputDirectory, MainWindow window, MethodInfo open, MethodInfo close, int cycle)
     {
         var states = new List<string>();
-        _progress = $"cycle {cycle}: opening the tab";
+        Enter($"cycle {cycle}: opening the tab", TimeSpan.FromSeconds(30));
         open.Invoke(window, [window.Profiles.Single()]);
         var tab = window.Tabs.Single();
         tab.Session.SessionChanged += snapshot => states.Add($"{snapshot.State}:{snapshot.EndReason}");
         var clock = Stopwatch.StartNew();
-        _progress = $"cycle {cycle}: waiting for Connected";
+        Enter($"cycle {cycle}: waiting for Connected", ConnectTimeout);
 
         var reached = PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Connected or RdpSessionState.Failed
                                       or RdpSessionState.Disconnected, ConnectTimeout);
@@ -138,7 +144,7 @@ internal static class LiveLabChecks
         Pump(SettleAfterConnect);
         var connectedShot = Screenshot(window, outputDirectory, $"cycle{cycle}-connected.png");
 
-        _progress = $"cycle {cycle}: disconnecting";
+        Enter($"cycle {cycle}: disconnecting", DisconnectTimeout + SettleAfterConnect);
         tab.Session.DisconnectSession();
         var ended = PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Disconnected or RdpSessionState.Failed,
             DisconnectTimeout);
@@ -182,11 +188,15 @@ internal static class LiveLabChecks
         Dispatcher.PushFrame(frame);
     }
 
-    private static void StartWatchdog(string outputDirectory, TimeSpan limit)
+    private static void StartWatchdog(string outputDirectory)
     {
         var thread = new Thread(() =>
         {
-            Thread.Sleep(limit);
+            Phase phase;
+            while (DateTime.UtcNow < (phase = _phase).DeadlineUtc || !ReferenceEquals(phase, _phase))
+            {
+                Thread.Sleep(1000);
+            }
             var windows = new List<string>();
             var index = 0;
             foreach (var handle in VisibleProcessWindows())
@@ -194,7 +204,7 @@ internal static class LiveLabChecks
                 var shot = Screenshot(handle, outputDirectory, $"stalled-window{++index}.png");
                 windows.Add($"'{WindowText(handle)}' class {WindowClass(handle)} screenshot {shot ?? "-"}");
             }
-            var report = $"Stalled after {limit.TotalSeconds:0} s while {_progress}. Visible windows of this process: " +
+            var report = $"Stalled past its deadline while {phase.Text}. Visible windows of this process: " +
                          (windows.Count == 0 ? "none" : string.Join("; ", windows));
             File.WriteAllText(Path.Combine(outputDirectory, "stalled.txt"), report);
             Console.WriteLine($"FAIL live lab: {report}");
