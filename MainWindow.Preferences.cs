@@ -53,6 +53,7 @@ public partial class MainWindow
         _collapsedGroups.UnionWith(_settings.CollapsedGroups);
         ((GroupExpansionConverter)FindResource("GroupExpansionConverter")).CollapsedGroups = _collapsedGroups;
         UpdateRecentRanks();
+        UpdateLastAttempts();
         IsCompactList = _settings.CompactConnectionList;
         CompactListToggle.IsChecked = IsCompactList;
         _preferencesReady = true;
@@ -171,6 +172,50 @@ public partial class MainWindow
             ToggleFavorite(profile);
             e.Handled = true;
         }
+    }
+
+    /// <summary>A5: the last attempt per connection, consumed by the connection list.</summary>
+    public IReadOnlyDictionary<Guid, ConnectionAttempt> LastAttempts { get; private set; } = new Dictionary<Guid, ConnectionAttempt>();
+
+    private void UpdateLastAttempts()
+    {
+        LastAttempts = (_settings.LastAttempts ?? []).DistinctBy(attempt => attempt.ProfileId).ToDictionary(attempt => attempt.ProfileId);
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(LastAttempts)));
+        ((LastAttemptSource)FindResource("LastAttemptSource")).Attempts = LastAttempts;
+    }
+
+    /// <summary>
+    /// A5: records how an attempt to connect to a saved connection ended, as the tab's state changes: connected (not
+    /// after an automatic reconnection), failed, lost, or cancelled. Quick Connect is never recorded. Returns whether it
+    /// recorded one; the caller saves.
+    /// </summary>
+    private bool RecordLastAttempt(RdpSessionSnapshot snapshot, RdpSessionState? previousState)
+    {
+        if (snapshot.Identity.ProfileId is not { } profileId || previousState == snapshot.State || Profiles.All(profile => profile.Id != profileId))
+        {
+            return false;
+        }
+        var outcome = snapshot.State switch
+        {
+            RdpSessionState.Connected when previousState is not RdpSessionState.AutoReconnecting => ConnectionAttempt.Connected,
+            // A disconnection the user asked for that the control doesn't complete isn't a failed attempt.
+            RdpSessionState.Failed when previousState is RdpSessionState.Disconnecting => null,
+            RdpSessionState.Failed when snapshot.EndReason == RdpEndReason.ConnectionLost => ConnectionAttempt.ConnectionLost,
+            RdpSessionState.Failed => ConnectionAttempt.Failed,
+            RdpSessionState.Disconnected when snapshot.EndReason == RdpEndReason.ConnectionCancelled => ConnectionAttempt.Cancelled,
+            _ => null
+        };
+        if (outcome is null)
+        {
+            return false;
+        }
+        var failure = outcome is ConnectionAttempt.Failed or ConnectionAttempt.ConnectionLost
+            ? (snapshot.Failure?.Category
+                ?? (snapshot.EndReason == RdpEndReason.ControlError ? RdpFailureCategory.ClientError : RdpFailureCategory.Unknown)).ToString()
+            : null;
+        _settings.RecordAttempt(profileId, DateTimeOffset.Now, outcome, failure);
+        UpdateLastAttempts();
+        return true;
     }
 
     /// <summary>Called when a session actually reaches Connected; failed attempts are never recorded.</summary>

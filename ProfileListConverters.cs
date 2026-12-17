@@ -15,7 +15,8 @@ public sealed class ProfileIdInSetConverter : IMultiValueConverter
 
 /// <summary>
 /// Accessible item status for a connection row.
-/// Values: [0] profile id, [1] session indicator map, [2] favourite ids, [3] optional A15 environment label.
+/// Values: [0] profile id, [1] session indicator map, [2] favourite ids, [3] optional A15 environment label,
+/// [4] optional A5 last attempts.
 /// </summary>
 public sealed class ProfileAutomationStatusConverter : IMultiValueConverter
 {
@@ -40,7 +41,75 @@ public sealed class ProfileAutomationStatusConverter : IMultiValueConverter
         {
             parts.Add(SessionIndicator.Describe(indicator));
         }
+        if (values.Length > 4 && values[4] is IReadOnlyDictionary<Guid, ConnectionAttempt> attempts && attempts.TryGetValue(id, out var attempt))
+        {
+            // A5: only an attempt that didn't succeed is worth hearing on every row.
+            parts.Add(attempt.Outcome switch
+            {
+                ConnectionAttempt.Failed => "Last attempt failed",
+                ConnectionAttempt.ConnectionLost => "Last connection lost",
+                _ => ""
+            });
+        }
         return string.Join(", ", parts.Where(part => part.Length > 0));
+    }
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>A5: a window's last attempts by profile id, as a resource its row tooltips can bind to.</summary>
+public sealed class LastAttemptSource : System.ComponentModel.INotifyPropertyChanged
+{
+    private IReadOnlyDictionary<Guid, ConnectionAttempt> _attempts = new Dictionary<Guid, ConnectionAttempt>();
+
+    public IReadOnlyDictionary<Guid, ConnectionAttempt> Attempts
+    {
+        get => _attempts;
+        set
+        {
+            _attempts = value;
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Attempts)));
+        }
+    }
+
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+}
+
+/// <summary>
+/// A5: a connection row's last attempt, for its tooltip. Values: [0] profile id, [1] last attempts by profile id.
+/// Returns the outcome and the local time, or "" when nothing is known.
+/// </summary>
+public sealed class LastAttemptConverter : IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object? parameter, CultureInfo culture) =>
+        values is [Guid id, IReadOnlyDictionary<Guid, ConnectionAttempt> attempts, ..] && attempts.TryGetValue(id, out var attempt)
+            ? Describe(attempt)
+            : "";
+
+    /// <summary>For example "Couldn't find the remote computer · 17/12/2026 2:05 pm", in the user's own date format.</summary>
+    public static string Describe(ConnectionAttempt attempt)
+    {
+        var lost = attempt.Outcome == ConnectionAttempt.ConnectionLost;
+        var outcome = attempt.Outcome switch
+        {
+            ConnectionAttempt.Connected => "Connected",
+            ConnectionAttempt.Cancelled => "Cancelled",
+            ConnectionAttempt.Failed or ConnectionAttempt.ConnectionLost => RdpFailureClassifier.Describe(
+                Enum.TryParse<RdpFailureCategory>(attempt.Failure, out var category) && Enum.IsDefined(category) ? category : RdpFailureCategory.Unknown,
+                lost ? RdpEndReason.ConnectionLost : RdpEndReason.ConnectFailed, 0).Title,
+            // Written by a newer version.
+            _ => "Ended"
+        };
+        try
+        {
+            return $"{outcome} · {attempt.At.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)}";
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // A time the user's calendar can't show (for example from a hand-edited file); a row must never fail.
+            return outcome;
+        }
     }
 
     public object[] ConvertBack(object value, Type[] targetTypes, object? parameter, CultureInfo culture) =>

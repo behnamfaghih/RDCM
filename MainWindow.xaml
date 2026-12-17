@@ -16,6 +16,9 @@
         <local:ProfileSessionIndicatorConverter x:Key="SessionIndicatorConverter" />
         <local:ProfileIdInSetConverter x:Key="IdInSetConverter" />
         <local:ProfileAutomationStatusConverter x:Key="AutomationStatusConverter" />
+        <local:LastAttemptConverter x:Key="LastAttemptConverter" />
+        <!-- A5: this window's last attempts, for a row's tooltip, which can't reach the window through its tree. -->
+        <local:LastAttemptSource x:Key="LastAttemptSource" />
         <local:GroupExpansionConverter x:Key="GroupExpansionConverter" />
         <local:GroupHeaderNameConverter x:Key="GroupHeaderNameConverter" />
     </Window.Resources>
@@ -326,6 +329,7 @@
                                                 <Binding Path="DataContext.SessionIndicators" RelativeSource="{RelativeSource AncestorType=ListBox}" />
                                                 <Binding Path="DataContext.FavoriteIds" RelativeSource="{RelativeSource AncestorType=ListBox}" />
                                                 <Binding Path="Environment" />
+                                                <Binding Path="DataContext.LastAttempts" RelativeSource="{RelativeSource AncestorType=ListBox}" />
                                             </MultiBinding>
                                         </Setter.Value>
                                     </Setter>
@@ -341,7 +345,14 @@
                             <!-- One template for both densities; compact mode collapses the second line into an inline host. -->
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid ToolTipService.InitialShowDelay="900">
+                                    <Grid x:Name="RowGrid" ToolTipService.InitialShowDelay="900">
+                                        <!-- A5: the last attempt's outcome and time, for the tooltip's Last attempt line; empty when unknown. -->
+                                        <Grid.Tag>
+                                            <MultiBinding Converter="{StaticResource LastAttemptConverter}">
+                                                <Binding Path="Id" />
+                                                <Binding Path="DataContext.LastAttempts" RelativeSource="{RelativeSource AncestorType=ListBox}" />
+                                            </MultiBinding>
+                                        </Grid.Tag>
                                         <Grid.ToolTip>
                                             <StackPanel MaxWidth="340">
                                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
@@ -353,6 +364,17 @@
                                                 </TextBlock>
                                                 <TextBlock TextWrapping="Wrap">
                                                     <Run Text="Group: " Foreground="{DynamicResource SecondaryText}" /><Run Text="{Binding Group, Mode=OneWay}" />
+                                                </TextBlock>
+                                                <TextBlock x:Name="TipLastAttempt" TextWrapping="Wrap">
+                                                    <Run Text="Last attempt: " Foreground="{DynamicResource SecondaryText}" /><Run>
+                                                        <Run.Text>
+                                                            <!-- A tooltip's content can't find the list or a name in this template, so the source is a resource. -->
+                                                            <MultiBinding Converter="{StaticResource LastAttemptConverter}" Mode="OneWay">
+                                                                <Binding Path="Id" />
+                                                                <Binding Path="Attempts" Source="{StaticResource LastAttemptSource}" />
+                                                            </MultiBinding>
+                                                        </Run.Text>
+                                                    </Run>
                                                 </TextBlock>
                                                 <TextBlock x:Name="TipNotes" Text="{Binding Notes}" Margin="0,6,0,0"
                                                            TextWrapping="Wrap" Foreground="{DynamicResource SecondaryText}" />
@@ -414,6 +436,9 @@
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding Notes}" Value="">
                                             <Setter TargetName="TipNotes" Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Tag, ElementName=RowGrid}" Value="">
+                                            <Setter TargetName="TipLastAttempt" Property="Visibility" Value="Collapsed" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding DataContext.IsCompactList, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
                                             <Setter TargetName="Subtitle" Property="Visibility" Value="Collapsed" />
