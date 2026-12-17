@@ -149,6 +149,11 @@ function Save-WindowImage([IntPtr] $Window, [string] $Label) {
     finally { $bitmap.Dispose() }
     Split-Path $path -Leaf
 }
+function Add-Shot([string] $Name, [IntPtr] $Window, [string] $Label) {
+    $file = Save-WindowImage $Window $Label
+    Add-Row $Name $(if ($file) { 'PASS' } else { 'NOTE' }) $(if ($file) { $file } else { 'PrintWindow wrote no image' })
+}
+# Callers wrap the result in @(): PowerShell unrolls an empty or one-item array returned from a function.
 function Get-OtherWindows([int] $ProcessId, [IntPtr] $Except) {
     @([RdcmResiduals.Native]::VisibleTopLevelWindows() | Where-Object {
         $_ -ne $Except -and [RdcmResiduals.Native]::ProcessId($_) -eq $ProcessId })
@@ -335,7 +340,7 @@ function Assert-ProfilesListed([string] $Step, $P) {
     $list
 }
 function Assert-NoRdcmDialog([string] $Step, $P) {
-    $extra = Get-OtherWindows $P.Id $P.MainWindowHandle
+    $extra = @(Get-OtherWindows $P.Id $P.MainWindowHandle)
     $detail = @($extra | ForEach-Object { "'$([RdcmResiduals.Native]::Title($_))' $(Save-WindowImage $_ 'rdcm-unexpected-window')" }) -join '; '
     Check "${Step}: no RDCM dialog open" ($extra.Count -eq 0) $detail
 }
@@ -391,6 +396,7 @@ $Answers = @{
 
 # --- Scenario ------------------------------------------------------------------------------------------------------
 $script:seq = 0; $script:shot = 0; $script:msi = $null; $script:apps = [Collections.Generic.List[object]]::new()
+$script:lastProbeError = ''
 $failed = $false
 $session = (Get-Process -Id $PID).SessionId
 try {
@@ -423,7 +429,7 @@ try {
     $baseline = Get-Package $baselineMsi 'Published 1.5.3' $BaselineSha ''   # stops on a pin mismatch before reading the MSI
     Check 'Published ProductCode and version' ($baseline.Code -eq $BaselineCode -and $baseline.Version -eq '1.5.3') "$($baseline.Code) $($baseline.Version)"
     $candidateMsi = @(Get-ChildItem -LiteralPath $CandidateDir -Filter 'RDCM-*-win-x64.msi' -File)
-    Check 'One candidate MSI' ($candidateMsi.Count -eq 1) (@($candidateMsi.Name) -join ', ')
+    Check 'One candidate MSI' ($candidateMsi.Count -eq 1) (($candidateMsi | ForEach-Object Name) -join ', ')
     $candidate = Get-Package $candidateMsi[0].FullName 'Candidate' '' (Join-Path $CandidateDir 'publish-sha256.txt')
     Check 'Candidate is newer than 1.5.3' ([version]$candidate.Version -gt [version]'1.5.3' -and $candidate.Code -ne $baseline.Code) "$($candidate.Version) $($candidate.Code)"
     $packages = @($baseline, $candidate)
@@ -448,7 +454,7 @@ try {
     Assert-NoRdcmDialog '1.5.3 connect' $rdcm
     Check 'Lab account has an active Remote Desktop session opened by RDCM 1.5.3' ((Get-LabSession) -eq 'Active') "quser state: $(Get-LabSession)"
     Start-Sleep -Seconds 5   # let the remote desktop draw
-    Add-Row 'RDCM 1.5.3 window with the live session captured' 'PASS' (Save-WindowImage $rdcmMain 'rdcm-1.5.3-connected')
+    Add-Shot 'RDCM 1.5.3 window with the live session captured' $rdcmMain 'rdcm-1.5.3-connected'
 
     # 4. Upgrade with basic UI while the session is live. Every window that opens is captured and answered.
     $script:step = '4'
@@ -462,16 +468,16 @@ try {
     $sessionPrompts = @($prompts | Where-Object Kind -eq 'rdcm-sessions-active')
     Check "Installer close prompt shown under /qb and captured" ($closePrompts.Count -ge 1 -and $closePrompts[0].Screenshot) `
         "$($closePrompts.Count) shown; buttons: $(if ($closePrompts) { $closePrompts[0].Controls -join ', ' }); $(if ($closePrompts) { $closePrompts[0].Screenshot })"
-    Check 'Installer close prompt answered with Ignore' (@($closePrompts | Where-Object { $_.Action -notmatch '^pressed &?Ignore$' }).Count -eq 0) (@($closePrompts.Action) -join '; ')
+    Check 'Installer close prompt answered with Ignore' (@($closePrompts | Where-Object { $_.Action -notmatch '^pressed &?Ignore$' }).Count -eq 0) (($closePrompts | ForEach-Object Action) -join '; ')
     Check "RDCM 1.5.3 asked before disconnecting the live session, captured" ($sessionPrompts.Count -ge 1 -and $sessionPrompts[0].Screenshot) `
         "$($sessionPrompts.Count) shown; $(if ($sessionPrompts) { ($sessionPrompts[0].Controls -join ', ') + '; ' + $sessionPrompts[0].Screenshot })"
-    Check 'RDCM prompts answered' (@($sessionPrompts | Where-Object { $_.Action -notlike 'pressed *' }).Count -eq 0) (@($sessionPrompts.Action) -join '; ')
+    Check 'RDCM prompts answered' (@($sessionPrompts | Where-Object { $_.Action -notlike 'pressed *' }).Count -eq 0) (($sessionPrompts | ForEach-Object Action) -join '; ')
     $others = @($prompts | Where-Object Kind -in 'installer-files-in-use', 'rdcm-other')
     Add-Row 'Other installer or RDCM windows during the upgrade' 'NOTE' (@($prompts | ForEach-Object { "$($_.Kind) '$($_.Title)' $($_.Action)" }) -join ' | ')
 
     if ($Scenario -eq 'Upgrade') {
         Wait-Msi $upgrade 0
-        Check 'No files-in-use or unexpected RDCM window' ($others.Count -eq 0) (@($others.Kind) -join ', ')
+        Check 'No files-in-use or unexpected RDCM window' ($others.Count -eq 0) (($others | ForEach-Object Kind) -join ', ')
         Check 'RDCM 1.5.3 closed itself after its own confirmation' ($rdcm.HasExited -and $rdcm.ExitCode -eq 0) "exit $(if ($rdcm.HasExited) { $rdcm.ExitCode } else { 'still running' })"
         Add-Row 'Lab session after RDCM disconnected it' 'NOTE' "quser state: $(Get-LabSession)"
         Assert-Installed $candidate 'Upgrade'
@@ -496,19 +502,20 @@ try {
         $environment.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse()
         $selected = @($environment.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection() | ForEach-Object { $_.Current.Name })
         Check "Environment set to $EditEnvironment in the editor" ($selected -contains $EditEnvironment) ($selected -join ', ')
-        Add-Row 'Editor captured before Save' 'PASS' (Save-WindowImage $editor 'editor-environment')
+        Add-Shot 'Editor captured before Save' $editor 'editor-environment'
         Invoke-Element (Find-Element $editorElement 'Save profile without connecting' $CT::Button 10)
         Check 'Editor closed after Save' ($null -ne (Wait-Until { -not [RdcmResiduals.Native]::IsWindow($editor) } 30))
         Check 'connections.json saved' ($null -ne (Wait-Until { (Get-Sha (Join-Path $userdata 'connections.json')) -ne $connectionsBefore } 30))
         Assert-NoRdcmDialog 'After Save' $app
         $saved = Get-Content -LiteralPath (Join-Path $userdata 'connections.json') -Raw | ConvertFrom-Json
         $savedProfile = @($saved | Where-Object Name -eq $EditName)
-        Check "connections.json records $EditEnvironment for the edited profile" ($savedProfile.Count -eq 1 -and $savedProfile[0].Environment -eq $EditEnvironment)
+        $savedEnvironment = if ($savedProfile.Count -eq 1) { $savedProfile[0].PSObject.Properties['Environment'] | ForEach-Object Value }
+        Check "connections.json records $EditEnvironment for the edited profile" ($savedEnvironment -eq $EditEnvironment) "saved: $savedEnvironment"
         $recovery = Join-Path $userdata 'profile-recovery'
         $found = @(Get-ChildItem -LiteralPath $recovery -Directory -ErrorAction SilentlyContinue | ForEach-Object Name)
         $points = @(Get-ChildItem -LiteralPath (Join-Path $recovery 'before-1.9.0') -Filter '*.json' -File -ErrorAction SilentlyContinue)
         Check 'Upgrade checkpoint before-1.9.0 holds connections.json exactly as it was before the first save' `
-            ($points.Count -eq 1 -and (Get-Sha $points[0].FullName) -eq $connectionsBefore) "folders: $($found -join ', '); points: $(@($points.Name) -join ', ')"
+            ($points.Count -eq 1 -and (Get-Sha $points[0].FullName) -eq $connectionsBefore) "folders: $($found -join ', '); points: $(($points | ForEach-Object Name) -join ', ')"
         Check 'No before-1.7.0 checkpoint (no display preference or multi-line note saved)' ($found -notcontains 'before-1.7.0')
         Stop-Rdcm 'Checkpoint save' $app
         $savedFiles = @((Get-DataHashes).Keys | Where-Object { $_ -like 'connections.json*' })
@@ -531,7 +538,7 @@ try {
         $list = Assert-ProfilesListed 'Reinstalled' $app
         $badge = Find-Element (Find-Element $list $EditName $CT::ListItem 10) "$EditEnvironment environment" $null 10
         Check "Reinstalled app shows the kept $EditEnvironment label on the edited profile" ($null -ne $badge)
-        Add-Row 'Reinstalled app captured' 'PASS' (Save-WindowImage $app.MainWindowHandle 'rdcm-reinstalled')
+        Add-Shot 'Reinstalled app captured' $app.MainWindowHandle 'rdcm-reinstalled'
         Stop-Rdcm 'Reinstalled' $app
         Assert-Data 'Reinstalled app run' -AppRan
 
@@ -545,7 +552,7 @@ try {
         Wait-Msi $upgrade 3010
         Check 'RDCM 1.5.3 still running: the installer never terminated it' (-not $rdcm.HasExited)
         Check 'Lab session still active' ((Get-LabSession) -eq 'Active') "quser state: $(Get-LabSession)"
-        Add-Row 'RDCM 1.5.3 window after the installer finished' 'PASS' (Save-WindowImage $rdcmMain 'rdcm-1.5.3-still-connected')
+        Add-Shot 'RDCM 1.5.3 window after the installer finished' $rdcmMain 'rdcm-1.5.3-still-connected'
 
         # 6. Restart path: the candidate is registered and every shipped file is the candidate's once the staged
         #    operations run at restart.
@@ -555,18 +562,20 @@ try {
         $inUse = @($logText -split '\r?\n' | Where-Object { $_ -match 'in use|reboot|restart' -and $_ -notmatch 'Property\(' })
         $inUse | Set-Content -LiteralPath (Join-Path $LogRoot 'restart-log-excerpt.txt') -Encoding utf8NoBOM
         Check 'Upgrade log reports RDCM files held in use' ($logText -match 'held in use') "$($inUse.Count) related lines (restart-log-excerpt.txt)"
-        $pending = @((Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -Name PendingFileRenameOperations -ErrorAction SilentlyContinue).PendingFileRenameOperations)
+        $pending = @((Get-Item -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager').GetValue('PendingFileRenameOperations'))
         $operations = for ($i = 0; $i + 1 -lt $pending.Count; $i += 2) {
             [pscustomobject]@{ Source = $pending[$i] -replace '^\\\?\?\\', ''; Target = $pending[$i + 1] -replace '^!?\\\?\?\\', '' }
         }
-        $rdcmOperations = @($operations | Where-Object { $_.Source -like "$installDir*" -or $_.Target -like "$installDir*" })
+        # Matched by the folder's tail: the entries can name the profile folder by its short (8.3) name.
+        $rdcmOperations = @($operations | Where-Object { $_.Source -like '*\Programs\RDCM\*' -or $_.Target -like '*\Programs\RDCM\*' })
         $rdcmOperations | ForEach-Object { "$($_.Source) -> $(if ($_.Target) { $_.Target } else { '(delete)' })" } |
             Set-Content -LiteralPath (Join-Path $LogRoot 'pending-file-operations.txt') -Encoding utf8NoBOM
         Check 'RDCM files staged for the restart (PendingFileRenameOperations)' ($rdcmOperations.Count -gt 0) "$($rdcmOperations.Count) operations"
         foreach ($file in $Shipped) {
             $target = Join-Path $installDir $file
-            $staged = @($rdcmOperations | Where-Object { $_.Target -eq $target }) | Select-Object -Last 1
-            $after = if ($staged) { Get-Sha $staged.Source } elseif (Test-Path -LiteralPath $target) { Get-Sha $target } else { '' }
+            $staged = @($rdcmOperations | Where-Object { $_.Target -like "*\Programs\RDCM\$file" }) | Select-Object -Last 1
+            $after = try { if ($staged) { Get-Sha $staged.Source } elseif (Test-Path -LiteralPath $target) { Get-Sha $target } else { '' } }
+                     catch { "unreadable: $($_.Exception.Message)" }
             Check "After the restart $file is the candidate's" ($after -eq $candidate.Hashes[$file]) $(if ($staged) { "staged from $(Split-Path $staged.Source -Leaf)" } else { 'already in place' })
         }
         Add-Row 'Restart itself' 'NOTE' 'A GitHub-hosted runner cannot restart inside a job, so Windows running the staged operations was not observed.'
