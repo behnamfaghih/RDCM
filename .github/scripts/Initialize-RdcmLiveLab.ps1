@@ -10,8 +10,7 @@
      control's "identity of the remote computer cannot be verified" warning doesn't stop the run. Hosted run
      49954180484 showed that warning even with the certificate hash pre-recorded the way mstsc's "Don't ask me again"
      stores it, so the certificate itself is trusted instead.
-  6. Exports RDCM_LAB_HOST and RDCM_LAB_USER for the harness. With -ExportPassword the masked password is also exported
-     as RDCM_LAB_PASSWORD for the test harness only (fallback when the control ignores the saved credential).
+  6. Exports RDCM_LAB_HOST and RDCM_LAB_USER for the harness. The password goes nowhere else: Windows supplies it.
   Writes lab-setup.json (no secrets) to -LogRoot.
 #>
 param(
@@ -20,7 +19,6 @@ param(
     [string]$LabHost = $env:COMPUTERNAME,
     [string]$UserName = 'rdcmlab',
     [ValidateSet('Nla', 'None')][string]$Authentication = 'Nla',
-    [switch]$ExportPassword,
     [Parameter(Mandatory)][string]$LogRoot,
     [switch]$ConfirmDisposableRunner
 )
@@ -79,7 +77,6 @@ if (-not $certificateTrusted) { throw "The listener's certificate couldn't be ad
 # 6. Hand-off to the harness.
 "RDCM_LAB_HOST=$LabHost" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 "RDCM_LAB_USER=$qualifiedUser" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-if ($ExportPassword) { "RDCM_LAB_PASSWORD=$password" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
 
 [ordered]@{
     labHost          = $LabHost
@@ -87,7 +84,6 @@ if ($ExportPassword) { "RDCM_LAB_PASSWORD=$password" | Out-File -FilePath $env:G
     authentication   = $Authentication
     listening        = $listening
     certificateTrusted = $certificateTrusted
-    passwordExported = [bool]$ExportPassword
     osVersion        = [Environment]::OSVersion.VersionString
     image            = $env:ImageOS
     imageVersion     = $env:ImageVersion

@@ -54,7 +54,8 @@ internal static class LiveLabChecks
         }
         catch (Exception exception)
         {
-            results.Add(new CycleResult(results.Count + 1, false, null, "harness", exception.Message, null, false, []));
+            var cause = exception is TargetInvocationException { InnerException: { } inner } ? inner : exception;
+            results.Add(new CycleResult(results.Count + 1, false, null, "harness", $"{cause.GetType().Name}: {cause.Message}", null, false, []));
         }
         finally
         {
@@ -143,13 +144,16 @@ internal static class LiveLabChecks
         var secondsToConnect = clock.Elapsed.TotalSeconds;
         Pump(SettleAfterConnect);
         var connectedShot = Screenshot(window, outputDirectory, $"cycle{cycle}-connected.png");
+        // A session that dropped during the settle time would end without RDCM's disconnect; that isn't a clean cycle.
+        var stillConnected = tab.Session.Snapshot.State == RdpSessionState.Connected;
 
         Enter($"cycle {cycle}: disconnecting", DisconnectTimeout + SettleAfterConnect);
         tab.Session.DisconnectSession();
         var ended = PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Disconnected or RdpSessionState.Failed,
             DisconnectTimeout);
         snapshot = tab.Session.Snapshot;
-        var clean = ended && snapshot.State == RdpSessionState.Disconnected;
+        var clean = stillConnected && ended &&
+                    snapshot is { State: RdpSessionState.Disconnected, EndReason: RdpEndReason.UserDisconnected };
         Screenshot(window, outputDirectory, $"cycle{cycle}-disconnected.png");
         close.Invoke(window, [tab, false]);
         Pump(TimeSpan.FromSeconds(1));
