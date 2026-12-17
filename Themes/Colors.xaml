@@ -22,6 +22,8 @@
     <SolidColorBrush x:Key="PanelHover" Color="#2C2E33" />
     <SolidColorBrush x:Key="SelectedBackground" Color="#2D3B50" />
     <SolidColorBrush x:Key="SelectedText" Color="#F1F3F5" />
+    <SolidColorBrush x:Key="SearchMatchBackground" Color="#6B5512" />
+    <SolidColorBrush x:Key="SearchMatchText" Color="#F1F3F5" />
     <SolidColorBrush x:Key="PrimaryText" Color="#E9EBEE" />
     <SolidColorBrush x:Key="SecondaryText" Color="#AEB3BB" />
     <SolidColorBrush x:Key="TertiaryText" Color="#8E949D" />

@@ -260,6 +260,10 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         AdminSessionChecks.Storage);
     Run("B7 admin session UI: the editor's choice is named, explained, saved and duplicated, a new tab's session gets it, and Quick Connect never does",
         AdminSessionChecks.Desktop);
+    Run("A19 search highlight: the matched characters, as the search matches them, merged where they touch",
+        SearchHighlightChecks.Ranges);
+    Run("A19 search highlight UI: each visible row's name, address and user show the search's matches in bold on the match colours, with the same text and names, updated as the search changes",
+        SearchHighlightChecks.Desktop);
     Run("focus release UI: Ctrl+Alt+Left and Ctrl+Alt+Right reach the connection list and session tab only for the current session, and are listed in F1",
         FocusReleaseChecks.Desktop);
     Run("failure recovery UI: Check connection, Reconnect when available, Cancel and Edit… are named, private, keyboard reachable, and ignore stale results",

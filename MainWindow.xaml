@@ -395,19 +395,23 @@
                                             <DockPanel>
                                                 <local:EnvironmentBadge x:Name="RowEnvironmentBadge" DockPanel.Dock="Right"
                                                                         Environment="{Binding Environment}" Margin="6,0,0,0" />
-                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                <!-- A19: search matches in bold on the match colours. -->
+                                                <TextBlock x:Name="RowName" local:SearchHighlight.Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                                                           local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}" />
                                             </DockPanel>
                                             <TextBlock x:Name="Subtitle" Style="{StaticResource CaptionText}"
-                                                       TextTrimming="CharacterEllipsis" Margin="0,1,0,0">
-                                                <TextBlock.Text>
+                                                       TextTrimming="CharacterEllipsis" Margin="0,1,0,0"
+                                                       local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}">
+                                                <local:SearchHighlight.Text>
                                                     <MultiBinding StringFormat="{}{0}  ·  {1}">
                                                         <Binding Path="Address" />
                                                         <Binding Path="Username" />
                                                     </MultiBinding>
-                                                </TextBlock.Text>
+                                                </local:SearchHighlight.Text>
                                             </TextBlock>
                                         </StackPanel>
-                                        <TextBlock x:Name="InlineAddress" Grid.Column="2" Text="{Binding Address}"
+                                        <TextBlock x:Name="InlineAddress" Grid.Column="2" local:SearchHighlight.Text="{Binding Address}"
+                                                   local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                                    Style="{StaticResource CaptionText}" TextTrimming="CharacterEllipsis"
                                                    Margin="8,0,0,0" VerticalAlignment="Center"
                                                    Visibility="Collapsed" />
@@ -431,7 +435,7 @@
                                     </Grid>
                                     <DataTemplate.Triggers>
                                         <DataTrigger Binding="{Binding Username}" Value="">
-                                            <Setter TargetName="Subtitle" Property="Text" Value="{Binding Address}" />
+                                            <Setter TargetName="Subtitle" Property="local:SearchHighlight.Text" Value="{Binding Address}" />
                                             <Setter TargetName="TipUser" Property="Visibility" Value="Collapsed" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding Notes}" Value="">
