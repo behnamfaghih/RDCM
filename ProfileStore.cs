@@ -45,7 +45,7 @@ public sealed partial class ProfileStore
     public string? PreservedNewerDataPath { get; private set; }
 
     /// <summary>True when the file kept by the last save was the backup, kept because it held details (multi-line notes,
-    /// display preferences or an environment label) for profiles that the replaced file still has without any such
+    /// display preferences, an environment label or the administrative session) for profiles that the replaced file still has without any such
     /// detail. That's what a save by 1.5.3 or older leaves behind; the details aren't merged back.</summary>
     public bool PreservedBackupHadDroppedDetails { get; private set; }
 
@@ -242,7 +242,7 @@ public sealed partial class ProfileStore
     }
 
     private static bool HasLaterDetails(ConnectionProfile profile) =>
-        profile.Display is not null || profile.HasMultilineNotes || profile.Environment is not null;
+        profile.Display is not null || profile.HasMultilineNotes || profile.Environment is not null || profile.AdminSession;
 
     private void RememberPrimary(IEnumerable<ConnectionProfile> profiles)
     {

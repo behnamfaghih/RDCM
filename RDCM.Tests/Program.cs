@@ -256,6 +256,10 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         DisplayPreferenceChecks.StartFullScreen);
     Run("B8 Windows keys: where Windows key combinations go is saved with the display preferences, chosen in both editors and given to a new tab's session",
         DisplayPreferenceChecks.WindowsKeys);
+    Run("B7 admin session: saved only when on, a before-2.1.0 checkpoint first, kept by copies and exports, carried by the session identity and the tab's description",
+        AdminSessionChecks.Storage);
+    Run("B7 admin session UI: the editor's choice is named, explained, saved and duplicated, a new tab's session gets it, and Quick Connect never does",
+        AdminSessionChecks.Desktop);
     Run("focus release UI: Ctrl+Alt+Left and Ctrl+Alt+Right reach the connection list and session tab only for the current session, and are listed in F1",
         FocusReleaseChecks.Desktop);
     Run("failure recovery UI: Check connection, Reconnect when available, Cancel and Edit… are named, private, keyboard reachable, and ignore stale results",

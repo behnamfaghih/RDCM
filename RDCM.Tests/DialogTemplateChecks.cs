@@ -252,7 +252,7 @@ internal static class DialogTemplateChecks
     private static readonly (string Target, char Key)[] EditorKeys =
     [
         ("NameBox", 'N'), ("ProfileTemplateBox", 'M'), ("HostBox", 'C'), ("PortBox", 'P'), ("OpenDuplicateButton", 'O'),
-        ("GroupBox", 'G'), ("TagBox", 'Y'), ("AddTagButton", 'A'), ("RemoveTagButton", 'R'), ("UsernameBox", 'U'),
+        ("GroupBox", 'G'), ("TagBox", 'Y'), ("AddTagButton", 'A'), ("RemoveTagButton", 'R'), ("UsernameBox", 'U'), ("AdminSessionBox", 'S'),
         ("DisplayResolution", 'E'), ("DisplayScale", 'D'), ("DisplayStartFullScreen", 'F'), ("DisplayWindowsKeys", 'W'), ("NotesBox", 'T')
     ];
 

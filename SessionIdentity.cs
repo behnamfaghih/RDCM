@@ -9,16 +9,20 @@ public sealed record SessionIdentity(
     string Username,
     string Group,
     RdpLocalResources? LocalResources = null,
-    string? Environment = null)
+    string? Environment = null,
+    bool AdminSession = false)
 {
     public string Address => ConnectionProfile.FormatAddress(Host, Port);
 
     public bool IsTransient => ProfileId is null;
 
-    /// <summary>A15: the saved profile's environment label when the session started; always none for Quick Connect.</summary>
+    /// <summary>
+    /// A15: the saved profile's environment label when the session started; always none for Quick Connect. B7: likewise
+    /// whether it connects to the administrative session.
+    /// </summary>
     public static SessionIdentity Capture(ConnectionProfile profile) =>
         new(Guid.NewGuid(), profile.Id, profile.Name, profile.Host, profile.Port, profile.Username, profile.Group, profile.LocalResources,
-            profile.Environment);
+            profile.Environment, profile.AdminSession);
 
     public static SessionIdentity ForQuickConnect(QuickConnectEndpoint endpoint) =>
         new(Guid.NewGuid(), null, $"Quick Connect · {endpoint.Address}", endpoint.Host, endpoint.Port, endpoint.Username, "");
