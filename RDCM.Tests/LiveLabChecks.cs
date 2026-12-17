@@ -23,6 +23,9 @@ internal static class LiveLabChecks
     private static readonly TimeSpan SettleAfterConnect = TimeSpan.FromSeconds(5);
     private const BindingFlags NonPublicInstance = BindingFlags.NonPublic | BindingFlags.Instance;
 
+    /// <summary>What the harness is doing now; the watchdog reports it if the run stalls.</summary>
+    private static volatile string _progress = "starting";
+
     public static int Run(string outputDirectory, int cycles)
     {
         var host = Environment.GetEnvironmentVariable("RDCM_LAB_HOST");
@@ -37,6 +40,10 @@ internal static class LiveLabChecks
         Trace.Listeners.Add(trace);
         Trace.AutoFlush = true;
         var results = new List<CycleResult>();
+        // A modal dialog from the Remote Desktop control (certificate or sign-in) blocks this thread inside its own
+        // message loop, where the harness's timeouts can't run; the watchdog reports what is on screen and ends the run.
+        StartWatchdog(outputDirectory, TimeSpan.FromTicks((ConnectTimeout + DisconnectTimeout + TimeSpan.FromSeconds(30)).Ticks * cycles)
+                                       + TimeSpan.FromSeconds(30));
         try
         {
             SidebarLayoutChecks.RunOnDispatcher(() => RunCycles(outputDirectory, host.Trim(), user.Trim(), cycles, results));
@@ -108,10 +115,12 @@ internal static class LiveLabChecks
     private static CycleResult RunCycle(string outputDirectory, MainWindow window, MethodInfo open, MethodInfo close, int cycle)
     {
         var states = new List<string>();
+        _progress = $"cycle {cycle}: opening the tab";
         open.Invoke(window, [window.Profiles.Single()]);
         var tab = window.Tabs.Single();
         tab.Session.SessionChanged += snapshot => states.Add($"{snapshot.State}:{snapshot.EndReason}");
         var clock = Stopwatch.StartNew();
+        _progress = $"cycle {cycle}: waiting for Connected";
 
         var reached = PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Connected or RdpSessionState.Failed
                                       or RdpSessionState.Disconnected, ConnectTimeout);
@@ -129,6 +138,7 @@ internal static class LiveLabChecks
         Pump(SettleAfterConnect);
         var connectedShot = Screenshot(window, outputDirectory, $"cycle{cycle}-connected.png");
 
+        _progress = $"cycle {cycle}: disconnecting";
         tab.Session.DisconnectSession();
         var ended = PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Disconnected or RdpSessionState.Failed,
             DisconnectTimeout);
@@ -172,12 +182,66 @@ internal static class LiveLabChecks
         Dispatcher.PushFrame(frame);
     }
 
+    private static void StartWatchdog(string outputDirectory, TimeSpan limit)
+    {
+        var thread = new Thread(() =>
+        {
+            Thread.Sleep(limit);
+            var windows = new List<string>();
+            var index = 0;
+            foreach (var handle in VisibleProcessWindows())
+            {
+                var shot = Screenshot(handle, outputDirectory, $"stalled-window{++index}.png");
+                windows.Add($"'{WindowText(handle)}' class {WindowClass(handle)} screenshot {shot ?? "-"}");
+            }
+            var report = $"Stalled after {limit.TotalSeconds:0} s while {_progress}. Visible windows of this process: " +
+                         (windows.Count == 0 ? "none" : string.Join("; ", windows));
+            File.WriteAllText(Path.Combine(outputDirectory, "stalled.txt"), report);
+            Console.WriteLine($"FAIL live lab: {report}");
+            Console.Out.Flush();
+            Environment.Exit(3);
+        }) { IsBackground = true, Name = "Live lab watchdog" };
+        thread.Start();
+    }
+
+    private static List<IntPtr> VisibleProcessWindows()
+    {
+        var found = new List<IntPtr>();
+        var processId = (uint)Environment.ProcessId;
+        EnumWindows((handle, _) =>
+        {
+            if (IsWindowVisible(handle) && GetWindowThreadProcessId(handle, out var owner) != 0 && owner == processId)
+            {
+                found.Add(handle);
+            }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+
+    private static string WindowText(IntPtr handle)
+    {
+        var text = new System.Text.StringBuilder(256);
+        GetWindowText(handle, text, text.Capacity);
+        return text.ToString();
+    }
+
+    private static string WindowClass(IntPtr handle)
+    {
+        var text = new System.Text.StringBuilder(256);
+        GetClassName(handle, text, text.Capacity);
+        return text.ToString();
+    }
+
     /// <summary>RDCM's own window only, from the screen (the session area is a native child window).</summary>
-    private static string? Screenshot(Window window, string outputDirectory, string name)
+    private static string? Screenshot(Window window, string outputDirectory, string name) =>
+        Screenshot(new WindowInteropHelper(window).Handle, outputDirectory, name);
+
+    /// <summary>One window of this process only, from the screen.</summary>
+    private static string? Screenshot(IntPtr handle, string outputDirectory, string name)
     {
         try
         {
-            var handle = new WindowInteropHelper(window).Handle;
             // The visible frame only (GetWindowRect adds invisible resize borders that show the desktop behind).
             if (DwmGetWindowAttribute(handle, ExtendedFrameBounds, out var rect, Marshal.SizeOf<Rect>()) != 0 ||
                 rect.Right <= rect.Left || rect.Bottom <= rect.Top)
@@ -207,6 +271,25 @@ internal static class LiveLabChecks
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out Rect rect, int size);
+
+    private delegate bool EnumWindowsProc(IntPtr window, IntPtr parameter);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr parameter);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowVisible(IntPtr window);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowText(IntPtr window, System.Text.StringBuilder text, int capacity);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr window, System.Text.StringBuilder text, int capacity);
 
     private sealed record CycleResult(int Cycle, bool Passed, double? SecondsToConnect, string Outcome, string? Detail,
         string? Screenshot, bool NativeDialogOpen, IReadOnlyList<string> States);
