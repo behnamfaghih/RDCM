@@ -69,7 +69,8 @@ internal static class LiveScenarioChecks
                     catch (Exception exception)
                     {
                         var cause = exception is TargetInvocationException { InnerException: { } inner } ? inner : exception;
-                        result.Fail($"harness exception {cause.GetType().Name}: {cause.Message}");
+                        var step = result.Observations.TryGetValue("last step", out var last) ? $" at '{last}'" : "";
+                        result.Fail($"harness exception {cause.GetType().Name} 0x{cause.HResult:X8}{step}: {cause.Message}");
                     }
                     results.Add(result);
                     Console.WriteLine($"{(result.Passed ? "PASS" : "FAIL")} live scenario {name}: {result.Outcome}");
@@ -149,7 +150,7 @@ internal static class LiveScenarioChecks
             if (result.Observations["login before"].StartsWith("OnLoginComplete") && result.Observations["login after"].StartsWith("OnLoginComplete"))
                 result.Pass("recorded (synthetic keys)");
             else
-                result.Fail("the remote sign-in didn't complete, so the key presses weren't recorded against a signed-in session");
+                result.Fail($"the remote sign-in didn't complete, so the key presses weren't recorded against a signed-in session; raw events {lab.RawEvents(tab)}");
         }
         finally
         {
@@ -201,56 +202,85 @@ internal static class LiveScenarioChecks
     private static void C12BareControl(string host, string user, ScenarioResult result)
     {
         var incomplete = new List<int>();
-        foreach (var mode in new[] { 0, 1, 2 })
+        RawObserver? current = null;
+        try
         {
-            LiveLabChecks.Enter($"c12-bare: mode {mode} connecting", TimeSpan.FromSeconds(60));
-            using var form = new System.Windows.Forms.Form { Width = 1024, Height = 720, Text = $"Bare control, KeyboardHookMode {mode}",
-                StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen };
-            var control = new BareRdpControl { Dock = System.Windows.Forms.DockStyle.Fill };
-            form.Controls.Add(control);
-            form.Show();
-            LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
-            dynamic client = control.GetOcx()!;
-            client.Server = host;
-            client.UserName = user;
-            client.AdvancedSettings9.EnableCredSspSupport = true;
-            client.AdvancedSettings9.AuthenticationLevel = 2;
-            client.SecuredSettings2.KeyboardHookMode = mode;
-            var left = ReadSetting(() => (object)client.AdvancedSettings6.HotKeyFocusReleaseLeft);
-            var right = ReadSetting(() => (object)client.AdvancedSettings6.HotKeyFocusReleaseRight);
-            using var observer = new RawObserver(control.GetOcx()!);
-            client.Connect();
-            if (!LiveLabChecks.PumpUntil(() => observer.ConnectedEntries > 0 || observer.DisconnectedEntries > 0, TimeSpan.FromSeconds(60)) ||
-                observer.ConnectedEntries == 0)
+            foreach (var mode in new[] { 0, 1, 2 })
             {
-                result.Note($"mode {mode}", $"didn't connect (disconnect reasons {string.Join("/", observer.DisconnectReasons)})");
-                incomplete.Add(mode);
-                continue;
-            }
-            var login = WaitForLogin(observer);
-            if (!login.StartsWith("OnLoginComplete")) incomplete.Add(mode);
-            var notes = new List<string>();
-            foreach (var (key, vk) in new[] { ("Left", Keys.Left), ("Right", Keys.Right) })
-            {
-                LiveLabChecks.Enter($"c12-bare: mode {mode} Ctrl+Alt+{key}", TimeSpan.FromSeconds(30));
-                form.Activate();
-                SyntheticInput.ClickCenterOf(control.Handle);
+                LiveLabChecks.Enter($"c12-bare: mode {mode} connecting", TimeSpan.FromSeconds(60));
+                result.Step($"mode {mode}: creating the control");
+                using var form = new System.Windows.Forms.Form { Width = 1024, Height = 720, Text = $"Bare control, KeyboardHookMode {mode}",
+                    StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen };
+                var control = new BareRdpControl { Dock = System.Windows.Forms.DockStyle.Fill };
+                form.Controls.Add(control);
+                form.Show();
                 LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
-                var before = observer.FocusEntries;
-                SyntheticInput.Chord(Keys.Control, Keys.Alt, vk);
-                LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
-                notes.Add($"Ctrl+Alt+{key}: raw DISPID 23 +{observer.FocusEntries - before}");
+                dynamic client = control.GetOcx()!;
+                result.Step($"mode {mode}: setting the server and user name");
+                client.Server = host;
+                client.UserName = user;
+                result.Step($"mode {mode}: setting CredSSP, server authentication and KeyboardHookMode");
+                client.AdvancedSettings9.EnableCredSspSupport = true;
+                client.AdvancedSettings9.AuthenticationLevel = 2;
+                client.SecuredSettings2.KeyboardHookMode = mode;
+                var left = ReadSetting(() => (object)client.AdvancedSettings6.HotKeyFocusReleaseLeft);
+                var right = ReadSetting(() => (object)client.AdvancedSettings6.HotKeyFocusReleaseRight);
+                result.Step($"mode {mode}: attaching the observer");
+                using var observer = new RawObserver(control.GetOcx()!);
+                current = observer;
+                result.Step($"mode {mode}: Connect()");
+                client.Connect();
+                result.Step($"mode {mode}: waiting for OnConnected");
+                if (!LiveLabChecks.PumpUntil(() => observer.ConnectedEntries > 0 || observer.DisconnectedEntries > 0, TimeSpan.FromSeconds(60)) ||
+                    observer.ConnectedEntries == 0)
+                {
+                    result.Note($"mode {mode}", $"didn't connect (disconnect reasons {string.Join("/", observer.DisconnectReasons)}; " +
+                                                $"raw events {string.Join(", ", observer.Events)}; " +
+                                                $"other sign-in windows {LiveLabChecks.OtherProcessPrompts()})");
+                    incomplete.Add(mode);
+                    current = null;
+                    continue;
+                }
+                result.Step($"mode {mode}: waiting for the remote sign-in");
+                var login = WaitForLogin(observer);
+                if (!login.StartsWith("OnLoginComplete")) incomplete.Add(mode);
+                var notes = new List<string>();
+                foreach (var (key, vk) in new[] { ("Left", Keys.Left), ("Right", Keys.Right) })
+                {
+                    LiveLabChecks.Enter($"c12-bare: mode {mode} Ctrl+Alt+{key}", TimeSpan.FromSeconds(30));
+                    result.Step($"mode {mode}: Ctrl+Alt+{key}");
+                    form.Activate();
+                    SyntheticInput.ClickCenterOf(control.Handle);
+                    LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
+                    var before = observer.FocusEntries;
+                    SyntheticInput.Chord(Keys.Control, Keys.Alt, vk);
+                    LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
+                    notes.Add($"Ctrl+Alt+{key}: raw DISPID 23 +{observer.FocusEntries - before}");
+                }
+                result.Note($"mode {mode}", $"login {login}; DISPID 2 {observer.ConnectedEntries}; HotKeyFocusReleaseLeft {left}, Right {right}; " +
+                                            $"{string.Join("; ", notes)}; directions {string.Join("/", observer.Directions)}");
+                LiveLabChecks.Enter($"c12-bare: mode {mode} disconnecting", TimeSpan.FromSeconds(60));
+                result.Step($"mode {mode}: disconnecting");
+                client.Disconnect();
+                LiveLabChecks.PumpUntil(() => observer.DisconnectedEntries > 0, TimeSpan.FromSeconds(30));
+                form.Close();
+                LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
+                current = null;
             }
-            result.Note($"mode {mode}", $"login {login}; DISPID 2 {observer.ConnectedEntries}; HotKeyFocusReleaseLeft {left}, Right {right}; " +
-                                        $"{string.Join("; ", notes)}; directions {string.Join("/", observer.Directions)}");
-            LiveLabChecks.Enter($"c12-bare: mode {mode} disconnecting", TimeSpan.FromSeconds(60));
-            client.Disconnect();
-            LiveLabChecks.PumpUntil(() => observer.DisconnectedEntries > 0, TimeSpan.FromSeconds(30));
-            form.Close();
-            LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
+        }
+        catch (Exception) when (NoteRawEvents(result, current))
+        {
         }
         if (incomplete.Count == 0) result.Pass("recorded (synthetic keys)");
         else result.Fail($"KeyboardHookMode {string.Join(", ", incomplete)} didn't connect or sign in");
+    }
+
+    /// <summary>Exception filter: records the control's raw events before the exception and lets it propagate.</summary>
+    private static bool NoteRawEvents(ScenarioResult result, RawObserver? observer)
+    {
+        result.Note("raw events before the exception", observer is null ? "no observer attached" : string.Join(", ", observer.Events));
+        result.Note("other sign-in windows", LiveLabChecks.OtherProcessPrompts());
+        return false;
     }
 
     // ------------------------------------------------------------------------------------------------------------
@@ -332,7 +362,7 @@ internal static class LiveScenarioChecks
         result.Note($"{label}: control dialog events (OnAuthenticationWarningDisplayed)", dialogEvents);
         if (tab.Session.Snapshot.State != RdpSessionState.Connected)
         {
-            return problem ?? $"didn't connect: {tab.Session.Snapshot.State} ({tab.Session.Snapshot.EndReason}) {tab.Session.Snapshot.Message}";
+            return problem ?? $"didn't connect: {DescribeUnconnected(tab.Session)}; raw events {lab.RawEvents(tab)}";
         }
         LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
         dynamic client = Ocx(tab.Session)!;
@@ -1332,6 +1362,7 @@ internal static class LiveScenarioChecks
         private readonly DirectoryInfo _folder;
         public MainWindow Window { get; }
         private readonly ConnectionProfile _profile;
+        private readonly Dictionary<WorkspaceTab, RawObserver> _observed = [];
 
         private Lab(DirectoryInfo folder, MainWindow window, ConnectionProfile profile)
         {
@@ -1371,8 +1402,22 @@ internal static class LiveScenarioChecks
         {
             typeof(MainWindow).GetMethod("OpenTab", NonPublicInstance, [typeof(ConnectionProfile)])!
                 .Invoke(Window, [Window.Profiles.Single(profile => profile.Id == _profile.Id)]);
-            return Window.Tabs.SingleOrDefault();
+            var tab = Window.Tabs.SingleOrDefault();
+            // The tab creates its control on the next layout pass; attach as soon as it exists.
+            if (tab is not null && !_observed.ContainsKey(tab) &&
+                LiveLabChecks.PumpUntil(() => Ocx(tab.Session) is not null, TimeSpan.FromSeconds(5)))
+            {
+                _observed[tab] = new RawObserver(Ocx(tab.Session)!);
+            }
+            return tab;
         }
+
+        /// <summary>
+        /// The events of the tab's first control, from just after RDCM asked it to connect (diagnostics only). A
+        /// reconnect that replaces the control isn't followed.
+        /// </summary>
+        public string RawEvents(WorkspaceTab tab) =>
+            _observed.TryGetValue(tab, out var observer) ? $"(first control) {string.Join(", ", observer.Events)}" : "not observed";
 
         public WorkspaceTab? Connect(ScenarioResult result)
         {
@@ -1387,7 +1432,7 @@ internal static class LiveScenarioChecks
                                                    or RdpSessionState.Disconnected, TimeSpan.FromSeconds(120)) ||
                 tab.Session.Snapshot.State != RdpSessionState.Connected)
             {
-                result.Fail($"didn't connect: {tab.Session.Snapshot.State} ({tab.Session.Snapshot.EndReason}) {tab.Session.Snapshot.Message}");
+                result.Fail($"didn't connect: {DescribeUnconnected(tab.Session)}; raw events {RawEvents(tab)}");
                 return null;
             }
             return tab;
@@ -1404,6 +1449,19 @@ internal static class LiveScenarioChecks
             }
             LiveLabChecks.PumpUntil(() => Window.Tabs.All(tab => tab.Session.Snapshot.State is not RdpSessionState.Connected
                 and not RdpSessionState.Disconnecting), TimeSpan.FromSeconds(30));
+            var stillActive = Window.Tabs.Where(tab => tab.Session.HasActiveSession).Select(tab => tab.Session.Snapshot.State).ToList();
+            if (stillActive.Count > 0)
+            {
+                // A session still connecting (for example waiting on a sign-in the lab can't give) would otherwise stop the
+                // lab at "Remote sessions are still active"; the lab's cleanup is not what that prompt protects.
+                Trace.WriteLine($"Live lab: closing RDCM with sessions still {string.Join(", ", stillActive)}; raw events " +
+                                string.Join(" | ", Window.Tabs.Select(RawEvents)) + ".");
+                Window.PrepareForFatalExit();
+            }
+            foreach (var observer in _observed.Values)
+            {
+                observer.Dispose();
+            }
             Window.Close();
             LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
             try { _folder.Delete(recursive: true); } catch (IOException) { }
@@ -1421,6 +1479,13 @@ internal static class LiveScenarioChecks
         private readonly Action<object> _disconnected;
         private readonly Action _entered;
         private readonly Action _left;
+        private readonly Action _connecting;
+        private readonly Action<object> _fatalError;
+        private readonly Action<object> _warning;
+        private readonly Action _authenticationShown;
+        private readonly Action _authenticationDismissed;
+        private readonly Action<object> _logonError;
+        private readonly Stopwatch _clock = Stopwatch.StartNew();
         private bool _disposed;
 
         public int FocusEntries { get; private set; }
@@ -1432,22 +1497,39 @@ internal static class LiveScenarioChecks
         public List<string> Directions { get; } = [];
         public List<string> DisconnectReasons { get; } = [];
 
+        /// <summary>Every observed event in order, with seconds since the observer attached (diagnostics only).</summary>
+        public List<string> Events { get; } = [];
+
         public RawObserver(object control)
         {
             _control = control;
-            _focus = direction => { FocusEntries++; Directions.Add(Convert.ToString(direction) ?? "null"); };
-            _connected = () => ConnectedEntries++;
-            _login = () => LoginEntries++;
-            _disconnected = reason => { DisconnectedEntries++; DisconnectReasons.Add(Convert.ToString(reason) ?? "null"); };
-            _entered = () => EnteredEntries++;
-            _left = () => LeftEntries++;
-            ComEventsHelper.Combine(control, EventsIid, 23, _focus);
-            ComEventsHelper.Combine(control, EventsIid, 2, _connected);
-            ComEventsHelper.Combine(control, EventsIid, 3, _login);
-            ComEventsHelper.Combine(control, EventsIid, 4, _disconnected);
-            ComEventsHelper.Combine(control, EventsIid, 5, _entered);
-            ComEventsHelper.Combine(control, EventsIid, 6, _left);
+            _focus = direction => { FocusEntries++; Directions.Add(Convert.ToString(direction) ?? "null"); Log($"OnFocusReleased {direction}"); };
+            _connected = () => { ConnectedEntries++; Log("OnConnected"); };
+            _login = () => { LoginEntries++; Log("OnLoginComplete"); };
+            _disconnected = reason => { DisconnectedEntries++; DisconnectReasons.Add(Convert.ToString(reason) ?? "null"); Log($"OnDisconnected {reason}"); };
+            _entered = () => { EnteredEntries++; Log("OnEnterFullScreenMode"); };
+            _left = () => { LeftEntries++; Log("OnLeaveFullScreenMode"); };
+            _connecting = () => Log("OnConnecting");
+            _fatalError = code => Log($"OnFatalError {code}");
+            _warning = code => Log($"OnWarning {code}");
+            _authenticationShown = () => Log("OnAuthenticationWarningDisplayed");
+            _authenticationDismissed = () => Log("OnAuthenticationWarningDismissed");
+            _logonError = code => Log($"OnLogonError {code}");
+            foreach (var (dispId, handler) in Handlers())
+            {
+                ComEventsHelper.Combine(control, EventsIid, dispId, handler);
+            }
         }
+
+        private void Log(string name) => Events.Add($"{_clock.Elapsed.TotalSeconds:0.0} s {name}");
+
+        // IMsTscAxEvents DISPIDs: 1 OnConnecting, 2 OnConnected, 3 OnLoginComplete, 4 OnDisconnected, 5 and 6 full screen,
+        // 10 OnFatalError, 11 OnWarning, 18 and 19 the server-authentication warning, 22 OnLogonError, 23 OnFocusReleased.
+        private (int DispId, Delegate Handler)[] Handlers() =>
+        [
+            (23, _focus), (2, _connected), (3, _login), (4, _disconnected), (5, _entered), (6, _left), (1, _connecting),
+            (10, _fatalError), (11, _warning), (18, _authenticationShown), (19, _authenticationDismissed), (22, _logonError)
+        ];
 
         public void Dispose()
         {
@@ -1456,8 +1538,7 @@ internal static class LiveScenarioChecks
                 return;
             }
             _disposed = true;
-            foreach (var (dispId, handler) in new (int, Delegate)[]
-                     { (23, _focus), (2, _connected), (3, _login), (4, _disconnected), (5, _entered), (6, _left) })
+            foreach (var (dispId, handler) in Handlers())
             {
                 try { ComEventsHelper.Remove(_control, EventsIid, dispId, handler); }
                 catch (Exception exception) when (exception is COMException or InvalidComObjectException) { }
@@ -1472,6 +1553,11 @@ internal static class LiveScenarioChecks
         var slot = typeof(EmbeddedRdpControl).GetField("_slot", NonPublicInstance)!.GetValue(session)!;
         return (slot.GetType().GetProperty("Current")!.GetValue(slot) as System.Windows.Forms.AxHost)?.GetOcx();
     }
+
+    /// <summary>A session that didn't reach Connected: its state, any sign-in window of the control, and Windows' own prompts.</summary>
+    private static string DescribeUnconnected(EmbeddedRdpControl session) =>
+        $"{session.Snapshot.State} ({session.Snapshot.EndReason}) {session.Snapshot.Message}; control dialog open " +
+        $"{session.Snapshot.NativeDialogOpen}; other sign-in windows {LiveLabChecks.OtherProcessPrompts()}";
 
     private static string WaitForLogin(RawObserver observer)
     {
@@ -1947,6 +2033,8 @@ internal static class LiveScenarioChecks
         public Dictionary<string, string> Observations { get; } = [];
 
         public void Note(string key, object? value) => Observations[key] = Convert.ToString(value) ?? "null";
+        /// <summary>The step under way, so a harness exception says where it happened.</summary>
+        public void Step(string step) => Note("last step", step);
         public void Pass(string outcome) => (Passed, Outcome) = (true, outcome);
         public void Fail(string outcome) => (Passed, Outcome) = (false, outcome);
     }

@@ -234,7 +234,8 @@ internal static class LiveLabChecks
                 windows.Add($"'{WindowText(handle)}' class {WindowClass(handle)} screenshot {shot ?? "-"}");
             }
             var report = $"Stalled past its deadline while {phase.Text}. Visible windows of this process: " +
-                         (windows.Count == 0 ? "none" : string.Join("; ", windows));
+                         (windows.Count == 0 ? "none" : string.Join("; ", windows)) +
+                         $". Sign-in windows of other processes: {OtherProcessPrompts()}";
             File.WriteAllText(Path.Combine(outputDirectory, "stalled.txt"), report);
             Console.WriteLine($"FAIL live lab: {report}");
             Console.Out.Flush();
@@ -257,6 +258,46 @@ internal static class LiveLabChecks
             return true;
         }, IntPtr.Zero);
         return found;
+    }
+
+    /// <summary>
+    /// Windows' own sign-in and Remote Desktop windows shown by other processes (the credential prompt runs in
+    /// CredentialUIBroker.exe), by the matched keyword and process name only. Titles are never printed: another Remote
+    /// Desktop window's title can name a host the redaction doesn't know. Nothing is captured from the screen.
+    /// </summary>
+    internal static string OtherProcessPrompts()
+    {
+        var found = new List<string>();
+        var processId = (uint)Environment.ProcessId;
+        EnumWindows((handle, _) =>
+        {
+            if (!IsWindowVisible(handle) || GetWindowThreadProcessId(handle, out var owner) == 0 || owner == processId)
+            {
+                return true;
+            }
+            string name;
+            try
+            {
+                using var process = Process.GetProcessById((int)owner);
+                name = process.ProcessName;
+            }
+            catch (Exception)
+            {
+                // Diagnostics only, and it may run on the watchdog thread: a window that vanishes is skipped.
+                return true;
+            }
+            var title = WindowText(handle);
+            var match = name.Equals("CredentialUIBroker", StringComparison.OrdinalIgnoreCase) ? "credential prompt"
+                : title.Contains("Windows Security", StringComparison.OrdinalIgnoreCase) ? "Windows Security"
+                : title.Contains("Remote Desktop", StringComparison.OrdinalIgnoreCase) ? "Remote Desktop window"
+                : null;
+            if (match is not null)
+            {
+                found.Add($"{match} ({name})");
+            }
+            return true;
+        }, IntPtr.Zero);
+        return found.Count == 0 ? "none" : string.Join("; ", found);
     }
 
     private static string WindowText(IntPtr handle)
