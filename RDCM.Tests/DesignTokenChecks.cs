@@ -406,8 +406,12 @@ internal static class DesignTokenChecks
         AccessKeyCaptionParser();
         var settings = Place(new SettingsDialog("System", false, _ => { }, _ => { }, _ => { }, setConfirmProduction: _ => { }));
         var filters = Place(new SearchFiltersDialog(["Synthetic"], ["web"]));
+        var synthetic = new ConnectionProfile { Name = "Synthetic", Host = "synthetic.example.test", Group = "Synthetic" };
+        var export = Place(new ExportDialog([synthetic], [synthetic]));
         var boxes = new (Window Dialog, string Name, string Caption)[]
         {
+            (export, "SelectedOption", "Selected connections (1)"),
+            (export, "CsvOption", "Spreadsheet inventory (.csv)"),
             (settings, "ConfirmProductionBox", "Ask before connecting to Production"),
             (settings, "DiagnosticLogBox", "Keep a diagnostic log"),
             (filters, "FilterFavourites", "Favourites only"),
@@ -418,16 +422,18 @@ internal static class DesignTokenChecks
             ThemeManager.Apply("Light");
             settings.Show();
             filters.Show();
+            export.Show();
             // Dark, then Light and Dark again, all while both dialogs stay open.
             foreach (var theme in new[] { "Dark", "Light", "Dark" })
             {
                 ThemeManager.Apply(theme);
                 Pump(settings);
                 Pump(filters);
+                Pump(export);
                 var palette = ActivePalette(theme);
                 foreach (var (dialog, name, caption) in boxes)
                 {
-                    var box = (CheckBox)dialog.FindName(name);
+                    var box = (ToggleButton)dialog.FindName(name);
                     var colour = CaptionColour(box, caption, $"{theme} {caption}");
                     var surface = SurfaceBehind(box);
                     Require(colour == palette["PrimaryText"] && Ratio(colour, surface) >= 4.5,
@@ -446,6 +452,7 @@ internal static class DesignTokenChecks
         {
             settings.Close();
             filters.Close();
+            export.Close();
             ThemeManager.Apply("System");
         }
     }
@@ -456,7 +463,7 @@ internal static class DesignTokenChecks
     /// empty, so the drawn text is rebuilt from those Runs. The inner TextBlock and every Run, including the underlined
     /// access-key Run, must resolve to the same solid brush.
     /// </summary>
-    private static Color CaptionColour(CheckBox box, string caption, string name)
+    private static Color CaptionColour(ToggleButton box, string caption, string name)
     {
         var access = Descendants(box).OfType<AccessText>().SingleOrDefault();
         Require(access is not null && access.IsVisible && access.ActualWidth > 0 && access.ActualHeight > 0,

@@ -262,22 +262,17 @@ public partial class MainWindow
     }
 
 
+    /// <summary>D3 tests answer the Save dialog here; null means the file choice was cancelled.</summary>
+    internal Func<ExportFormat, string?>? ExportPathPrompt { get; set; }
+
     private void Export_Click(object sender, RoutedEventArgs e)
     {
         if (DemoFilesUnavailable()) return;
-        var dialog = new Microsoft.Win32.SaveFileDialog
-        {
-            Title = "Export RDCM profiles",
-            Filter = "RDCM profile JSON (*.json)|*.json",
-            DefaultExt = ".json",
-            AddExtension = true,
-            FileName = "rdcm-profiles.json"
-        };
-        if (dialog.ShowDialog(this) != true)
-        {
-            return;
-        }
-        if (IsWorkspaceFile(dialog.FileName))
+        var choice = new ExportDialog(Profiles.ToArray(), SelectedProfilesOnScreen) { Owner = this };
+        if (choice.ShowDialog() != true) return;
+        var chosen = choice.Chosen;
+        if ((ExportPathPrompt is { } prompt ? prompt(choice.Format) : AskExportPath(choice.Format)) is not { } path) return;
+        if (IsWorkspaceFile(path))
         {
             ChoiceDialog.ShowMessage(this, "Export unavailable",
                 "Choose a different file. RDCM uses this file for its own saved data.", ChoiceDialogKind.Warning);
@@ -286,8 +281,9 @@ public partial class MainWindow
 
         try
         {
-            ProfileStore.Export(dialog.FileName, Profiles);
-            StatusText.Text = $"Exported {Profiles.Count} profile(s) to {dialog.FileName}";
+            if (choice.Format == ExportFormat.Csv) ProfileStore.ExportCsv(path, chosen);
+            else ProfileStore.Export(path, chosen);
+            StatusText.Text = $"Exported {chosen.Count} connection{(chosen.Count == 1 ? "" : "s")} to {path}";
         }
         catch (InvalidDataException exception)
         {
@@ -295,12 +291,26 @@ public partial class MainWindow
         }
         catch (IOException exception)
         {
-            ShowError("Export failed", "The profiles couldn't be written to the selected location.", exception, $"File: {dialog.FileName}");
+            ShowError("Export failed", "The profiles couldn't be written to the selected location.", exception, $"File: {path}");
         }
         catch (UnauthorizedAccessException exception)
         {
-            ShowError("Export failed", "Access to the selected location was denied.", exception, $"File: {dialog.FileName}");
+            ShowError("Export failed", "Access to the selected location was denied.", exception, $"File: {path}");
         }
+    }
+
+    private string? AskExportPath(ExportFormat format)
+    {
+        var csv = format == ExportFormat.Csv;
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = csv ? "Export a connection inventory" : "Export RDCM profiles",
+            Filter = csv ? "Spreadsheet inventory (*.csv)|*.csv" : "RDCM profile JSON (*.json)|*.json",
+            DefaultExt = csv ? ".csv" : ".json",
+            AddExtension = true,
+            FileName = csv ? "rdcm-inventory.csv" : "rdcm-profiles.json"
+        };
+        return dialog.ShowDialog(this) == true ? dialog.FileName : null;
     }
 
     private void SystemParameters_StaticPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

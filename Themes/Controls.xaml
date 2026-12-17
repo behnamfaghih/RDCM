@@ -97,6 +97,16 @@
         </Style.Triggers>
     </Style>
 
+    <!-- D3: dialog option buttons follow the theme like check boxes. The list filter uses the keyed SegmentButton. -->
+    <Style TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+        <Style.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <Style x:Key="IconGlyph" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeIcon}" />

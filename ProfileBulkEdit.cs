@@ -94,6 +94,10 @@ public static class ProfileSelection
     /// <summary>A4: connecting to more new tabs than this at once asks first.</summary>
     public const int BulkConnectLimit = 10;
 
+    /// <summary>D3: the connections in a group and in the groups inside it, in their order.</summary>
+    public static IReadOnlyList<ConnectionProfile> InGroup(IEnumerable<ConnectionProfile> profiles, string path) =>
+        profiles.Where(profile => GroupPath.IsWithin(profile.Group, path)).ToArray();
+
     public static bool NeedsBulkConfirmation(int newTabs) => newTabs > BulkConnectLimit;
 
     /// <summary>A4: what connecting to several connections did, for the status bar.</summary>

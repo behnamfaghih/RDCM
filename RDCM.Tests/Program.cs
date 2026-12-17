@@ -282,6 +282,10 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         HostListChecks.Pure);
     Run("A11 add several UI: Go to… and the list menu open the dialog; errors are announced; the review shows duplicates; Apply saves after a recovery point and Cancel saves nothing",
         HostListChecks.Desktop);
+    Run("D3 export subset: the CSV inventory neutralises formula cells, quotes, never has notes and is UTF-8 with a BOM; a group includes the groups inside it; a JSON subset can be imported",
+        ExportSubsetChecks.Pure);
+    Run("D3 export subset UI: Export connections… chooses all, the selected or a group, and JSON or CSV; the file has just those connections; Cancel and a cancelled file choice write nothing",
+        ExportSubsetChecks.Desktop);
     Run("focus release UI: Ctrl+Alt+Left and Ctrl+Alt+Right reach the connection list and session tab only for the current session, and are listed in F1",
         FocusReleaseChecks.Desktop);
     Run("failure recovery UI: Check connection, Reconnect when available, Cancel and Edit… are named, private, keyboard reachable, and ignore stale results",
@@ -401,7 +405,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         DesignTokenChecks.XamlDialogTypography);
     Run("type ramp: the connection editor uses ramp sizes, weights and families, with PrimaryText Tags and Local resources headings in Dark and Light",
         DesignTokenChecks.EditorTypography);
-    Run("design tokens: Settings and Filters check box captions render PrimaryText at 4.5:1 in Dark and Light, follow live theme changes and keep DisabledText",
+    Run("design tokens: Settings and Filters check box and Export option captions render PrimaryText at 4.5:1 in Dark and Light, follow live theme changes and keep DisabledText",
         DesignTokenChecks.CheckBoxCaptions);
     Run("type ramp: the code-built Keyboard shortcuts dialog uses ramp sizes, weights and families",
         DesignTokenChecks.ShortcutDialogTypography);
