@@ -38,6 +38,12 @@ internal static class LiveScenarioChecks
             Console.WriteLine($"FAIL live scenarios: RDCM_LAB_HOST must be set and names must be from {string.Join(", ", Names)}.");
             return 2;
         }
+        return RunAgainst(outputDirectory, names, host, user, "the runner itself");
+    }
+
+    /// <summary>Runs the named scenarios against one host. Callers decide which hosts and scenarios are allowed there.</summary>
+    internal static int RunAgainst(string outputDirectory, IReadOnlyList<string> names, string host, string user, string hostLabel)
+    {
         Directory.CreateDirectory(outputDirectory);
         using var trace = new TextWriterTraceListener(Path.Combine(outputDirectory, "rdcm-trace.log"));
         Trace.Listeners.Add(trace);
@@ -73,7 +79,7 @@ internal static class LiveScenarioChecks
             LiveLabChecks.Enter("writing the scenario summary", TimeSpan.FromSeconds(60));
         }
         File.WriteAllText(Path.Combine(outputDirectory, "scenarios.json"), JsonSerializer.Serialize(
-            new { input = "synthetic (SendInput)", host = "the runner itself", results },
+            new { input = "synthetic (SendInput)", host = hostLabel, results },
             new JsonSerializerOptions { WriteIndented = true }));
         var passed = results.All(result => result.Passed);
         Console.WriteLine(passed ? $"Passed {results.Count} live scenarios" : $"FAILED live scenarios ({results.Count(r => !r.Passed)} of {results.Count})");
