@@ -13,7 +13,8 @@ using RDCM;
 /// L2 and L3 live scenarios, opt-in (<c>--live-scenarios &lt;folder&gt; &lt;name&gt;...</c>), on the L1 lab only: a disposable
 /// GitHub-hosted runner that is its own Remote Desktop host, with the sign-in in Windows Credential Manager. Refuses to run
 /// anywhere else, because S9 stops and starts the runner's Remote Desktop service. Keys and clicks are synthetic
-/// (SendInput) and every result says so. Writes scenarios.json and screenshots of RDCM's window.
+/// (SendInput) and every result says so. Writes scenarios.json and screenshots of RDCM's window. The only other route in is
+/// <see cref="LiveTestServerChecks"/> (the owner's test servers, owner PC only, no screenshots), through <see cref="RunAgainst"/>.
 /// </summary>
 internal static class LiveScenarioChecks
 {

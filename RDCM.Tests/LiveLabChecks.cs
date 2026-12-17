@@ -247,16 +247,16 @@ internal static class LiveLabChecks
         return text.ToString();
     }
 
-    /// <summary>RDCM's own window only, from the screen (the session area is a native child window).</summary>
+    /// <summary>Off for the owner's test servers (LiveTestServerChecks), where a tab shows the remote desktop.</summary>
     internal static volatile bool ScreenshotsAllowed = true;
 
+    /// <summary>RDCM's own window only, from the screen (the session area is a native child window).</summary>
     internal static string? Screenshot(Window window, string outputDirectory, string name) =>
         Screenshot(new WindowInteropHelper(window).Handle, outputDirectory, name);
 
     /// <summary>One window of this process only, from the screen.</summary>
     private static string? Screenshot(IntPtr handle, string outputDirectory, string name)
     {
-        // Off for the owner's test servers: a tab there shows the remote desktop, which is never captured.
         if (!ScreenshotsAllowed) return null;
         try
         {

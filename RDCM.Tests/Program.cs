@@ -380,6 +380,7 @@ NoInstallZipChecks.RunAll(Run);
 FullScreenChecks.RunAll(Run);
 DisplayPreferenceChecks.RunAll(Run);
 FocusReleaseChecks.RunAll(Run);
+LiveTestServerChecks.RunAll(Run);
 ConnectionRecoveryChecks.RunAll(Run);
 BulkEditChecks.RunAll(Run);
 GroupTreeChecks.RunAll(Run);

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
@@ -5,16 +6,19 @@ using System.Text;
 
 /// <summary>
 /// L2 and L3 (c): the live scenarios against the owner's two test servers (D7), from the owner's PC only and opt-in
-/// (<c>--test-servers &lt;folder&gt; 1|2|all &lt;scenario&gt;...</c>). The sign-in comes from a Windows Credential Manager entry
-/// <c>RDCM-Test/&lt;host&gt;</c> when one exists, otherwise from "RDP For Test.txt" at the repository root (never committed).
-/// The harness lends it to the Remote Desktop control through a temporary session-only <c>TERMSRV/&lt;host&gt;</c> entry and
-/// deletes that entry afterwards; RDCM itself never sees a password. Nothing it writes or prints names a server or an
-/// account: console and files pass through a redactor, and screenshots are off because a tab there shows the remote desktop.
+/// (<c>--test-servers &lt;folder&gt; 1|2 &lt;scenario&gt;...</c>, one server per process). The sign-in comes from a Windows
+/// Credential Manager entry <c>RDCM-Test/&lt;host&gt;</c> when one exists, otherwise from "RDP For Test.txt" at the repository
+/// root (never committed). The harness lends it to the Remote Desktop control through a temporary session-only
+/// <c>TERMSRV/&lt;host&gt;</c> entry, tagged as its own, and deletes that entry afterwards; RDCM itself never sees a password.
+/// Nothing it writes or prints names a server or an account: console and files pass through a redactor, and screenshots are
+/// off because a tab there shows the remote desktop.
 /// </summary>
 internal static class LiveTestServerChecks
 {
     private const string ServerFileName = "RDP For Test.txt";
+    private const string HarnessComment = "RDCM.Tests temporary sign-in (test servers)";
     private const int RdpPort = 3389;
+    private const int ExitBlocked = 4;
     // s9 stops this PC's own Remote Desktop Services, so it never runs here.
     private static readonly string[] Allowed = ["c12", "c12-bare", "s5", "s6", "s8", "s11", "s18", "s19"];
     private static readonly TimeSpan ReachTimeout = TimeSpan.FromSeconds(5);
@@ -28,9 +32,9 @@ internal static class LiveTestServerChecks
             Console.WriteLine("FAIL test servers: refused on CI; they run from the owner's PC only.");
             return 2;
         }
-        if (names.Count == 0 || names.Any(name => !Allowed.Contains(name) || !LiveScenarioChecks.Names.Contains(name)))
+        if (NameError(names) is { } nameError)
         {
-            Console.WriteLine($"FAIL test servers: names must be from {string.Join(", ", Allowed.Where(LiveScenarioChecks.Names.Contains))}.");
+            Console.WriteLine($"FAIL test servers: {nameError}");
             return 2;
         }
         var servers = ReadServers();
@@ -39,22 +43,20 @@ internal static class LiveTestServerChecks
             Console.WriteLine($"FAIL test servers: \"{ServerFileName}\" wasn't found above the checks folder.");
             return 2;
         }
-        int[] picked = choice == "all"
-            ? Enumerable.Range(1, servers.Count).ToArray()
-            : int.TryParse(choice, out var number) && number >= 1 && number <= servers.Count ? [number] : [];
-        if (picked.Length == 0)
+        // One server per process: the scenario watchdog and trace buffer are per process.
+        if (!int.TryParse(choice, out var number) || number < 1 || number > servers.Count)
         {
-            Console.WriteLine($"FAIL test servers: choose 1 to {servers.Count} or all ({servers.Count} usable entries in the file).");
+            Console.WriteLine($"FAIL test servers: choose one server from 1 to {servers.Count} ({servers.Count} usable entries in the file).");
             return 2;
         }
         AppDomain.CurrentDomain.ProcessExit += (_, _) => RunPendingCleanup();
-        var exit = 0;
-        foreach (var index in picked)
-        {
-            exit = Math.Max(exit, RunOne(outputDirectory, index, servers[index - 1], names));
-        }
-        return exit;
+        return RunOne(outputDirectory, number, servers[number - 1], names);
     }
+
+    internal static string? NameError(IReadOnlyList<string> names) =>
+        names.Count == 0 || names.Any(name => !Allowed.Contains(name) || !LiveScenarioChecks.Names.Contains(name))
+            ? $"names must be from {string.Join(", ", Allowed.Where(LiveScenarioChecks.Names.Contains))}."
+            : null;
 
     private static int RunOne(string outputDirectory, int number, ServerEntry entry, IReadOnlyList<string> names)
     {
@@ -72,6 +74,12 @@ internal static class LiveTestServerChecks
         _pendingCleanup = () =>
         {
             if (lentCredential) DeleteGenericCredential($"TERMSRV/{entry.Host}");
+            // A watchdog exit leaves the scenario trace open; close it so it can be read and deleted.
+            foreach (var listener in Trace.Listeners.OfType<TextWriterTraceListener>().ToList())
+            {
+                Trace.Listeners.Remove(listener);
+                listener.Close();
+            }
             CopyRedacted(raw, finalFolder, redactor);
             DeleteScenarioProfiles(started);
             Console.SetOut(console);
@@ -83,7 +91,11 @@ internal static class LiveTestServerChecks
             {
                 Console.WriteLine($"BLOCKED {label}: Remote Desktop port {RdpPort} not reachable within {ReachTimeout.TotalSeconds:0} s.");
                 File.WriteAllText(Path.Combine(raw.FullName, "scenarios.json"), $"{{ \"host\": \"{label}\", \"reachable\": false }}");
-                return 1;
+                return ExitBlocked;
+            }
+            if (RemoveLeftoverHarnessEntry($"TERMSRV/{entry.Host}"))
+            {
+                Console.WriteLine($"{label}: removed a temporary sign-in entry left by an earlier, interrupted run.");
             }
             if (HasSavedSignIn(entry.Host))
             {
@@ -117,14 +129,18 @@ internal static class LiveTestServerChecks
         }
     }
 
-    private sealed record ServerEntry(string Host, string? User, string? Password);
+    internal sealed record ServerEntry(string Host, string? User, string? Password);
 
-    /// <summary>Blocks separated by a line of '=' signs; in each, "ip:", "user:" and "password:" lines. Headings are ignored.</summary>
     private static List<ServerEntry>? ReadServers()
     {
         var folder = new DirectoryInfo(AppContext.BaseDirectory);
         while (folder is not null && !File.Exists(Path.Combine(folder.FullName, ServerFileName))) folder = folder.Parent;
-        if (folder is null) return null;
+        return folder is null ? null : ParseServers(File.ReadAllLines(Path.Combine(folder.FullName, ServerFileName)));
+    }
+
+    /// <summary>Blocks separated by a line of '=' signs; in each, "ip:", "user:" and "password:" lines. Headings are ignored.</summary>
+    internal static List<ServerEntry> ParseServers(IEnumerable<string> lines)
+    {
         var entries = new List<ServerEntry>();
         var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         void Flush()
@@ -133,7 +149,7 @@ internal static class LiveTestServerChecks
             if (!string.IsNullOrEmpty(host)) entries.Add(new ServerEntry(host, First(fields, "user", "username", "login"), First(fields, "password", "pass", "pwd")));
             fields.Clear();
         }
-        foreach (var raw in File.ReadAllLines(Path.Combine(folder.FullName, ServerFileName)))
+        foreach (var raw in lines)
         {
             var line = raw.Trim();
             if (line.Length >= 3 && line.All(c => c == '=' || char.IsWhiteSpace(c)))
@@ -167,20 +183,28 @@ internal static class LiveTestServerChecks
 
     private static void CopyRedacted(DirectoryInfo raw, string finalFolder, Redactor redactor)
     {
+        Directory.CreateDirectory(finalFolder);
+        foreach (var file in raw.EnumerateFiles("*", SearchOption.AllDirectories))
+        {
+            // Text only; anything else (there should be nothing) is dropped rather than copied.
+            if (file.Extension is not (".log" or ".json" or ".txt")) continue;
+            try
+            {
+                using var reader = new StreamReader(new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+                File.WriteAllText(Path.Combine(finalFolder, file.Name), redactor.Apply(reader.ReadToEnd()));
+            }
+            catch (IOException exception)
+            {
+                Console.WriteLine($"test servers: {file.Name} couldn't be copied ({exception.GetType().Name}).");
+            }
+        }
         try
         {
-            Directory.CreateDirectory(finalFolder);
-            foreach (var file in raw.EnumerateFiles("*", SearchOption.AllDirectories))
-            {
-                // Text only; anything else (there should be nothing) is dropped rather than copied.
-                if (file.Extension is ".log" or ".json" or ".txt")
-                    File.WriteAllText(Path.Combine(finalFolder, file.Name), redactor.Apply(File.ReadAllText(file.FullName)));
-            }
             raw.Delete(recursive: true);
         }
         catch (IOException exception)
         {
-            Console.WriteLine($"test servers: cleaning the raw output failed ({exception.GetType().Name}); delete %TEMP%\\rdcm-test-server-raw-* by hand.");
+            Console.WriteLine($"test servers: the raw output couldn't be deleted ({exception.GetType().Name}); delete %TEMP%\\rdcm-test-server-raw-* by hand.");
         }
     }
 
@@ -194,7 +218,7 @@ internal static class LiveTestServerChecks
         }
     }
 
-    private sealed class Redactor
+    internal sealed class Redactor
     {
         private readonly List<(string Secret, string Placeholder)> _pairs = [];
 
@@ -214,16 +238,53 @@ internal static class LiveTestServerChecks
         }
     }
 
-    private sealed class RedactingWriter(TextWriter inner, Redactor redactor) : TextWriter
+    internal sealed class RedactingWriter(TextWriter inner, Redactor redactor) : TextWriter
     {
         public override Encoding Encoding => inner.Encoding;
         public override void Write(char value) => inner.Write(value);
+        public override void Write(char[] buffer, int index, int count) => inner.Write(redactor.Apply(new string(buffer, index, count)));
         public override void Write(string? value) => inner.Write(redactor.Apply(value));
         public override void WriteLine(string? value) => inner.WriteLine(redactor.Apply(value));
         public override void Flush() => inner.Flush();
     }
 
-    // Windows Credential Manager (advapi32). Generic entries only; the TERMSRV entry is session-only and removed afterwards.
+    /// <summary>Host-free checks of the parts that keep the owner's servers private. Synthetic values only.</summary>
+    public static void RunAll(Action<string, Action> run)
+    {
+        run("test servers: the harness reads a synthetic server file, redacts host and account in text and console, and refuses s9 and unknown scenarios", () =>
+        {
+            var entries = ParseServers([
+                "Alpha:", "ip : 192.0.2.10", "user : labuser", "password : example-pass", "",
+                "==========", "Beta host:", "ip: 192.0.2.20", "user: second", "password: 1"
+            ]);
+            Require(entries.Count == 2, "two entries");
+            Require(entries[0] == new ServerEntry("192.0.2.10", "labuser", "example-pass"), "first entry");
+            Require(entries[1] == new ServerEntry("192.0.2.20", "second", "1"), "second entry");
+            Require(ParseServers(["heading only:", "======"]).Count == 0, "a block without a host is skipped");
+
+            var redactor = new Redactor("192.0.2.10", "test-server-1", "labuser", "example-pass");
+            var text = redactor.Apply("Connecting to 192.0.2.10 as LABUSER with example-pass");
+            Require(text == "Connecting to test-server-1 as <test-user> with <password>", text);
+            var output = new StringWriter();
+            var writer = new RedactingWriter(output, redactor);
+            writer.WriteLine("host 192.0.2.10");
+            writer.Write("user labuser ".ToCharArray(), 0, 13);
+            Require(!output.ToString().Contains("192.0.2.10") && !output.ToString().Contains("labuser"), output.ToString());
+
+            Require(NameError(["s9"]) is not null, "s9 refused");
+            Require(NameError(["nope"]) is not null, "unknown refused");
+            Require(NameError([]) is not null, "empty refused");
+            Require(NameError(["s8", "c12"]) is null, "known scenarios accepted");
+        });
+    }
+
+    private static void Require(bool condition, string what)
+    {
+        if (!condition) throw new InvalidOperationException($"test servers check failed: {what}");
+    }
+
+    // Windows Credential Manager (advapi32). Generic entries only; the TERMSRV entry is session-only, tagged with
+    // HarnessComment and removed afterwards (an interrupted run's entry is removed at the next start).
     private const int CredTypeGeneric = 1;
     private const int CredTypeDomainPassword = 2;
     private const int CredPersistSession = 1;
@@ -239,6 +300,15 @@ internal static class LiveTestServerChecks
             }
         }
         return false;
+    }
+
+    private static bool RemoveLeftoverHarnessEntry(string target)
+    {
+        if (!CredRead(target, CredTypeGeneric, 0, out var pointer)) return false;
+        bool ours;
+        try { ours = Marshal.PtrToStructure<Credential>(pointer).Comment == HarnessComment; }
+        finally { CredFree(pointer); }
+        return ours && CredDelete(target, CredTypeGeneric, 0);
     }
 
     private static (string? User, string? Password)? ReadGenericCredential(string target)
@@ -267,6 +337,7 @@ internal static class LiveTestServerChecks
             {
                 Type = CredTypeGeneric,
                 TargetName = target,
+                Comment = HarnessComment,
                 CredentialBlobSize = (uint)(password.Length * 2),
                 CredentialBlob = blob,
                 Persist = CredPersistSession,
