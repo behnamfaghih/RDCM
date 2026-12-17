@@ -261,8 +261,9 @@ internal static class LiveLabChecks
     }
 
     /// <summary>
-    /// Windows' own sign-in and Remote Desktop prompts shown by other processes (the credential prompt runs in
-    /// CredentialUIBroker.exe), by title and process name only. Nothing is captured from the screen.
+    /// Windows' own sign-in and Remote Desktop windows shown by other processes (the credential prompt runs in
+    /// CredentialUIBroker.exe), by the matched keyword and process name only. Titles are never printed: another Remote
+    /// Desktop window's title can name a host the redaction doesn't know. Nothing is captured from the screen.
     /// </summary>
     internal static string OtherProcessPrompts()
     {
@@ -280,16 +281,19 @@ internal static class LiveLabChecks
                 using var process = Process.GetProcessById((int)owner);
                 name = process.ProcessName;
             }
-            catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+            catch (Exception)
             {
+                // Diagnostics only, and it may run on the watchdog thread: a window that vanishes is skipped.
                 return true;
             }
             var title = WindowText(handle);
-            if (name.Equals("CredentialUIBroker", StringComparison.OrdinalIgnoreCase) ||
-                title.Contains("Windows Security", StringComparison.OrdinalIgnoreCase) ||
-                title.Contains("Remote Desktop", StringComparison.OrdinalIgnoreCase))
+            var match = name.Equals("CredentialUIBroker", StringComparison.OrdinalIgnoreCase) ? "credential prompt"
+                : title.Contains("Windows Security", StringComparison.OrdinalIgnoreCase) ? "Windows Security"
+                : title.Contains("Remote Desktop", StringComparison.OrdinalIgnoreCase) ? "Remote Desktop window"
+                : null;
+            if (match is not null)
             {
-                found.Add($"'{title}' ({name})");
+                found.Add($"{match} ({name})");
             }
             return true;
         }, IntPtr.Zero);
