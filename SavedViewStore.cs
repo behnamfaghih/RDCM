@@ -22,6 +22,12 @@ public sealed record SavedView(Guid Id, string Name, string Search, ConnectionLi
     public string SortLabel => Mode == ConnectionListMode.Recent ? "Most recent first" : "By group";
     [JsonIgnore]
     public string Summary => $"{ListLabel} · {SortLabel}";
+    /// <summary>A16: a pinned view's help text: what opening it shows.</summary>
+    [JsonIgnore]
+    public string OpenHelp => Search.Length == 0 ? $"Opens this saved view: {Summary}" : $"Opens this saved view: {Search} · {Summary}";
+
+    /// <summary>The name, which is what a list of views announces for an item (never the record's text).</summary>
+    public override string ToString() => Name;
 
     public static string? Validate(SavedView view)
     {

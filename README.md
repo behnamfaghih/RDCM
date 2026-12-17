@@ -166,6 +166,8 @@ While you search, each row shows what matched in its name, address and user name
 
 Open **Saved views…** to save the current search and connection list, or to open, edit, rename, duplicate, or delete a view. The editor shows the query and sort before saving. All and Favourites group results, and Recent uses most recent first. Compact mode stays a global preference. You can find saved view names in **Go to…**. Opening a view filters the current inventory. Press **Escape** to leave the view.
 
+To open a view in one click, select it in **Saved views…** and choose **Pin to sidebar** (up to 10). Pinned views appear under **Filters…** and **Saved views…** in the order you pinned them; right-click one (or press the Menu key) to **Unpin from sidebar**. Pins are saved in `settings.json` as `PinnedViews` (view ids only, and only when something is pinned). RDCM 2.0 keeps a copy of a settings file with them aside as a newer file, and 1.5.3 ignores them and drops them when it saves. Workspace backups don't include pins.
+
 Use **Manage tags…** in **Go to…** to rename or remove a tag across profiles. RDCM shows usage and saves a verified profile recovery point before the change. Saved views keep the filter values you entered. If you rename or remove a tag or group used by a view, edit the view to use the new value.
 
 Tags travel with profile exports and recovery points. These files can contain sensitive operational labels. Saved views stay in the local `savedviews.json` file with a separate `.bak` backup. Back up these files separately to move your views or recover them later.

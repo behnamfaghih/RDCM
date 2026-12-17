@@ -46,6 +46,7 @@ public sealed class AppSettings
 
     /// <summary>The most connection dates kept; the newest are kept.</summary>
     public const int MaxConnectionDates = 20000;
+    public const int MaxPinnedViews = 10;
 
     /// <summary>
     /// A18: when each connection last reached Connected, for every connection rather than only the
@@ -73,6 +74,18 @@ public sealed class AppSettings
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<ConnectionAttempt>? LastAttempts { get; set; }
+
+    /// <summary>
+    /// A16: the saved views pinned to the sidebar, by id, in the order pinned, at most <see cref="MaxPinnedViews"/>.
+    /// Omitted when none, so a default file keeps its shape; 2.0 keeps a file with it as a newer copy, and 1.5.3 ignores
+    /// it and drops it on save. An id whose view no longer exists is ignored, and dropped the next time pins are saved.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<Guid>? PinnedViews { get; set; }
+
+    /// <summary>A16: pins in order, without empty or repeated ids, at most the limit; none is null.</summary>
+    public static List<Guid>? NormalizePins(IEnumerable<Guid>? ids) =>
+        (ids ?? []).Where(id => id != Guid.Empty).Distinct().Take(MaxPinnedViews).ToList() is { Count: > 0 } pins ? pins : null;
 
     /// <summary>A5: records how an attempt ended as the connection's last attempt.</summary>
     public void RecordAttempt(Guid profileId, DateTimeOffset at, string outcome, string? failure) =>
@@ -139,6 +152,7 @@ public sealed class AppSettings
         // The dates and their start are kept together.
         KeepConnectionDates(ConnectionDates ?? []);
         LastAttempts = NormalizeAttempts(LastAttempts);
+        PinnedViews = NormalizePins(PinnedViews);
         MainWindow = MainWindow is { } placement && placement.HasPlausibleSize ? placement : null;
     }
 

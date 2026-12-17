@@ -427,7 +427,7 @@ internal static class DialogTemplateChecks
             ("Review import", () => new ProfileReviewDialog(ProfileChangePlan.Import([], [profile]))),
             ("Restore profiles", () => new ProfileReviewDialog([], _ => throw new InvalidOperationException("No synthetic recovery point."))),
             ("Saved views", () => new SavedViewsDialog(new SavedViewStore(Path.Combine(folder, "savedviews.json")), [view], "",
-                ConnectionListMode.All, view.Id, ["Synthetic"], ["web"])),
+                ConnectionListMode.All, view.Id, ["Synthetic"], ["web"], [])),
             ("Saved view editor", () => new SavedViewEditorDialog("Edit saved view", view, [view], ["Synthetic"], ["web"])),
             ("Filters", () => new SearchFiltersDialog(["Synthetic"], ["web"])),
             ("Connection security", () => new SecurityDetailsDialog(
