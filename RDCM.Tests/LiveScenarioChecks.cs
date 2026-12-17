@@ -788,6 +788,15 @@ internal static class LiveScenarioChecks
 
     private static void ConnectFromSecondProcess(string folder, string host, string user, ScenarioResult result)
     {
+        // The redirect changes the signed-in user's Local AppData folder for every program started meanwhile: acceptable only
+        // on a disposable runner, never on a person's PC (the test-server route included).
+        if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
+            Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") != "github-hosted")
+        {
+            result.Fail("BLOCKED: s19 isolates RDCM's data folder by redirecting this user's Local AppData folder, so it runs only on a " +
+                        "disposable GitHub-hosted runner");
+            return;
+        }
         var exe = Path.Combine(AppContext.BaseDirectory, "RDCM.exe");
         if (!File.Exists(exe))
         {

@@ -1058,7 +1058,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     /// </summary>
     private void ReturnToTab(WorkspaceTab tab, EmbeddedRdpControl session)
     {
-        if (!Tabs.Contains(tab) || session.IsFullScreen ||
+        // Never past a modal dialog, and not while the tab or RDCM is closing (as for a focus release).
+        if (!Tabs.Contains(tab) || session.IsFullScreen || tab.PendingClose || _allowClose ||
+            System.Windows.Interop.ComponentDispatcher.IsThreadModal ||
             !SessionFullScreen.ReturnsToTabAfterLeaving(session.Snapshot.State == RdpSessionState.Connected,
                 ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container), EmbeddedRdpControl.ForegroundIsOwn()))
         {

@@ -193,11 +193,12 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
     /// <summary>
     /// R1-D4: once the control has entered full screen, activates its full-screen window, which has keyboard focus but
     /// isn't the foreground window (<see cref="SessionFullScreen.WindowToActivateAfterEntering"/>). The input window can
-    /// belong to another thread, so the main window's thread's focus is read (GetGUIThreadInfo), as SessionView does.
+    /// belong to another thread, so the focus of the main window's thread is read with GetGUIThreadInfo. Not for a session
+    /// RDCM is about to take out of full screen (an unprotected temporary session).
     /// </summary>
     public bool ActivateFullScreenWindow(IntPtr main)
     {
-        if (_disposed || !_fullScreen.IsEntered || main == IntPtr.Zero)
+        if (_disposed || !_fullScreen.IsEntered || _fullScreen.ExitRequired || main == IntPtr.Zero)
         {
             return false;
         }
