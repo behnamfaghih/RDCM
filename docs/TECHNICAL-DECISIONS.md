@@ -242,6 +242,11 @@ G8: seven files saved by mstsc 10.0.20348 itself on a hosted windows-2022 runner
 
 **Validation for any installer change:** clean install; upgrade with existing data; upgrade while RDCM is running (interactive and `/qn`); older version refused; same-version rebuild; uninstall keeps data; reinstall.
 
+**F6 spike result (18 December 2026).** A desk spike from the installer source, RDCM's code and the Windows and WPF documentation. No installer was run.
+- Windows Installer's built-in Restart Manager support closes a running app by sending `WM_QUERYENDSESSION` and then `WM_ENDSESSION`, with `ENDSESSION_CLOSEAPP`. WPF reports these as `Application.SessionEnding`, and documents that `Window.Closing` isn't raised when a session ends.
+- RDCM handles neither message. Its preference save and its "Remote sessions are still active" confirmation run in `Window_Closing`. Under Restart Manager, a running RDCM could therefore end without asking before it disconnects open sessions. Today's `CloseApplication` sends a normal close request, which does ask.
+- `Package.wxs` authors no UI, so there's no `MsiRMFilesInUse` dialog, and Windows Installer would fall back to its built-in files-in-use message. Authoring that dialog needs WiX's UI extension, which is another extension.
+- **Verdict:** keep `CloseApplication` (and the Netfx check) in 2.1. Removing it first needs RDCM to handle `WM_QUERYENDSESSION` with `ENDSESSION_CLOSEAPP`: save preferences, and refuse while sessions are open, so that the update completes at the next restart as it does today. Then the installer matrix must run `/qn`, basic UI and full UI with RDCM running. F6 stays open at P2.
 ---
 
 ## TD-08 Dependency compliance
