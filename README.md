@@ -223,6 +223,7 @@ Keyboard shortcuts (press `F1` for the full list, generated from the same comman
 - `Ctrl+Enter` (in the profile editor): Save & connect
 - `Ctrl+B`: Show or hide the connections sidebar
 - `Ctrl+W` or middle-click a tab: Close selected session tab (with confirmation when active)
+- `Ctrl+Shift+T`: Reopen the last closed session tab (saved connections only, the last 10 since RDCM started; Quick Connect tabs aren't kept)
 - `Ctrl+Tab` / `Ctrl+Shift+Tab`: Next / previous session tab
 - `Ctrl+1` … `Ctrl+9`: Go to session tab 1–9
 - `F2`: Edit selected profile

@@ -71,7 +71,7 @@
 | B14 | Send Ctrl+Alt+Del | Changing a password remotely | M | M | Deferred | `SendKeys` [reported broken on Windows 11](https://learn.microsoft.com/en-za/answers/questions/5609715/is-the-msrdpclient11notsafeforscripting-sendkeys-m) |
 | B15 | Live session thumbnails | Overview of many sessions | L | L | Rejected | No thumbnail API; airspace |
 | B16 | Tabs in separate windows | Two sessions side by side | M | L | Deferred | Moving the control between windows may disconnect; spike first |
-| B17 | Reopen a recently closed tab (Ctrl+Shift+T; last 10, kept in memory only, Quick Connect excluded) | Closing the wrong tab | M | S | P2 · 1.9 | |
+| B17 | Reopen a recently closed tab (Ctrl+Shift+T; last 10, kept in memory only, Quick Connect excluded) | Closing the wrong tab | M | S | P2 · 1.9 | **Status:** done for 2.1 (17 December 2026, unreleased). Ctrl+Shift+T and Go to… reopen the newest closed saved connection that isn't open again and still exists, through the usual Production confirmation; nothing is saved |
 | B18 | Session duration in the tab tooltip and status bar | "How long has this been open?" | L | S | P2 · 1.7 | |
 | B19 | **Tab overflow list:** a button at the end of the tab strip listing every open session with its state, filtered by typing | With 15 or more tabs, sessions scroll out of sight | H | S | P1 · 1.8 | |
 
