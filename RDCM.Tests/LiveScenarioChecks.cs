@@ -249,6 +249,9 @@ internal static class LiveScenarioChecks
         var generation = tab.Session.ControlGeneration;
 
         LiveLabChecks.Enter("s6: entering full screen", TimeSpan.FromSeconds(30));
+        // As a user would: input into the session first, so Windows lets the full-screen window take the foreground.
+        ClickSession(lab.Window, tab);
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
         typeof(MainWindow).GetMethod("EnterFullScreen", NonPublicInstance)!.Invoke(lab.Window, [tab]);
         var entered = LiveLabChecks.PumpUntil(() => tab.Session.IsFullScreen, TimeSpan.FromSeconds(20));
         result.Note("entered", entered);
@@ -258,6 +261,15 @@ internal static class LiveScenarioChecks
             return;
         }
         LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
+        var mainHandle = new WindowInteropHelper(lab.Window).Handle;
+        result.Note("foreground after entering", GetForegroundWindow() == mainHandle ? "RDCM main window" : "another window (the full-screen session)");
+        if (GetForegroundWindow() == mainHandle)
+        {
+            // The full-screen session covers the display: a click in the middle gives it the keyboard, as a user's would.
+            SyntheticInput.ClickScreenCenter();
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
+            result.Note("foreground after a click", GetForegroundWindow() == mainHandle ? "RDCM main window" : "another window (the full-screen session)");
+        }
 
         LiveLabChecks.Enter("s6: Ctrl+Alt+Break", TimeSpan.FromSeconds(30));
         SyntheticInput.Chord(Keys.Control, Keys.Alt, Keys.Cancel);
@@ -336,7 +348,22 @@ internal static class LiveScenarioChecks
             return;
         }
         LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
+        Lab.Screenshot(lab.Window, folder, "s9-ended.png");
+
+        // The host stopping its service ends the session as an administrator disconnect, and RDCM offers Reconnect for
+        // that. Reconnect while the service is still stopped fails to connect, which is where the recovery panel applies.
+        LiveLabChecks.Enter("s9: reconnecting while the service is stopped", TimeSpan.FromSeconds(120));
+        tab.ReconnectTarget!.ReconnectWithIdentity(null);
+        var failed = LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State == RdpSessionState.Failed, TimeSpan.FromSeconds(90));
+        result.Note("reconnect while stopped", $"{tab.Session.Snapshot.State} ({tab.Session.Snapshot.Failure?.Category})");
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
         Lab.Screenshot(lab.Window, folder, "s9-failed.png");
+        if (!failed)
+        {
+            RunTool("net.exe", "start TermService");
+            result.Fail($"reconnecting to the stopped service didn't fail ({tab.Session.Snapshot.State})");
+            return;
+        }
 
         LiveLabChecks.Enter("s9: waiting with Reconnect when available", TimeSpan.FromSeconds(180));
         typeof(MainWindow).GetMethod("StartWaiting", NonPublicInstance)!.Invoke(lab.Window, [tab]);
@@ -575,6 +602,15 @@ internal static class LiveScenarioChecks
             inputs.AddRange(keys.Reverse().Select(key => KeyInput(key, up: true)));
             Send(inputs);
         }
+
+        public static void ClickScreenCenter()
+        {
+            SetCursorPos(GetSystemMetrics(0) / 2, GetSystemMetrics(1) / 2);
+            Send([MouseInput(MouseLeftDown), MouseInput(MouseLeftUp)]);
+        }
+
+        [DllImport("user32.dll")]
+        private static extern int GetSystemMetrics(int index);
 
         public static void ClickCenterOf(IntPtr handle)
         {
