@@ -234,7 +234,8 @@ internal static class LiveLabChecks
                 windows.Add($"'{WindowText(handle)}' class {WindowClass(handle)} screenshot {shot ?? "-"}");
             }
             var report = $"Stalled past its deadline while {phase.Text}. Visible windows of this process: " +
-                         (windows.Count == 0 ? "none" : string.Join("; ", windows));
+                         (windows.Count == 0 ? "none" : string.Join("; ", windows)) +
+                         $". Sign-in windows of other processes: {OtherProcessPrompts()}";
             File.WriteAllText(Path.Combine(outputDirectory, "stalled.txt"), report);
             Console.WriteLine($"FAIL live lab: {report}");
             Console.Out.Flush();
@@ -257,6 +258,42 @@ internal static class LiveLabChecks
             return true;
         }, IntPtr.Zero);
         return found;
+    }
+
+    /// <summary>
+    /// Windows' own sign-in and Remote Desktop prompts shown by other processes (the credential prompt runs in
+    /// CredentialUIBroker.exe), by title and process name only. Nothing is captured from the screen.
+    /// </summary>
+    internal static string OtherProcessPrompts()
+    {
+        var found = new List<string>();
+        var processId = (uint)Environment.ProcessId;
+        EnumWindows((handle, _) =>
+        {
+            if (!IsWindowVisible(handle) || GetWindowThreadProcessId(handle, out var owner) == 0 || owner == processId)
+            {
+                return true;
+            }
+            string name;
+            try
+            {
+                using var process = Process.GetProcessById((int)owner);
+                name = process.ProcessName;
+            }
+            catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+            {
+                return true;
+            }
+            var title = WindowText(handle);
+            if (name.Equals("CredentialUIBroker", StringComparison.OrdinalIgnoreCase) ||
+                title.Contains("Windows Security", StringComparison.OrdinalIgnoreCase) ||
+                title.Contains("Remote Desktop", StringComparison.OrdinalIgnoreCase))
+            {
+                found.Add($"'{title}' ({name})");
+            }
+            return true;
+        }, IntPtr.Zero);
+        return found.Count == 0 ? "none" : string.Join("; ", found);
     }
 
     private static string WindowText(IntPtr handle)
