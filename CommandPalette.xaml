@@ -37,9 +37,13 @@
     -->
     <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="10,10,10,8">
-            <Button x:Name="SessionsModeButton" DockPanel.Dock="Right" KeyboardNavigation.TabIndex="1"
+            <Button x:Name="SessionsModeButton" DockPanel.Dock="Right" KeyboardNavigation.TabIndex="2"
                     Content="Sessions" Style="{StaticResource SubtleButton}" Margin="8,0,0,0" MinHeight="34"
                     Click="SessionsMode_Click" />
+            <!-- C8: only the actions for Go to…'s current item; named for that item. Left of Sessions, and before it in Tab order. -->
+            <Button x:Name="ActionsModeButton" DockPanel.Dock="Right" KeyboardNavigation.TabIndex="1"
+                    Content="Actions" Style="{StaticResource SubtleButton}" Margin="8,0,0,0" MinHeight="34"
+                    Visibility="Collapsed" Click="ActionsMode_Click" />
             <TextBox x:Name="QueryBox" KeyboardNavigation.TabIndex="0" MinHeight="34" Padding="8,0,8,0"
                      local:UiAssist.Icon="&#xE721;"
                      local:UiAssist.Placeholder="Search connections, sessions, and commands"
@@ -51,7 +55,7 @@
             <TextBlock x:Name="SessionCountsText" Style="{StaticResource CaptionText}" Margin="0,0,0,6" />
             <DockPanel>
                 <ComboBox x:Name="StateFilter" DockPanel.Dock="Left" MinWidth="135" Margin="0,0,10,0"
-                          KeyboardNavigation.TabIndex="2" AutomationProperties.Name="Filter by session state" />
+                          KeyboardNavigation.TabIndex="3" AutomationProperties.Name="Filter by session state" />
                 <TextBlock x:Name="SessionMatchesText" Style="{StaticResource CaptionText}"
                            VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
             </DockPanel>
@@ -73,7 +77,7 @@
                      VirtualizingPanel.IsVirtualizing="True"
                      VirtualizingPanel.ScrollUnit="Pixel"
                      VirtualizingPanel.VirtualizationMode="Recycling"
-                     KeyboardNavigation.TabIndex="3"
+                     KeyboardNavigation.TabIndex="4"
                      IsSynchronizedWithCurrentItem="False"
                      ItemContainerStyle="{StaticResource PaletteResult}"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"

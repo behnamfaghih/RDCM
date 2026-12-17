@@ -24,6 +24,8 @@ public sealed record PaletteItem(
     public SessionIdentity? SearchSession { get; init; }
     public bool IsFavourite { get; init; }
     public bool IsRecent { get; init; }
+    /// <summary>C8: a command that acts on Go to…'s current item (the selected connections or the current session).</summary>
+    public bool IsContextAction { get; init; }
     public string AutomationName => string.IsNullOrWhiteSpace(Subtitle)
         ? $"{Title}, {Label}"
         : $"{Title}, {Subtitle}, {Label}";
@@ -39,12 +41,14 @@ public static class CommandPaletteSearch
 
     /// <summary>
     /// Ranks candidates for the palette text. "&gt;" limits results to commands. With no text, only suggested
-    /// entries are listed in their given order.
+    /// entries are listed in their given order, the current item's actions first (C8).
     /// </summary>
     public static IReadOnlyList<PaletteItem> Filter(string? text, IReadOnlyList<PaletteItem> candidates) =>
         Filter(text, candidates, out _);
 
-    internal static IReadOnlyList<PaletteItem> Filter(string? text, IReadOnlyList<PaletteItem> candidates, out string? error)
+    /// <param name="actionsOnly">C8: only the current item's actions, unavailable ones too (they say why).</param>
+    internal static IReadOnlyList<PaletteItem> Filter(string? text, IReadOnlyList<PaletteItem> candidates, out string? error,
+        bool actionsOnly = false)
     {
         text ??= "";
         var commandsOnly = text.TrimStart().StartsWith(CommandPrefix, StringComparison.Ordinal);
@@ -52,11 +56,15 @@ public static class CommandPaletteSearch
         var query = SearchQuery.Parse(input);
         error = query.Error;
         if (error is not null) return [];
-        var pool = commandsOnly ? candidates.Where(item => item.Kind == PaletteItemKind.Command) : candidates;
+        // In Actions mode ">" changes nothing: the item's own entry stays with its actions.
+        var pool = actionsOnly ? candidates.Where(item => item.IsContextAction)
+            : commandsOnly ? candidates.Where(item => item.Kind == PaletteItemKind.Command) : candidates;
 
         if (query.IsEmpty)
         {
-            return pool.Where(item => commandsOnly || item.IsSuggested).Take(MaxResults).ToList();
+            // The item's actions lead only where its own entry leads them, so Enter never runs one of them by default.
+            return pool.Where(item => actionsOnly || commandsOnly || item.IsSuggested)
+                .OrderByDescending(item => item.IsContextAction && (actionsOnly || !commandsOnly)).Take(MaxResults).ToList();
         }
 
         var savedCount = 0;

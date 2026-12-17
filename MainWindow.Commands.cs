@@ -167,6 +167,7 @@ public partial class MainWindow
         _commands.Add(new AppCommand
         {
             Id = "session.moveleft", Title = "Move session tab left", Category = SessionsCategory, Icon = "\uE76B",
+            ActsOnCurrentSession = true,
             Shortcut = new(Key.PageUp, ModifierKeys.Control | ModifierKeys.Shift), Keywords = "reorder order position drag",
             CanExecute = () => CurrentTab is { } tab && Tabs.IndexOf(tab) > 0,
             Execute = () => { if (CurrentTab is { } tab) MoveTab(tab, Tabs.IndexOf(tab) - 1); }
@@ -174,6 +175,7 @@ public partial class MainWindow
         _commands.Add(new AppCommand
         {
             Id = "session.moveright", Title = "Move session tab right", Category = SessionsCategory, Icon = "\uE76C",
+            ActsOnCurrentSession = true,
             Shortcut = new(Key.PageDown, ModifierKeys.Control | ModifierKeys.Shift), Keywords = "reorder order position drag",
             CanExecute = () => CurrentTab is { } tab && Tabs.IndexOf(tab) is var index && index >= 0 && index < Tabs.Count - 1,
             Execute = () => { if (CurrentTab is { } tab) MoveTab(tab, Tabs.IndexOf(tab) + 1); }
@@ -203,6 +205,7 @@ public partial class MainWindow
         _commands.Add(new AppCommand
         {
             Id = "session.saveasconnection", Title = "Save Quick Connect session as connection…", Category = SessionsCategory, Icon = "\uE74E",
+            ActsOnCurrentSession = true,
             Keywords = "keep add new profile remember temporary private",
             CanExecute = () => CurrentTab is { PendingClose: false, Identity.IsTransient: true },
             Execute = () => { if (CurrentTab is { } tab) SaveSessionAsConnection(tab); }
@@ -217,12 +220,14 @@ public partial class MainWindow
         _commands.Add(new AppCommand
         {
             Id = "session.reconnect", Title = "Reconnect current session", Category = SessionsCategory, Icon = "\uE72C",
+            ActsOnCurrentSession = true,
             Keywords = "retry refresh", CanExecute = () => CurrentTab is { PendingClose: false } tab && CanReconnect(tab.Snapshot?.State ?? RdpSessionState.Created),
             Execute = () => { if (CurrentTab is { } tab) ReconnectTab(tab); }
         });
         _commands.Add(new AppCommand
         {
             Id = "session.fullscreen", Title = "Full screen current session", Category = SessionsCategory, Icon = "",
+            ActsOnCurrentSession = true,
             Keywords = "fullscreen maximize maximise monitor ctrl+alt+break",
             CanExecute = () => CurrentTab is { } tab && FullScreenUnavailableReason(tab) is null,
             UnavailableReason = () => CurrentTab is { } tab ? FullScreenUnavailableReason(tab) : null,
@@ -238,12 +243,14 @@ public partial class MainWindow
         _commands.Add(new AppCommand
         {
             Id = "session.disconnect", Title = "Disconnect current session", Category = SessionsCategory, Icon = "\uE73B",
+            ActsOnCurrentSession = true,
             Keywords = "cancel stop", CanExecute = () => CurrentTab is { } tab && CanDisconnect(tab.Snapshot?.State ?? RdpSessionState.Created),
             Execute = () => CurrentTab?.Session.DisconnectSession()
         });
         _commands.Add(new AppCommand
         {
             Id = "session.close", Title = "Close current session tab", Category = SessionsCategory, Icon = "\uE711",
+            ActsOnCurrentSession = true,
             Shortcut = new(Key.W, ModifierKeys.Control), CanExecute = () => CurrentTab is not null,
             Execute = () => CloseTab(CurrentTab!, confirm: true)
         });
@@ -590,7 +597,8 @@ public partial class MainWindow
             return;
         }
 
-        var palette = new CommandPalette(BuildPaletteItems(), Profiles.Count, initialText, ReadPaletteSessions) { Owner = this };
+        var palette = new CommandPalette(BuildPaletteItems(), Profiles.Count, initialText, ReadPaletteSessions, PaletteContext()?.Name)
+            { Owner = this };
         if (sessions) palette.ShowSessions();
         palette.PlaceOver((FrameworkElement)Content);
         palette.Closed += (_, _) =>
@@ -610,8 +618,52 @@ public partial class MainWindow
         palette.Show();
     }
 
+    /// <summary>C8: Go to…'s current item: one session, or the selected connections.</summary>
+    private sealed record PaletteTarget(string Name, Guid? SessionId, IReadOnlyList<Guid> ProfileIds);
+
+    // C8: whether keyboard focus was last in the session area, not counting the Go to… button, so opening Go to… by
+    // its button still knows.
+    private bool _sessionAreaFocused;
+
+    private void TrackSessionAreaFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (e.NewFocus is Visual target && !ReferenceEquals(target, CommandPaletteButton))
+            _sessionAreaFocused = WorkspaceTabs.IsAncestorOf(target);
+    }
+
+    /// <summary>
+    /// C8: the item Go to… offers actions for: the current session when focus was last in the session area, otherwise the
+    /// selected connections, otherwise the current session. A Quick Connect session is named by its private label.
+    /// </summary>
+    private PaletteTarget? PaletteContext()
+    {
+        var tab = CurrentTab is { PendingClose: false } current ? current : null;
+        if (tab is not null && _sessionAreaFocused) return ForSession(tab);
+        var selected = SelectedProfiles;
+        if (selected.Count > 0)
+            return new(selected.Count == 1 ? selected[0].Name : $"{selected.Count} selected connections", null,
+                [.. selected.Select(profile => profile.Id)]);
+        return tab is null ? null : ForSession(tab);
+
+        static PaletteTarget ForSession(WorkspaceTab tab) => new(SessionLabel(tab), tab.Identity.SessionId, []);
+    }
+
+    /// <summary>C8: whether Go to…'s item is still the current one, so an action never runs on a different item.</summary>
+    private bool IsCurrentTarget(PaletteTarget target) => target.SessionId is { } sessionId
+        ? CurrentTab?.Identity.SessionId == sessionId
+        : SelectedProfiles.Select(profile => profile.Id).SequenceEqual(target.ProfileIds);
+
     private List<PaletteItem> BuildPaletteItems()
     {
+        var context = PaletteContext();
+        // C8: the item's own entry leads its actions, so Enter in a fresh Go to… only opens or shows it.
+        var ownSession = context switch
+        {
+            { SessionId: { } id } => id,
+            { ProfileIds: [var only] } => Tabs.FirstOrDefault(tab => tab.Identity.ProfileId == only && !tab.PendingClose &&
+                tab.Snapshot?.State != RdpSessionState.Disposed)?.Identity.SessionId,
+            _ => null
+        };
         var items = new List<PaletteItem>();
         for (var index = 0; index < Tabs.Count; index++)
         {
@@ -629,7 +681,8 @@ public partial class MainWindow
                 SearchProfile = profile,
                 SearchSession = identity.IsTransient ? null : identity,
                 IsFavourite = profile is not null && _favoriteIds.Contains(profile.Id),
-                IsRecent = profile is not null && _recentRanks.ContainsKey(profile.Id)
+                IsRecent = profile is not null && _recentRanks.ContainsKey(profile.Id),
+                IsContextAction = sessionId == ownSession
             });
         }
 
@@ -650,6 +703,8 @@ public partial class MainWindow
                 ? $"{address} · {profile.Group}"
                 : $"{address} · {profile.Username} · {profile.Group}";
             var target = profile;
+            // C8: the one selected connection's own entry (Connect) is the first of its actions.
+            var isSelected = context is { ProfileIds: [var only] } && only == profile.Id;
             items.Add(new PaletteItem(PaletteItemKind.Connection, profile.Name, subtitle, "\uE7F4", label, null,
                 () =>
                 {
@@ -660,11 +715,12 @@ public partial class MainWindow
                     }
                 },
                 [],
-                IsSuggested: recent.Contains(profile.Id) || _favoriteIds.Contains(profile.Id))
+                IsSuggested: isSelected || recent.Contains(profile.Id) || _favoriteIds.Contains(profile.Id))
             {
                 SearchProfile = profile,
                 IsFavourite = _favoriteIds.Contains(profile.Id),
-                IsRecent = _recentRanks.ContainsKey(profile.Id)
+                IsRecent = _recentRanks.ContainsKey(profile.Id),
+                IsContextAction = isSelected
             });
         }
 
@@ -678,11 +734,18 @@ public partial class MainWindow
                 continue;
             }
             var target = command;
+            var isAction = context is not null && (context.SessionId is not null
+                ? command.ActsOnCurrentSession
+                : command.MultiSelection != MultiSelectionBehaviour.NotSelectionBased);
             items.Add(new PaletteItem(PaletteItemKind.Command, command.Title, unavailable, command.Icon, command.Category,
                 command.DisplayShortcut,
                 () =>
                 {
-                    if (target.CanExecute())
+                    if (isAction && !IsCurrentTarget(context!))
+                    {
+                        StatusText.Text = $"Nothing was done: Go to… listed this for {context!.Name}, which is no longer current.";
+                    }
+                    else if (target.CanExecute())
                     {
                         target.Execute();
                     }
@@ -691,7 +754,10 @@ public partial class MainWindow
                         StatusText.Text = reason;
                     }
                 },
-                [command.Category, command.Keywords], IsSuggested: available));
+                [command.Category, command.Keywords], IsSuggested: available)
+            {
+                IsContextAction = isAction
+            });
         }
         foreach (var view in _savedViews)
         {
