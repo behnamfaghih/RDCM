@@ -1,6 +1,6 @@
 # RDCM screenshots
 
-Screenshots of the installed RDCM build on Windows, using eight fictional connection profiles across Development, Production and Staging. All hostnames use `example.com`, and `EXAMPLE\demo.admin` is a sample username. No passwords or real server details are included.
+Screenshots of the installed RDCM build on Windows, using eight fictional connection profiles across Development, Production and Staging. All hostnames use `example.com`, and `EXAMPLE\demo.admin` is a sample username. No passwords or real server details are included. The live-session pictures and video also show one lab connection named after a disposable runner's generated computer name (see [A live session](#a-live-session)).
 
 ## Dark appearance
 
