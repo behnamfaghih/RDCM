@@ -40,6 +40,13 @@ public static class UiAssist
     public static bool GetHasError(DependencyObject element) => (bool)element.GetValue(HasErrorProperty);
     public static void SetHasError(DependencyObject element, bool value) => element.SetValue(HasErrorProperty, value);
 
+    /// <summary>A17: true while the connections being dragged can be dropped on this group header.</summary>
+    public static readonly DependencyProperty IsDropTargetProperty = DependencyProperty.RegisterAttached(
+        "IsDropTarget", typeof(bool), typeof(UiAssist), new FrameworkPropertyMetadata(false));
+
+    public static bool GetIsDropTarget(DependencyObject element) => (bool)element.GetValue(IsDropTargetProperty);
+    public static void SetIsDropTarget(DependencyObject element, bool value) => element.SetValue(IsDropTargetProperty, value);
+
     public static readonly DependencyProperty HoverBackgroundProperty = DependencyProperty.RegisterAttached(
         "HoverBackground", typeof(Brush), typeof(UiAssist), new FrameworkPropertyMetadata(null));
 
