@@ -7,9 +7,15 @@ using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Media;
 using ContextMenu = System.Windows.Controls.ContextMenu;
 using MenuItem = System.Windows.Controls.MenuItem;
+using DragEventArgs = System.Windows.DragEventArgs;
+using MouseEventArgs = System.Windows.Input.MouseEventArgs;
+using Point = System.Windows.Point;
+using DataObject = System.Windows.DataObject;
+using DragDropEffects = System.Windows.DragDropEffects;
 
 namespace RDCM;
 
@@ -217,6 +223,131 @@ public partial class MainWindow
         if (dialog.ShowDialog() != true || dialog.Group is not { } group) return;
         var ids = selected.Select(profile => profile.Id).ToArray();
         ReviewBulkChange(() => _store.PreviewMoveToGroup(Profiles, ids, group), "Move unavailable");
+    }
+
+    /// <summary>A17: the data format of connections dragged from the list: their ids.</summary>
+    internal const string ProfileDragFormat = "RDCM.ConnectionProfiles";
+
+    private (ConnectionProfile Profile, Point Start, bool Deferred)? _profileDragStart;
+    private ToggleButton? _dropHeader;
+
+    internal bool IsProfileDragPending => _profileDragStart is not null;
+
+    /// <summary>A17: a drag takes the whole selection, in list order, when it starts on a selected connection.</summary>
+    internal IReadOnlyList<ConnectionProfile> DragSelection(ConnectionProfile pressed) =>
+        ConnectionsList.SelectedItems.Contains(pressed) ? SelectedProfilesOnScreen : [pressed];
+
+    /// <summary>
+    /// A17: a press on a connection may start a drag. On one of several selected connections the press keeps the
+    /// selection, so all of them can be dragged; a release without a drag then selects just that one, as a click does.
+    /// </summary>
+    private void ConnectionsList_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        _profileDragStart = null;
+        // A row's name and address are Runs (A19), so the press can come from a content element, not a visual.
+        if (e.OriginalSource is not DependencyObject source ||
+            ItemsControl.ContainerFromElement(ConnectionsList, source) is not ListBoxItem { DataContext: ConnectionProfile profile } item ||
+            IsWithinButton(source, item)) return;
+        var defer = item.IsSelected && ConnectionsList.SelectedItems.Count > 1 && Keyboard.Modifiers == ModifierKeys.None &&
+                    e.ClickCount < 2;
+        _profileDragStart = (profile, e.GetPosition(ConnectionsList), defer);
+        if (!defer) return;
+        item.Focus();
+        e.Handled = true;
+    }
+
+    private void ConnectionsList_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_profileDragStart is { Deferred: true, Profile: var profile })
+        {
+            // Setting the item that is already SelectedItem changes nothing, so clear the others first in that case.
+            if (ReferenceEquals(ConnectionsList.SelectedItem, profile)) ConnectionsList.UnselectAll();
+            ConnectionsList.SelectedItem = profile;
+        }
+        _profileDragStart = null;
+    }
+
+    // A press released outside the list never reaches the release handler; it mustn't start a drag later.
+    private void ConnectionsList_MouseLeave(object sender, MouseEventArgs e) => _profileDragStart = null;
+
+    private void ConnectionsList_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_profileDragStart is not { } start) return;
+        if (e.LeftButton != MouseButtonState.Pressed)
+        {
+            _profileDragStart = null;
+            return;
+        }
+        var moved = e.GetPosition(ConnectionsList) - start.Start;
+        if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        _profileDragStart = null;
+        var ids = DragSelection(start.Profile).Select(profile => profile.Id).ToArray();
+        try
+        {
+            DragDrop.DoDragDrop(ConnectionsList, new DataObject(ProfileDragFormat, ids), DragDropEffects.Move);
+        }
+        finally
+        {
+            SetDropHeader(null);
+        }
+    }
+
+    private void ConnectionsList_DragOver(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(ProfileDragFormat)) return;
+        var target = DropTarget(e);
+        e.Effects = target is null ? DragDropEffects.None : DragDropEffects.Move;
+        SetDropHeader(target?.Header);
+        e.Handled = true;
+    }
+
+    private void ConnectionsList_DragLeave(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(ProfileDragFormat)) SetDropHeader(null);
+    }
+
+    /// <summary>A17: a drop on a group header opens the Move to group review once the drag has finished.</summary>
+    private void ConnectionsList_Drop(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(ProfileDragFormat)) return;
+        e.Handled = true;
+        var target = DropTarget(e);
+        SetDropHeader(null);
+        if (target is not { Group: var group, Ids: var ids }) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (!CanModifyProfiles()) return;
+            ReviewBulkChange(() => _store.PreviewMoveToGroup(Profiles, ids, group), "Move unavailable");
+        });
+    }
+
+    /// <summary>
+    /// A17: the group header under the pointer and its group, when at least one of the dragged connections still in this
+    /// list isn't already in that group; otherwise null, and the drop is refused there.
+    /// </summary>
+    private (ToggleButton Header, string Group, HashSet<Guid> Ids)? DropTarget(DragEventArgs e)
+    {
+        if (e.OriginalSource is not DependencyObject source || GroupHeaderOf(source) is not { } header ||
+            HeaderGroup(header) is not { } group || DroppedIds(e) is not { Count: > 0 } ids) return null;
+        var path = GroupPath.Normalize(group);
+        return Profiles.Any(profile => ids.Contains(profile.Id) &&
+                   !string.Equals(GroupPath.Normalize(profile.Group), path, StringComparison.Ordinal))
+            ? (header, group, ids) : null;
+    }
+
+    private HashSet<Guid>? DroppedIds(DragEventArgs e) =>
+        e.Data.GetData(ProfileDragFormat) is Guid[] ids ? ids.Where(id => Profiles.Any(profile => profile.Id == id)).ToHashSet() : null;
+
+    private static string? HeaderGroup(ToggleButton header) =>
+        header.TemplatedParent is Expander { DataContext: CollectionViewGroup { Name: string group } } ? group : null;
+
+    private void SetDropHeader(ToggleButton? header)
+    {
+        if (ReferenceEquals(_dropHeader, header)) return;
+        if (_dropHeader is not null) UiAssist.SetIsDropTarget(_dropHeader, false);
+        _dropHeader = header;
+        if (header is not null) UiAssist.SetIsDropTarget(header, true);
     }
 
     /// <summary>A8: copies a template's values into the connections selected when Template Manager opened, through the review and a recovery point.</summary>

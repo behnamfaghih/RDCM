@@ -479,7 +479,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private static bool IsWithinButton(DependencyObject? element)
     {
-        for (; element is not null and not ListBoxItem; element = System.Windows.Media.VisualTreeHelper.GetParent(element))
+        // A row's name and address are Runs (A19): a content element has a logical parent, not a visual one.
+        for (; element is not null and not ListBoxItem;
+             element = element is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D
+                 ? System.Windows.Media.VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element))
         {
             if (element is System.Windows.Controls.Primitives.ButtonBase)
             {

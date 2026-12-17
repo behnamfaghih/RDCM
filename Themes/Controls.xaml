@@ -909,6 +909,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
+                    <Grid>
                     <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}"
                             Padding="6,0,8,0" MinHeight="28">
                         <Grid>
@@ -925,6 +926,10 @@
                             <ContentPresenter Grid.Column="1" VerticalAlignment="Center" />
                         </Grid>
                     </Border>
+                    <!-- A17: the drop outline is drawn over the header, so the header's fill, text and layout never change. -->
+                    <Border x:Name="DropOutline" BorderBrush="{StaticResource TransparentBrush}" BorderThickness="2"
+                            CornerRadius="{StaticResource ControlCornerRadius}" IsHitTestVisible="False" />
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="False">
                             <Setter TargetName="Chevron" Property="RenderTransform">
@@ -935,6 +940,11 @@
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource PanelHover}" />
+                        </Trigger>
+                        <!-- A17: connections dragged over this header can be dropped here. An outline only: the header's
+                             text keeps its colours, so High Contrast keeps its contrast. -->
+                        <Trigger Property="local:UiAssist.IsDropTarget" Value="True">
+                            <Setter TargetName="DropOutline" Property="BorderBrush" Value="{DynamicResource FocusStrokeBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
