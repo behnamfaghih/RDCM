@@ -16,7 +16,8 @@ using RDCM;
 /// L2 and L3 live scenarios, opt-in (<c>--live-scenarios &lt;folder&gt; &lt;name&gt;...</c>), on the L1 lab only: a disposable
 /// GitHub-hosted runner that is its own Remote Desktop host, with the sign-in in Windows Credential Manager. Refuses to run
 /// anywhere else, because S9 stops and starts the runner's Remote Desktop service. Keys and clicks are synthetic
-/// (SendInput) and every result says so. Writes scenarios.json and screenshots of RDCM's window.
+/// (SendInput) and every result says so. Writes scenarios.json and screenshots of RDCM's window. The only other route in is
+/// <see cref="LiveTestServerChecks"/> (the owner's test servers, owner PC only, no screenshots), through <see cref="RunAgainst"/>.
 /// </summary>
 internal static class LiveScenarioChecks
 {
@@ -41,6 +42,12 @@ internal static class LiveScenarioChecks
             Console.WriteLine($"FAIL live scenarios: RDCM_LAB_HOST must be set and names must be from {string.Join(", ", Names)}.");
             return 2;
         }
+        return RunAgainst(outputDirectory, names, host, user, "the runner itself");
+    }
+
+    /// <summary>Runs the named scenarios against one host. Callers decide which hosts and scenarios are allowed there.</summary>
+    internal static int RunAgainst(string outputDirectory, IReadOnlyList<string> names, string host, string user, string hostLabel)
+    {
         Directory.CreateDirectory(outputDirectory);
         using var trace = new TextWriterTraceListener(Path.Combine(outputDirectory, "rdcm-trace.log"));
         Trace.Listeners.Add(trace);
@@ -76,7 +83,7 @@ internal static class LiveScenarioChecks
             LiveLabChecks.Enter("writing the scenario summary", TimeSpan.FromSeconds(60));
         }
         File.WriteAllText(Path.Combine(outputDirectory, "scenarios.json"), JsonSerializer.Serialize(
-            new { input = "synthetic (SendInput)", host = "the runner itself", results },
+            new { input = "synthetic (SendInput)", host = hostLabel, results },
             new JsonSerializerOptions { WriteIndented = true }));
         var passed = results.All(result => result.Passed);
         Console.WriteLine(passed ? $"Passed {results.Count} live scenarios" : $"FAILED live scenarios ({results.Count(r => !r.Passed)} of {results.Count})");
