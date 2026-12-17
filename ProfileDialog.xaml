@@ -114,7 +114,7 @@
                                     Margin="8,0,0,0" MinHeight="28" />
                         </Grid>
 
-                        <Label Content="_Group" Target="{Binding ElementName=GroupBox}" Margin="0,16,0,6" />
+                        <Label Content="_Group" Target="{Binding ElementName=GroupBox}" Margin="0,12,0,6" />
                         <ComboBox x:Name="GroupBox" IsEditable="True" Text="General" AutomationProperties.Name="Group"
                                   AutomationProperties.HelpText="Choose an existing group or type a new one." />
                         <TextBlock x:Name="GroupError" Style="{StaticResource FieldErrorText}" />
@@ -131,7 +131,7 @@
                                    Style="{StaticResource FieldHintText}" />
                         <TextBlock x:Name="EnvironmentError" Style="{StaticResource FieldErrorText}" />
 
-                        <Expander x:Name="TagsExpander" Header="Tags" Margin="0,16,0,0" AutomationProperties.Name="Connection tags">
+                        <Expander x:Name="TagsExpander" Header="Tags" Margin="0,8,0,0" AutomationProperties.Name="Connection tags">
                             <StackPanel Margin="0,8,0,0">
                                 <!-- Alt+A stays on Add (as in 1.5.3); the field takes Alt+Y, a letter no other editor control uses. -->
                                 <Label x:Name="TagInputLabel" Content="T_ype a tag to add" Target="{Binding ElementName=TagBox}" />
