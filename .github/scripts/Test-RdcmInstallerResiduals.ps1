@@ -608,31 +608,28 @@ try {
         Check 'Lab session still active' ((Get-LabSession) -eq 'Active') "quser state: $(Get-LabSession)"
         Add-Shot 'RDCM 1.5.3 window after the installer finished' $rdcmMain 'rdcm-1.5.3-still-connected'
 
-        # 6. Restart path: the candidate is registered and every shipped file is the candidate's once the staged
-        #    operations run at restart.
+        # 6. Restart path. Run 49990689913 showed what Windows Installer does with the files RDCM holds: it moves the
+        #    in-use RDCM.exe and RDCM.dll aside (C:\Config.Msi\*.rbf), installs the candidate's files in place, and
+        #    schedules only the deletion of the old copies for the restart.
         $script:step = '6r'
-        Check 'Candidate registered, 1.5.3 removed' ($wi.ProductState($candidate.Code) -eq 5 -and $wi.ProductState($baseline.Code) -ne 5)
         $logText = Get-Content -LiteralPath $upgrade.Log -Raw
-        $inUse = @($logText -split '\r?\n' | Where-Object { $_ -match 'in use|reboot|restart' -and $_ -notmatch 'Property\(' })
-        $inUse | Set-Content -LiteralPath (Join-Path $LogRoot 'restart-log-excerpt.txt') -Encoding utf8NoBOM
-        Check 'Upgrade log reports RDCM files held in use' ($logText -match 'held in use') "$($inUse.Count) related lines (restart-log-excerpt.txt)"
-        $pending = @((Get-Item -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager').GetValue('PendingFileRenameOperations'))
-        $operations = for ($i = 0; $i + 1 -lt $pending.Count; $i += 2) {
-            [pscustomobject]@{ Source = $pending[$i] -replace '^\\\?\?\\', ''; Target = $pending[$i + 1] -replace '^!?\\\?\?\\', '' }
-        }
-        # Matched by the folder's tail: the entries can name the profile folder by its short (8.3) name.
-        $rdcmOperations = @($operations | Where-Object { $_.Source -like '*\Programs\RDCM\*' -or $_.Target -like '*\Programs\RDCM\*' })
-        $rdcmOperations | ForEach-Object { "$($_.Source) -> $(if ($_.Target) { $_.Target } else { '(delete)' })" } |
+        @($logText -split '\r?\n' | Where-Object { $_ -match 'in use|reboot|restart' -and $_ -notmatch 'Property\(' }) |
+            Set-Content -LiteralPath (Join-Path $LogRoot 'restart-log-excerpt.txt') -Encoding utf8NoBOM
+        $heldInUse = @([regex]::Matches($logText, 'The file (.+?) is being held in use') | ForEach-Object { Split-Path $_.Groups[1].Value -Leaf } | Select-Object -Unique)
+        Check 'Upgrade log names RDCM files held in use' ($heldInUse.Count -gt 0 -and @($heldInUse | Where-Object { $Shipped -notcontains $_ }).Count -eq 0) ($heldInUse -join ', ')
+        Check 'Upgrade log: restart required and deferred, not forced' ($logText -match 'requires a system restart' -and $logText -match 'restart was deferred')
+        $scheduled = @([regex]::Matches($logText, 'Scheduling reboot operation: Deleting file (.+?)\. Must reboot') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+        Check 'Upgrade log schedules the old in-use copies for deletion at restart' ($scheduled.Count -ge $heldInUse.Count) ($scheduled -join ', ')
+        # Read as plain strings: deletions are pairs with an empty target, which a multi-string can drop.
+        $pending = @((Get-Item -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager').GetValue('PendingFileRenameOperations') |
+            Where-Object { $_ } | ForEach-Object { $_ -replace '^!?\\\?\?\\', '' })
+        $pending | Where-Object { $_ -like '*\Config.Msi\*' -or $_ -like '*\Programs\RDCM\*' } |
             Set-Content -LiteralPath (Join-Path $LogRoot 'pending-file-operations.txt') -Encoding utf8NoBOM
-        Check 'RDCM files staged for the restart (PendingFileRenameOperations)' ($rdcmOperations.Count -gt 0) "$($rdcmOperations.Count) operations"
-        foreach ($file in $Shipped) {
-            $target = Join-Path $installDir $file
-            $staged = @($rdcmOperations | Where-Object { $_.Target -like "*\Programs\RDCM\$file" }) | Select-Object -Last 1
-            $after = try { if ($staged) { Get-Sha $staged.Source } elseif (Test-Path -LiteralPath $target) { Get-Sha $target } else { '' } }
-                     catch { "unreadable: $($_.Exception.Message)" }
-            Check "After the restart $file is the candidate's" ($after -eq $candidate.Hashes[$file]) $(if ($staged) { "staged from $(Split-Path $staged.Source -Leaf)" } else { 'already in place' })
+        foreach ($path in $scheduled) {
+            Check "PendingFileRenameOperations deletes $path at restart" ($pending -contains $path)
         }
-        Add-Row 'Restart itself' 'NOTE' 'A GitHub-hosted runner cannot restart inside a job, so Windows running the staged operations was not observed.'
+        Assert-Installed $candidate 'Restart path, before the restart'
+        Add-Row 'Restart itself' 'NOTE' 'A GitHub-hosted runner cannot restart inside a job, so the deletion of the old copies at restart was not observed.'
         $script:step = '5'
         Assert-Data 'Restart path (RDCM still open)'
     }
