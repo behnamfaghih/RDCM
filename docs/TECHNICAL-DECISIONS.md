@@ -167,14 +167,14 @@ G8: seven files saved by mstsc 10.0.20348 itself on a hosted windows-2022 runner
 - Reuse (step 3), not answered for the credential D2 depends on. The live test-server runs sign in through RDCM's own tabs with no prompt. They use a generic `TERMSRV/<host>` credential that the test harness lends for the run (session persistence only), and the c12 scenario's reconnect in the same tab (test server 2) reuses it. "Remember me" stores a domain-password credential, so these points are still unverified:
   - that the embedded control reuses that kind of credential, on a reconnect and in a new tab;
   - that ticking the box with `AllowCredentialSaving` on writes it.
-- No `DisablePasswordSaving` policy is set on the owner PC, so the policy case (step 4) is unverified.
+- No `DisablePasswordSaving` policy is set on the owner PC, so the policy part of step 4 is unverified, and so are its Quick Connect part and that nothing new appears in RDCM's data, logs or **Copy details**.
 - Not done, deliberately: step 2 types a password into Windows Security and leaves a lasting saved sign-in on the owner's PC, and step 4 needs a policy change. Both cross the credential boundary this run may not cross on its own.
 - **Owner decision needed.** Adopting D2 means:
   - setting `AllowCredentialSaving` before connecting unless `DisablePasswordSaving` applies;
   - no password UI in RDCM;
   - documenting removal in Credential Manager.
 
-  The remaining check is one "Remember me" sign-in against a test server, then a reconnect and a new tab. The alternative is to close D2.
+  The remaining checks are one "Remember me" sign-in against a test server, then a reconnect and a new tab, and step 4 (the policy, Quick Connect, and RDCM's data, logs and **Copy details**). The alternative is to close D2.
 
 **If adopted:** RDCM shows no password UI at all. A **Forget saved sign-in** command is optional. If offered, it must say that Windows and other Remote Desktop apps on this account will also forget the sign-in, and ask for confirmation. The simpler alternative is to document where Windows Credential Manager keeps the entry and let users remove it there.
 
