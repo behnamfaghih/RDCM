@@ -1,0 +1,57 @@
+name: RDCM no-install ZIP (opt-in)
+
+# PLAN L8, gate G9 (F4, S21). Builds the no-install ZIP from the MSI's own publish step
+# (.github/scripts/New-RdcmNoInstallZip.ps1), then starts it on a disposable hosted runner with the .NET 10 Desktop
+# Runtime present and hidden from the apphost, and keeps what the user sees (.github/scripts/Test-RdcmNoInstallZip.ps1).
+# Evidence only: releases and first-source-release.yml still ship the MSI alone. The runner's .NET folders are renamed
+# and restored during the run; the VM is discarded afterwards. Path-filtered, so don't make it a required check.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/rdcm-no-install-zip.yml'
+      - '.github/scripts/New-RdcmNoInstallZip.ps1'
+      - '.github/scripts/Test-RdcmNoInstallZip.ps1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rdcm-no-install-zip-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  zip:
+    name: No-install ZIP with and without the Desktop Runtime (windows-2022)
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build and check the ZIP
+        env:
+          RDCM_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: ./.github/scripts/New-RdcmNoInstallZip.ps1 -RepoRoot . -OutDir (Join-Path $env:RUNNER_TEMP 'rdcm-no-install-zip')
+      - name: Start the ZIP with and without the Desktop Runtime
+        timeout-minutes: 15
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'rdcm-no-install-zip'
+          $zip = @(Get-ChildItem -LiteralPath $out -Filter 'RDCM-*-win-x64.zip')
+          if ($zip.Count -ne 1) { throw "Expected one ZIP in $out, found $($zip.Count)." }
+          ./.github/scripts/Test-RdcmNoInstallZip.ps1 -ZipPath $zip[0].FullName -LogRoot (Join-Path $out 'evidence') -ConfirmDisposableRunner
+      - name: Upload the ZIP, its SHA-256 and the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rdcm-no-install-zip-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rdcm-no-install-zip/
+          if-no-files-found: warn
+          retention-days: 14
