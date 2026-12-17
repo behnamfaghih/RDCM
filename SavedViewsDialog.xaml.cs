@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -13,16 +14,20 @@ public partial class SavedViewsDialog : Window
     private readonly SavedView _current;
     private readonly string[] _groups;
     private readonly string[] _tags;
+    private readonly List<Guid> _pinned;
 
     public IReadOnlyList<SavedView> Views { get; private set; }
+    /// <summary>A16: the views pinned to the sidebar, in the order pinned, after any changes made here.</summary>
+    public IReadOnlyList<Guid> PinnedViews => _pinned;
     public SavedView? ChosenView { get; private set; }
     private SavedView? Selected => SavedViewsList.SelectedItem as SavedView;
 
     public SavedViewsDialog(SavedViewStore store, IReadOnlyList<SavedView> views, string search, ConnectionListMode mode,
-        Guid? selected, string[] groups, string[] tags)
+        Guid? selected, string[] groups, string[] tags, IReadOnlyList<Guid> pinned)
     {
         _store = store;
         Views = views;
+        _pinned = [.. pinned];
         _current = new(Guid.NewGuid(), "", search, mode);
         _groups = groups;
         _tags = tags;
@@ -47,6 +52,25 @@ public partial class SavedViewsDialog : Window
         if (Selected is not { } view) return;
         ChosenView = view;
         DialogResult = true;
+    }
+
+    private void Pin_Click(object sender, RoutedEventArgs e)
+    {
+        if (Selected is not { } view) return;
+        if (_pinned.Remove(view.Id))
+            Announce($"“{view.Name}” is no longer pinned to the sidebar.");
+        else if (_pinned.Count < AppSettings.MaxPinnedViews)
+        {
+            _pinned.Add(view.Id);
+            Announce($"“{view.Name}” is pinned to the sidebar.");
+        }
+        UpdateButtons();
+    }
+
+    private void Announce(string message)
+    {
+        SavedViewsStatus.Text = message;
+        UIElementAutomationPeer.FromElement(SavedViewsStatus)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
     private void New_Click(object sender, RoutedEventArgs e) => Edit("Save current view", _current with { Id = Guid.NewGuid() });
@@ -112,6 +136,8 @@ public partial class SavedViewsDialog : Window
     private void UpdateList(Guid? selected)
     {
         SavedViewsList.ItemsSource = Views;
+        // A deleted view's pin goes with it.
+        _pinned.RemoveAll(id => Views.All(view => view.Id != id));
         SavedViewsList.SelectedItem = Views.FirstOrDefault(item => item.Id == selected) ?? Views.FirstOrDefault();
         SavedViewsStatus.Text = _store.RecoveredFromBackup ? "Saved views were recovered from the backup."
             : Views.Count == 0 ? "No saved views. Save your current search and connection list to use them again."
@@ -129,6 +155,13 @@ public partial class SavedViewsDialog : Window
         OpenViewButton.IsEnabled = EditViewButton.IsEnabled = DeleteViewButton.IsEnabled = selection is not null;
         SaveCurrentButton.IsEnabled = Views.Count < SavedViewStore.MaxViews;
         DuplicateViewButton.IsEnabled = selection is not null && SaveCurrentButton.IsEnabled;
+        var pinned = selection is not null && _pinned.Contains(selection.Id);
+        var full = !pinned && _pinned.Count >= AppSettings.MaxPinnedViews;
+        PinViewButton.Content = pinned ? "Un_pin from sidebar" : "_Pin to sidebar";
+        PinViewButton.IsEnabled = selection is not null && !full;
+        var limit = full ? $"Up to {AppSettings.MaxPinnedViews} views can be pinned. Unpin one first." : null;
+        PinViewButton.ToolTip = limit;
+        AutomationProperties.SetHelpText(PinViewButton, limit ?? "");
         SavedQueryPreview.Visibility = selection is null ? Visibility.Collapsed : Visibility.Visible;
         SavedQueryPreview.Text = selection?.Search is { Length: > 0 } query ? query : "No search or filters";
     }

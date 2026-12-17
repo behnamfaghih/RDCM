@@ -2,6 +2,8 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
+using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace RDCM;
 
@@ -14,7 +16,11 @@ public partial class MainWindow
 
     private void LoadSavedViews()
     {
-        try { _savedViews = _savedViewStore.Load(); }
+        try
+        {
+            _savedViews = _savedViewStore.Load();
+            UpdatePinnedViews();
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
         {
             _startupNotices.Add(new StartupNotice("Saved views unavailable",
@@ -49,9 +55,12 @@ public partial class MainWindow
             return;
         }
         var dialog = new SavedViewsDialog(_savedViewStore, _savedViews, SearchBox.Text, _listMode, _activeSavedView?.Id,
-            ProfileGroups(), ProfileTags.Catalog(Profiles)) { Owner = this };
+            ProfileGroups(), ProfileTags.Catalog(Profiles), _settings.PinnedViews ?? []) { Owner = this };
         dialog.ShowDialog();
         _savedViews = dialog.Views;
+        if (!dialog.PinnedViews.SequenceEqual(_settings.PinnedViews ?? []))
+            SetPinnedViews(dialog.PinnedViews, "Pinned views updated");
+        UpdatePinnedViews();
         if (dialog.ChosenView is { } choice)
         {
             OpenSavedView(choice);
@@ -61,6 +70,51 @@ public partial class MainWindow
             _activeSavedView = _savedViews.FirstOrDefault(view => view.Id == active.Id);
             UpdateSavedViewIndicator();
         }
+    }
+
+    /// <summary>A16: the sidebar's pinned views, in the order pinned; a pin whose view is gone isn't shown.</summary>
+    private void UpdatePinnedViews()
+    {
+        var pinned = (_settings.PinnedViews ?? []).Select(id => _savedViews.FirstOrDefault(view => view.Id == id))
+            .OfType<SavedView>().ToArray();
+        PinnedViewsList.ItemsSource = pinned;
+        PinnedViewsList.Visibility = pinned.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void SetPinnedViews(IEnumerable<Guid> ids, string status)
+    {
+        _settings.PinnedViews = AppSettings.NormalizePins(ids);
+        SavePreferences(status);
+        UpdatePinnedViews();
+    }
+
+    private void PinnedView_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is SavedView view) OpenSavedView(view);
+    }
+
+    private void UnpinView_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not SavedView view) return;
+        var index = PinnedViewsList.Items.IndexOf(view);
+        SetPinnedViews((_settings.PinnedViews ?? []).Where(id => id != view.Id), $"Unpinned view “{view.Name}”");
+        // The unpinned button is gone: once its menu has closed, focus the pin now in its place, else Saved views….
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            PinnedViewsList.UpdateLayout();
+            var count = PinnedViewsList.Items.Count;
+            var next = count == 0 ? null : PinnedViewsList.ItemContainerGenerator.ContainerFromIndex(Math.Clamp(index, 0, count - 1));
+            if ((next is null ? null : FindPinButton(next)) is { } button) button.Focus();
+            else SavedViewsButton.Focus();
+        });
+    }
+
+    private static System.Windows.Controls.Button? FindPinButton(DependencyObject container)
+    {
+        if (container is System.Windows.Controls.Button button) return button;
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(container); index++)
+            if (FindPinButton(VisualTreeHelper.GetChild(container, index)) is { } found) return found;
+        return null;
     }
 
     private void OpenSavedView(SavedView view)

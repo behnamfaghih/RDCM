@@ -37,6 +37,9 @@
                 <WrapPanel>
                     <Button x:Name="OpenViewButton" Content="_Open" Click="Open_Click" Style="{StaticResource DialogAccentButton}"
                             Margin="0,0,6,4" AutomationProperties.Name="Open selected saved view" />
+                    <!-- A16: Pin to sidebar / Unpin from sidebar for the selected view. -->
+                    <Button x:Name="PinViewButton" Content="_Pin to sidebar" Click="Pin_Click" Margin="0,0,6,4"
+                            Style="{StaticResource DialogButton}" ToolTipService.ShowOnDisabled="True" />
                     <Button x:Name="SaveCurrentButton" Content="_Save current view…" Click="New_Click" Margin="0,0,6,4"
                             Style="{StaticResource DialogButton}" />
                     <Button x:Name="EditViewButton" Content="_Edit…" Click="Edit_Click" Margin="0,0,6,4" Style="{StaticResource DialogButton}"

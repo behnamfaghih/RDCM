@@ -264,6 +264,10 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         SearchHighlightChecks.Ranges);
     Run("A19 search highlight UI: each visible row's name, address and user show the search's matches in bold on the match colours, with the same text and names, updated as the search changes",
         SearchHighlightChecks.Desktop);
+    Run("A16 pinned views: pins are saved in settings only when there are some, in order, without empty or repeated ids, at most the limit",
+        PinnedViewChecks.Settings);
+    Run("A16 pinned views UI: the Saved views dialog pins and unpins, the sidebar shows each pin as a named one-click button with Unpin, and pins are saved",
+        PinnedViewChecks.Desktop);
     Run("focus release UI: Ctrl+Alt+Left and Ctrl+Alt+Right reach the connection list and session tab only for the current session, and are listed in F1",
         FocusReleaseChecks.Desktop);
     Run("failure recovery UI: Check connection, Reconnect when available, Cancel and Edit… are named, private, keyboard reachable, and ignore stale results",

@@ -32,7 +32,11 @@ public partial class MainWindow
     {
         if (_workspaceCheckCancellation is not null || !CanModifyProfiles()) return;
         var viewsUnavailable = false;
-        try { _savedViews = _savedViewStore.Load(); }
+        try
+        {
+            _savedViews = _savedViewStore.Load();
+            UpdatePinnedViews();
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
         {
             viewsUnavailable = true;
@@ -209,6 +213,7 @@ public partial class MainWindow
             {
                 _savedViewStore.Save(remaining);
                 _savedViews = remaining;
+                UpdatePinnedViews();
                 if (_activeSavedView is { } active && gone.Contains(active.Id))
                 {
                     _activeSavedView = null;

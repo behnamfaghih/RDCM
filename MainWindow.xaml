@@ -185,6 +185,40 @@
                         </StackPanel>
                         <TextBlock x:Name="CurrentSavedViewText" Style="{StaticResource CaptionText}" Margin="0,4,0,0"
                                    Visibility="Collapsed" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+                        <!-- A16: pinned saved views, one click each; one Tab stop with arrows between them; hidden when none.
+                             At most three rows, scrolled, so ten long names can't crowd out the connection list. -->
+                        <ScrollViewer x:Name="PinnedViewsScroller" Margin="0,6,0,0" MaxHeight="96" Focusable="False"
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                      Visibility="{Binding Visibility, ElementName=PinnedViewsList}">
+                        <ItemsControl x:Name="PinnedViewsList" Visibility="Collapsed" Focusable="False"
+                                      KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle"
+                                      AutomationProperties.Name="Pinned saved views">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource SubtleButton}" Margin="0,0,4,2" MaxWidth="200" Click="PinnedView_Click"
+                                            AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding OpenHelp}">
+                                        <Button.ToolTip>
+                                            <StackPanel MaxWidth="340">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding OpenHelp}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </Button.ToolTip>
+                                        <Button.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="_Unpin from sidebar" Click="UnpinView_Click" />
+                                            </ContextMenu>
+                                        </Button.ContextMenu>
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        </ScrollViewer>
                     </StackPanel>
 
                     <!-- List filter (All / Favourites / Recent) and density toggle -->
