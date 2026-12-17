@@ -1,0 +1,104 @@
+name: RDCM live RDP lab (opt-in)
+
+# A disposable GitHub-hosted runner becomes its own Remote Desktop host (.github/scripts/Initialize-RdcmLiveLab.ps1):
+# a throwaway local account with a password generated and masked inside the job, Remote Desktop on, the sign-in stored
+# in Windows Credential Manager for TERMSRV/<runner name>, and its own listener certificate trusted. RDCM.Tests --live-lab
+# then connects RDCM's real session path to the runner's own name, waits for Connected and disconnects, several times. No owner credential, secret or host is used.
+# Screenshots show RDCM's window and the runner's own throwaway session only. Never point this at a self-hosted runner.
+# Triggers: pull requests that change the session code or the lab itself (path-filtered, so not a required check), and
+# manual dispatch with typed confirmation. Deliberately not pull_request_target: PR code runs with a read-only token.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/rdcm-live-lab.yml'
+      - '.github/scripts/Initialize-RdcmLiveLab.ps1'
+      - 'RDCM.Tests/LiveLab*.cs'
+      # The harness opens and closes tabs through MainWindow's own methods.
+      - 'MainWindow.xaml.cs'
+      - 'EmbeddedRdpControl.cs'
+      - 'RdpConnectionController.cs'
+      - 'RdpClientEvents.cs'
+      - 'RdpControlSlot.cs'
+      - 'RdpSessionModel.cs'
+      - 'RdpRedirection.cs'
+      - 'RemoteDisplayCoordinator.cs'
+      - 'SessionFullScreen.cs'
+      - 'SessionFocusRelease.cs'
+      - 'SessionKeyRouting.cs'
+      - 'SessionHost.cs'
+      - 'SessionView.xaml'
+      - 'SessionView.xaml.cs'
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type disposable-runner to allow the account and Remote Desktop changes on the hosted runner'
+        required: true
+        type: string
+      runner_image:
+        description: 'Hosted Windows image'
+        type: choice
+        options: [windows-2022, windows-2025]
+        default: windows-2022
+      cycles:
+        description: 'Connect and disconnect cycles in a row'
+        type: string
+        default: '3'
+      authentication:
+        description: 'Network Level Authentication on the lab host'
+        type: choice
+        options: [Nla, None]
+        default: Nla
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rdcm-live-lab-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  live-lab:
+    name: Live RDP lab (${{ inputs.runner_image || 'windows-2022' }})
+    if: github.event_name == 'pull_request' || inputs.confirm == 'disposable-runner'
+    runs-on: ${{ inputs.runner_image || 'windows-2022' }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      # Passed through env, never interpolated into scripts; pull requests use the defaults.
+      LAB_CYCLES: ${{ inputs.cycles || '3' }}
+      LAB_AUTH: ${{ inputs.authentication || 'Nla' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build the checks
+        run: dotnet build .\RDCM.Tests\RDCM.Tests.csproj -c Release --nologo
+
+      - name: Prepare the runner as its own Remote Desktop host
+        run: |
+          if ($env:LAB_CYCLES -notmatch '^[1-9][0-9]?$') { throw 'cycles must be a number from 1 to 99.' }
+          $log = Join-Path $env:RUNNER_TEMP "rdcm-live-lab-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          "LAB_LOG=$log" >> $env:GITHUB_ENV
+          ./.github/scripts/Initialize-RdcmLiveLab.ps1 -LogRoot $log -Authentication $env:LAB_AUTH -ConfirmDisposableRunner
+
+      - name: Connect and disconnect with RDCM
+        timeout-minutes: 15
+        run: |
+          & .\RDCM.Tests\bin\Release\net10.0-windows\RDCM.Tests.exe --live-lab $env:LAB_LOG $env:LAB_CYCLES
+          exit $LASTEXITCODE
+
+      - name: Upload live lab evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rdcm-live-lab-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rdcm-live-lab-${{ github.run_id }}-${{ github.run_attempt }}/
+          if-no-files-found: warn
+          retention-days: 14
