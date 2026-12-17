@@ -90,6 +90,10 @@ if (args is ["--live-lab", ..])
 if (args is ["--live-scenarios", var scenarioOutput, .. var scenarioNames])
     return LiveScenarioChecks.Run(scenarioOutput, scenarioNames);
 
+// The same scenarios against the owner's two test servers (D7), from the owner's PC only. Opt-in, never run by CI.
+if (args is ["--test-servers", var serverOutput, var serverChoice, .. var serverScenarios])
+    return LiveTestServerChecks.Run(serverOutput, serverChoice, serverScenarios);
+
 var testCount = 0;
 var failedTests = new List<string>();
 string? currentTest = null;
@@ -385,6 +389,7 @@ NoInstallZipChecks.RunAll(Run);
 FullScreenChecks.RunAll(Run);
 DisplayPreferenceChecks.RunAll(Run);
 FocusReleaseChecks.RunAll(Run);
+LiveTestServerChecks.RunAll(Run);
 ConnectionRecoveryChecks.RunAll(Run);
 BulkEditChecks.RunAll(Run);
 GroupTreeChecks.RunAll(Run);
