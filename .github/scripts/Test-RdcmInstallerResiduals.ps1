@@ -107,6 +107,42 @@ namespace RdcmResiduals {
         [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out Rect rect);
         [DllImport("user32.dll")] private static extern bool PrintWindow(IntPtr window, IntPtr hdc, uint flags);
         [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr window);
+        [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent, EnumWindowsProc callback, IntPtr parameter);
+        [DllImport("user32.dll")] private static extern int GetDlgCtrlID(IntPtr window);
+        [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr window, int index);
+        [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wParam, StringBuilder lParam, uint flags, uint timeout, out IntPtr result);
+        [DllImport("user32.dll")]
+        private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result);
+        private const uint AbortIfHung = 0x0002;
+
+        // Win32 dialogs (the installer's): their real controls, read and pressed without UI Automation.
+        public static IntPtr[] Children(IntPtr parent) {
+            var windows = new List<IntPtr>();
+            EnumChildWindows(parent, (window, parameter) => { windows.Add(window); return true; }, IntPtr.Zero);
+            return windows.ToArray();
+        }
+        // WM_GETTEXT: GetWindowText doesn't read a control's text in another process.
+        public static string ControlText(IntPtr window) {
+            var text = new StringBuilder(4096);
+            IntPtr result;
+            SendMessageTimeout(window, 0x000D, (IntPtr)text.Capacity, text, AbortIfHung, 2000, out result);
+            return text.ToString();
+        }
+        private static bool IsRadio(IntPtr button) { int kind = GetWindowLong(button, -16) & 0x0F; return kind == 4 || kind == 9; }
+        // Reported the way the dialog manager reports a click: WM_COMMAND with BN_CLICKED and the button's ID. A radio
+        // button is checked first, alone in its dialog.
+        public static bool Press(IntPtr dialog, IntPtr button) {
+            IntPtr result;
+            if (IsRadio(button)) {
+                foreach (var other in Children(dialog)) {
+                    if (IsRadio(other)) SendMessageTimeout(other, 0x00F1, IntPtr.Zero, IntPtr.Zero, AbortIfHung, 2000, out result);
+                }
+                SendMessageTimeout(button, 0x00F1, (IntPtr)1, IntPtr.Zero, AbortIfHung, 2000, out result);
+            }
+            return PostMessage(dialog, 0x0111, (IntPtr)(GetDlgCtrlID(button) & 0xFFFF), button);
+        }
 
         public static IntPtr[] VisibleTopLevelWindows() {
             var windows = new List<IntPtr>();
@@ -173,9 +209,19 @@ function Find-Element($Root, [string] $Name, $Type, [int] $Seconds = 30) {
 }
 function Invoke-Element($Element) { $Element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function Select-Element($Element) { $Element.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() }
+# Installer windows are Win32 dialogs: read their own child controls. (UI Automation lists an owned message box under
+# its owner, and run 49988593621 showed the message box's buttons without the Button control type.) RDCM's dialogs are
+# WPF and have no child controls, so they are read through UI Automation.
 function Read-Window([IntPtr] $Window) {
     $texts = [Collections.Generic.List[string]]::new()
     $controls = [Collections.Generic.List[string]]::new()
+    foreach ($child in [RdcmResiduals.Native]::Children($Window)) {
+        $text = [RdcmResiduals.Native]::ControlText($child).Trim()
+        $class = [RdcmResiduals.Native]::ClassName($child)
+        if (-not $text) { continue }
+        if ($class -eq 'Button') { $controls.Add("Button: $text") } elseif (-not $texts.Contains($text)) { $texts.Add($text) }
+    }
+    if ($texts.Count + $controls.Count) { return [pscustomobject]@{ Texts = @($texts); Controls = @($controls) } }
     try {
         foreach ($element in $UiaElement::FromHandle($Window).FindAll($Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
             $name = $element.Current.Name
@@ -188,8 +234,16 @@ function Read-Window([IntPtr] $Window) {
     catch { $texts.Add("(UI Automation read stopped: $($_.Exception.Message))") }
     [pscustomobject]@{ Texts = @($texts); Controls = @($controls) }
 }
-# Presses the first button (or selects the first radio button) whose name, without access-key markers, matches.
+# Presses the first button (or selects the first radio button) whose name, without access-key markers, matches: a Win32
+# child control when the window has one, otherwise through UI Automation.
 function Use-Control([IntPtr] $Window, [string] $Pattern, $Type) {
+    foreach ($child in [RdcmResiduals.Native]::Children($Window)) {
+        if ([RdcmResiduals.Native]::ClassName($child) -ne 'Button') { continue }
+        $name = [RdcmResiduals.Native]::ControlText($child)
+        if (($name -replace '&', '') -notmatch $Pattern) { continue }
+        if (-not [RdcmResiduals.Native]::Press($Window, $child)) { throw "Posting the click on '$name' failed." }
+        return $name
+    }
     foreach ($element in $UiaElement::FromHandle($Window).FindAll($Descendants, (New-Condition '' $Type))) {
         $name = $element.Current.Name
         if (($name -replace '&', '') -notmatch $Pattern) { continue }
