@@ -263,6 +263,7 @@
                                  PreviewMouseRightButtonDown="ConnectionsList_PreviewMouseRightButtonDown"
                                  MouseDoubleClick="ConnectionsList_MouseDoubleClick"
                                  KeyDown="ConnectionsList_KeyDown"
+                                 ContextMenuOpening="ConnectionsList_ContextMenuOpening"
                                  Expander.Expanded="ConnectionGroup_ExpansionChanged"
                                  Expander.Collapsed="ConnectionGroup_ExpansionChanged"
                                  AutomationProperties.Name="Connection profiles">
@@ -272,6 +273,10 @@
                                     <MenuItem Header="Connect" Tag="single" Click="Connect_Click"
                                               local:UiAssist.Icon="&#xE768;" InputGestureText="Enter"
                                               AutomationProperties.Name="Connect selected profile" />
+                                    <MenuItem x:Name="ConnectSelectedMenuItem" Header="Connect to all selected" Tag="multiple"
+                                              Click="ConnectSelected_Click"
+                                              local:UiAssist.Icon="&#xE768;" InputGestureText="Ctrl+Shift+Enter"
+                                              AutomationProperties.Name="Connect to all selected profiles" />
                                     <MenuItem Header="Edit…" Tag="single" Click="Edit_Click"
                                               local:UiAssist.Icon="&#xE70F;" InputGestureText="F2"
                                               AutomationProperties.Name="Edit selected profile" />

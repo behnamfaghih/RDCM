@@ -90,4 +90,15 @@ public static class ProfileSelection
     public static string? AllSelectedReason(int count, int minimum = 1) => count >= minimum ? null
         : minimum <= 1 ? "Select a connection first."
         : "Select two or more connections with Ctrl or Shift to edit them together.";
+
+    /// <summary>A4: connecting to more new tabs than this at once asks first.</summary>
+    public const int BulkConnectLimit = 10;
+
+    public static bool NeedsBulkConfirmation(int newTabs) => newTabs > BulkConnectLimit;
+
+    /// <summary>A4: what connecting to several connections did, for the status bar.</summary>
+    public static string BulkConnectSummary(string what, int opened, int alreadyOpen, int notConnected) =>
+        (opened == 0 ? $"No new tabs for {what}" : $"Opened {opened} tab{(opened == 1 ? "" : "s")} for {what}") +
+        (alreadyOpen > 0 ? $", {alreadyOpen} already open" : "") +
+        (notConnected > 0 ? $", {notConnected} not connected" : "") + ".";
 }

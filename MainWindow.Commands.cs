@@ -65,6 +65,14 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
+            Id = "connection.connectselected", Title = "Connect to selected connections", Category = ConnectionsCategory,
+            Icon = "\uE768", Shortcut = new(Key.Enter, ModifierKeys.Control | ModifierKeys.Shift),
+            Keywords = "open all several many tabs bulk", CanExecute = () => SelectedProfiles.Count > 0,
+            UnavailableReason = () => ProfileSelection.AllSelectedReason(SelectedProfiles.Count),
+            MultiSelection = MultiSelectionBehaviour.AllSelected, Execute = ConnectSelected
+        });
+        _commands.Add(new AppCommand
+        {
             Id = "connection.edit", Title = "Edit selected connection…", Category = ConnectionsCategory, Icon = "\uE70F",
             Shortcut = new(Key.F2), Keywords = "change rename properties",
             UnavailableReason = SingleSelectionReason, MultiSelection = MultiSelectionBehaviour.SingleOnly,
