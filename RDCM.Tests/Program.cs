@@ -332,6 +332,8 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         CopyAddressChecks.Desktop);
     Run("B17 reopen closed tab: Ctrl+Shift+T reopens the last closed saved connections, newest first, up to 10, never Quick Connect, skipping open or removed ones, through the Production confirmation",
         ReopenTabChecks.Desktop);
+    Run("A22 save Quick Connect: Save as connection on a Quick Connect tab opens the editor pre-filled, saves only on Save, never opens a second session and leaves the tab private",
+        SaveQuickConnectChecks.Desktop);
     Run("S17 templates UI: the editor saves username, tags, local resources and display with named fields, keeps unoffered display values, a new profile copies them, and Apply to selected goes through the review with Cancel writing nothing and Apply saving a recovery point first",
         TemplateChecks.Desktop);
     Run("S22 workspace check UI: Check workspace… lists findings with headings in the review, the picker is named after the finding, Cancel writes nothing, and chosen fixes remove a duplicate after a recovery point and a saved view",

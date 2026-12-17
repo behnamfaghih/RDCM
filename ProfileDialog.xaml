@@ -226,7 +226,7 @@
                         <TextBlock x:Name="NotesHeading" Text="Notes" Style="{StaticResource SubtitleText}"
                                    AutomationProperties.HeadingLevel="Level2" Margin="0,0,0,12" />
                         <Label Content="No_tes" Target="{Binding ElementName=NotesBox}" />
-                        <!-- A14: Enter adds a line here; Ctrl+Enter still saves and connects; Tab leaves the box. -->
+                        <!-- A14: Enter adds a line here; Ctrl+Enter still saves and connects (A22: only saves for an open session); Tab leaves the box. -->
                         <TextBox x:Name="NotesBox" Height="96" TextWrapping="Wrap" AcceptsReturn="True" AcceptsTab="False"
                                  VerticalContentAlignment="Top" Padding="8,6" VerticalScrollBarVisibility="Auto"
                                  AutomationProperties.Name="Notes (optional)"
@@ -245,7 +245,7 @@
                 <Button x:Name="SaveProfileButton" Content="Save" IsDefault="True" Click="Save_Click" Style="{StaticResource DialogAccentButton}"
                         ToolTip="Save without connecting (Enter)"
                         AutomationProperties.Name="Save profile without connecting" />
-                <Button Content="Save &amp; connect" Click="SaveAndConnect_Click" Style="{StaticResource DialogButton}" Margin="8,0,0,0"
+                <Button x:Name="SaveAndConnectButton" Content="Save &amp; connect" Click="SaveAndConnect_Click" Style="{StaticResource DialogButton}" Margin="8,0,0,0"
                         ToolTip="Save and open a session (Ctrl+Enter)"
                         AutomationProperties.Name="Save profile and connect" />
                 <Button Content="Cancel" IsCancel="True" Style="{StaticResource DialogButton}" Margin="8,0,0,0"

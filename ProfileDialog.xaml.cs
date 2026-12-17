@@ -31,6 +31,9 @@ public partial class ProfileDialog : Window
     public ConnectionProfile Profile { get; private set; } = new();
     public bool ConnectAfterSave { get; private set; }
 
+    /// <summary>False when the session is already open (A22), so saving never starts another one.</summary>
+    private bool _connectOffered = true;
+
     /// <summary>The saved profile chosen with Open it; set only when this form closed without saving.</summary>
     public ConnectionProfile? OpenRequested { get; private set; }
     private ConnectionProfile? _duplicate;
@@ -495,8 +498,8 @@ public partial class ProfileDialog : Window
 
     /// <summary>
     /// The form's own keys, before the focused field sees them. Ctrl+Enter saves and connects from every field, Notes
-    /// included, and is handled here so Notes never adds a line for it. Plain Enter in Notes is left to the box, which
-    /// adds a line (A14) instead of pressing the default Save button.
+    /// included, and is handled here so Notes never adds a line for it; for an open Quick Connect session it only saves (A22).
+    /// Plain Enter in Notes is left to the box, which adds a line (A14) instead of pressing the default Save button.
     /// </summary>
     internal bool HandleEditorKey(Key key, ModifierKeys modifiers)
     {
@@ -583,11 +586,32 @@ public partial class ProfileDialog : Window
         }
 
         Profile = candidate;
-        ConnectAfterSave = connect;
+        ConnectAfterSave = connect && _connectOffered;
         DialogResult = true;
     }
 
     private static string ReadEditedText(string text, string original) => text == original ? original : text.Trim();
+
+    /// <summary>
+    /// A22: the editor for keeping an open Quick Connect session's computer, port and user name as a new connection.
+    /// The name starts as the computer; the session is already open, so the form saves without connecting.
+    /// </summary>
+    public static ProfileDialog ForQuickConnectSession(SessionIdentity session, IReadOnlyCollection<ConnectionProfile> existingProfiles)
+    {
+        var dialog = new ProfileDialog(
+            new ConnectionProfile { Name = session.Host, Host = session.Host, Port = session.Port, Username = session.Username },
+            existingProfiles,
+            duplicate: true);
+        dialog.Title = dialog.HeadingText.Text = "Save as connection";
+        dialog.SubheadingText.Text = "Saves this Quick Connect session's computer, port and user name as a new connection. The open session isn't changed.";
+        dialog.Profile.Name = dialog.NameBox.Text = session.Host;
+        dialog.SaveAndConnectButton.Visibility = Visibility.Collapsed;
+        dialog._connectOffered = false;
+        const string notesKeys = "Enter starts a new line. Ctrl+Enter saves.";
+        dialog.NotesKeysHint.Text = notesKeys;
+        AutomationProperties.SetHelpText(dialog.NotesBox, $"Optional. {notesKeys}");
+        return dialog;
+    }
 
     private static void ClearError(Control control, TextBlock errorText)
     {
