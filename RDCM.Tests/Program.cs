@@ -63,6 +63,15 @@ if (args is ["--high-contrast-dialogs", "audit" or "template", var expectedColou
     return 0;
 }
 
+// L1 live RDP lab only (.github/workflows/rdcm-live-lab.yml), after Initialize-RdcmLiveLab.ps1 has prepared the hosted
+// runner as its own Remote Desktop host. Opt-in: the ordinary suite never connects to a host. Bad arguments exit 2.
+if (args is ["--live-lab", ..])
+{
+    return args is [_, var labOutput, var labCycles] && int.TryParse(labCycles, out var cycleCount) && cycleCount is > 0 and < 100
+        ? LiveLabChecks.Run(labOutput, cycleCount)
+        : 2;
+}
+
 var testCount = 0;
 var failedTests = new List<string>();
 string? currentTest = null;

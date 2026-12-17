@@ -1,0 +1,310 @@
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using RDCM;
+
+/// <summary>
+/// L1 live RDP lab, opt-in (<c>--live-lab &lt;output folder&gt; &lt;cycles&gt;</c>), never part of the ordinary suite.
+/// Connects RDCM's real session path (main window, OpenTab, the Remote Desktop ActiveX control) to the lab host named
+/// by RDCM_LAB_HOST, waits for Connected, disconnects from RDCM and waits for the session to end cleanly, the given
+/// number of times in a row. The lab host is a disposable GitHub-hosted runner's own Remote Desktop listener
+/// (.github/scripts/Initialize-RdcmLiveLab.ps1); Windows supplies the sign-in from Credential Manager, so the harness
+/// never reads or sets a password. Writes summary.json, RDCM's trace log and one screenshot of RDCM's window per state.
+/// </summary>
+internal static class LiveLabChecks
+{
+    private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(120);
+    private static readonly TimeSpan DisconnectTimeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan SettleAfterConnect = TimeSpan.FromSeconds(5);
+    private const BindingFlags NonPublicInstance = BindingFlags.NonPublic | BindingFlags.Instance;
+
+    /// <summary>What the harness is doing now and until when; the watchdog reports it if that phase overruns.</summary>
+    private static volatile Phase _phase = new("starting", DateTime.UtcNow + TimeSpan.FromMinutes(2));
+
+    private sealed record Phase(string Text, DateTime DeadlineUtc);
+
+    private static void Enter(string text, TimeSpan budget) =>
+        _phase = new(text, DateTime.UtcNow + budget + TimeSpan.FromSeconds(30));
+
+    public static int Run(string outputDirectory, int cycles)
+    {
+        var host = Environment.GetEnvironmentVariable("RDCM_LAB_HOST");
+        var user = Environment.GetEnvironmentVariable("RDCM_LAB_USER") ?? "";
+        if (string.IsNullOrWhiteSpace(host))
+        {
+            Console.WriteLine("FAIL live lab: RDCM_LAB_HOST isn't set (run .github/scripts/Initialize-RdcmLiveLab.ps1 first).");
+            return 2;
+        }
+        Directory.CreateDirectory(outputDirectory);
+        using var trace = new TextWriterTraceListener(Path.Combine(outputDirectory, "rdcm-trace.log"));
+        Trace.Listeners.Add(trace);
+        Trace.AutoFlush = true;
+        var results = new List<CycleResult>();
+        // A modal dialog from the Remote Desktop control (certificate or sign-in) blocks this thread inside its own
+        // message loop, where the harness's timeouts can't run; the watchdog reports what is on screen and ends the run.
+        StartWatchdog(outputDirectory);
+        try
+        {
+            SidebarLayoutChecks.RunOnDispatcher(() => RunCycles(outputDirectory, host.Trim(), user.Trim(), cycles, results));
+        }
+        catch (Exception exception)
+        {
+            var cause = exception is TargetInvocationException { InnerException: { } inner } ? inner : exception;
+            results.Add(new CycleResult(results.Count + 1, false, null, "harness", $"{cause.GetType().Name}: {cause.Message}", null, false, []));
+        }
+        finally
+        {
+            Trace.Listeners.Remove(trace);
+            Enter("writing the summary", TimeSpan.FromSeconds(60));
+        }
+
+        var passed = results.Count == cycles && results.All(result => result.Passed);
+        var summary = new { passed, cycles, labHost = host, results };
+        File.WriteAllText(Path.Combine(outputDirectory, "summary.json"),
+            JsonSerializer.Serialize(summary, new JsonSerializerOptions { WriteIndented = true }));
+        foreach (var result in results)
+        {
+            Console.WriteLine($"{(result.Passed ? "PASS" : "FAIL")} live lab cycle {result.Cycle}: " +
+                              $"connected after {result.SecondsToConnect?.ToString("0.0") ?? "-"} s; {result.Outcome}" +
+                              (result.Detail is null ? "" : $" ({result.Detail})"));
+        }
+        Console.WriteLine(passed ? $"Passed {cycles} live lab cycles" : $"FAILED live lab ({results.Count(r => r.Passed)} of {cycles} cycles passed)");
+        return passed ? 0 : 1;
+    }
+
+    private static void RunCycles(string outputDirectory, string host, string user, int cycles, List<CycleResult> results)
+    {
+        var folder = Directory.CreateTempSubdirectory("rdcm-live-lab-");
+        try
+        {
+            var profile = new ConnectionProfile { Name = "Live lab", Host = host, Port = 3389, Username = user, Group = "Lab" };
+            var store = new ProfileStore(Path.Combine(folder.FullName, "connections.json"));
+            store.Save([profile]);
+            var window = new MainWindow(store, new AppSettingsStore(Path.Combine(folder.FullName, "settings.json")))
+            {
+                Width = 1280,
+                Height = 800,
+                WindowStartupLocation = WindowStartupLocation.CenterScreen
+            };
+            window.Show();
+            window.Activate();
+            Pump(TimeSpan.FromSeconds(1));
+            try
+            {
+                var open = typeof(MainWindow).GetMethod("OpenTab", NonPublicInstance, [typeof(ConnectionProfile)])!;
+                var close = typeof(MainWindow).GetMethod("CloseTab", NonPublicInstance)!;
+                for (var cycle = 1; cycle <= cycles; cycle++)
+                {
+                    results.Add(RunCycle(outputDirectory, window, open, close, cycle));
+                    if (!results[^1].Passed)
+                    {
+                        break;
+                    }
+                }
+            }
+            finally
+            {
+                Enter("closing RDCM", TimeSpan.FromSeconds(60));
+                window.Close();
+            }
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    private static CycleResult RunCycle(string outputDirectory, MainWindow window, MethodInfo open, MethodInfo close, int cycle)
+    {
+        var states = new List<string>();
+        Enter($"cycle {cycle}: opening the tab", TimeSpan.FromSeconds(30));
+        open.Invoke(window, [window.Profiles.Single()]);
+        var tab = window.Tabs.Single();
+        tab.Session.SessionChanged += snapshot => states.Add($"{snapshot.State}:{snapshot.EndReason}");
+        var clock = Stopwatch.StartNew();
+        Enter($"cycle {cycle}: waiting for Connected", ConnectTimeout);
+
+        var reached = PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Connected or RdpSessionState.Failed
+                                      or RdpSessionState.Disconnected, ConnectTimeout);
+        var snapshot = tab.Session.Snapshot;
+        if (!reached || snapshot.State != RdpSessionState.Connected)
+        {
+            var shot = Screenshot(window, outputDirectory, $"cycle{cycle}-not-connected.png");
+            var outcome = reached ? $"ended {snapshot.State} ({snapshot.EndReason})" : $"timed out in {snapshot.State}";
+            var detail = Describe(snapshot);
+            close.Invoke(window, [tab, false]);
+            return new CycleResult(cycle, false, null, outcome, detail, shot, snapshot.NativeDialogOpen, states);
+        }
+
+        var secondsToConnect = clock.Elapsed.TotalSeconds;
+        Pump(SettleAfterConnect);
+        var connectedShot = Screenshot(window, outputDirectory, $"cycle{cycle}-connected.png");
+        // A session that dropped during the settle time would end without RDCM's disconnect; that isn't a clean cycle.
+        var stillConnected = tab.Session.Snapshot.State == RdpSessionState.Connected;
+
+        Enter($"cycle {cycle}: disconnecting", DisconnectTimeout + SettleAfterConnect);
+        tab.Session.DisconnectSession();
+        var ended = PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Disconnected or RdpSessionState.Failed,
+            DisconnectTimeout);
+        snapshot = tab.Session.Snapshot;
+        var clean = stillConnected && ended &&
+                    snapshot is { State: RdpSessionState.Disconnected, EndReason: RdpEndReason.UserDisconnected };
+        Screenshot(window, outputDirectory, $"cycle{cycle}-disconnected.png");
+        close.Invoke(window, [tab, false]);
+        Pump(TimeSpan.FromSeconds(1));
+        var outcome2 = clean ? $"disconnected cleanly ({snapshot.EndReason})" :
+            ended ? $"ended {snapshot.State} ({snapshot.EndReason})" : $"disconnect timed out in {snapshot.State}";
+        return new CycleResult(cycle, clean && window.Tabs.Count == 0, secondsToConnect, outcome2,
+            clean ? null : Describe(snapshot), connectedShot, snapshot.NativeDialogOpen, states);
+    }
+
+    private static string Describe(RdpSessionSnapshot snapshot) =>
+        $"message '{snapshot.Message}'" + (snapshot.Detail is null ? "" : $", detail '{snapshot.Detail}'") +
+        (snapshot.Failure is null ? "" : $", failure {snapshot.Failure}") +
+        (snapshot.NativeDialogOpen ? ", the control's own dialog is open" : "");
+
+    private static bool PumpUntil(Func<bool> done, TimeSpan timeout)
+    {
+        var clock = Stopwatch.StartNew();
+        while (!done())
+        {
+            if (clock.Elapsed > timeout)
+            {
+                return false;
+            }
+            PumpOnce();
+            Thread.Sleep(50);
+        }
+        return true;
+    }
+
+    private static void Pump(TimeSpan duration) => PumpUntil(() => false, duration);
+
+    private static void PumpOnce()
+    {
+        var frame = new DispatcherFrame();
+        Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Background, () => frame.Continue = false);
+        Dispatcher.PushFrame(frame);
+    }
+
+    private static void StartWatchdog(string outputDirectory)
+    {
+        var thread = new Thread(() =>
+        {
+            Phase phase;
+            while (DateTime.UtcNow < (phase = _phase).DeadlineUtc || !ReferenceEquals(phase, _phase))
+            {
+                Thread.Sleep(1000);
+            }
+            var windows = new List<string>();
+            var index = 0;
+            foreach (var handle in VisibleProcessWindows())
+            {
+                var shot = Screenshot(handle, outputDirectory, $"stalled-window{++index}.png");
+                windows.Add($"'{WindowText(handle)}' class {WindowClass(handle)} screenshot {shot ?? "-"}");
+            }
+            var report = $"Stalled past its deadline while {phase.Text}. Visible windows of this process: " +
+                         (windows.Count == 0 ? "none" : string.Join("; ", windows));
+            File.WriteAllText(Path.Combine(outputDirectory, "stalled.txt"), report);
+            Console.WriteLine($"FAIL live lab: {report}");
+            Console.Out.Flush();
+            Environment.Exit(3);
+        }) { IsBackground = true, Name = "Live lab watchdog" };
+        thread.Start();
+    }
+
+    private static List<IntPtr> VisibleProcessWindows()
+    {
+        var found = new List<IntPtr>();
+        var processId = (uint)Environment.ProcessId;
+        EnumWindows((handle, _) =>
+        {
+            if (IsWindowVisible(handle) && GetWindowThreadProcessId(handle, out var owner) != 0 && owner == processId)
+            {
+                found.Add(handle);
+            }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+
+    private static string WindowText(IntPtr handle)
+    {
+        var text = new System.Text.StringBuilder(256);
+        GetWindowText(handle, text, text.Capacity);
+        return text.ToString();
+    }
+
+    private static string WindowClass(IntPtr handle)
+    {
+        var text = new System.Text.StringBuilder(256);
+        GetClassName(handle, text, text.Capacity);
+        return text.ToString();
+    }
+
+    /// <summary>RDCM's own window only, from the screen (the session area is a native child window).</summary>
+    private static string? Screenshot(Window window, string outputDirectory, string name) =>
+        Screenshot(new WindowInteropHelper(window).Handle, outputDirectory, name);
+
+    /// <summary>One window of this process only, from the screen.</summary>
+    private static string? Screenshot(IntPtr handle, string outputDirectory, string name)
+    {
+        try
+        {
+            // The visible frame only (GetWindowRect adds invisible resize borders that show the desktop behind).
+            if (DwmGetWindowAttribute(handle, ExtendedFrameBounds, out var rect, Marshal.SizeOf<Rect>()) != 0 ||
+                rect.Right <= rect.Left || rect.Bottom <= rect.Top)
+            {
+                return null;
+            }
+            using var bitmap = new System.Drawing.Bitmap(rect.Right - rect.Left, rect.Bottom - rect.Top);
+            using (var graphics = System.Drawing.Graphics.FromImage(bitmap))
+            {
+                graphics.CopyFromScreen(rect.Left, rect.Top, 0, 0, bitmap.Size);
+            }
+            var path = Path.Combine(outputDirectory, name);
+            bitmap.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+            return name;
+        }
+        catch (Exception exception) when (exception is ExternalException or ArgumentException or IOException)
+        {
+            Console.WriteLine($"Live lab: screenshot {name} failed: {exception.Message}");
+            return null;
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect { public int Left, Top, Right, Bottom; }
+
+    private const int ExtendedFrameBounds = 9; // DWMWA_EXTENDED_FRAME_BOUNDS
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out Rect rect, int size);
+
+    private delegate bool EnumWindowsProc(IntPtr window, IntPtr parameter);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr parameter);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowVisible(IntPtr window);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowText(IntPtr window, System.Text.StringBuilder text, int capacity);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr window, System.Text.StringBuilder text, int capacity);
+
+    private sealed record CycleResult(int Cycle, bool Passed, double? SecondsToConnect, string Outcome, string? Detail,
+        string? Screenshot, bool NativeDialogOpen, IReadOnlyList<string> States);
+}
