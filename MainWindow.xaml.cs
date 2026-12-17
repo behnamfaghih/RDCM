@@ -729,11 +729,16 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             _allowClose = true;
             Dispatcher.BeginInvoke(Close, System.Windows.Threading.DispatcherPriority.Background);
         }
+        var attempted = RecordLastAttempt(snapshot, previousState);
         if (snapshot.Identity.ProfileId is Guid profileId && snapshot.State == RdpSessionState.Connected &&
             previousState is not (RdpSessionState.Connected or RdpSessionState.AutoReconnecting))
         {
-            // A session restored by auto-reconnect isn't a new connection.
+            // A session restored by auto-reconnect isn't a new connection. This also saves the last attempt.
             RecordRecentConnection(profileId);
+        }
+        else if (attempted)
+        {
+            SavePreferences();
         }
         if (snapshot.State != RdpSessionState.Connected)
         {

@@ -65,6 +65,37 @@ public sealed class AppSettings
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DateTimeOffset? ConnectionDatesSince { get; set; }
 
+    /// <summary>
+    /// A5: how the last attempt to connect to each saved connection ended, newest first, one per connection, at most
+    /// <see cref="MaxConnectionDates"/>. Omitted until the first attempt is recorded, so a default file keeps its shape;
+    /// 2.0 keeps a file with it as a newer copy, and 1.5.3 ignores it and drops it on save. Removing a connection keeps
+    /// its entry so Undo still finds it.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<ConnectionAttempt>? LastAttempts { get; set; }
+
+    /// <summary>A5: records how an attempt ended as the connection's last attempt.</summary>
+    public void RecordAttempt(Guid profileId, DateTimeOffset at, string outcome, string? failure) =>
+        LastAttempts =
+        [
+            new ConnectionAttempt { ProfileId = profileId, At = at, Outcome = outcome, Failure = failure },
+            .. (LastAttempts ?? []).Where(attempt => attempt.ProfileId != profileId).Take(MaxConnectionDates - 1)
+        ];
+
+    // Newest first, one per connection, at most MaxConnectionDates; none is written as no field.
+    private static List<ConnectionAttempt>? NormalizeAttempts(IEnumerable<ConnectionAttempt?>? attempts)
+    {
+        var kept = (attempts ?? [])
+            .OfType<ConnectionAttempt>()
+            // An entry without a time (a hand edit) says nothing useful.
+            .Where(attempt => attempt.ProfileId != Guid.Empty && !string.IsNullOrWhiteSpace(attempt.Outcome) && attempt.At != default)
+            .OrderByDescending(attempt => attempt.At)
+            .DistinctBy(attempt => attempt.ProfileId)
+            .Take(MaxConnectionDates)
+            .ToList();
+        return kept.Count == 0 ? null : kept;
+    }
+
     /// <summary>Records a connection in Recent and in the connection dates.</summary>
     public void RecordConnection(Guid profileId, DateTimeOffset connectedAt)
     {
@@ -107,6 +138,7 @@ public sealed class AppSettings
         RecentConnections = RecentConnectionList.Normalize(RecentConnections);
         // The dates and their start are kept together.
         KeepConnectionDates(ConnectionDates ?? []);
+        LastAttempts = NormalizeAttempts(LastAttempts);
         MainWindow = MainWindow is { } placement && placement.HasPlausibleSize ? placement : null;
     }
 
@@ -116,6 +148,26 @@ public sealed class AppSettings
         FavoriteProfileIds = FavoriteProfileIds.Where(existingProfileIds.Contains).ToList();
         RecentConnections = RecentConnections.Where(recent => existingProfileIds.Contains(recent.ProfileId)).ToList();
     }
+}
+
+/// <summary>
+/// A5: how an attempt to connect to a saved connection ended. The profile id, the time, the outcome and the failure
+/// category only: never an address, a user name or a message.
+/// </summary>
+public sealed class ConnectionAttempt
+{
+    public const string Connected = "Connected";
+    public const string Failed = "Failed";
+    public const string ConnectionLost = "ConnectionLost";
+    public const string Cancelled = "Cancelled";
+
+    public Guid ProfileId { get; set; }
+    public DateTimeOffset At { get; set; }
+    public string Outcome { get; set; } = "";
+
+    /// <summary>The failure category's name (<see cref="RdpFailureCategory"/>) for a failure or a lost connection.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Failure { get; set; }
 }
 
 public sealed class RecentConnection
