@@ -68,6 +68,15 @@ if (args is ["--high-contrast-dialogs", "audit" or "template", var expectedColou
     return 0;
 }
 
+// L7 hosted Axe.Windows scan only (.github/scripts/Test-RdcmAxeWindows.ps1): holds the main window and then each production
+// dialog open, one at a time, while the script scans it from outside this process. Never part of the ordinary suite.
+if (args is ["--axe-surfaces", var axeSignals])
+{
+    SidebarLayoutChecks.RunOnDispatcher(() => AxeScanHost.Run(axeSignals));
+    Console.WriteLine("PASS axe surfaces: every surface was held open until its scan finished");
+    return 0;
+}
+
 // L1 live RDP lab only (.github/workflows/rdcm-live-lab.yml), after Initialize-RdcmLiveLab.ps1 has prepared the hosted
 // runner as its own Remote Desktop host. Opt-in: the ordinary suite never connects to a host. Bad arguments exit 2.
 if (args is ["--live-lab", ..])
