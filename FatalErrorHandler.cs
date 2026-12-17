@@ -74,7 +74,10 @@ public sealed class FatalErrorHandler
                 ? "The diagnostic log is on, but RDCM couldn't add the details to it. Check that its folder can be written; you can open it from Settings, under Troubleshooting."
                 : $"Details were added to the diagnostic log: {logPath}");
 
-    /// <summary>Handles unhandled errors from the dispatcher and other threads until disposed.</summary>
+    /// <summary>
+    /// Handles unhandled errors from the dispatcher, from Windows Forms windows and callbacks on this thread, and from
+    /// other threads until disposed. Call it on the UI thread: Windows Forms keeps its handler per thread.
+    /// </summary>
     public IDisposable Attach(Dispatcher dispatcher)
     {
         DispatcherUnhandledExceptionEventHandler onDispatcher = (_, args) =>
@@ -83,6 +86,9 @@ public sealed class FatalErrorHandler
             args.Handled = true;
             Handle(args.Exception, "user interface");
         };
+        // An error that Windows Forms catches (in the window procedure or callback of a Windows Forms window RDCM hosts)
+        // would otherwise show Windows Forms' own error dialog, with the exception text and a Continue button.
+        ThreadExceptionEventHandler onWindowsForms = (_, args) => Handle(args.Exception, "user interface");
         UnhandledExceptionEventHandler onDomain = (_, args) =>
         {
             if (args.ExceptionObject is Exception exception) HandleOtherThread(dispatcher, exception);
@@ -90,11 +96,13 @@ public sealed class FatalErrorHandler
         EventHandler<UnobservedTaskExceptionEventArgs> onTask = (_, args) =>
             AppLog.Warning("A background task failed and its error wasn't observed.", args.Exception);
         dispatcher.UnhandledException += onDispatcher;
+        System.Windows.Forms.Application.ThreadException += onWindowsForms;
         AppDomain.CurrentDomain.UnhandledException += onDomain;
         TaskScheduler.UnobservedTaskException += onTask;
         return new Subscription(() =>
         {
             dispatcher.UnhandledException -= onDispatcher;
+            System.Windows.Forms.Application.ThreadException -= onWindowsForms;
             AppDomain.CurrentDomain.UnhandledException -= onDomain;
             TaskScheduler.UnobservedTaskException -= onTask;
         });

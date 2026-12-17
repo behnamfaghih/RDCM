@@ -112,6 +112,34 @@ internal static class DiagnosticsChecks
         finally { folder.Delete(recursive: true); }
     }
 
+    /// <summary>
+    /// E3: an error that Windows Forms catches (in the window procedure or callback of a Windows Forms window RDCM hosts)
+    /// gets E3's message and exit, not Windows Forms' own error dialog with the exception text. A placeholder stands in
+    /// for that dialog: Windows Forms keeps one handler per thread, so the placeholder runs only if E3's isn't attached.
+    /// </summary>
+    public static void FatalHandlerWindowsForms()
+    {
+        var shown = new List<string>();
+        var exits = new List<int>();
+        var reachedWindowsForms = 0;
+        System.Threading.ThreadExceptionEventHandler dialog = (_, _) => reachedWindowsForms++;
+        System.Windows.Forms.Application.ThreadException += dialog;
+        var subscription = new FatalErrorHandler((_, _, details) => shown.Add(details), exits.Add).Attach(Dispatcher.CurrentDispatcher);
+        try
+        {
+            System.Windows.Forms.Application.OnThreadException(new InvalidOperationException($"synthetic failure at {SyntheticHost}"));
+            Check(reachedWindowsForms == 0 && shown.Count == 1 && exits.SequenceEqual([FatalErrorHandler.ExitCode]) &&
+                  shown[0].Contains("System.InvalidOperationException") && !shown[0].Contains(SyntheticHost),
+                $"a Windows Forms error gets E3's message and one exit: {reachedWindowsForms} reached Windows Forms' own handling, " +
+                $"{shown.Count} message(s), exits [{string.Join(", ", exits)}]");
+        }
+        finally
+        {
+            subscription.Dispose();
+            System.Windows.Forms.Application.ThreadException -= dialog;
+        }
+    }
+
     public static void FatalHandler()
     {
         var folder = Directory.CreateTempSubdirectory("rdcm-s20-fatal-");

@@ -1066,7 +1066,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             return;
         }
-        var activated = EmbeddedRdpControl.ActivateMainWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle);
+        var activated = session.ActivateMainWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle);
         session.FocusRemoteDesktop();
         AppLog.Information($"Session {tab.Identity.SessionId}: back in its tab; RDCM {(activated ? "is" : "isn't")} the foreground window.");
     }
