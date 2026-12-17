@@ -227,6 +227,7 @@ Keyboard shortcuts (press `F1` for the full list, generated from the same comman
 - `Ctrl+1` … `Ctrl+9`: Go to session tab 1–9
 - `F2`: Edit selected profile
 - `Ctrl+D`: Add or remove the selected profile from favourites
+- `Ctrl+C` (outside text fields): Copy the selected profiles' addresses, one per line (the port only when it isn't 3389)
 - `Delete`: Remove selected profile (with confirmation)
 - `F1`: Keyboard shortcuts
 
