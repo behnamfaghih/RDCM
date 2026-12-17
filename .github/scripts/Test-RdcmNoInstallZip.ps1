@@ -15,10 +15,11 @@
        its WindowPattern, and the exit code must be 0. The extracted folder must still hold exactly the ZIP's entries.
     4. desktop-runtime-missing: <root>\shared\Microsoft.WindowsDesktop.App renamed; the .NET runtime itself stays.
        no-dotnet: then the whole <root> renamed, as on a PC without .NET.
-       For each, RDCM.exe (no arguments, as a user starts it) must show the apphost's message box. Its title, text and
-       buttons are read through UI Automation, the dialog alone is captured, No is pressed (so no browser opens), and the
-       exit code must be non-zero. A second, quiet start with COREHOST_TRACE=1 and DOTNET_DISABLE_GUI_ERRORS=1 keeps the
-       host's own resolution trace.
+       For each, RDCM.exe (no arguments, as a user starts it) must show the apphost's dialog (a task dialog in apphost
+       10.0: "Download it now", "See details", "Close"). Its title, text and named elements are read through UI Automation
+       and the dialog alone is captured, then again with "See details" open. The dialog's own Close is pressed (so no
+       browser opens) and the exit code must be non-zero. A second, quiet start with COREHOST_TRACE=1 and
+       DOTNET_DISABLE_GUI_ERRORS=1 keeps the host's own resolution trace.
     5. Restores both names in `finally`, verifies them, then requires the present case to pass again (restored).
     Writes summary.json, the PNG files, the host traces and the .NET Runtime event log entries to -LogRoot.
     Exit 0 only when every case behaved as described and the restore verified.
@@ -71,9 +72,25 @@ function Find-ProcessWindows([int]$ProcessId) {
     @($Uia::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $condition))
 }
 
+function Find-Descendants($Element, $Property, $Value) {
+    $condition = [System.Windows.Automation.PropertyCondition]::new($Property, $Value)
+    @($Element.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition))
+}
+
 function Get-Names($Element, $ControlType) {
-    $condition = [System.Windows.Automation.PropertyCondition]::new($Uia::ControlTypeProperty, $ControlType)
-    @($Element.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition) | ForEach-Object { $_.Current.Name })
+    @(Find-Descendants $Element $Uia::ControlTypeProperty $ControlType | ForEach-Object { $_.Current.Name } | Where-Object { $_ })
+}
+
+# Title, text and every named element ("ControlType.Button: Close"), as UI Automation reports them.
+function Read-Dialog($Dialog) {
+    [ordered]@{
+        title     = $Dialog.Current.Name
+        className = $Dialog.Current.ClassName
+        processId = $Dialog.Current.ProcessId
+        text      = @(Get-Names $Dialog ([System.Windows.Automation.ControlType]::Text))
+        elements  = @($Dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
+            Where-Object { $_.Current.Name } | ForEach-Object { "$($_.Current.ControlType.ProgrammaticName): $($_.Current.Name)" })
+    }
 }
 
 # Polls until the process shows a top-level window that passes $Accept, exits, or the timeout ends.
@@ -164,34 +181,50 @@ function Test-Starts([string]$Case) {
 }
 
 function Test-RuntimeMessage([string]$Case, [string]$Hidden) {
-    $result = [ordered]@{ case = $Case; hidden = $Hidden; command = 'RDCM.exe'; passed = $false; killed = $false; dialog = $null; screenshot = $null; pressed = $null }
+    $result = [ordered]@{ case = $Case; hidden = $Hidden; command = 'RDCM.exe'; passed = $false; killed = $false; dialog = $null; screenshot = $null
+                          details = $null; pressed = $null }
     $process = Start-Rdcm @()
     try {
         $result.processId = $process.Id
         $found = Wait-Window $process { param($w) $true }
         if ($found) {
             $dialog = $found.Element
-            $result.dialog = [ordered]@{
-                title     = $dialog.Current.Name
-                className = $dialog.Current.ClassName
-                processId = $dialog.Current.ProcessId
-                text      = @(Get-Names $dialog ([System.Windows.Automation.ControlType]::Text))
-                buttons   = @(Get-Names $dialog ([System.Windows.Automation.ControlType]::Button))
-                seconds   = $found.Seconds
-            }
+            Start-Sleep -Seconds 1   # the task dialog adds its controls after its window appears
+            $result.dialog = Read-Dialog $dialog
+            $result.dialog.seconds = $found.Seconds
             $result.screenshot = Save-WindowImage $dialog "$Case-dialog.png"
-            $no = @($dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-                [System.Windows.Automation.PropertyCondition]::new($Uia::NameProperty, 'No')))
-            if ($no.Count -eq 1) {
-                $no[0].GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-                $result.pressed = 'No'
+
+            # What "See details" adds. Not required: the gate is the dialog itself.
+            $details = @(Find-Descendants $dialog $Uia::NameProperty 'See details')
+            if ($details.Count -ge 1) {
+                try {
+                    $details[0].GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                    Start-Sleep -Seconds 1
+                    $result.details = [ordered]@{ text = @(Get-Names $dialog ([System.Windows.Automation.ControlType]::Text))
+                                                  screenshot = Save-WindowImage $dialog "$Case-dialog-details.png" }
+                }
+                catch { $result.details = [ordered]@{ error = "$_" } }
+            }
+
+            # Dismiss with the dialog's own Close button (not the title bar's), so no browser opens.
+            $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+            $close = @(Find-Descendants $dialog $Uia::NameProperty 'Close' | Where-Object {
+                $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and
+                $walker.GetParent($_).Current.ControlType -ne [System.Windows.Automation.ControlType]::TitleBar })
+            if ($close.Count -ge 1) {
+                $close[-1].GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                $result.pressed = 'Close'
+            }
+            else {
+                $dialog.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+                $result.pressed = 'window close'
             }
         }
     }
     finally { Stop-Leftover $process $result }
     $result.passed = [bool]($found -and $result.dialog.processId -eq $process.Id -and $result.dialog.text.Count -gt 0 -and
-        $result.pressed -eq 'No' -and -not $result.killed -and $result.exitCode -ne 0)
-    Write-Host "CASE ${Case}: passed $($result.passed), title '$(if ($found) { $result.dialog.title })', exit $($result.exitCodeHex)"
+        $result.pressed -and -not $result.killed -and $result.exitCode -ne 0)
+    Write-Host "CASE ${Case}: passed $($result.passed), title '$(if ($found) { $result.dialog.title })', pressed '$($result.pressed)', exit $($result.exitCodeHex)"
     if ($found) { $result.dialog.text | ForEach-Object { Write-Host "  text: $_" } }
 
     # The host's own account of where it looked. No dialog: GUI errors are off for this start only.
@@ -202,7 +235,7 @@ function Test-RuntimeMessage([string]$Case, [string]$Hidden) {
     $tracePath = Join-Path $LogRoot $traceName
     if (Test-Path -LiteralPath $tracePath) {
         $trace.keyLines = @(Get-Content -LiteralPath $tracePath | Where-Object {
-            $_ -match 'install location|runtime location|DOTNET_ROOT|Resolved fxr|fxr directory|hostfxr|framework reference|Framework:|was not found|You must install|It was not possible'
+            $_ -match 'Invoked apphost|install location|runtime location|DOTNET_ROOT|Resolved fxr|fxr directory|hostfxr|framework reference|Framework:|was not found|You must install|It was not possible'
         } | Select-Object -First 25)
     }
     $result.trace = $trace
