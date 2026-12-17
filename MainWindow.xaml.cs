@@ -1536,6 +1536,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             _searchQuery = SearchQuery.Parse(SearchBox.Text);
             _profileView.Refresh();
         }
+        UpdateSearchHighlights();
         // The view's count is the filtered count, so the profiles are filtered only once per refresh.
         var filtered = _profileView.Count;
         var narrowed = !_searchQuery.IsEmpty || _listMode != ConnectionListMode.All;

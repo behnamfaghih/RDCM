@@ -1,5 +1,8 @@
 using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Documents;
 
 namespace RDCM;
 
@@ -162,4 +165,94 @@ public sealed class GroupExpansionConverter : IValueConverter
 
     public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();
+}
+
+/// <summary>
+/// A19: shows a connection row's text with each search match in bold on the match colours (High Contrast: the system
+/// Highlight colours), so it isn't colour alone. Set per realised row, so a virtualised list does the work only for the
+/// rows it shows. The text, and with it the accessible name, doesn't change.
+/// </summary>
+public static class SearchHighlight
+{
+    public static readonly DependencyProperty TextProperty = DependencyProperty.RegisterAttached(
+        "Text", typeof(string), typeof(SearchHighlight), new PropertyMetadata("", Update));
+
+    public static readonly DependencyProperty TermsProperty = DependencyProperty.RegisterAttached(
+        "Terms", typeof(IReadOnlyList<string>), typeof(SearchHighlight), new PropertyMetadata(null, Update));
+
+    public static string GetText(DependencyObject target) => (string)target.GetValue(TextProperty);
+
+    public static void SetText(DependencyObject target, string value) => target.SetValue(TextProperty, value);
+
+    public static IReadOnlyList<string>? GetTerms(DependencyObject target) => (IReadOnlyList<string>?)target.GetValue(TermsProperty);
+
+    public static void SetTerms(DependencyObject target, IReadOnlyList<string>? value) => target.SetValue(TermsProperty, value);
+
+    /// <summary>Every case-insensitive occurrence of each term, as the search matches them, in order; overlapping and
+    /// adjacent occurrences are one range.</summary>
+    internal static IReadOnlyList<(int Start, int Length)> Ranges(string? text, IReadOnlyList<string>? terms)
+    {
+        if (string.IsNullOrEmpty(text) || terms is not { Count: > 0 })
+        {
+            return [];
+        }
+        var matched = new bool[text.Length];
+        foreach (var term in terms)
+        {
+            if (string.IsNullOrEmpty(term))
+            {
+                continue;
+            }
+            for (var index = text.IndexOf(term, StringComparison.OrdinalIgnoreCase); index >= 0;
+                 index = text.IndexOf(term, index + 1, StringComparison.OrdinalIgnoreCase))
+            {
+                Array.Fill(matched, true, index, term.Length);
+            }
+        }
+        var ranges = new List<(int Start, int Length)>();
+        for (var start = Array.IndexOf(matched, true); start >= 0; start = Array.IndexOf(matched, true, start))
+        {
+            var end = Array.IndexOf(matched, false, start);
+            if (end < 0)
+            {
+                end = text.Length;
+            }
+            ranges.Add((start, end - start));
+            if (end == text.Length)
+            {
+                break;
+            }
+            start = end;
+        }
+        return ranges;
+    }
+
+    private static void Update(DependencyObject target, DependencyPropertyChangedEventArgs e)
+    {
+        if (target is not TextBlock block)
+        {
+            return;
+        }
+        var text = GetText(block) ?? "";
+        var ranges = Ranges(text, GetTerms(block));
+        // Always the runs, never Text: setting Text to the string the runs already spell might not replace them.
+        block.Inlines.Clear();
+        var position = 0;
+        foreach (var (start, length) in ranges)
+        {
+            if (start > position)
+            {
+                block.Inlines.Add(new Run(text[position..start]));
+            }
+            var match = new Run(text.Substring(start, length)) { FontWeight = FontWeights.Bold };
+            match.SetResourceReference(TextElement.BackgroundProperty, "SearchMatchBackground");
+            match.SetResourceReference(TextElement.ForegroundProperty, "SearchMatchText");
+            block.Inlines.Add(match);
+            position = start + length;
+        }
+        if (position < text.Length)
+        {
+            block.Inlines.Add(new Run(text[position..]));
+        }
+    }
 }

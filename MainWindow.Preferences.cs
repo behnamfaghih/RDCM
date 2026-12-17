@@ -177,6 +177,20 @@ public partial class MainWindow
     /// <summary>A5: the last attempt per connection, consumed by the connection list.</summary>
     public IReadOnlyDictionary<Guid, ConnectionAttempt> LastAttempts { get; private set; } = new Dictionary<Guid, ConnectionAttempt>();
 
+    /// <summary>A19: what the connection rows highlight: the search's words, which match any shown field (filters such as
+    /// host: apply to one field, so they aren't highlighted); none for an invalid query.</summary>
+    public IReadOnlyList<string> SearchHighlights { get; private set; } = [];
+
+    private void UpdateSearchHighlights()
+    {
+        IReadOnlyList<string> highlights = _searchQuery.Error is null ? [.. _searchQuery.Terms] : [];
+        if (!highlights.SequenceEqual(SearchHighlights, StringComparer.Ordinal))
+        {
+            SearchHighlights = highlights;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SearchHighlights)));
+        }
+    }
+
     private void UpdateLastAttempts()
     {
         LastAttempts = (_settings.LastAttempts ?? []).DistinctBy(attempt => attempt.ProfileId).ToDictionary(attempt => attempt.ProfileId);

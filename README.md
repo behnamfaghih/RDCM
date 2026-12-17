@@ -162,6 +162,8 @@ Search matches tags along with the existing profile fields. Use **Filters** to a
 
 Use quotes around a value with spaces and escape literal quotes or backslashes with `\"` or `\\` inside the quotes. Unknown qualifiers are searched as ordinary text. Search still accepts several words, such as `prod sql`.
 
+While you search, each row shows what matched in its name, address and user name in bold on a highlight colour (in High Contrast, the Windows highlight colours). The words you type are highlighted wherever they appear in the row; filters such as `host:` or `tag:` aren't, and a row that matched only on its group, tags or notes shows no highlight.
+
 Open **Saved views…** to save the current search and connection list, or to open, edit, rename, duplicate, or delete a view. The editor shows the query and sort before saving. All and Favourites group results, and Recent uses most recent first. Compact mode stays a global preference. You can find saved view names in **Go to…**. Opening a view filters the current inventory. Press **Escape** to leave the view.
 
 Use **Manage tags…** in **Go to…** to rename or remove a tag across profiles. RDCM shows usage and saves a verified profile recovery point before the change. Saved views keep the filter values you entered. If you rename or remove a tag or group used by a view, edit the view to use the new value.

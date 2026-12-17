@@ -171,6 +171,8 @@ internal static class DesignTokenChecks
             }
             RequireContrast(palette, "AccentForeground", "AccentButtonBackground", 4.5, theme);
             RequireContrast(palette, "SelectedText", "SelectedBackground", 4.5, theme);
+            // A19: a search match is bold text on its own background.
+            RequireContrast(palette, "SearchMatchText", "SearchMatchBackground", 4.5, theme);
             foreach (var environment in Environments)
             {
                 RequireContrast(palette, $"Environment{environment}TextBrush", $"Environment{environment}Brush", 4.5, theme);
@@ -180,6 +182,8 @@ internal static class DesignTokenChecks
         var contrast = ThemeManager.GetPalette("HighContrast");
         Require(contrast["InputStrokeBrush"] == SystemColors.WindowTextColor && contrast["FocusStrokeBrush"] == SystemColors.WindowTextColor,
             "High Contrast input and focus strokes should use WindowText");
+        Require(contrast["SearchMatchBackground"] == SystemColors.HighlightColor && contrast["SearchMatchText"] == SystemColors.HighlightTextColor,
+            "High Contrast search matches should use Highlight and HighlightText");
         foreach (var environment in Environments)
         {
             Require(contrast[$"Environment{environment}Brush"] == SystemColors.WindowColor &&
