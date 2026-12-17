@@ -7,8 +7,11 @@
     1. Refuses to run unless GITHUB_ACTIONS=true, RUNNER_ENVIRONMENT=github-hosted and -ConfirmDisposableRunner.
     2. Captures the initial HIGHCONTRAST flags and scheme (SPI_GETHIGHCONTRAST) and seven system colours.
     3. Builds a small WPF probe (generated in a new unique RUNNER_TEMP folder; ProjectReference to the checkout's RDCM.csproj; no packages).
-    4. Turns High Contrast on with SPI_SETHIGHCONTRAST + SPIF_SENDCHANGE (WM_SETTINGCHANGE broadcast, no profile write)
-       and waits, bounded, until Windows reports it on with changed, stable system colours. Otherwise HC_UNAVAILABLE.
+    4. Points the user's LastHighContrastTheme at the scheme's own theme file (hcwhite.theme for High Contrast White;
+       Windows ignores the scheme name passed to SPI_SETHIGHCONTRAST and applies that theme), turns High Contrast on with
+       SPI_SETHIGHCONTRAST + SPIF_SENDCHANGE and waits, bounded, until Windows reports it on with changed, stable system
+       colours. Otherwise HC_UNAVAILABLE. It then requires SPI_GETHIGHCONTRAST to name the requested scheme before RDCM starts;
+       if it doesn't, it opens the theme file once and waits again. Otherwise HC_SCHEME_MISMATCH.
     5. Runs the probe. Before any RDCM window exists it requires SystemParameters.HighContrast = true and WPF's
        SystemColors = GetSysColor = the colours read here. It then opens the real RDCM main window (DemoWorkspace:
        fictional profiles in a new temp folder), checks every ThemeManager role, checks named surfaces (ProfileSidebar,
@@ -16,8 +19,11 @@
        off and on again while RDCM runs.
     5a. With High Contrast back on, runs RDCM.Tests --high-contrast-dialogs (built in step 3 into RUNNER_TEMP): the existing
        S13 dialog template and S14 UI Automation audit of every production dialog under the live palette. Not Narrator.
-    6. Restores the captured flags and scheme in `finally` and verifies mode, flags (settable bits), scheme and the
-       seven system colours (bounded). One narrow, logged exception for the inactive scheme name: see Get-RestoreCheck.
+    5b. With RDCM_HC_SCREENSHOTS set, the probe saves the main window and the dialog audit saves every production dialog
+       and a failed tab's recovery panel as PNG files under screens/ (rendered from WPF, so no other window is captured).
+    6. Restores the captured flags and scheme in `finally`, and the LastHighContrastTheme value, and verifies mode, flags
+       (settable bits), scheme and the seven system colours (bounded). One narrow, logged exception for the inactive scheme
+       name: see Get-RestoreCheck.
     Exit 0 only when the probe and dialog checks passed, both live toggles were sent and the restore verified.
 #>
 [CmdletBinding()]
@@ -172,6 +178,19 @@ $baseline = Get-SysColours
 $summary.initial = (Format-State $initial) + @{ colours = $baseline }
 Step "Initial: flags 0x$('{0:X}' -f $initial.Flags), scheme '$($initial.Scheme)', colours $baseline"
 
+# The theme file Windows applies when High Contrast turns on (it ignores the scheme name SPI_SETHIGHCONTRAST passes).
+$themeFiles = @{
+    'High Contrast Black' = 'hcblack.theme'; 'High Contrast White' = 'hcwhite.theme'
+    'High Contrast #1' = 'hc1.theme'; 'High Contrast #2' = 'hc2.theme'
+}
+$themesKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes'
+$themePath = if ($themeFiles.Contains($Scheme)) { Join-Path $env:WINDIR "Resources\Ease of Access Themes\$($themeFiles[$Scheme])" }
+$initialTheme = (Get-ItemProperty -LiteralPath $themesKey -Name LastHighContrastTheme -ErrorAction SilentlyContinue).LastHighContrastTheme
+$summary.themeFile = $themePath
+$summary.initialLastHighContrastTheme = $initialTheme
+$themeChanged = $false
+$screens = Join-Path $LogRoot 'screens'
+
 $exitCode = 1
 $changed = $false
 $probe = $null
@@ -304,6 +323,14 @@ internal static class Program
                 Expect(HighContrastMismatches(app), $"appearance {appearance}: High Contrast overrides the app theme");
             }
             CheckSurfaces(window, "startup");
+            if (Environment.GetEnvironmentVariable("RDCM_HC_SCREENSHOTS") is { Length: > 0 } shots)
+            {
+                Directory.CreateDirectory(shots);
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(Snapshot((FrameworkElement)window.Content)));
+                using (var file = File.Create(Path.Combine(shots, "main-window.png"))) encoder.Save(file);
+                Pass("screenshot: main-window.png (environment badges included)");
+            }
 
             // Live change while RDCM runs: MainWindow's SystemParameters.StaticPropertyChanged path.
             Signal("ready-for-off");
@@ -536,6 +563,11 @@ internal static class Program
     Step 'Probe built against the checkout''s RDCM.csproj; tracked files unchanged.'
 
     # Turn High Contrast on and require Windows to report it with changed, stable colours.
+    if ($themePath -and (Test-Path -LiteralPath $themePath)) {
+        $themeChanged = $true
+        Set-ItemProperty -LiteralPath $themesKey -Name LastHighContrastTheme -Value $themePath
+        Step "LastHighContrastTheme set to $themePath (was '$initialTheme')."
+    }
     $changed = $true
     [RdcmHcNative]::Set([uint32]($initial.Flags -bor 1), $Scheme)
     $applied = Wait-Until {
@@ -548,6 +580,26 @@ internal static class Program
     $summary.applied = (Format-State $active) + @{ colours = $hcColours }
     if (-not $applied) {
         throw "HC_UNAVAILABLE: within $StepTimeoutSeconds s Windows did not report High Contrast on with changed, stable colours (flags 0x$('{0:X}' -f $active.Flags), colours $hcColours)."
+    }
+    if (-not [string]::Equals($active.Scheme, $Scheme, [StringComparison]::OrdinalIgnoreCase) -and $themePath -and
+        (Test-Path -LiteralPath $themePath)) {
+        # Second and last route: apply the theme file itself, as Settings does, then close the window it opens.
+        Step "Windows reports '$($active.Scheme)' after SPI_SETHIGHCONTRAST; applying $themePath."
+        Start-Process -FilePath $themePath
+        [void](Wait-Until {
+            $state = [RdcmHcNative]::Get()
+            $state.On -and [string]::Equals($state.Scheme, $Scheme, [StringComparison]::OrdinalIgnoreCase)
+        } $StepTimeoutSeconds)
+        Start-Sleep -Seconds 3
+        Get-Process -Name SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        [void](Wait-Until {
+            $first = Get-SysColours
+            Start-Sleep -Milliseconds 250
+            $first -eq (Get-SysColours) -and $first -ne $baseline
+        } $StepTimeoutSeconds)
+        $active = [RdcmHcNative]::Get()
+        $hcColours = Get-SysColours
+        $summary.appliedThroughThemeFile = (Format-State $active) + @{ colours = $hcColours }
     }
     if (-not [string]::Equals($active.Scheme, $Scheme, [StringComparison]::OrdinalIgnoreCase)) {
         throw "HC_SCHEME_MISMATCH: requested '$Scheme'; Windows reports '$($active.Scheme)'."
@@ -562,6 +614,7 @@ internal static class Program
         $start.ArgumentList.Add($argument)
     }
     $start.UseShellExecute = $false
+    $start.Environment['RDCM_HC_SCREENSHOTS'] = $screens
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = $true
     $probe = [Diagnostics.Process]::Start($start)
@@ -606,6 +659,7 @@ internal static class Program
         }
         $dialogStart = [Diagnostics.ProcessStartInfo]::new($testsExe)
         foreach ($argument in @('--high-contrast-dialogs', $phase, $hcColours)) { $dialogStart.ArgumentList.Add($argument) }
+        if ($phase -eq 'audit') { $dialogStart.Environment['RDCM_HC_SCREENSHOTS'] = $screens }
         $dialogStart.UseShellExecute = $false
         $dialogStart.RedirectStandardOutput = $true
         $dialogStart.RedirectStandardError = $true
@@ -662,6 +716,17 @@ finally {
         if ($summary.restore -notlike 'OK*') { $exitCode = 1; Write-Host "::error::Restore $($summary.restore)" }
     }
     else { $summary.restore = 'NOT_NEEDED (no change made)' }
+    if ($themeChanged) {
+        try {
+            if ($null -eq $initialTheme) { Remove-ItemProperty -LiteralPath $themesKey -Name LastHighContrastTheme -ErrorAction Stop }
+            else { Set-ItemProperty -LiteralPath $themesKey -Name LastHighContrastTheme -Value $initialTheme -ErrorAction Stop }
+            $summary.lastHighContrastThemeRestored = $true
+        }
+        catch {
+            $summary.lastHighContrastThemeRestored = "ERROR: $($_.Exception.Message)"
+            Write-Host "::warning::LastHighContrastTheme not restored: $($_.Exception.Message)"
+        }
+    }
 
     $summary.liveToggles = @{ offSent = $offSent; onSent = $onSent }
     $summary.steps = $steps

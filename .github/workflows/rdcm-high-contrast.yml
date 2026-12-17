@@ -13,6 +13,8 @@ on:
     paths:
       - '.github/workflows/rdcm-high-contrast.yml'
       - '.github/scripts/Test-RdcmHighContrast.ps1'
+      - 'ThemeManager.cs'
+      - 'RDCM.Tests/AccessibilityAuditChecks.cs'
   workflow_dispatch:
     inputs:
       confirm:
@@ -25,9 +27,10 @@ on:
         options: [windows-2022, windows-2025]
         default: windows-2022
       scheme:
-        description: 'Windows High Contrast scheme name passed to SPI_SETHIGHCONTRAST'
-        type: string
-        default: 'High Contrast Black'
+        description: 'Windows High Contrast scheme (both runs Black and White as two jobs)'
+        type: choice
+        options: [both, High Contrast Black, High Contrast White]
+        default: both
 
 permissions:
   contents: read
@@ -38,11 +41,16 @@ concurrency:
 
 jobs:
   high-contrast:
-    name: Genuine Windows High Contrast (${{ inputs.runner_image || 'windows-2022' }})
+    name: Genuine Windows High Contrast (${{ matrix.scheme }}, ${{ inputs.runner_image || 'windows-2022' }})
     if: github.event_name == 'pull_request' || inputs.confirm == 'disposable-runner'
     # Hosted images only; pull requests use windows-2022 (inputs are empty outside workflow_dispatch).
     runs-on: ${{ inputs.runner_image || 'windows-2022' }}
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # Pull requests run both schemes; a dispatch runs the chosen one or both.
+        scheme: ${{ fromJSON(inputs.scheme == 'High Contrast Black' && '["High Contrast Black"]' || inputs.scheme == 'High Contrast White' && '["High Contrast White"]' || '["High Contrast Black","High Contrast White"]') }}
     defaults:
       run:
         shell: pwsh
@@ -58,7 +66,7 @@ jobs:
         timeout-minutes: 15
         env:
           # Passed through env, never interpolated into the script; pull requests use the safe default.
-          RDCM_HC_SCHEME: ${{ inputs.scheme || 'High Contrast Black' }}
+          RDCM_HC_SCHEME: ${{ matrix.scheme }}
         run: |
           $params = @{
             RepoRoot                = $env:GITHUB_WORKSPACE
@@ -73,7 +81,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rdcm-high-contrast-${{ github.run_id }}-${{ github.run_attempt }}
+          name: rdcm-high-contrast-${{ github.run_id }}-${{ github.run_attempt }}-${{ strategy.job-index }}
           path: ${{ runner.temp }}/rdcm-high-contrast-${{ github.run_id }}-${{ github.run_attempt }}/
           if-no-files-found: warn
           retention-days: 14

@@ -588,6 +588,19 @@ internal static class ConnectionRecoveryChecks
         }
     }
 
+    /// <summary>
+    /// Hosted High Contrast screenshots only (L4): a failed tab's recovery panel from a synthetic Failed snapshot (no Remote
+    /// Desktop control, no network), saved through <see cref="AccessibilityAuditChecks.SaveScreenshot"/>.
+    /// </summary>
+    public static void SaveFailedPanelScreenshot()
+    {
+        using var fixture = new Fixture();
+        var tab = fixture.Add(new SessionIdentity(Guid.NewGuid(), null, "Synthetic failed tab", "192.0.2.10", 3389, "", ""), new FakeReconnect());
+        fixture.Select(tab);
+        Idle(fixture.Owner);
+        AccessibilityAuditChecks.SaveScreenshot(fixture.Owner, "failed-tab-panel");
+    }
+
     /// <summary>Closes the next modal of type T (for example a save failure message) once it opens.</summary>
     private static void CloseNextModal<T>(Window owner, Action seen, int attempts = 100) where T : Window =>
         owner.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
