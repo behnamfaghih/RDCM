@@ -391,6 +391,9 @@ foreach ($scenario in $scenarios) {
         }
         Write-Host "SAVED mstsc-$name.rdp ($($bytes.Length) bytes, BOM $($record.bom)): $($record.gatewayLines -join '; ')"
         if ($record.committed) { Write-Host "  committed fixture: $($record.committed)" }
+        if ($record.committed -eq 'differs') {
+            Write-Host "::warning::mstsc-$name.rdp differs from the committed fixture; mstsc's output may have changed with the runner image."
+        }
     } catch {
         $failed = $true
         $record.error = $_.Exception.Message

@@ -51,7 +51,8 @@ internal static class MstscGatewayFixtureChecks
         "gatewayprofileusagemethod:i:1", $"promptcredentialonce:i:{sameCredentials}", "gatewaybrokeringtype:i:0"
     ];
 
-    private static readonly string[] KeptMembers = ["Id", "Name", "Host", "Port", "Username", "Group", "Notes"];
+    // Address is the computed address (host, and the port when it isn't 3389) every profile has saved since 1.2.
+    private static readonly string[] KeptMembers = ["Id", "Name", "Host", "Port", "Username", "Group", "Notes", "Address"];
     // Saved data never holds these; the review may name sign-in and passwords in general, never the gateway.
     private static readonly string[] NeverSaved = ["gateway", FictionalGateway, "credential", "password", "authentication", "prompt"];
     private static readonly string[] NeverReviewed = ["gateway", FictionalGateway, "credentialssource", "promptcredentialonce"];

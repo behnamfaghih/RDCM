@@ -5,8 +5,9 @@
     Hosted runners only, on a runner account that has never run RDCM. The script seeds the runner's own
     %LOCALAPPDATA%\RDCM with four fictional profiles (two favourites, one recent, one neither), starts the built
     RDCM.exe normally (demo mode never publishes a jump list), and waits for Windows to write a
-    %APPDATA%\Microsoft\Windows\Recent\CustomDestinations\*.customDestinations-ms file. The file Windows names after
-    RDCM's AppUserModelID must be the only new one holding RDCM's entries. The file isn't parsed: the check looks
+    %APPDATA%\Microsoft\Windows\Recent\CustomDestinations\*.customDestinations-ms file. Exactly one new or changed
+    file may hold RDCM's entries; its name is the AppID Windows uses for RDCM, and the window's explicit
+    AppUserModelID is recorded (empty: Windows derives it from RDCM.exe's path). The file isn't parsed: the check looks
     for the UTF-16 text of each expected title, category and "--connect <id>" argument, and for the absence of the
     profile that is neither a favourite nor recent and of every host, username, group and note.
 #>
@@ -94,8 +95,8 @@ $profiles = @(
                 Username = 'EXAMPLE\zulu-user'; Group = 'Jump group marker'; Notes = 'zulu note marker' }
     [ordered]@{ Id = '6f1b6a52-6a8e-4d55-9a51-0d6c3e7b1a02'; Name = 'Alpha jump server'; Host = 'alpha-host.example.test'; Port = 3390
                 Username = 'EXAMPLE\alpha-user'; Group = 'Jump group marker'; Notes = 'alpha note marker' }
-    [ordered]@{ Id = '6f1b6a52-6a8e-4d55-9a51-0d6c3e7b1a03'; Name = 'Recent jump server'; Host = 'recent-host.example.test'; Port = 3389
-                Username = 'EXAMPLE\recent-user'; Group = 'General'; Notes = '' }
+    [ordered]@{ Id = '6f1b6a52-6a8e-4d55-9a51-0d6c3e7b1a03'; Name = 'Lima jump server'; Host = 'lima-host.example.test'; Port = 3389
+                Username = 'EXAMPLE\lima-user'; Group = 'General'; Notes = '' }
     [ordered]@{ Id = '6f1b6a52-6a8e-4d55-9a51-0d6c3e7b1a04'; Name = 'Hidden jump server'; Host = 'hidden-host.example.test'; Port = 3389
                 Username = 'EXAMPLE\hidden-user'; Group = 'General'; Notes = 'hidden note marker' }
 )

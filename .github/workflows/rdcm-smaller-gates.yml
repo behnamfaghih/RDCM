@@ -15,6 +15,9 @@ on:
       - '.github/scripts/New-RdcmGatewayFixtures.ps1'
       - '.github/scripts/Test-RdcmJumpList.ps1'
       - 'RDCM.Tests/Fixtures/mstsc-gateway/**'
+      - 'JumpListContent.cs'
+      - 'MainWindow.JumpList.cs'
+      - 'ConnectHandoff.cs'
   workflow_dispatch:
 
 permissions:
