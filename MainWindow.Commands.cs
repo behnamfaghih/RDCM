@@ -138,7 +138,8 @@ public partial class MainWindow
         _commands.Add(new AppCommand
         {
             Id = "connection.export", Title = "Export connections…", Category = ConnectionsCategory, Icon = "\uEDE1",
-            Keywords = "json save backup", Execute = () => Export_Click(this, new RoutedEventArgs())
+            Keywords = "json save backup csv spreadsheet inventory selected group subset",
+            Execute = () => Export_Click(this, new RoutedEventArgs())
         });
         _commands.Add(new AppCommand
         {

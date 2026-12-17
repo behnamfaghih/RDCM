@@ -99,7 +99,7 @@
                                       AutomationProperties.Name="Import connection profiles" />
                             <MenuItem x:Name="ExportMenuItem" Header="Export connections…" Tag="connection.export"
                                       Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xEDE1;"
-                                      ToolTip="Export all profiles to a JSON file"
+                                      ToolTip="Export all, the selected or one group's connections to a JSON or CSV file"
                                       AutomationProperties.Name="Export connection profiles" />
                             <Separator />
                             <MenuItem x:Name="RestoreProfilesMenuItem" Header="Restore profiles…" Tag="connection.restore"

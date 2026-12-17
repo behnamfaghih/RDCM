@@ -1,0 +1,50 @@
+<Window x:Class="RDCM.ExportDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Export connections" Width="520" Height="540" MinWidth="420" MinHeight="420"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Style="{StaticResource AppWindowStyle}">
+    <!-- D3: which connections to export and in which format. The file is chosen after this, in the Save dialog. -->
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <StackPanel Margin="24,24,24,12">
+            <TextBlock Text="Export connections" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
+            <TextBlock Style="{StaticResource CaptionText}" Margin="0,6,0,0" TextWrapping="Wrap"
+                       Text="RDCM keeps no passwords, so an export never contains one. Windows handles sign-in." />
+        </StackPanel>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel Margin="24,0,24,12">
+                <TextBlock x:Name="WhatHeading" Text="What to export" Style="{StaticResource BodyStrongText}"
+                           AutomationProperties.HeadingLevel="Level2" />
+                <StackPanel x:Name="WhatChoices" Margin="0,6,0,0" AutomationProperties.Name="What to export">
+                    <RadioButton x:Name="AllOption" GroupName="What" Margin="0,4,0,0" />
+                    <RadioButton x:Name="SelectedOption" GroupName="What" Margin="0,8,0,0" />
+                    <RadioButton x:Name="GroupOption" GroupName="What" Content="A _group and the groups inside it" Margin="0,8,0,0" />
+                    <ComboBox x:Name="GroupChoice" Margin="24,6,0,0" IsEnabled="{Binding IsChecked, ElementName=GroupOption}"
+                              AutomationProperties.Name="Group to export"
+                              AutomationProperties.HelpText="The connections in this group and in the groups inside it are exported." />
+                </StackPanel>
+
+                <TextBlock x:Name="FormatHeading" Text="Format" Style="{StaticResource BodyStrongText}" Margin="0,18,0,0"
+                           AutomationProperties.HeadingLevel="Level2" />
+                <StackPanel x:Name="FormatChoices" Margin="0,6,0,0" AutomationProperties.Name="Format">
+                    <RadioButton x:Name="JsonOption" GroupName="Format" Content="RDCM _profiles (.json)" IsChecked="True" Margin="0,4,0,0"
+                                 AutomationProperties.HelpText="Everything about each connection, including notes. RDCM can import it again." />
+                    <TextBlock x:Name="JsonHelp" Style="{StaticResource CaptionText}" Margin="24,2,0,0" TextWrapping="Wrap"
+                               Text="Everything about each connection, including notes. RDCM can import it again." />
+                    <RadioButton x:Name="CsvOption" GroupName="Format" Content="Spreadsheet _inventory (.csv)" Margin="0,10,0,0"
+                                 AutomationProperties.HelpText="Name, group, computer, port, user name, environment and tags, without notes. RDCM can't import it." />
+                    <TextBlock x:Name="CsvHelp" Style="{StaticResource CaptionText}" Margin="24,2,0,0" TextWrapping="Wrap"
+                               Text="Name, group, computer, port, user name, environment and tags, without notes. Text a spreadsheet would run as a formula starts with an apostrophe. RDCM can't import it." />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+        <Border Grid.Row="2" Style="{StaticResource DialogFooter}">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="ExportButton" Content="_Export…" IsDefault="True" Click="Export_Click"
+                        Style="{StaticResource DialogAccentButton}"
+                        AutomationProperties.Name="Choose where to save the export" />
+                <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Style="{StaticResource DialogButton}" Margin="8,0,0,0" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

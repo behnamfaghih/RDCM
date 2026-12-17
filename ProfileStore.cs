@@ -351,7 +351,16 @@ public sealed partial class ProfileStore
     {
         var data = JsonSerializer.SerializeToUtf8Bytes(CheckTagsBeforeWriting(profiles), JsonOptions);
         if (data.Length > MaxImportBytes)
-            throw new InvalidDataException($"An importable profile export can be up to {MaxImportBytes / (1024 * 1024)} MiB. Back up the connections file separately for this larger inventory.");
+            throw new InvalidDataException($"An importable profile export can be up to {MaxImportBytes / (1024 * 1024)} MiB. Export fewer connections, or back up the connections file separately for this larger inventory.");
+        WriteExport(path, data);
+    }
+
+    /// <summary>D3: a spreadsheet inventory without notes, UTF-8 with a BOM so Excel reads it as UTF-8. RDCM doesn't import it.</summary>
+    public static void ExportCsv(string path, IEnumerable<ConnectionProfile> profiles) =>
+        WriteExport(path, [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(ProfileCsv.Serialize(profiles))]);
+
+    private static void WriteExport(string path, byte[] data)
+    {
         var destination = Path.GetFullPath(path);
         var temporary = $"{destination}.{Guid.NewGuid():N}.tmp";
         try
