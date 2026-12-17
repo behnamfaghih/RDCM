@@ -176,10 +176,34 @@ public sealed class ProfileChangePlan
     /// a similar one (same computer and port, different username) defaults to Add and offers Skip (TD-02, A2).
     /// </summary>
     public static ProfileChangePlan ImportRdp(IReadOnlyList<ConnectionProfile> current, IReadOnlyList<RdpFileResult> files) =>
-        ImportRdp(current.ToArray(), files.ToArray(), new Dictionary<int, ImportChoice>());
+        ImportRdp(current.ToArray(), files.ToArray(), new Dictionary<int, ImportChoice>(), RdpImportNote);
+
+    private const string RdpImportNote =
+        "Passwords, sign-in, display and local resource settings in .rdp files are never applied.";
+
+    /// <summary>
+    /// A11: reviews new connections from a pasted list exactly as .rdp files are reviewed: duplicates, saved or in the
+    /// list, get the same choices, entries that aren't computers are skipped with their reason, and names are made unique.
+    /// </summary>
+    public static ProfileChangePlan AddSeveral(IReadOnlyList<ConnectionProfile> current, IReadOnlyList<HostListEntry> entries,
+        string group, string username) =>
+        AddSeveralTo(current, entries, GroupPath.Canonical(group, current.Select(profile => profile.Group)), username);
+
+    // The group as an existing one is written when it differs only by case or spacing, as Move to group does.
+    private static ProfileChangePlan AddSeveralTo(IReadOnlyList<ConnectionProfile> current, IReadOnlyList<HostListEntry> entries,
+        string group, string username) =>
+        ImportRdp(current.ToArray(), entries.Select(entry => entry.Endpoint is { } endpoint
+                ? new RdpFileResult(entry.Text, new ConnectionProfile
+                {
+                    Name = entry.Text, Host = endpoint.Host, Port = endpoint.Port, Group = group, Username = username
+                }, null)
+                : new RdpFileResult(entry.Text, null, entry.Problem)).ToArray(),
+            new Dictionary<int, ImportChoice>(),
+            $"Each new connection is in {Quoted(DisplayGroup(group))}" +
+            (username.Length > 0 ? $" with the user name {Quoted(username)}." : ".") + " Nothing is resolved or contacted.");
 
     private static ProfileChangePlan ImportRdp(ConnectionProfile[] current, RdpFileResult[] files,
-        IReadOnlyDictionary<int, ImportChoice> choices)
+        IReadOnlyDictionary<int, ImportChoice> choices, string note)
     {
         var ids = current.Select(profile => profile.Id).ToHashSet();
         var names = current.Select(profile => profile.Name.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -280,12 +304,12 @@ public sealed class ProfileChangePlan
         var duplicates = exactCount + similarCount == 0 ? ""
             : $" · {exactCount} exact duplicate{(exactCount == 1 ? "" : "s")}, {similarCount} similar";
         var plan = new ProfileChangePlan(current, result, rows,
-            $"{addedCount} to add · {files.Length - addedCount} to skip{duplicates} · Passwords, sign-in, display and local resource settings in .rdp files are never applied.",
+            $"{addedCount} to add · {files.Length - addedCount} to skip{duplicates} · {note}",
             addedCount > 0, isRestore: false);
         if (exactCount + similarCount > 0)
         {
             plan._choices = choices;
-            plan._rebuild = next => ImportRdp(current, files, next);
+            plan._rebuild = next => ImportRdp(current, files, next, note);
         }
         return plan;
     }

@@ -306,7 +306,7 @@ internal static class GroupTreeChecks
     }
 
     /// <summary>Opens a modal flow and runs one step on each dialog it shows, in order.</summary>
-    private static void Drive(MainWindow owner, Action open, params Action<Window>[] steps)
+    internal static void Drive(MainWindow owner, Action open, params Action<Window>[] steps)
     {
         var index = 0;
         var attempts = 0;
@@ -351,10 +351,10 @@ internal static class GroupTreeChecks
         Check(index == steps.Length, $"the flow showed {index} of {steps.Length} expected dialogs");
     }
 
-    private static T Expect<T>(Window window) where T : Window =>
+    internal static T Expect<T>(Window window) where T : Window =>
         window as T ?? throw new InvalidOperationException($"Expected {typeof(T).Name}, found {window.GetType().Name} '{window.Title}'.");
 
-    private static void Click(Window window, string name) =>
+    internal static void Click(Window window, string name) =>
         ((IInvokeProvider)new ButtonAutomationPeer(Find<Button>(window, name))).Invoke();
 
     private static T Find<T>(FrameworkElement scope, string name) where T : class =>

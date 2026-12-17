@@ -80,6 +80,10 @@ public sealed partial class ProfileStore
     public ProfileChangePlan PreviewRdpImport(IReadOnlyList<ConnectionProfile> current, IReadOnlyList<string> paths) =>
         BindToSource(ProfileChangePlan.ImportRdp(current, RdpFileImport.ReadAll(paths, current.Select(profile => profile.Name))));
 
+    /// <summary>A11: reviews new connections from a pasted list, bound to the saved revision it was reviewed against.</summary>
+    public ProfileChangePlan PreviewAddSeveral(IReadOnlyList<ConnectionProfile> current, IReadOnlyList<HostListEntry> entries,
+        string group, string username) => BindToSource(ProfileChangePlan.AddSeveral(current, entries, group, username));
+
     public ProfileChangePlan PreviewRestore(IReadOnlyList<ConnectionProfile> current, ProfileRecoveryPoint point) =>
         BindToSource(ProfileChangePlan.Restore(current, ReadRecoveryPoint(point)));
 

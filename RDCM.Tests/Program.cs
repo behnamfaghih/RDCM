@@ -278,6 +278,10 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         BulkConnectChecks.Pure);
     Run("A4 connect many UI: Ctrl+Shift+Enter, Go to… and the list menu connect every selected connection, a group header's menu connects the group, open ones aren't reopened, Production still asks, above ten asks once",
         BulkConnectChecks.Desktop);
+    Run("A11 add several: a pasted list or numeric range becomes entries like Quick Connect reads them, with limits, and goes into the same review as .rdp import",
+        HostListChecks.Pure);
+    Run("A11 add several UI: Go to… and the list menu open the dialog; errors are announced; the review shows duplicates; Apply saves after a recovery point and Cancel saves nothing",
+        HostListChecks.Desktop);
     Run("focus release UI: Ctrl+Alt+Left and Ctrl+Alt+Right reach the connection list and session tab only for the current session, and are listed in F1",
         FocusReleaseChecks.Desktop);
     Run("failure recovery UI: Check connection, Reconnect when available, Cancel and Edit… are named, private, keyboard reachable, and ignore stale results",
