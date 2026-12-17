@@ -379,6 +379,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
 SecurityChecks.RunAll(Run);
 ProfileRecoveryChecks.RunAll(Run);
 RdpImportChecks.RunAll(Run);
+MstscGatewayFixtureChecks.RunAll(Run);
 DuplicateChecks.RunAll(Run);
 FirstRunChecks.RunAll(Run);
 ProductivityChecks.RunAll(Run);
