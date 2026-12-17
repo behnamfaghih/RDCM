@@ -110,7 +110,7 @@ The existing import path is reused unchanged: build a change plan, show the revi
 | Category | Examples | Behaviour |
 |---|---|---|
 | Credentials | `password 51` | Discarded before reading |
-| Routing that RDCM can't honour | A configured gateway (`gatewayhostname`), `loadbalanceinfo`, `kdcproxyname` | **File skipped** with a reason: connecting directly could bypass the intended route or reach a different server. Exact gateway values are checked against the RDP properties reference during the stage |
+| Routing that RDCM can't honour | A configured gateway (`gatewayhostname`), `loadbalanceinfo`, `kdcproxyname` | **File skipped** with a reason: connecting directly could bypass the intended route or reach a different server. Gateway values confirmed against files saved by mstsc itself (G8, 17 December 2026): **Use these RD Gateway server settings** writes the server to `gatewayhostname` with `gatewayusagemethod` 1, or 2 with **Bypass RD Gateway server for local addresses**; the logon method is `gatewaycredentialssource` (0 ask for password, 1 smart card, 4 select later), and **Use my RD Gateway credentials for the remote computer** is `promptcredentialonce:i:1`. Each of these files is skipped. **Automatically detect** (mstsc's default) and **Do not use** write an empty `gatewayhostname` with usage method 4 (mstsc clears a server name typed before), so those files import |
 | Execution | `remoteapplicationmode:i:1`, `alternate shell`, `shell working directory` | **File skipped** with a reason |
 | Authentication | `authentication level`, `enablecredsspsupport`, `enablerdsaadauth`, `restrictedadminmode`, `redirectedauthentication` | Not applied; RDCM keeps its secure defaults. Listed in the review |
 | Redirection | `redirectclipboard`, `redirectprinters`, `drivestoredirect`, `audiocapturemode`, devices, smart cards, cameras, WebAuthn | Not applied. Restrictions that RDCM can represent (clipboard, printers, drives, microphone) are listed, with an opt-in **Apply these restrictions as Block**. Imported values never become Allow |
@@ -128,6 +128,8 @@ The existing import path is reused unchanged: build a change plan, show the revi
 ### Tests
 
 Fixtures saved by mstsc (UTF-16 with BOM), UTF-8 with and without BOM, malformed lines, conflicting duplicates, bracketed IPv6, a port in both `full address` and `server port`, gateway, RemoteApp and alternate-shell files (skipped), a file containing `password 51:b:` (its bytes never appear in any profile, message or log), restriction opt-in, exact and similar duplicates within the batch and against saved data, Cancel leaving every file byte-identical, and 1,000 files reaching the review dialog in 2 s or less.
+
+G8: seven files saved by mstsc 10.0.20348 itself on a hosted windows-2022 runner (`.github/scripts/New-RdcmGatewayFixtures.ps1`, workflow `rdcm-smaller-gates.yml`, byte-identical in three runs), one per RD Gateway dialog choice plus mstsc's untouched default (identical to automatic detection), are committed under `RDCM.Tests/Fixtures/mstsc-gateway` and imported offline by `MstscGatewayFixtureChecks`: a used gateway skips the file, and otherwise only the address and username are saved, sign-in, local resource and display settings are listed, and no gateway or credential setting is kept.
 
 ---
 

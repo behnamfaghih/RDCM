@@ -1,0 +1,64 @@
+name: RDCM Axe.Windows scan (opt-in)
+
+# PLAN L7, decision D2. Scans RDCM's main window and every production dialog with Microsoft's Axe.Windows CLI on a
+# GitHub-hosted runner (script: .github/scripts/Test-RdcmAxeWindows.ps1, host: RDCM.Tests --axe-surfaces). The CLI is
+# downloaded inside the job and checked against a pinned SHA-256; RDCM never references it. It complements the in-process
+# UI Automation audit (S14) and isn't a Narrator pass. Deliberately not pull_request_target: PR code runs only with the
+# read-only token below and no secrets. Path-filtered, so don't make it a required check.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/rdcm-axe-windows.yml'
+      - '.github/scripts/Test-RdcmAxeWindows.ps1'
+      - 'RDCM.Tests/AxeScanHost.cs'
+      - 'RDCM.Tests/DialogTemplateChecks.cs'
+      - '*.xaml'
+      - '*.xaml.cs'
+      - 'Themes/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rdcm-axe-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  axe-windows:
+    name: Axe.Windows scan (windows-2022)
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # The image starts at 1024x768, where larger windows would extend past the screen and add off-screen findings.
+      - name: Set the display to 1920x1080 at 100 %
+        run: ./.github/scripts/Set-RdcmDisplayScale.ps1 -Percent 100 -Width 1920 -Height 1080
+
+      - name: Scan the main window and every dialog
+        timeout-minutes: 20
+        run: |
+          $params = @{
+            RepoRoot = $env:GITHUB_WORKSPACE
+            LogRoot  = Join-Path $env:RUNNER_TEMP "rdcm-axe-windows-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          }
+          ./.github/scripts/Test-RdcmAxeWindows.ps1 @params
+
+      - name: Upload Axe.Windows results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rdcm-axe-windows-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rdcm-axe-windows-${{ github.run_id }}-${{ github.run_attempt }}/
+          if-no-files-found: warn
+          retention-days: 30
