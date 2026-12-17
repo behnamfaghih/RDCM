@@ -1027,7 +1027,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             // R1-D4: once the control has moved keyboard focus into its own full-screen window.
             if (tab.Session is { } entered)
             {
-                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,
                     new Action(() => entered.ActivateFullScreenWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle)));
             }
             return;
@@ -1039,7 +1039,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 : $"{SessionLabel(tab)} is back in its tab.";
             if (tab.Session is { } session)
             {
-                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() => ReturnToTab(tab, session)));
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() => ReturnToTab(tab, session)));
             }
             return;
         }
@@ -1064,8 +1064,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             return;
         }
-        Activate();
+        var activated = EmbeddedRdpControl.ActivateMainWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle);
         session.FocusRemoteDesktop();
+        AppLog.Information($"Session {tab.Identity.SessionId}: back in its tab; RDCM {(activated ? "is" : "isn't")} the foreground window.");
     }
 
     /// <summary>

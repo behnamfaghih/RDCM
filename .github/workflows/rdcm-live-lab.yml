@@ -135,6 +135,10 @@ jobs:
         run: |
           ./.github/scripts/Set-RdcmDisplayScale.ps1 -Percent 100 -Width 1920 -Height 1080
           if ($LASTEXITCODE -ne 0) { Write-Output 'The display stays at its original size.' }
+          # The runner image's desktop shortcuts (third-party products) are moved aside so the session shows a plain desktop.
+          $aside = New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP 'desktop-shortcuts')
+          Get-ChildItem -Path 'C:\Users\Public\Desktop', 'C:\Users\*\Desktop' -Filter '*.lnk' -Force -ErrorAction SilentlyContinue |
+            ForEach-Object { Move-Item -LiteralPath $_.FullName -Destination (Join-Path $aside "$([guid]::NewGuid()).lnk") -ErrorAction SilentlyContinue }
           & .\RDCM.Tests\bin\Release\net10.0-windows\RDCM.Tests.exe --live-scenarios (Join-Path $env:LAB_LOG 'g10') g10
           exit $LASTEXITCODE
 
@@ -163,7 +167,8 @@ jobs:
             -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p' -c:v libx264 -preset slow -crf 28 -r 30 -movflags +faststart $video
           if ($LASTEXITCODE -ne 0) { throw "ffmpeg exit $LASTEXITCODE (the frames stay in the artifact)." }
           Write-Output ("Video: {0} frames at {1} per second, {2} s, {3:N0} bytes." -f $count, $rate, [math]::Round($count / $rate), (Get-Item -LiteralPath $video).Length)
-          Remove-Item -LiteralPath $frames -Recurse -Force
+          # One frame every 4 s of the video, for reviewing it as images; the frames stay in the artifact too.
+          & $ffmpeg -hide_banner -loglevel error -y -i $video -vf 'fps=1/4,scale=320:-2,tile=4x3' -frames:v 1 (Join-Path $env:LAB_LOG 'g10\video-contact-sheet.png')
 
       - name: Upload live lab evidence
         if: always()

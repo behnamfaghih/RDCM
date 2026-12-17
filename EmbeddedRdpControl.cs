@@ -218,6 +218,28 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
     /// <summary>The foreground window belongs to this process (RDCM, or the control's window inside it).</summary>
     public static bool ForegroundIsOwn() => IsOwnWindow(GetForegroundWindow());
 
+    /// <summary>
+    /// R1-D4: makes RDCM's main window the foreground window again after full screen, when the foreground was left on the
+    /// control's window, now a child inside the tab. SetActiveWindow is the fallback for this thread's own window. Returns
+    /// whether the main window is the foreground window afterwards.
+    /// </summary>
+    public static bool ActivateMainWindow(IntPtr main)
+    {
+        if (main == IntPtr.Zero)
+        {
+            return false;
+        }
+        if (GetForegroundWindow() != main)
+        {
+            SetForegroundWindow(main);
+        }
+        if (GetForegroundWindow() != main)
+        {
+            SetActiveWindow(main);
+        }
+        return GetForegroundWindow() == main;
+    }
+
     private static bool IsOwnWindow(IntPtr window) =>
         window != IntPtr.Zero && GetWindowThreadProcessId(window, out var process) != 0 && process == (uint)Environment.ProcessId;
 
@@ -433,6 +455,9 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetForegroundWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetActiveWindow(IntPtr hwnd);
 
     /// <summary>The remote session reported its desktop size (it changed or the session started). Diagnostics only.</summary>
     private void OnRemoteDesktopSizeChanged(int generation, int width, int height)
