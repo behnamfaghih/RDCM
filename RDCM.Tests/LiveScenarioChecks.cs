@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Automation;
@@ -25,7 +26,7 @@ internal static class LiveScenarioChecks
     private const string RdpClientClassId = "{8B918B82-7985-4C24-89DF-C33AD2BBFBCD}";
     private static readonly TimeSpan LoginTimeout = TimeSpan.FromSeconds(150);
 
-    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "s9", "s11", "s18", "s19", "g10"];
+    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare"];
 
     public static int Run(string outputDirectory, IReadOnlyList<string> names)
     {
@@ -70,6 +71,7 @@ internal static class LiveScenarioChecks
                     {
                         var cause = exception is TargetInvocationException { InnerException: { } inner } ? inner : exception;
                         var step = result.Observations.TryGetValue("last step", out var last) ? $" at '{last}'" : "";
+                        result.Note("managed frames", ManagedFrames(cause));
                         result.Fail($"harness exception {cause.GetType().Name} 0x{cause.HResult:X8}{step}: {cause.Message}");
                     }
                     results.Add(result);
@@ -91,6 +93,12 @@ internal static class LiveScenarioChecks
         return passed ? 0 : 1;
     }
 
+    /// <summary>Where an exception entered managed code: type and method names only, innermost first.</summary>
+    internal static string ManagedFrames(Exception exception) =>
+        string.Join(" < ", new StackTrace(exception, false).GetFrames()
+            .Select(frame => frame.GetMethod() is { } method ? $"{method.DeclaringType?.Name}.{method.Name}" : "?")
+            .Take(12));
+
     private static void RunScenario(string name, string folder, string host, string user, ScenarioResult result)
     {
         switch (name)
@@ -106,6 +114,9 @@ internal static class LiveScenarioChecks
             case "s18": ProductionConfirmation(folder, host, user, result); break;
             case "s19": ConnectFromSecondProcess(folder, host, user, result); break;
             case "g10": Showcase(folder, host, user, result); break;
+            case "e6": HandOver(host, user, result, redirectionServerName: true); break;
+            case "e6-off": HandOver(host, user, result, redirectionServerName: false); break;
+            case "e6-bare": HandOverBareControl(host, user, result, useRedirectionServerName: true); break;
         }
     }
 
@@ -282,6 +293,180 @@ internal static class LiveScenarioChecks
         result.Note("other sign-in windows", LiveLabChecks.OtherProcessPrompts());
         return false;
     }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // E6: a host that hands the client over on a second connection (GNOME Remote Login's Server Redirection). Through
+    // RDCM, beside a second tab that stays connecting to a silent loopback listener: RDCM must stay open and enabled and
+    // the other tab unaffected. "e6": RDCM as shipped (UseRedirectionServerName on) must stay connected after the
+    // hand-over. "e6-off": with that setting turned off the control raises its native error on the hand-over, and only the
+    // test-server tab may fail, with E6's message and a fresh control. "e6-bare" probes the bare control (no RDCM code) with UseRedirectionServerName on, the ActiveX
+    // equivalent of mstsc's "use redirection server name:i:1", which lets the client use the redirection packet's
+    // credentials (RDSTLS) on the second connection.
+    // ------------------------------------------------------------------------------------------------------------
+
+    private static readonly TimeSpan HandOverWait = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan HandOverSettle = TimeSpan.FromSeconds(15);
+
+    private static void HandOver(string host, string user, ScenarioResult result, bool redirectionServerName)
+    {
+        EmbeddedRdpControl.PreferRedirectionServerName = redirectionServerName;
+        try
+        {
+            HandOverWith(host, user, result, redirectionServerName);
+        }
+        finally
+        {
+            EmbeddedRdpControl.PreferRedirectionServerName = true;
+        }
+    }
+
+    private static void HandOverWith(string host, string user, ScenarioResult result, bool expectConnected)
+    {
+        using var listener = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork,
+            System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp);
+        listener.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0));
+        listener.Listen(8);
+        using var lab = Lab.Open(host, user, name: "E6 lab");
+        result.Step("opening the test server's tab");
+        var tab = lab.OpenTab();
+        if (tab is null)
+        {
+            result.Fail("no tab opened");
+            return;
+        }
+        result.Step("opening a second tab to a silent loopback listener");
+        typeof(MainWindow).GetMethod("OpenQuickConnect", NonPublicInstance)!
+            .Invoke(lab.Window, [new QuickConnectEndpoint("127.0.0.1", ((System.Net.IPEndPoint)listener.LocalEndPoint!).Port, "")]);
+        var other = lab.Window.Tabs.Single(item => !ReferenceEquals(item, tab));
+        var firstGeneration = tab.Session.ControlGeneration;
+        // Diagnostics: the last message WPF's loop was left to dispatch itself (not taken by RDCM's guard).
+        var lastUnguarded = "none";
+        ThreadMessageEventHandler recorder = (ref MSG msg, ref bool handled) =>
+        {
+            if (!handled && msg.hwnd != IntPtr.Zero) lastUnguarded = DescribeTarget(msg.hwnd, msg.message, tab.Session.Handle);
+        };
+        ComponentDispatcher.ThreadPreprocessMessage += recorder;
+        try
+        {
+        LiveLabChecks.Enter("e6: waiting for the hand-over", HandOverWait + HandOverSettle + TimeSpan.FromSeconds(30));
+        result.Step("waiting for the hand-over");
+        LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Failed or RdpSessionState.Disconnected ||
+                                      lab.ConnectedCount(tab) >= 2, HandOverWait);
+        result.Step("letting the session settle");
+        LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Failed or RdpSessionState.Disconnected, HandOverSettle);
+        }
+        catch (Exception) when (Note(result, "last message left to WPF", lastUnguarded))
+        {
+        }
+        finally
+        {
+            ComponentDispatcher.ThreadPreprocessMessage -= recorder;
+        }
+        // A failed tab's control is replaced at background priority, after the failure is shown.
+        if (tab.Session.Snapshot.State == RdpSessionState.Failed)
+        {
+            LiveLabChecks.PumpUntil(() => tab.Session.ControlGeneration != firstGeneration, TimeSpan.FromSeconds(10));
+        }
+        var snapshot = tab.Session.Snapshot;
+        var windowHandle = new WindowInteropHelper(lab.Window).Handle;
+        result.Note("test-server tab", $"{snapshot.State}, '{snapshot.Message}', control generation {firstGeneration} -> {tab.Session.ControlGeneration}");
+        result.Note("raw events", lab.RawEvents(tab));
+        result.Note("other tab", $"{other.Session.Snapshot.State}, end reason {other.Session.Snapshot.EndReason}");
+        result.Note("RDCM window", $"visible {lab.Window.IsVisible}, enabled {IsWindowEnabled(windowHandle)}, tabs {lab.Window.Tabs.Count}");
+        result.Note("visible windows of this process", string.Join("; ", LiveLabChecks.VisibleProcessWindows()
+            .Select(handle => $"class {LiveLabChecks.WindowClass(handle)}{(IsWindowEnabled(handle) ? "" : " (disabled)")}")));
+        var stayedOpen = lab.Window.IsVisible && IsWindowEnabled(windowHandle) && lab.Window.Tabs.Count == 2 &&
+                         other.Session.Snapshot.EndReason != RdpEndReason.ControlError;
+        var connected = snapshot.State == RdpSessionState.Connected && lab.ConnectedCount(tab) >= 2;
+        var contained = snapshot is { State: RdpSessionState.Failed, Message: RdpConnectionController.NativeWindowErrorMessage } &&
+                        tab.Session.ControlGeneration != firstGeneration;
+        if (stayedOpen && expectConnected && connected) result.Pass("RDCM stayed open; the session stayed connected after the hand-over");
+        else if (stayedOpen && !expectConnected && contained) result.Pass("RDCM stayed open; only the test server's tab failed, with E6's message and a fresh control");
+        else result.Fail($"RDCM open and enabled with both tabs: {stayedOpen}; connected after the hand-over: {connected}; contained: {contained}");
+    }
+
+    private static void HandOverBareControl(string host, string user, ScenarioResult result, bool useRedirectionServerName)
+    {
+        RawObserver? current = null;
+        try
+        {
+            LiveLabChecks.Enter("e6-bare: connecting", HandOverWait + HandOverSettle + TimeSpan.FromSeconds(30));
+            result.Step("creating the control");
+            using var form = new System.Windows.Forms.Form { Width = 1024, Height = 720, Text = "Bare control, hand-over",
+                StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen };
+            var control = new BareRdpControl { Dock = System.Windows.Forms.DockStyle.Fill };
+            form.Controls.Add(control);
+            form.Show();
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
+            dynamic client = control.GetOcx()!;
+            client.Server = host;
+            client.UserName = user;
+            client.AdvancedSettings9.EnableCredSspSupport = true;
+            client.AdvancedSettings9.AuthenticationLevel = 2;
+            result.Step("setting UseRedirectionServerName");
+            var redirection = (EmbeddedRdpControl.IMsRdpPreferredRedirectionInfo)control.GetOcx()!;
+            redirection.SetUseRedirectionServerName(useRedirectionServerName);
+            result.Note("UseRedirectionServerName read back", redirection.GetUseRedirectionServerName().ToString());
+            using var observer = new RawObserver(control.GetOcx()!);
+            current = observer;
+            result.Step("Connect()");
+            client.Connect();
+            result.Step("waiting for the hand-over");
+            LiveLabChecks.PumpUntil(() => observer.DisconnectedEntries > 0 || observer.ConnectedEntries >= 2, HandOverWait);
+            result.Step("letting the session settle");
+            LiveLabChecks.PumpUntil(() => observer.DisconnectedEntries > 0, HandOverSettle);
+            result.Note("raw events", string.Join(", ", observer.Events));
+            var connected = observer.ConnectedEntries >= 2 && observer.DisconnectedEntries == 0;
+            result.Step("disconnecting");
+            if ((int)client.Connected != 0) client.Disconnect();
+            LiveLabChecks.PumpUntil(() => observer.DisconnectedEntries > 0, TimeSpan.FromSeconds(20));
+            form.Close();
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
+            current = null;
+            if (connected) result.Pass("the bare control stayed connected after the hand-over");
+            else result.Fail($"the bare control didn't stay connected after the hand-over (disconnect reasons {string.Join("/", observer.DisconnectReasons)})");
+        }
+        catch (Exception) when (NoteRawEvents(result, current))
+        {
+        }
+    }
+
+    /// <summary>Exception filter: adds a note and lets the exception propagate.</summary>
+    private static bool Note(ScenarioResult result, string key, string value)
+    {
+        result.Note(key, value);
+        return false;
+    }
+
+    /// <summary>A message's target window: classes, owner, creating module and whether it is inside the tab. No titles.</summary>
+    private static string DescribeTarget(IntPtr window, int message, IntPtr tabRoot)
+    {
+        var root = GetAncestor(window, 2);
+        var owner = GetWindow(root, 4);
+        var module = new StringBuilder(260);
+        GetModuleFileName(GetWindowLongPtr(window, -6), module, module.Capacity);
+        return $"message 0x{message:X4} to class {LiveLabChecks.WindowClass(window)}, root class {LiveLabChecks.WindowClass(root)}, " +
+               $"owner class {(owner == IntPtr.Zero ? "none" : LiveLabChecks.WindowClass(owner))}, module {Path.GetFileName(module.ToString())}, " +
+               $"inside the tab {window == tabRoot || IsChild(tabRoot, window)}, top-level {root == window}";
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetAncestor(IntPtr window, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetWindow(IntPtr window, uint command);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsChild(IntPtr parent, IntPtr window);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static extern IntPtr GetWindowLongPtr(IntPtr window, int index);
+
+    [DllImport("kernel32.dll", EntryPoint = "GetModuleFileNameW", CharSet = CharSet.Unicode)]
+    private static extern int GetModuleFileName(IntPtr module, StringBuilder name, int capacity);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowEnabled(IntPtr window);
 
     // ------------------------------------------------------------------------------------------------------------
     // L2 S5/E1: Windows' redirection warning (April 2026 update, CVE-2026-26151) with Windows defaults and with clipboard,
@@ -1418,6 +1603,9 @@ internal static class LiveScenarioChecks
         /// </summary>
         public string RawEvents(WorkspaceTab tab) =>
             _observed.TryGetValue(tab, out var observer) ? $"(first control) {string.Join(", ", observer.Events)}" : "not observed";
+
+        /// <summary>How many times the tab's first control reported OnConnected (E6: two after a hand-over).</summary>
+        public int ConnectedCount(WorkspaceTab tab) => _observed.TryGetValue(tab, out var observer) ? observer.ConnectedEntries : 0;
 
         public WorkspaceTab? Connect(ScenarioResult result)
         {

@@ -87,7 +87,12 @@ public sealed class RdpClientEventSink(
 
     // Raised around the control's own modal dialogs. With this control version they bracket the Windows Security
     // credential prompt, which runs outside RDCM while the control waits for it.
-    public void OnAuthenticationWarningDisplayed() => dispatch(controller => controller.OnNativeDialogShown());
+    // E6: which guarded message, if any, the dialog was shown in; a native error in that message ends the dialog with it.
+    public void OnAuthenticationWarningDisplayed()
+    {
+        var during = RdpMessageGuard.CurrentDispatch;
+        dispatch(controller => controller.OnNativeDialogShown(during));
+    }
     public void OnAuthenticationWarningDismissed() => dispatch(controller => controller.OnNativeDialogClosed());
 
     // Native auto-reconnect (Windows 8+). OnAutoReconnecting2 reports progress. OnAutoReconnecting is asked before each

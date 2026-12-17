@@ -255,6 +255,8 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         ConnectionRecoveryChecks.EditingAndTeardown);
     Run("failure recovery UI: the production check shows an open and a refused loopback port in the panel within 5 s, and focus returns to Check connection",
         ConnectionRecoveryChecks.LoopbackPanel);
+    Run("E6 native window error: a native exception from a session's own window ends only that tab, with its message and a fresh control, while RDCM and the other tab stay open",
+        NativeWindowErrorChecks.OnlyThatTabEnds);
     Run("security UI: warning button opens accessible details and displays unknown NLA", SecurityChecks.Desktop);
     Run("security native: a saved block and Quick Connect defaults reach the real ActiveX control", SecurityChecks.NativeResources);
     Run("quick connect UI: palette, shortcut, validation, temporary tab and restart", ProductivityChecks.QuickConnectUi);
@@ -1368,6 +1370,9 @@ void RunLifecycleTests()
         Assert(host.Controller.Snapshot is { State: RdpSessionState.Disconnected, EndReason: RdpEndReason.UserDisconnected });
         Assert(host.Created.Count == 1 && !first.Disposed);
     });
+
+    Run("E6 native error: a native error in Connect or from the control's window fails only that session, keeps the result, replaces the control once and Reconnect uses the fresh one",
+        NativeWindowErrorChecks.ControllerReplacesFaultedControl);
 
     Run("hard disconnect: never while the Windows Security window is open; it waits for the window, then replaces", () =>
     {
@@ -2937,6 +2942,8 @@ sealed class FakeSessionHost : IRdpNativeClient
     public readonly List<RdpSessionSnapshot> Published = [];
     public int? FailCreateFor { get; set; }
     public int? FailInitializeFor { get; set; }
+    /// <summary>E6: Connect on this generation fails with a native error, as EmbeddedRdpControl reports one.</summary>
+    public int? NativeErrorOnConnectFor { get; set; }
     public Func<int, ServerAuthenticationStatus> AuthenticationFor { get; set; } =
         _ => ServerAuthentication.Evaluate(ServerAuthentication.RequestedMode, (int)ServerAuthentication.RequestedMode, null);
 
@@ -3004,6 +3011,11 @@ sealed class FakeSessionHost : IRdpNativeClient
     public ServerAuthenticationStatus BeginConnect(SessionIdentity identity)
     {
         var current = Current;
+        if (NativeErrorOnConnectFor == current.Generation)
+        {
+            throw new RdpClientException("Remote Desktop couldn't start the connection.",
+                new System.Runtime.InteropServices.SEHException("simulated: a native error during Connect"));
+        }
         current.ConnectCalls++;
         current.State = RdpConnectionController.NativeConnecting;
         return AuthenticationFor(current.Generation);
