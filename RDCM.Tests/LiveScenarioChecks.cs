@@ -58,7 +58,8 @@ internal static class LiveScenarioChecks
                     }
                     catch (Exception exception)
                     {
-                        result.Fail($"harness exception {exception.GetType().Name}: {exception.Message}");
+                        var cause = exception is TargetInvocationException { InnerException: { } inner } ? inner : exception;
+                        result.Fail($"harness exception {cause.GetType().Name}: {cause.Message}");
                     }
                     results.Add(result);
                     Console.WriteLine($"{(result.Passed ? "PASS" : "FAIL")} live scenario {name}: {result.Outcome}");
@@ -128,7 +129,12 @@ internal static class LiveScenarioChecks
             observer = new RawObserver(Ocx(tab.Session)!);
             result.Note("login after", WaitForLogin(observer));
             PressFocusKeys(lab, tab, observer, "after reconnect", result);
-            result.Pass("recorded (synthetic keys)");
+            // A trace, not a verdict on C12: it passes when both sign-ins completed so every key press was recorded.
+            // DISPID 2 can't be counted here (the observer attaches after RDCM's connect); c12-bare counts it.
+            if (result.Observations["login before"].StartsWith("OnLoginComplete") && result.Observations["login after"].StartsWith("OnLoginComplete"))
+                result.Pass("recorded (synthetic keys)");
+            else
+                result.Fail("the remote sign-in didn't complete, so the key presses weren't recorded against a signed-in session");
         }
         finally
         {
@@ -179,6 +185,7 @@ internal static class LiveScenarioChecks
 
     private static void C12BareControl(string host, string user, ScenarioResult result)
     {
+        var incomplete = new List<int>();
         foreach (var mode in new[] { 0, 1, 2 })
         {
             LiveLabChecks.Enter($"c12-bare: mode {mode} connecting", TimeSpan.FromSeconds(60));
@@ -202,9 +209,11 @@ internal static class LiveScenarioChecks
                 observer.ConnectedEntries == 0)
             {
                 result.Note($"mode {mode}", $"didn't connect (disconnect reasons {string.Join("/", observer.DisconnectReasons)})");
+                incomplete.Add(mode);
                 continue;
             }
             var login = WaitForLogin(observer);
+            if (!login.StartsWith("OnLoginComplete")) incomplete.Add(mode);
             var notes = new List<string>();
             foreach (var (key, vk) in new[] { ("Left", Keys.Left), ("Right", Keys.Right) })
             {
@@ -217,15 +226,16 @@ internal static class LiveScenarioChecks
                 LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
                 notes.Add($"Ctrl+Alt+{key}: raw DISPID 23 +{observer.FocusEntries - before}");
             }
-            result.Note($"mode {mode}", $"login {login}; HotKeyFocusReleaseLeft {left}, Right {right}; {string.Join("; ", notes)}; " +
-                                        $"directions {string.Join("/", observer.Directions)}");
+            result.Note($"mode {mode}", $"login {login}; DISPID 2 {observer.ConnectedEntries}; HotKeyFocusReleaseLeft {left}, Right {right}; " +
+                                        $"{string.Join("; ", notes)}; directions {string.Join("/", observer.Directions)}");
             LiveLabChecks.Enter($"c12-bare: mode {mode} disconnecting", TimeSpan.FromSeconds(60));
             client.Disconnect();
             LiveLabChecks.PumpUntil(() => observer.DisconnectedEntries > 0, TimeSpan.FromSeconds(30));
             form.Close();
             LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
         }
-        result.Pass("recorded (synthetic keys)");
+        if (incomplete.Count == 0) result.Pass("recorded (synthetic keys)");
+        else result.Fail($"KeyboardHookMode {string.Join(", ", incomplete)} didn't connect or sign in");
     }
 
     // ------------------------------------------------------------------------------------------------------------
@@ -273,20 +283,13 @@ internal static class LiveScenarioChecks
 
         LiveLabChecks.Enter("s6: Ctrl+Alt+Break", TimeSpan.FromSeconds(30));
         SyntheticInput.Chord(Keys.Control, Keys.Alt, Keys.Cancel);
-        var byKeys = LiveLabChecks.PumpUntil(() => !tab.Session.IsFullScreen, TimeSpan.FromSeconds(10));
-        result.Note("left with Ctrl+Alt+Break (injected)", byKeys);
-        if (!byKeys)
-        {
-            // In full screen the control reads keys through its own keyboard hook, which doesn't act on injected input
-            // (run 49959981479). Leave through the path RDCM itself uses (the control's FullScreen property), so the
-            // return to the same tab is still proven; the physical key stays a manual check.
-            LiveLabChecks.Enter("s6: leaving through RDCM's own path", TimeSpan.FromSeconds(30));
-            typeof(EmbeddedRdpControl).GetMethod("LeaveFullScreenNow", NonPublicInstance)!.Invoke(tab.Session, null);
-        }
-        var left = byKeys || LiveLabChecks.PumpUntil(() => !tab.Session.IsFullScreen, TimeSpan.FromSeconds(20));
+        dynamic fullScreenClient = Ocx(tab.Session)!;
+        var left = LiveLabChecks.PumpUntil(() => !tab.Session.IsFullScreen &&
+            ReadSetting(() => (object)fullScreenClient.FullScreen) == "False", TimeSpan.FromSeconds(20));
         LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
         var foreground = GetForegroundWindow() == new WindowInteropHelper(lab.Window).Handle;
-        result.Note("left full screen", byKeys ? "with Ctrl+Alt+Break" : left ? "through RDCM's own path" : "no");
+        result.Note("control FullScreen after the keys", ReadSetting(() => (object)fullScreenClient.FullScreen));
+        result.Note("left with Ctrl+Alt+Break (injected)", left);
         result.Note("states while full screen", string.Join(",", states));
         result.Note("same control generation", tab.Session.ControlGeneration == generation);
         result.Note("RDCM is the foreground window", foreground);
@@ -296,10 +299,7 @@ internal static class LiveScenarioChecks
                      tab.Session.ControlGeneration == generation;
         if (left && stayed && foreground)
         {
-            result.Pass(byKeys
-                ? "entered and left full screen (Ctrl+Alt+Break) in the same tab without reconnecting; RDCM in the foreground (synthetic keys)"
-                : "entered and left full screen in the same tab without reconnecting, RDCM in the foreground; injected Ctrl+Alt+Break " +
-                  "was not handled by the control in full screen, so the physical key stays a manual check");
+            result.Pass("entered and left full screen (Ctrl+Alt+Break) in the same tab without reconnecting; RDCM in the foreground (synthetic keys)");
         }
         else
         {
@@ -349,51 +349,59 @@ internal static class LiveScenarioChecks
         {
             return;
         }
-        LiveLabChecks.Enter("s9: stopping Remote Desktop Services", TimeSpan.FromSeconds(120));
-        result.Note("stop", RunTool("net.exe", "stop TermService /y"));
-        var ended = LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Failed or RdpSessionState.Disconnected,
-            TimeSpan.FromSeconds(90));
-        result.Note("session ended", $"{ended}: {tab.Session.Snapshot.State} ({tab.Session.Snapshot.EndReason})");
-        if (!ended)
+        var serviceStarted = false;
+        try
         {
-            RunTool("net.exe", "start TermService");
-            result.Fail("the session didn't end when Remote Desktop Services stopped");
-            return;
-        }
-        LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
-        Lab.Screenshot(lab.Window, folder, "s9-ended.png");
+            LiveLabChecks.Enter("s9: stopping Remote Desktop Services", TimeSpan.FromSeconds(120));
+            result.Note("stop", RunTool("net.exe", "stop TermService /y"));
+            var ended = LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Failed or RdpSessionState.Disconnected,
+                TimeSpan.FromSeconds(90));
+            result.Note("session ended", $"{ended}: {tab.Session.Snapshot.State} ({tab.Session.Snapshot.EndReason})");
+            if (!ended)
+            {
+                result.Fail("the session didn't end when Remote Desktop Services stopped");
+                return;
+            }
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
+            Lab.Screenshot(lab.Window, folder, "s9-ended.png");
 
-        // The host stopping its service ends the session as an administrator disconnect, and RDCM offers Reconnect for
-        // that. Reconnect while the service is still stopped fails to connect, which is where the recovery panel applies.
-        LiveLabChecks.Enter("s9: reconnecting while the service is stopped", TimeSpan.FromSeconds(120));
-        tab.ReconnectTarget!.ReconnectWithIdentity(null);
-        var failed = LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State == RdpSessionState.Failed, TimeSpan.FromSeconds(90));
-        result.Note("reconnect while stopped", $"{tab.Session.Snapshot.State} ({tab.Session.Snapshot.Failure?.Category})");
-        LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
-        Lab.Screenshot(lab.Window, folder, "s9-failed.png");
-        if (!failed)
-        {
-            RunTool("net.exe", "start TermService");
-            result.Fail($"reconnecting to the stopped service didn't fail ({tab.Session.Snapshot.State})");
-            return;
-        }
+            // The host stopping its service ends the session as an administrator disconnect, and RDCM offers Reconnect for
+            // that. Reconnect while the service is still stopped fails to connect, which is where the recovery panel applies.
+            LiveLabChecks.Enter("s9: reconnecting while the service is stopped", TimeSpan.FromSeconds(120));
+            tab.ReconnectTarget!.ReconnectWithIdentity(null);
+            var failed = LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State == RdpSessionState.Failed, TimeSpan.FromSeconds(90));
+            result.Note("reconnect while stopped", $"{tab.Session.Snapshot.State} ({tab.Session.Snapshot.Failure?.Category})");
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
+            Lab.Screenshot(lab.Window, folder, "s9-failed.png");
+            if (!failed)
+            {
+                result.Fail($"reconnecting to the stopped service didn't fail ({tab.Session.Snapshot.State})");
+                return;
+            }
 
-        LiveLabChecks.Enter("s9: waiting with Reconnect when available", TimeSpan.FromSeconds(180));
-        typeof(MainWindow).GetMethod("StartWaiting", NonPublicInstance)!.Invoke(lab.Window, [tab]);
-        LiveLabChecks.Pump(TimeSpan.FromSeconds(12));
-        Lab.Screenshot(lab.Window, folder, "s9-waiting.png");
-        result.Note("start", RunTool("net.exe", "start TermService"));
-        var back = LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State == RdpSessionState.Connected, TimeSpan.FromSeconds(150));
-        result.Note("tab", $"{(lab.Window.Tabs.Count == 1 && ReferenceEquals(lab.Window.Tabs[0], tab) ? "same tab" : "tab changed")}, " +
-                           $"state {tab.Session.Snapshot.State}");
-        Lab.Screenshot(lab.Window, folder, "s9-reconnected.png");
-        if (back && lab.Window.Tabs.Count == 1)
-        {
-            result.Pass("the same tab reconnected after Remote Desktop Services came back");
+            LiveLabChecks.Enter("s9: waiting with Reconnect when available", TimeSpan.FromSeconds(180));
+            typeof(MainWindow).GetMethod("StartWaiting", NonPublicInstance)!.Invoke(lab.Window, [tab]);
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(12));
+            Lab.Screenshot(lab.Window, folder, "s9-waiting.png");
+            result.Note("start", RunTool("net.exe", "start TermService"));
+            serviceStarted = true;
+            var back = LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State == RdpSessionState.Connected, TimeSpan.FromSeconds(150));
+            result.Note("tab", $"{(lab.Window.Tabs.Count == 1 && ReferenceEquals(lab.Window.Tabs[0], tab) ? "same tab" : "tab changed")}, " +
+                               $"state {tab.Session.Snapshot.State}");
+            Lab.Screenshot(lab.Window, folder, "s9-reconnected.png");
+            if (back && lab.Window.Tabs.Count == 1)
+            {
+                result.Pass("the same tab reconnected after Remote Desktop Services came back");
+            }
+            else
+            {
+                result.Fail($"didn't reconnect (state {tab.Session.Snapshot.State})");
+            }
+    
         }
-        else
+        finally
         {
-            result.Fail($"didn't reconnect (state {tab.Session.Snapshot.State})");
+            if (!serviceStarted) RunTool("net.exe", "start TermService");
         }
     }
 
@@ -419,6 +427,10 @@ internal static class LiveScenarioChecks
         if (tab is not null && asked == 2)
         {
             result.Pass("No kept the connection closed; Yes connected; asked once each time");
+        }
+        else if (tab is not null)
+        {
+            result.Fail($"asked {asked} times for two connection attempts");
         }
     }
 
