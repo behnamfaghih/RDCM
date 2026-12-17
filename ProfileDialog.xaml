@@ -209,6 +209,11 @@
                             <ComboBox x:Name="DisplayWindowsKeys" DisplayMemberPath="Label"
                                       AutomationProperties.Name="Windows key combinations"
                                       AutomationProperties.HelpText="Where shortcuts such as Alt+Tab and the Windows key go while you work in the session. Only in full screen is the default. With On the remote computer, press Ctrl+Alt+Left or Ctrl+Alt+Right where the remote computer reports them, or use Release keyboard, to return to RDCM." />
+                            <!-- B3: as mstsc's "Use all my monitors for the remote session"; set before each connection in the new tab. -->
+                            <Label Content="Fu_ll screen monitors" Target="{Binding ElementName=DisplayMonitors}" Margin="0,12,0,0" />
+                            <ComboBox x:Name="DisplayMonitors" DisplayMemberPath="Label"
+                                      AutomationProperties.Name="Full screen monitors"
+                                      AutomationProperties.HelpText="Which monitors the session covers when it's full screen. With All monitors, the remote desktop spans every monitor of this PC; the remote computer must allow more than one monitor." />
                         </StackPanel>
                     </Expander>
 

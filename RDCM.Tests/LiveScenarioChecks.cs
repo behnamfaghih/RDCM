@@ -26,7 +26,7 @@ internal static class LiveScenarioChecks
     private const string RdpClientClassId = "{8B918B82-7985-4C24-89DF-C33AD2BBFBCD}";
     private static readonly TimeSpan LoginTimeout = TimeSpan.FromSeconds(150);
 
-    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "b7", "b12", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare"];
+    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "b7", "b3", "b3-bare", "b12", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare"];
 
     public static int Run(string outputDirectory, IReadOnlyList<string> names)
     {
@@ -111,6 +111,8 @@ internal static class LiveScenarioChecks
             case "s8": DisplayPreference(folder, host, user, result); break;
             case "b8": WindowsKeys(host, user, result); break;
             case "b7": AdminSession(host, user, result); break;
+            case "b3": AllMonitors(host, user, result); break;
+            case "b3-bare": AllMonitorsBareControl(host, user, result); break;
             case "b12": MoveConnectedTab(host, user, result); break;
             case "s9": ReconnectWhenAvailable(folder, host, user, result); break;
             case "s11": KeyboardRouting(folder, host, user, result); break;
@@ -1479,6 +1481,142 @@ internal static class LiveScenarioChecks
         {
             result.Fail($"KeyboardHookMode {first}, after reconnect {again}");
         }
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // B3: a connection set to All monitors connects with UseMultimon on, before and after a reconnect, and in full screen
+    // the remote session has as many monitors as this PC. Geometry and counts only: no screenshot, no remote content.
+    // ------------------------------------------------------------------------------------------------------------
+
+    // IMsRdpClientNonScriptable5's get_RemoteMonitorCount; the type-library check pins the slot.
+    internal const int RemoteMonitorCountSlot = 55;
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    private delegate int CountGetter(IntPtr self, out uint count);
+
+    private static uint? RemoteMonitorCount(object control)
+    {
+        var iid = typeof(IMsRdpClientNonScriptable5).GUID;
+        var unknown = Marshal.GetIUnknownForObject(control);
+        try
+        {
+            if (Marshal.QueryInterface(unknown, in iid, out var pointer) != 0) return null;
+            try
+            {
+                var slot = Marshal.ReadIntPtr(Marshal.ReadIntPtr(pointer), RemoteMonitorCountSlot * IntPtr.Size);
+                return Marshal.GetDelegateForFunctionPointer<CountGetter>(slot)(pointer, out var count) == 0 ? count : null;
+            }
+            finally { Marshal.Release(pointer); }
+        }
+        finally { Marshal.Release(unknown); }
+    }
+
+    private static void AllMonitors(string host, string user, ScenarioResult result)
+    {
+        using var lab = Lab.Open(host, user, new ProfileDisplay { Monitors = FullScreenMonitors.All });
+        var tab = lab.Connect(result);
+        if (tab is null)
+        {
+            return;
+        }
+        bool UseMultimon()
+        {
+            ((IMsRdpClientNonScriptable5)Ocx(tab.Session)!).GetUseMultimon(out var on);
+            return on;
+        }
+        var local = System.Windows.Forms.Screen.AllScreens.Length;
+        var first = UseMultimon();
+        result.Note("UseMultimon", first.ToString());
+        result.Note("local monitors", $"{local}; virtual screen {System.Windows.Forms.SystemInformation.VirtualScreen}");
+        result.Note("remote monitors, windowed", RemoteMonitorCount(Ocx(tab.Session)!)?.ToString() ?? "unavailable");
+
+        var mainHandle = new WindowInteropHelper(lab.Window).Handle;
+        dynamic client = Ocx(tab.Session)!;
+        bool InFullScreen() => tab.Session.IsFullScreen && ReadSetting(() => (object)client.FullScreen) == "True";
+        bool Left() => !tab.Session.IsFullScreen && ReadSetting(() => (object)client.FullScreen) == "False";
+        LiveLabChecks.Enter("b3: entering full screen", TimeSpan.FromSeconds(50));
+        ClickSession(lab.Window, tab);
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
+        typeof(MainWindow).GetMethod("EnterFullScreen", NonPublicInstance)!.Invoke(lab.Window, [tab]);
+        var entered = LiveLabChecks.PumpUntil(InFullScreen, TimeSpan.FromSeconds(20));
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
+        var remote = RemoteMonitorCount(Ocx(tab.Session)!);
+        result.Note("remote monitors, full screen", remote?.ToString() ?? "unavailable");
+        result.Note("own windows in full screen", Win.Summary(mainHandle));
+        LiveLabChecks.Enter("b3: leaving full screen", TimeSpan.FromSeconds(30));
+        (typeof(EmbeddedRdpControl).GetField("_fullScreen", NonPublicInstance)!.GetValue(tab.Session) as SessionFullScreen)?.RequestExit();
+        var left = LiveLabChecks.PumpUntil(Left, TimeSpan.FromSeconds(15));
+        result.Note("full screen entered, left", $"{entered}, {left}");
+
+        LiveLabChecks.Enter("b3: reconnecting", TimeSpan.FromSeconds(150));
+        tab.Session.DisconnectSession();
+        LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Disconnected or RdpSessionState.Failed, TimeSpan.FromSeconds(60));
+        tab.ReconnectTarget!.ReconnectWithIdentity(null);
+        if (!LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State == RdpSessionState.Connected, TimeSpan.FromSeconds(90)))
+        {
+            result.Fail($"reconnect didn't reach Connected ({tab.Session.Snapshot.State})");
+            return;
+        }
+        var again = UseMultimon();
+        result.Note("UseMultimon after reconnect", again.ToString());
+        if (first && again && entered && left && remote == local)
+        {
+            result.Pass($"All monitors reached the control as UseMultimon, before and after a reconnect; full screen had {remote} remote " +
+                        $"monitor(s) for {local} local");
+        }
+        else
+        {
+            result.Fail($"UseMultimon {first}, after reconnect {again}; full screen entered {entered}, left {left}; remote monitors {remote?.ToString() ?? "unavailable"} for {local} local");
+        }
+    }
+
+    // B3 spike, owner PC only (two monitors): does a bare control with UseMultimon span the monitors when full screen is
+    // entered after a windowed connection, or only when FullScreen is set before Connect? Counts and geometry only.
+    private static void AllMonitorsBareControl(string host, string user, ScenarioResult result)
+    {
+        var local = System.Windows.Forms.Screen.AllScreens.Length;
+        result.Note("local monitors", $"{local}; virtual screen {System.Windows.Forms.SystemInformation.VirtualScreen}");
+        var counts = new List<string>();
+        foreach (var before in new[] { false, true })
+        {
+            var label = before ? "full screen before Connect: " : "windowed, then full screen: ";
+            LiveLabChecks.Enter($"b3-bare: {label}connecting", TimeSpan.FromSeconds(120));
+            using var form = new System.Windows.Forms.Form { Width = 1024, Height = 720, Text = "Bare control, UseMultimon",
+                StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen };
+            var control = new BareRdpControl { Dock = System.Windows.Forms.DockStyle.Fill };
+            form.Controls.Add(control);
+            form.Show();
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
+            dynamic client = control.GetOcx()!;
+            client.Server = host;
+            client.UserName = user;
+            client.AdvancedSettings9.EnableCredSspSupport = true;
+            client.AdvancedSettings9.AuthenticationLevel = 2;
+            RdpExtendedSettings.SetUseMultimon((object)control.GetOcx()!, true);
+            if (before) client.FullScreen = true;
+            using var observer = new RawObserver(control.GetOcx()!);
+            client.Connect();
+            if (!LiveLabChecks.PumpUntil(() => observer.ConnectedEntries > 0 || observer.DisconnectedEntries > 0, TimeSpan.FromSeconds(60)) ||
+                observer.ConnectedEntries == 0)
+            {
+                result.Note($"{label}connect", $"didn't connect (disconnect reasons {string.Join("/", observer.DisconnectReasons)})");
+                counts.Add($"{label}not connected");
+                continue;
+            }
+            result.Note($"{label}login", WaitForLogin(observer));
+            if (!before) client.FullScreen = true;
+            var full = LiveLabChecks.PumpUntil(() => ReadSetting(() => (object)client.FullScreen) == "True", TimeSpan.FromSeconds(20));
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(5));
+            var count = RemoteMonitorCount(control.GetOcx()!);
+            counts.Add($"{label}{count?.ToString() ?? "unavailable"}");
+            result.Note($"{label}full screen, remote monitors", $"{full}, {count?.ToString() ?? "unavailable"}");
+            result.Note($"{label}own windows", Win.Summary(form.Handle));
+            client.FullScreen = false;
+            LiveLabChecks.PumpUntil(() => ReadSetting(() => (object)client.FullScreen) == "False", TimeSpan.FromSeconds(10));
+            client.Disconnect();
+            LiveLabChecks.PumpUntil(() => observer.DisconnectedEntries > 0, TimeSpan.FromSeconds(30));
+        }
+        result.Pass($"spike recorded, remote monitors for {local} local: {string.Join("; ", counts)}");
     }
 
     // ------------------------------------------------------------------------------------------------------------

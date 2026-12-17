@@ -31,6 +31,8 @@ internal static class FullScreenChecks
             "full screen and retries exit after an unexpected event", PrivateLabel);
         run("full screen: windowed-only fallback is confirmed before Connect, including on retry", WindowedOnly);
         run("full screen: native events use DISPIDs 5 and 6 and the connection bar text is vtable slot 35", NativeContract);
+        run("B3 monitors: UseMultimon is declared at the vtable slots mstscax's type library gives IMsRdpClientNonScriptable5",
+            MultimonContract);
         run("full screen: RDCM activates the control's full-screen window and returns to the tab only from its own foreground (R1-D4)",
             ForegroundRules);
     }
@@ -479,6 +481,52 @@ internal static class FullScreenChecks
         Require(parameter.ParameterType == typeof(string) &&
                 parameter.GetCustomAttribute<MarshalAsAttribute>()!.Value == UnmanagedType.BStr, "The text is passed as a BSTR.");
     }
+
+    // B3: the slots come from the installed control's own type library (FUNCDESC.oVft), not from counting the IDL.
+    private static void MultimonContract()
+    {
+        var declared = typeof(IMsRdpClientNonScriptable5);
+        Require(declared.GetCustomAttribute<InterfaceTypeAttribute>()!.Value == ComInterfaceType.InterfaceIsIUnknown,
+            "IMsRdpClientNonScriptable5 is declared vtable only.");
+        var methods = declared.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .OrderBy(method => method.MetadataToken).ToArray();
+        Require(methods.SkipLast(2).All(method => method.ReturnType == typeof(void) && method.GetParameters().Length == 0),
+            "Each placeholder takes exactly one vtable slot.");
+        var library = LoadTypeLibEx(Path.Combine(Environment.SystemDirectory, "mstscax.dll"), 2);
+        var guid = declared.GUID;
+        library.GetTypeInfoOfGuid(ref guid, out var info);
+        var slots = new Dictionary<(string, System.Runtime.InteropServices.ComTypes.INVOKEKIND), int>();
+        info.GetTypeAttr(out var attributes);
+        try
+        {
+            var count = Marshal.PtrToStructure<System.Runtime.InteropServices.ComTypes.TYPEATTR>(attributes).cFuncs;
+            for (var index = 0; index < count; index++)
+            {
+                info.GetFuncDesc(index, out var pointer);
+                try
+                {
+                    var function = Marshal.PtrToStructure<System.Runtime.InteropServices.ComTypes.FUNCDESC>(pointer);
+                    var names = new string[1];
+                    info.GetNames(function.memid, names, 1, out _);
+                    slots[(names[0], function.invkind)] = function.oVft / IntPtr.Size;
+                }
+                finally { info.ReleaseFuncDesc(pointer); }
+            }
+        }
+        finally { info.ReleaseTypeAttr(attributes); }
+        var put = slots.GetValueOrDefault(("UseMultimon", System.Runtime.InteropServices.ComTypes.INVOKEKIND.INVOKE_PROPERTYPUT), -1);
+        var get = slots.GetValueOrDefault(("UseMultimon", System.Runtime.InteropServices.ComTypes.INVOKEKIND.INVOKE_PROPERTYGET), -1);
+        Require(put == 3 + Array.IndexOf(methods, declared.GetMethod(nameof(IMsRdpClientNonScriptable5.SetUseMultimon))) &&
+                get == 3 + Array.IndexOf(methods, declared.GetMethod(nameof(IMsRdpClientNonScriptable5.GetUseMultimon))),
+            $"put_UseMultimon and get_UseMultimon are slots {put} and {get} in the type library, and declared there.");
+        Require(methods[^2].GetParameters().Single().GetCustomAttribute<MarshalAsAttribute>()!.Value == UnmanagedType.VariantBool,
+            "The value is passed as a VARIANT_BOOL.");
+        Require(slots.GetValueOrDefault(("RemoteMonitorCount", System.Runtime.InteropServices.ComTypes.INVOKEKIND.INVOKE_PROPERTYGET), -1) ==
+                LiveScenarioChecks.RemoteMonitorCountSlot, "The b3 scenario reads RemoteMonitorCount at its type library slot.");
+    }
+
+    [DllImport("oleaut32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+    private static extern System.Runtime.InteropServices.ComTypes.ITypeLib LoadTypeLibEx(string file, int registration);
 
     /// <summary>The toolbar button without a session (MainWindow wires its tab-specific name and state).</summary>
     public static void Desktop()

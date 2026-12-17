@@ -253,7 +253,8 @@ internal static class DialogTemplateChecks
     [
         ("NameBox", 'N'), ("ProfileTemplateBox", 'M'), ("HostBox", 'C'), ("PortBox", 'P'), ("OpenDuplicateButton", 'O'),
         ("GroupBox", 'G'), ("TagBox", 'Y'), ("AddTagButton", 'A'), ("RemoveTagButton", 'R'), ("UsernameBox", 'U'), ("AdminSessionBox", 'S'),
-        ("DisplayResolution", 'E'), ("DisplayScale", 'D'), ("DisplayStartFullScreen", 'F'), ("DisplayWindowsKeys", 'W'), ("NotesBox", 'T')
+        ("DisplayResolution", 'E'), ("DisplayScale", 'D'), ("DisplayStartFullScreen", 'F'), ("DisplayWindowsKeys", 'W'), ("DisplayMonitors", 'L'),
+        ("NotesBox", 'T')
     ];
 
     public static void EditorAccessKeys()

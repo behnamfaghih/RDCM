@@ -764,6 +764,11 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
 
     public void SetWindowsKeys(WindowsKeyTarget target) => WindowsKeys = target;
 
+    /// <summary>B3: the monitors full screen covers, set before each connection this tab makes.</summary>
+    public FullScreenMonitors Monitors { get; private set; }
+
+    public void SetMonitors(FullScreenMonitors monitors) => Monitors = monitors;
+
     public bool SetScale(RemoteScale scale) => _display.SetScale(scale);
 
     private void ReportDisplayError(string message, Exception exception, bool notifyUser)
@@ -1127,6 +1132,10 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
                 owner._display.OnConnectScaleUnavailable();
             }
             ConfigureFullScreenSupport((object)client, (object)advanced, RemoteDisplayOptions.KeyboardHookMode(owner.WindowsKeys));
+            // B3: set on every connection, off included, so a control that is reused after an edit doesn't keep it. Optional,
+            // like the settings above: a control that refuses it connects, and full screen then covers one monitor.
+            TrySet(() => RdpExtendedSettings.SetUseMultimon((object)client, RemoteDisplayOptions.UseMultimon(owner.Monitors)),
+                "the monitors for full screen");
             ConfigureRedirection((object)client);
             // B7: as mstsc /admin. Set on every connection, so a control that is reused after an edit doesn't keep it.
             ApplyAdminSession(identity.AdminSession,

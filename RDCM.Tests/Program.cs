@@ -256,6 +256,8 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         DisplayPreferenceChecks.StartFullScreen);
     Run("B8 Windows keys: where Windows key combinations go is saved with the display preferences, chosen in both editors and given to a new tab's session",
         DisplayPreferenceChecks.WindowsKeys);
+    Run("B3 monitors: which monitors full screen covers is saved with the display preferences, chosen in both editors and given to a new tab's session",
+        DisplayPreferenceChecks.Monitors);
     Run("B7 admin session: saved only when on, a before-2.1.0 checkpoint first, kept by copies and exports, carried by the session identity and the tab's description",
         AdminSessionChecks.Storage);
     Run("B7 admin session UI: the editor's choice is named, explained, saved and duplicated, a new tab's session gets it, and Quick Connect never does",
@@ -2442,7 +2444,7 @@ void RunDpiTests()
         Assert(document.Descendants().Single(element => element.Name.LocalName == "requestedExecutionLevel").Attribute("level")?.Value == "asInvoker");
     });
 
-    Run("dpi and full screen: the real Remote Desktop control accepts scaling, the private label and windowed restriction before connecting", () =>
+    Run("dpi and full screen: the real Remote Desktop control accepts scaling, the private label, windowed restriction and all monitors before connecting", () =>
     {
         Exception? failure = null;
         var thread = new Thread(() =>
@@ -2472,6 +2474,13 @@ void RunDpiTests()
                     rejected = true;
                 }
                 Assert(rejected && RdpExtendedSettings.GetUInt32(control, "DeviceScaleFactor") == 100);
+                // B3: UseMultimon through the vtable-only interface, on and back off, as each connection sets it.
+                RdpExtendedSettings.SetUseMultimon(control, true);
+                ((IMsRdpClientNonScriptable5)control).GetUseMultimon(out var allMonitors);
+                Assert(allMonitors);
+                RdpExtendedSettings.SetUseMultimon(control, false);
+                ((IMsRdpClientNonScriptable5)control).GetUseMultimon(out allMonitors);
+                Assert(!allMonitors);
             }
             catch (Exception exception)
             {

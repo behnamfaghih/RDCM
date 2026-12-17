@@ -58,6 +58,9 @@
                         <Label Content="_Windows key combinations" Target="{Binding ElementName=TemplateWindowsKeysBox}" Margin="0,12,0,0" />
                         <ComboBox x:Name="TemplateWindowsKeysBox" DisplayMemberPath="Label"
                                   AutomationProperties.Name="Template Windows key combinations" />
+                        <Label Content="Fu_ll screen monitors" Target="{Binding ElementName=TemplateMonitorsBox}" Margin="0,12,0,0" />
+                        <ComboBox x:Name="TemplateMonitorsBox" DisplayMemberPath="Label"
+                                  AutomationProperties.Name="Template full screen monitors" />
                     </StackPanel>
                 </Expander>
 

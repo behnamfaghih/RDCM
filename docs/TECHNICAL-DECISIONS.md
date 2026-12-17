@@ -194,7 +194,7 @@ G8: seven files saved by mstsc 10.0.20348 itself on a hosted windows-2022 runner
 
 **Verify in the stage:** which monitor the control uses (expected: the one RDCM is on); whether entering full screen causes a display update or a reconnect (the acceptance criterion requires no reconnect); DPI transitions between the 100% and 175% monitors; the connection bar's behaviour; and Narrator announcements on entry and exit.
 
-**B3, monitor selection** (optional): `UseMultimon` is on a vtable-only interface and selected monitors are an extended property; both must be set before connecting. It stays out of the mandatory scope.
+**B3, monitor selection** (2.1): `UseMultimon` is on the vtable-only `IMsRdpClientNonScriptable5` (put slot 53, get slot 54 by the type library's `FUNCDESC.oVft`, which a check reads). A connection's **Full screen monitors** preference sets it before every connection the tab makes, off included. The control also recognises a `SelectedMonitors` extended property, but its value type and monitor numbering are undocumented, so choosing particular monitors is deferred as B3b until that numbering is verified on two monitors. **Live, 18 December 2026 (owner PC, two monitors, test server 2): not shown to work.** UseMultimon reached the control before and after a reconnect, but the session kept one remote monitor and the full-screen window covered one monitor. The same happened with a bare control, both windowed then full screen and with FullScreen set before Connect. So this branch is not merged until the cause (a one-monitor limit on the host, or the control) is known.
 
 ---
 

@@ -464,13 +464,15 @@ public partial class ProfileDialog : Window
         DisplayScale.SelectedItem = scale;
         DisplayStartFullScreen.IsChecked = display?.StartFullScreen == true;
         (DisplayWindowsKeys.ItemsSource, DisplayWindowsKeys.SelectedItem) = RemoteDisplayOptions.WindowsKeysFor(display);
+        (DisplayMonitors.ItemsSource, DisplayMonitors.SelectedItem) = RemoteDisplayOptions.MonitorsFor(display);
     }
 
     private ProfileDisplay? ReadDisplayPreferences() => ProfileDisplay.From(
         DisplayResolution.SelectedItem as RemoteResolution ?? RemoteDisplayOptions.Resolutions[0],
         DisplayScale.SelectedItem as RemoteScale ?? RemoteDisplayOptions.Scales[0],
         DisplayStartFullScreen.IsChecked == true,
-        (DisplayWindowsKeys.SelectedItem as WindowsKeyChoice)?.Target ?? WindowsKeyTarget.FullScreen);
+        (DisplayWindowsKeys.SelectedItem as WindowsKeyChoice)?.Target ?? WindowsKeyTarget.FullScreen,
+        (DisplayMonitors.SelectedItem as MonitorChoice)?.Monitors ?? FullScreenMonitors.Current);
 
     private static RedirectionPreference ReadPreference(ComboBox box) =>
         box.SelectedItem is RedirectionPreference choice ? choice : (RedirectionPreference)(-1);

@@ -822,6 +822,10 @@ public sealed class ProfileChangePlan
             var choice = RemoteDisplayOptions.WindowsKeyChoices.FirstOrDefault(item => item.Target == display.WindowsKeys);
             parts.Add(choice is null ? "Windows key combinations set by a later version" : $"Windows key combinations {choice.Label.ToLowerInvariant()}");
         }
+        if (display.Monitors != FullScreenMonitors.Current)
+        {
+            parts.Add(display.Monitors == FullScreenMonitors.All ? "full screen on all monitors" : "full screen monitors set by a later version");
+        }
         return string.Join(", ", parts);
     }
 
