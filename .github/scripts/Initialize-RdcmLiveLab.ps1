@@ -15,7 +15,9 @@
   Writes lab-setup.json (no secrets) to -LogRoot.
 #>
 param(
-    [string]$LabHost = '127.0.0.2',
+    # Default: this runner's own computer name, which is the name in its listener certificate. Hosted run 49955020563
+    # connected to 127.0.0.2 and the control warned that the certificate's name didn't match.
+    [string]$LabHost = $env:COMPUTERNAME,
     [string]$UserName = 'rdcmlab',
     [ValidateSet('Nla', 'None')][string]$Authentication = 'Nla',
     [switch]$ExportPassword,

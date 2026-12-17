@@ -2,8 +2,8 @@ name: RDCM live RDP lab (opt-in)
 
 # A disposable GitHub-hosted runner becomes its own Remote Desktop host (.github/scripts/Initialize-RdcmLiveLab.ps1):
 # a throwaway local account with a password generated and masked inside the job, Remote Desktop on, the sign-in stored
-# in Windows Credential Manager for TERMSRV/127.0.0.2. RDCM.Tests --live-lab then connects RDCM's real session path to
-# 127.0.0.2, waits for Connected and disconnects, several times in a row. No owner credential, secret or host is used.
+# in Windows Credential Manager for TERMSRV/<runner name>, and its own listener certificate trusted. RDCM.Tests --live-lab
+# then connects RDCM's real session path to the runner's own name, waits for Connected and disconnects, several times. No owner credential, secret or host is used.
 # Screenshots show RDCM's window and the runner's own throwaway session only. Never point this at a self-hosted runner.
 # Triggers: pull requests that change the session code or the lab itself (path-filtered, so not a required check), and
 # manual dispatch with typed confirmation. Deliberately not pull_request_target: PR code runs with a read-only token.
