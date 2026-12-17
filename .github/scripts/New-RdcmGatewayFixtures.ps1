@@ -368,10 +368,11 @@ foreach ($scenario in $scenarios) {
         $save = Find-Button (@([RdcmMstsc]::Controls($main)) | Where-Object Visible) '^Save$'
         [void][RdcmMstsc]::Notify($save.Handle, $BN_CLICKED)
         [void](Wait-For {
-            $bytes = [System.IO.File]::ReadAllBytes($seed)
+            # mstsc keeps the file open while it writes; a sharing violation means "not yet".
+            try { $bytes = [System.IO.File]::ReadAllBytes($seed) } catch [System.IO.IOException] { return $false }
             $bytes.Length -ne $seedBytes.Length -or [Convert]::ToBase64String($bytes) -ne [Convert]::ToBase64String($seedBytes)
         } 15 'mstsc to save the file')
-        Start-Sleep -Seconds 1
+        Start-Sleep -Seconds 2
         $target = Join-Path $OutputDirectory "mstsc-$name.rdp"
         Copy-Item -LiteralPath $seed -Destination $target -Force
         $record.saved = $true
