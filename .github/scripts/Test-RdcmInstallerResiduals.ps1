@@ -77,13 +77,15 @@ function Check([string] $Name, [bool] $Ok, [string] $Detail = '') {
     if (-not $Ok) { throw "Stopped: $Name" }
 }
 function Get-Sha([string] $Path) { (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() }
-function Wait-Until([scriptblock] $Condition, [int] $Seconds) {
-    $deadline = (Get-Date).AddSeconds($Seconds)
+# Probes run in this function's child scope and see the caller's variables (PowerShell's dynamic scoping), so its own
+# names are unusual on purpose: a probe's $condition must not resolve to a parameter here.
+function Wait-Until([scriptblock] $UntilProbe, [int] $UntilSeconds) {
+    $untilDeadline = (Get-Date).AddSeconds($UntilSeconds)
     do {
-        $value = try { & $Condition } catch { $null }
-        if ($value) { return $value }
+        $untilValue = try { & $UntilProbe } catch { $script:lastProbeError = $_.Exception.Message; $null }
+        if ($untilValue) { return $untilValue }
         Start-Sleep -Milliseconds 500
-    } while ((Get-Date) -lt $deadline)
+    } while ((Get-Date) -lt $untilDeadline)
     $null
 }
 
@@ -190,6 +192,23 @@ function Use-Control([IntPtr] $Window, [string] $Pattern, $Type) {
         return $name
     }
     throw "No $($Type.ProgrammaticName) matching '$Pattern'."
+}
+# Failure evidence: the window's control-view tree (type, name, AutomationId), depth-limited, plus its own image.
+function Save-WindowEvidence([IntPtr] $Window, [string] $Label) {
+    $lines = [Collections.Generic.List[string]]::new()
+    $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+    function Add-Node($Element, [int] $Depth) {
+        if ($Depth -gt 12 -or $lines.Count -ge 600) { return }
+        $c = $Element.Current
+        $lines.Add(('{0}{1} "{2}" [{3}]{4}' -f ('  ' * $Depth), ($c.ControlType.ProgrammaticName -replace '^ControlType\.'), $c.Name,
+            $c.AutomationId, $(if ($c.IsOffscreen) { ' offscreen' } else { '' })))
+        $child = $walker.GetFirstChild($Element)
+        while ($child) { Add-Node $child ($Depth + 1); $child = $walker.GetNextSibling($child) }
+    }
+    try { Add-Node ($UiaElement::FromHandle($Window)) 0 } catch { $lines.Add("(stopped: $($_.Exception.Message))") }
+    $script:shot++
+    $lines | Set-Content -LiteralPath (Join-Path $shots ('{0:D2}-{1}-tree.txt' -f $script:shot, $Label)) -Encoding utf8NoBOM
+    Save-WindowImage $Window $Label | Out-Null
 }
 
 # --- Lab session state (the runner's own Remote Desktop host) ------------------------------------------------------
@@ -443,7 +462,7 @@ try {
     $sessionPrompts = @($prompts | Where-Object Kind -eq 'rdcm-sessions-active')
     Check "Installer close prompt shown under /qb and captured" ($closePrompts.Count -ge 1 -and $closePrompts[0].Screenshot) `
         "$($closePrompts.Count) shown; buttons: $(if ($closePrompts) { $closePrompts[0].Controls -join ', ' }); $(if ($closePrompts) { $closePrompts[0].Screenshot })"
-    Check 'Installer close prompt answered with Ignore' (@($closePrompts | Where-Object { $_.Action -notlike 'pressed Ignore' }).Count -eq 0) (@($closePrompts.Action) -join '; ')
+    Check 'Installer close prompt answered with Ignore' (@($closePrompts | Where-Object { $_.Action -notmatch '^pressed &?Ignore$' }).Count -eq 0) (@($closePrompts.Action) -join '; ')
     Check "RDCM 1.5.3 asked before disconnecting the live session, captured" ($sessionPrompts.Count -ge 1 -and $sessionPrompts[0].Screenshot) `
         "$($sessionPrompts.Count) shown; $(if ($sessionPrompts) { ($sessionPrompts[0].Controls -join ', ') + '; ' + $sessionPrompts[0].Screenshot })"
     Check 'RDCM prompts answered' (@($sessionPrompts | Where-Object { $_.Action -notlike 'pressed *' }).Count -eq 0) (@($sessionPrompts.Action) -join '; ')
@@ -560,6 +579,12 @@ catch {
     if ($_.Exception.Message -notlike 'Stopped:*') {
         $where = "line $($_.InvocationInfo.ScriptLineNumber): $($_.InvocationInfo.Line.Trim())"
         Add-Row 'Unexpected error' 'FAIL' "$($_.Exception.Message) | $where"
+    }
+    if ($script:lastProbeError) { Add-Row 'Last UI Automation probe error' 'NOTE' $script:lastProbeError }
+    foreach ($p in @($script:apps | Where-Object { -not $_.HasExited })) {
+        foreach ($window in [RdcmResiduals.Native]::VisibleTopLevelWindows() | Where-Object { [RdcmResiduals.Native]::ProcessId($_) -eq $p.Id }) {
+            Save-WindowEvidence $window 'failure-rdcm-window'
+        }
     }
 }
 finally {
