@@ -63,6 +63,13 @@ public partial class MainWindow
     // Dropping files on the window starts the same import as the picker. Text drops keep their usual targets.
     private void Window_DragOver(object sender, System.Windows.DragEventArgs e)
     {
+        // B12: a tab dragged off the strip can't be dropped anywhere else.
+        if (e.Data.GetDataPresent(TabDragFormat))
+        {
+            e.Effects = System.Windows.DragDropEffects.None;
+            e.Handled = true;
+            return;
+        }
         if (!e.Data.GetDataPresent(System.Windows.DataFormats.FileDrop)) return;
         if (IsDemo)
         {

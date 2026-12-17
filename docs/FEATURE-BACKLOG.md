@@ -66,7 +66,7 @@
 | B9 | Restricted Admin and Remote Credential Guard | Credential exposure on compromised hosts | M | S | P3 | Needs a domain to test |
 | B10 | Reconnect attempts per profile | Fine-tuning auto-reconnect | L | S | P3 | |
 | B11 | Reopen the last set of sessions at startup (opt-in) | Rebuilding the morning set | M | S | P3 | |
-| B12 | Reorder tabs by dragging within the tab strip, or with Ctrl+Shift+Page Up/Page Down | Tab order is fixed | M | S | P2 · 1.8 | |
+| B12 | Reorder tabs by dragging within the tab strip, or with Ctrl+Shift+Page Up/Page Down | Tab order is fixed | M | S | P2 · 1.8 | **Status:** done for 2.1 (18 December 2026, unreleased), with synthetic checks and the hosted lab's b12 scenario (a connected tab moved while selected and while not, on the pull request's lab run): `Ctrl+Shift+Page Up`/`Page Down`, **Move left**/**Move right** in the tab menu and **Go to…**, and a drag onto another tab's header in the strip. A move keeps the selection, focus and the session's control and windows; the status bar announces the position. The order isn't saved. |
 | B13 | RD Gateway | Corporate access | H for some | M | Deferred | Needs a gateway to test |
 | B14 | Send Ctrl+Alt+Del | Changing a password remotely | M | M | Deferred | `SendKeys` [reported broken on Windows 11](https://learn.microsoft.com/en-za/answers/questions/5609715/is-the-msrdpclient11notsafeforscripting-sendkeys-m) |
 | B15 | Live session thumbnails | Overview of many sessions | L | L | Rejected | No thumbnail API; airspace |

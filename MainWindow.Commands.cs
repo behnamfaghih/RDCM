@@ -163,6 +163,21 @@ public partial class MainWindow
             Shortcut = new(Key.Tab, ModifierKeys.Control | ModifierKeys.Shift), CanExecute = () => Tabs.Count > 1,
             Execute = () => SelectTabByOffset(-1)
         });
+        // B12: move the current tab one place; the session stays as it is.
+        _commands.Add(new AppCommand
+        {
+            Id = "session.moveleft", Title = "Move session tab left", Category = SessionsCategory, Icon = "\uE76B",
+            Shortcut = new(Key.PageUp, ModifierKeys.Control | ModifierKeys.Shift), Keywords = "reorder order position drag",
+            CanExecute = () => CurrentTab is { } tab && Tabs.IndexOf(tab) > 0,
+            Execute = () => { if (CurrentTab is { } tab) MoveTab(tab, Tabs.IndexOf(tab) - 1); }
+        });
+        _commands.Add(new AppCommand
+        {
+            Id = "session.moveright", Title = "Move session tab right", Category = SessionsCategory, Icon = "\uE76C",
+            Shortcut = new(Key.PageDown, ModifierKeys.Control | ModifierKeys.Shift), Keywords = "reorder order position drag",
+            CanExecute = () => CurrentTab is { } tab && Tabs.IndexOf(tab) is var index && index >= 0 && index < Tabs.Count - 1,
+            Execute = () => { if (CurrentTab is { } tab) MoveTab(tab, Tabs.IndexOf(tab) + 1); }
+        });
         _commands.Add(new AppCommand
         {
             Id = "session.goto", Title = "Go to session tab 1 to 9", Category = SessionsCategory,
@@ -397,6 +412,93 @@ public partial class MainWindow
     {
         var current = WorkspaceTabs.SelectedIndex;
         WorkspaceTabs.SelectedIndex = (current + offset + Tabs.Count) % Tabs.Count;
+    }
+
+    /// <summary>
+    /// B12: moves a tab to another place in the strip and says where. The selected tab never leaves the strip's items:
+    /// the tabs it passes move instead, so the selection, keyboard focus and its session's windows stay as they are. (The
+    /// strip keeps its own items, rather than a bound list, so each tab stays the logical parent of its session view and
+    /// events from the view, such as a right-click for the tab menu, still pass through the tab.)
+    /// </summary>
+    private void MoveTab(WorkspaceTab tab, int to)
+    {
+        var from = Tabs.IndexOf(tab);
+        if (from < 0 || to < 0 || to >= Tabs.Count || to == from) return;
+        Tabs.Move(from, to);
+        var items = WorkspaceTabs.Items;
+        if (ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container))
+        {
+            var step = to > from ? 1 : -1;
+            for (var index = from + step; index != to + step; index += step)
+            {
+                var passed = items[index];
+                items.RemoveAt(index);
+                items.Insert(index - step, passed);
+            }
+        }
+        else
+        {
+            items.Remove(tab.Container);
+            items.Insert(to, tab.Container);
+        }
+        StatusText.Text = $"Moved {SessionLabel(tab)} to position {to + 1} of {Tabs.Count}.";
+    }
+
+    private const string TabDragFormat = "RDCM.WorkspaceTab";
+    private (WorkspaceTab Tab, System.Windows.Point Start)? _tabDragStart;
+
+    /// <summary>
+    /// B12: drag a tab's header onto another tab's header to move it there. Within the strip only: the session below is
+    /// its own window, so a drag can't cross it. A press on the header's buttons (Close) never starts a drag.
+    /// </summary>
+    private void AllowTabDrag(WorkspaceTab tab)
+    {
+        var item = tab.Container;
+        item.AllowDrop = true;
+        item.PreviewMouseLeftButtonDown += (_, args) => _tabDragStart =
+            args.OriginalSource is DependencyObject source && IsWithinButton(source, item) ? null : (tab, args.GetPosition(item));
+        item.PreviewMouseLeftButtonUp += (_, _) => _tabDragStart = null;
+        item.MouseLeave += (_, _) => _tabDragStart = null;
+        item.PreviewMouseMove += (_, args) =>
+        {
+            if (_tabDragStart is not { } start || start.Tab != tab || args.LeftButton != MouseButtonState.Pressed) return;
+            var moved = args.GetPosition(item) - start.Start;
+            if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance &&
+                Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+            _tabDragStart = null;
+            DragDrop.DoDragDrop(item, new System.Windows.DataObject(TabDragFormat, tab), System.Windows.DragDropEffects.Move);
+        };
+        // Only tab drags are handled here; files dropped on a tab still reach the window's import.
+        item.DragOver += (_, args) =>
+        {
+            if (!args.Data.GetDataPresent(TabDragFormat)) return;
+            args.Effects = DraggedTab(args) is { } source && source != tab
+                ? System.Windows.DragDropEffects.Move : System.Windows.DragDropEffects.None;
+            args.Handled = true;
+        };
+        item.Drop += (_, args) =>
+        {
+            if (!args.Data.GetDataPresent(TabDragFormat)) return;
+            if (DraggedTab(args) is { } source) DropTab(source, tab);
+            args.Handled = true;
+        };
+    }
+
+    private WorkspaceTab? DraggedTab(System.Windows.DragEventArgs args) =>
+        args.Data.GetDataPresent(TabDragFormat) && args.Data.GetData(TabDragFormat) is WorkspaceTab tab && Tabs.Contains(tab) ? tab : null;
+
+    /// <summary>B12: a tab dropped on another tab's header takes that tab's place.</summary>
+    private void DropTab(WorkspaceTab source, WorkspaceTab target) => MoveTab(source, Tabs.IndexOf(target));
+
+    private static bool IsWithinButton(DependencyObject element, DependencyObject stop)
+    {
+        for (var current = element; current is not null && !ReferenceEquals(current, stop);
+             current = current is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D
+                 ? System.Windows.Media.VisualTreeHelper.GetParent(current) : LogicalTreeHelper.GetParent(current))
+        {
+            if (current is System.Windows.Controls.Primitives.ButtonBase) return true;
+        }
+        return false;
     }
 
     private void FocusSearch()

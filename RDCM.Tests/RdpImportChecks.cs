@@ -520,9 +520,11 @@ internal static class RdpImportChecks
     }
 
     // WPF creates drag arguments only during a real OLE drag, so the check builds them the same way.
-    private static System.Windows.DragEventArgs DragArgs(DependencyObject target, string[] paths, RoutedEvent routedEvent)
+    private static System.Windows.DragEventArgs DragArgs(DependencyObject target, string[] paths, RoutedEvent routedEvent) =>
+        DragArgs(target, new System.Windows.DataObject(System.Windows.DataFormats.FileDrop, paths), routedEvent);
+
+    internal static System.Windows.DragEventArgs DragArgs(DependencyObject target, System.Windows.IDataObject data, RoutedEvent routedEvent)
     {
-        var data = new System.Windows.DataObject(System.Windows.DataFormats.FileDrop, paths);
         var constructor = typeof(System.Windows.DragEventArgs).GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic)
             .Single(item => item.GetParameters().FirstOrDefault()?.ParameterType == typeof(System.Windows.IDataObject));
         var arguments = constructor.GetParameters().Select(parameter => parameter.ParameterType switch

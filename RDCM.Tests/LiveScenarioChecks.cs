@@ -26,7 +26,7 @@ internal static class LiveScenarioChecks
     private const string RdpClientClassId = "{8B918B82-7985-4C24-89DF-C33AD2BBFBCD}";
     private static readonly TimeSpan LoginTimeout = TimeSpan.FromSeconds(150);
 
-    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "b7", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare"];
+    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "b7", "b12", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare"];
 
     public static int Run(string outputDirectory, IReadOnlyList<string> names)
     {
@@ -111,6 +111,7 @@ internal static class LiveScenarioChecks
             case "s8": DisplayPreference(folder, host, user, result); break;
             case "b8": WindowsKeys(host, user, result); break;
             case "b7": AdminSession(host, user, result); break;
+            case "b12": MoveConnectedTab(host, user, result); break;
             case "s9": ReconnectWhenAvailable(folder, host, user, result); break;
             case "s11": KeyboardRouting(folder, host, user, result); break;
             case "s18": ProductionConfirmation(folder, host, user, result); break;
@@ -1515,6 +1516,63 @@ internal static class LiveScenarioChecks
         else
         {
             result.Fail($"ConnectToAdministerServer {setting}, then {cleared}");
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // B12: moving a connected tab in the strip, selected or not, leaves its session alone: no state change, no new
+    // connection, the same control and windows. The other tab aims at a reserved loopback port that never answers, so
+    // the lab account never has a second session.
+    // ------------------------------------------------------------------------------------------------------------
+
+    private static void MoveConnectedTab(string host, string user, ScenarioResult result)
+    {
+        using var reserved = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork,
+            System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp);
+        reserved.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0));
+        var other = new ConnectionProfile { Name = "Other", Host = "127.0.0.1", Group = "Lab",
+            Port = ((System.Net.IPEndPoint)reserved.LocalEndPoint!).Port };
+        using var lab = Lab.Open(host, user, others: [other]);
+        var tab = lab.Connect(result);
+        if (tab is null)
+        {
+            return;
+        }
+        LiveLabChecks.Enter("b12: moving the connected tab", TimeSpan.FromSeconds(60));
+        typeof(MainWindow).GetMethod("OpenTab", NonPublicInstance, [typeof(ConnectionProfile)])!
+            .Invoke(lab.Window, [lab.Window.Profiles.Single(profile => profile.Id == other.Id)]);
+        var strip = (System.Windows.Controls.TabControl)lab.Window.FindName("WorkspaceTabs");
+        strip.SelectedItem = tab.Container;
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
+        var states = new List<RdpSessionState>();
+        tab.Session.SessionChanged += snapshot => states.Add(snapshot.State);
+        var before = (tab.Session.ControlGeneration, tab.Session.Handle, tab.Session.Parent?.Handle, tab.Host!.Handle, lab.ConnectedCount(tab));
+        var commands = (CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(lab.Window)!;
+        // Selected: Ctrl+Shift+Page Down, as the window's key handling finds it.
+        commands.FindByShortcut(Key.PageDown, ModifierKeys.Control | ModifierKeys.Shift, inTextInput: false)?.Execute();
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(5));
+        var movedSelected = lab.Window.Tabs.IndexOf(tab) == 1 && ReferenceEquals(strip.SelectedItem, tab.Container);
+        // Not selected: dropped back in front of the other tab while that one shows.
+        strip.SelectedItem = lab.Window.Tabs[0].Container;
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
+        typeof(MainWindow).GetMethod("DropTab", NonPublicInstance)!.Invoke(lab.Window, [tab, lab.Window.Tabs[0]]);
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
+        var movedUnselected = lab.Window.Tabs.IndexOf(tab) == 0;
+        strip.SelectedItem = tab.Container;
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(5));
+        var after = (tab.Session.ControlGeneration, tab.Session.Handle, tab.Session.Parent?.Handle, tab.Host!.Handle, lab.ConnectedCount(tab));
+        var state = tab.Session.Snapshot.State;
+        result.Note("moved", $"selected {movedSelected}, not selected {movedUnselected}");
+        result.Note("state changes", states.Count == 0 ? "none" : string.Join(", ", states.Distinct()));
+        result.Note("control and windows", before == after ? "unchanged" : "changed");
+        if (movedSelected && movedUnselected && state == RdpSessionState.Connected &&
+            states.All(item => item == RdpSessionState.Connected) && before == after)
+        {
+            result.Pass("the connected tab moved right while selected and back while not; it stayed connected on the same control and windows");
+        }
+        else
+        {
+            result.Fail($"after the moves: {state}, generation {before.Item1} then {after.Item1}, OnConnected {before.Item5} then {after.Item5}");
         }
     }
 
