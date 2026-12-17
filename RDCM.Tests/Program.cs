@@ -284,6 +284,8 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         DialogTemplateChecks.Settings);
     Run("S13 editor access keys: the connection editor keeps every existing access key on its control, Alt+A adds a tag, Alt+Y reaches the tag field and Alt+R removes a tag",
         DialogTemplateChecks.EditorAccessKeys);
+    Run("Button hover: a themed button stays hovered with the pointer resting on an empty part of it, keeps a hit-testable background and doesn't relayout in a loop",
+        ButtonHoverChecks.PointerRestsOnButtons);
     Run("S14 shortcut reference: the named list takes focus, Page Down and Page Up scroll it and Tab reaches Close",
         DialogTemplateChecks.ShortcutPaging);
     Run("S14 accessibility audit: the auditor reports unnamed focusable controls, type names and buttons outside the Tab order, honours recorded exceptions and passes a clean window",
