@@ -1196,6 +1196,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         menu.Items.Add(fullScreen);
         menu.Items.Add(reconnect);
         menu.Items.Add(disconnect);
+        System.Windows.Controls.MenuItem? saveAs = null;
+        if (tab.Identity.IsTransient)
+        {
+            // A22: its accessible name doesn't read out the address.
+            saveAs = CreateMenuItem("Save as connection…", "Save this Quick Connect session's computer, port and user name as a connection",
+                "\uE74E", null, (_, _) => SaveSessionAsConnection(tab));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(saveAs);
+        }
         menu.Items.Add(new Separator());
         menu.Items.Add(CreateMenuItem("Close", $"Close {tab.Identity.Name} session tab",
             "\uE711", "Ctrl+W", (_, _) => CloseTab(tab, confirm: true)));
@@ -1209,6 +1218,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             AutomationProperties.SetHelpText(fullScreen, fullScreenReason ?? SessionFullScreen.Help);
             reconnect.IsEnabled = CanReconnect(state) && !tab.PendingClose;
             disconnect.IsEnabled = CanDisconnect(state);
+            if (saveAs is not null) saveAs.IsEnabled = !tab.PendingClose;
         };
         return menu;
     }

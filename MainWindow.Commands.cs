@@ -187,6 +187,13 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
+            Id = "session.saveasconnection", Title = "Save Quick Connect session as connection…", Category = SessionsCategory, Icon = "\uE74E",
+            Keywords = "keep add new profile remember temporary private",
+            CanExecute = () => CurrentTab is { PendingClose: false, Identity.IsTransient: true },
+            Execute = () => { if (CurrentTab is { } tab) SaveSessionAsConnection(tab); }
+        });
+        _commands.Add(new AppCommand
+        {
             Id = "session.reopen", Title = "Reopen closed session tab", Category = SessionsCategory, Icon = "\uE7A7",
             Shortcut = new(Key.T, ModifierKeys.Control | ModifierKeys.Shift),
             Keywords = "undo close restore recently closed tab again",
@@ -418,7 +425,25 @@ public partial class MainWindow
         {
             return;
         }
-        var dialog = new ProfileDialog(source, Profiles.ToList(), duplicate: true) { Owner = this };
+        AddFromEditor(new ProfileDialog(source, Profiles.ToList(), duplicate: true));
+    }
+
+    /// <summary>
+    /// A22: keeps a Quick Connect tab's computer, port and user name as a new connection, only when the user saves the
+    /// editor. The open tab stays a private Quick Connect session.
+    /// </summary>
+    private void SaveSessionAsConnection(WorkspaceTab tab)
+    {
+        if (tab.Identity.IsTransient && !tab.PendingClose)
+        {
+            AddFromEditor(ProfileDialog.ForQuickConnectSession(tab.Identity, Profiles.ToList()));
+        }
+    }
+
+    /// <summary>Shows an editor for a new connection and adds what it saves, selected and undoable.</summary>
+    private void AddFromEditor(ProfileDialog dialog)
+    {
+        dialog.Owner = this;
         if (dialog.ShowDialog() != true)
         {
             OpenRequestedProfile(dialog);
