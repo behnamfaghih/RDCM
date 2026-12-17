@@ -22,6 +22,7 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
     private readonly System.Windows.Forms.Timer _pollTimer;
     private readonly System.Windows.Forms.Timer _resizeTimer;
     private readonly SessionFullScreen _fullScreen;
+    private readonly RdpMessageGuard _messageGuard;
     private bool _fullScreenExitScheduled;
     private RdpSessionState _lastPublishedState = RdpSessionState.Created;
     private bool _pendingWorkScheduled;
@@ -61,6 +62,9 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
 
     /// <summary>The desktop size the remote session last reported, from the current control. Diagnostics only.</summary>
     public (int Width, int Height)? RemoteDesktopSize { get; private set; }
+
+    /// <summary>E6: the current control's work windows that this session's guard holds. Diagnostics and tests only.</summary>
+    internal IReadOnlyCollection<IntPtr> GuardedControlWindows => _messageGuard.WorkWindows;
 
     /// <summary>The current native control generation (0 when there is none). Diagnostics only.</summary>
     public int ControlGeneration => _slot.Current?.Generation ?? 0;
@@ -117,6 +121,8 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         };
         Dock = DockStyle.Fill;
         BackColor = System.Drawing.Color.FromArgb(20, 21, 23);
+        // E6: a native error from the control's own windows ends only this session.
+        _messageGuard = new RdpMessageGuard(() => _disposed || !IsHandleCreated ? IntPtr.Zero : Handle, OnNativeWindowError);
         // The first generation's ActiveX control is created with its window (see EnsureHandle).
         _slot.TryCreate();
     }
@@ -471,6 +477,18 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         AppLog.Information($"Session {_controller.Identity.SessionId}: the remote desktop reports {width} × {height}.");
     }
 
+    /// <summary>E6: the control raised a native error from one of its windows. Only this session ends; its control is replaced.</summary>
+    private void OnNativeWindowError(SEHException exception, long failedDispatch)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        _controller.OnNativeWindowError(exception.HResult, failedDispatch);
+        UpdatePolling();
+        SchedulePendingWork();
+    }
+
     /// <summary>Delivers a native event to the controller only if it came from the current control generation.</summary>
     private void DispatchNativeEvent(int generation, Action<RdpConnectionController> handler)
     {
@@ -639,6 +657,7 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             _resizeTimer.Dispose();
             _controller.Changed -= OnControllerChanged;
             _slot.Release(requestDisconnect: false);
+            _messageGuard.Dispose();
         }
 
         base.Dispose(disposing);
@@ -654,10 +673,28 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         var previous = _slot.Current?.Generation ?? 0;
         // The released generation's full screen goes with it; a fresh control always starts windowed.
         LeaveFullScreenNow();
+        // Its work windows go with it too; the fresh control's are claimed when its window is created.
+        _messageGuard.ForgetControlWindows();
         var replaced = _slot.Replace();
         AppLog.Warning($"Session {_controller.Identity.SessionId}: Remote Desktop control generation {previous} released; " +
                        (replaced ? $"generation {_slot.Current!.Generation} created." : "no new generation could be created."));
         return replaced;
+    }
+
+    /// <summary>
+    /// E6: set before each connection (see NativeClient.ConfigureRedirection). Tests turn it off to reproduce the
+    /// control's native error on a GNOME Remote Login hand-over.
+    /// </summary>
+    internal static bool PreferRedirectionServerName { get; set; } = true;
+
+    /// <summary>IMsRdpPreferredRedirectionInfo from the control's type library (IUnknown-based; setter, then getter).</summary>
+    [ComImport, Guid("fdd029f9-9574-4def-8529-64b521cccaa4"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IMsRdpPreferredRedirectionInfo
+    {
+        void SetUseRedirectionServerName([MarshalAs(UnmanagedType.VariantBool)] bool value);
+
+        [return: MarshalAs(UnmanagedType.VariantBool)]
+        bool GetUseRedirectionServerName();
     }
 
     /// <summary>
@@ -741,6 +778,8 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
+            // E6: the control's work window was created with this window.
+            owner._messageGuard.ClaimControlWindows();
             owner.OnNativeHandleCreated(this);
         }
 
@@ -898,6 +937,7 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
                 owner._display.OnConnectScaleUnavailable();
             }
             ConfigureFullScreenSupport((object)client, (object)advanced);
+            ConfigureRedirection((object)client);
             AppLog.Information($"Connecting with a {display.DesktopWidth} × {display.DesktopHeight} remote desktop; " +
                                $"desktop scale {display.DesktopScaleFactor}%, device scale {display.DeviceScaleFactor}%.");
             advanced.RDPPort = identity.Port;
@@ -947,6 +987,20 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             TrySet(() => advanced.ConnectionBarShowRestoreButton = true, "the connection bar's Restore button");
             TrySet(() => advanced.ConnectionBarShowMinimizeButton = true, "the connection bar's Minimize button");
             TrySet(() => client.SecuredSettings2.KeyboardHookMode = FullScreenKeyboardHookMode, "the full-screen keyboard mode");
+        }
+
+        /// <summary>
+        /// E6: on a second connection after a Server Redirection, use the redirection packet's server name and its
+        /// one-time credentials, as mstsc does with "use redirection server name:i:1". GNOME Remote Login hands every
+        /// client over this way; without it the control raises a native error on the hand-over (live, 17 Dec 2026). A
+        /// direct connection that isn't redirected is unchanged. Optional, like the other settings here.
+        /// </summary>
+        private static void ConfigureRedirection(object client)
+        {
+            if (PreferRedirectionServerName)
+            {
+                TrySet(() => ((IMsRdpPreferredRedirectionInfo)client).SetUseRedirectionServerName(true), "the redirection server name");
+            }
         }
 
         private static bool TrySet(Action set, string what)
@@ -1043,8 +1097,10 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             }
         }
 
+        // SEHException: E6, the control raised a native error during the call (for example from a message its own loop
+        // dispatched while connecting).
         internal static bool IsNativeFailure(Exception exception) =>
-            exception is COMException or InvalidComObjectException or RuntimeBinderException
+            exception is COMException or SEHException or InvalidComObjectException or RuntimeBinderException
                 or InvalidOperationException or InvalidCastException;
     }
 }

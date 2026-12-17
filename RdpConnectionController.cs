@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace RDCM;
 
 /// <summary>Why a session is no longer connected. Only the Connect/Lost/Control reasons are failures.</summary>
@@ -115,6 +117,11 @@ public sealed class RdpConnectionController
     /// </summary>
     public const long AutoReconnectSilenceTimeoutMs = 120_000;
 
+    /// <summary>E6: the tab's message after the control raised a native error from one of its own windows.</summary>
+    public const string NativeWindowErrorMessage = "Remote Desktop stopped unexpectedly";
+    public const string NativeWindowErrorDetail =
+        "The Remote Desktop control ran into an internal error, so RDCM ended this connection. Other tabs aren't affected. Connect again, or close the tab.";
+
     private readonly IRdpNativeClient _client;
     private readonly Func<long> _clock;
     private readonly Action<string, Exception?> _log;
@@ -147,6 +154,7 @@ public sealed class RdpConnectionController
     // nothing it raises can change the session.
     private bool _nativeAutoReconnecting;
     private bool _replacementPending;
+    private long _dialogDispatch;
 
     // The last replacement left the session without a usable control; the next explicit Reconnect tries to create one.
     private bool _controlLost;
@@ -317,6 +325,7 @@ public sealed class RdpConnectionController
                 Finish(RdpSessionState.Failed, RdpEndReason.ControlError, "Remote Desktop stopped responding",
                     "The Remote Desktop control is no longer available. Close the tab and connect again.");
             }
+            ReplaceIfFaulted(exception);
             _lastNativeState = NativeNotConnected;
             _nativeActive = false;
             Publish();
@@ -446,14 +455,16 @@ public sealed class RdpConnectionController
     }
 
     // Tracked even for a control that is being replaced: releasing it while its sign-in window is open blocks inside
-    // the control, so the replacement waits for the window to close.
-    public void OnNativeDialogShown()
+    // the control, so the replacement waits for the window to close. duringDispatch: the guarded message it was shown
+    // in (RdpMessageGuard.CurrentDispatch), 0 if none.
+    public void OnNativeDialogShown(long duringDispatch = 0)
     {
         if (State == RdpSessionState.Disposed)
         {
             return;
         }
         NativeDialogOpen = true;
+        _dialogDispatch = duringDispatch;
         if (_replacementPending)
         {
             Publish();
@@ -733,6 +744,7 @@ public sealed class RdpConnectionController
             }
             _log($"Session {Identity.SessionId} could not start connecting.", exception);
             _awaitingNativeStart = false;
+            ReplaceIfFaulted(exception);
             if (State == RdpSessionState.Connecting)
             {
                 Finish(RdpSessionState.Failed, RdpEndReason.ConnectFailed, "Couldn't start the connection", exception.Message,
@@ -898,6 +910,49 @@ public sealed class RdpConnectionController
         _autoReconnect = null;
         SetStatus(RdpEndReason.None, "Connected", null);
         ResetPhase();
+    }
+
+    /// <summary>
+    /// E6: the control raised a native error from one of its own windows while RDCM's message loop dispatched a message
+    /// to it (seen live with a GNOME Remote Login host handing the client over to the user's session). The control can't
+    /// be trusted after that, so this session fails with its own message and the control is replaced (from Poll, outside
+    /// native callbacks), which keeps Reconnect working. A session that had already ended keeps the result it reported.
+    /// <paramref name="failedDispatch"/> is the guard's number for the failed message.
+    /// </summary>
+    public void OnNativeWindowError(int errorCode, long failedDispatch = 0)
+    {
+        if (State == RdpSessionState.Disposed)
+        {
+            return;
+        }
+        // A dialog shown while the failed message was handled ended with it. Any other may still be open outside RDCM,
+        // and releasing the control then blocks inside it, so the replacement waits for it to close.
+        if (NativeDialogOpen && failedDispatch != 0 && _dialogDispatch == failedDispatch)
+        {
+            NativeDialogOpen = false;
+        }
+        if (_replacementPending)
+        {
+            Publish();
+            return;
+        }
+        _log($"Session {Identity.SessionId}: the Remote Desktop control raised a native error (0x{errorCode:X8}); only this session ends.", null);
+        if (State is not (RdpSessionState.Disconnected or RdpSessionState.Failed))
+        {
+            Finish(RdpSessionState.Failed, RdpEndReason.ControlError, NativeWindowErrorMessage, NativeWindowErrorDetail,
+                new RdpFailureInfo(RdpFailureCategory.ClientError, ErrorCode: errorCode));
+        }
+        RequestHardStop("it raised a native error");
+        Publish();
+    }
+
+    /// <summary>E6: a call into the control failed with a native error; that control isn't used again.</summary>
+    private void ReplaceIfFaulted(RdpClientException exception)
+    {
+        if (exception.InnerException is SEHException && State != RdpSessionState.Disposed)
+        {
+            RequestHardStop("a call into it failed with a native error");
+        }
     }
 
     private void FailAttempt() =>

@@ -245,7 +245,7 @@ internal static class LiveLabChecks
         thread.Start();
     }
 
-    private static List<IntPtr> VisibleProcessWindows()
+    internal static List<IntPtr> VisibleProcessWindows()
     {
         var found = new List<IntPtr>();
         var processId = (uint)Environment.ProcessId;
@@ -307,7 +307,7 @@ internal static class LiveLabChecks
         return text.ToString();
     }
 
-    private static string WindowClass(IntPtr handle)
+    internal static string WindowClass(IntPtr handle)
     {
         var text = new System.Text.StringBuilder(256);
         GetClassName(handle, text, text.Capacity);

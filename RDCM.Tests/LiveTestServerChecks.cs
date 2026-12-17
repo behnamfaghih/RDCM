@@ -20,7 +20,7 @@ internal static class LiveTestServerChecks
     private const int RdpPort = 3389;
     private const int ExitBlocked = 4;
     // s9 stops this PC's own Remote Desktop Services, so it never runs here.
-    private static readonly string[] Allowed = ["c12", "c12-bare", "s5", "s6", "s8", "s11", "s18", "s19"];
+    private static readonly string[] Allowed = ["c12", "c12-bare", "s5", "s6", "s8", "s11", "s18", "s19", "e6", "e6-off", "e6-bare"];
     private static readonly TimeSpan ReachTimeout = TimeSpan.FromSeconds(5);
     private static readonly object CleanupLock = new();
     private static Action? _pendingCleanup;
