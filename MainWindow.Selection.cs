@@ -12,7 +12,7 @@ namespace RDCM;
 /// </summary>
 public partial class MainWindow
 {
-    /// <summary>Every selected connection, in list order.</summary>
+    /// <summary>Every selected connection, in the order of <see cref="Profiles"/> (not always the order on screen).</summary>
     private IReadOnlyList<ConnectionProfile> SelectedProfiles
     {
         get
@@ -51,6 +51,31 @@ public partial class MainWindow
     }
 
     private void MoveToGroup_Click(object sender, RoutedEventArgs e) => MoveSelectedToGroup();
+
+    private void CopyAddress_Click(object sender, RoutedEventArgs e) => CopySelectedAddresses();
+
+    /// <summary>A21 test seam: replaces the clipboard, so checks never touch the user's.</summary>
+    internal Action<string> ClipboardWriter { get; set; } = System.Windows.Clipboard.SetText;
+
+    /// <summary>A21: the selected connections' addresses as the list shows them, one per line in the order on screen.</summary>
+    private void CopySelectedAddresses()
+    {
+        // The list's items follow its view (groups, Recent's order), which Profiles doesn't.
+        var chosen = ConnectionsList.SelectedItems.OfType<ConnectionProfile>().ToHashSet();
+        var selected = ConnectionsList.Items.OfType<ConnectionProfile>().Where(chosen.Contains).ToList();
+        if (selected.Count == 0) return;
+        try
+        {
+            ClipboardWriter(string.Join(Environment.NewLine, selected.Select(profile => profile.Address)));
+        }
+        catch (System.Runtime.InteropServices.ExternalException exception)
+        {
+            AppLog.Warning("Copying connection addresses failed.", exception);
+            StatusText.Text = "Couldn't copy the address because another app is using the clipboard. Try again.";
+            return;
+        }
+        StatusText.Text = selected.Count == 1 ? $"Copied {selected[0].Address}" : $"Copied {selected.Count} addresses";
+    }
 
     /// <summary>A17: Move to group… for one or many selected connections, through the review and a recovery point.</summary>
     private void MoveSelectedToGroup()

@@ -96,6 +96,14 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
+            Id = "connection.copyaddress", Title = "Copy address of selected connections", Category = ConnectionsCategory,
+            Icon = "\uE8C8", Shortcut = new(Key.C, ModifierKeys.Control), AllowInTextInput = false,
+            Keywords = "copy clipboard host port computer name address paste",
+            MultiSelection = MultiSelectionBehaviour.AllSelected,
+            CanExecute = () => SelectedProfiles.Count > 0, Execute = CopySelectedAddresses
+        });
+        _commands.Add(new AppCommand
+        {
             Id = "connection.favorite", Title = "Add or remove selected connection from favourites",
             Category = ConnectionsCategory, Icon = "\uE734", Shortcut = new(Key.D, ModifierKeys.Control),
             Keywords = "star pin favorite", CanExecute = () => SelectedProfile is not null,

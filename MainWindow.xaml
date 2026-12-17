@@ -244,6 +244,9 @@
                                     <MenuItem x:Name="MoveMenuItem" Header="Move to group…" Tag="selection"
                                               Click="MoveToGroup_Click" local:UiAssist.Icon="&#xE8DE;"
                                               AutomationProperties.Name="Move the selected profiles to a group" />
+                                    <MenuItem Header="Copy address" Tag="selection" Click="CopyAddress_Click"
+                                              local:UiAssist.Icon="&#xE8C8;" InputGestureText="Ctrl+C"
+                                              AutomationProperties.Name="Copy the selected connections' addresses" />
                                     <MenuItem Header="Duplicate…" Tag="single" Click="Duplicate_Click"
                                               local:UiAssist.Icon="&#xE8C8;"
                                               AutomationProperties.Name="Duplicate selected profile" />
