@@ -15,14 +15,16 @@
        --alwayssavetestfile and writes NN.done. Only that window is visible in the host, so the process scan covers that
        surface alone, and the script requires exactly one .a11ytest file per scan to prove it.
     5. Writes summary.json and summary.md under -LogRoot: errors per surface and per rule, with each error's element.
-    Exit 0 when every surface was scanned to completion. Errors the scanner reports are recorded and shown as warnings for
-    triage (ACCESSIBILITY.md), not a failure. Exit 1 when the download, build, host or any scan fails.
+    Exit 0 when every surface was scanned to completion with no errors. Exit 1 when the download, build, host or any scan
+    fails, or when the scanner reports an error: every error found so far was triaged and fixed (ACCESSIBILITY.md, L7),
+    so a new one fails the job until it is triaged.
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$RepoRoot,
     [Parameter(Mandatory)][string]$LogRoot,
-    [ValidateRange(30, 600)][int]$ScanTimeoutSeconds = 180
+    # Below the 3 minutes RDCM.Tests/AxeScanHost.cs holds each window, so a scan never outlives its window.
+    [ValidateRange(30, 170)][int]$ScanTimeoutSeconds = 150
 )
 
 Set-StrictMode -Version 3.0
@@ -198,6 +200,8 @@ try {
     if ($announced -ne $surfaces.Count -or $surfaces.Count -eq 0) { $failures.Add("HOST: announced $announced surfaces, scanned $($surfaces.Count)") }
     if (-not $scanHost.Process.WaitForExit(60000)) { $failures.Add('HOST: RDCM.Tests did not exit within 60 s after the last scan') }
     elseif ($scanHost.Process.ExitCode -ne 0) { $failures.Add("HOST: RDCM.Tests exited $($scanHost.Process.ExitCode); see host-output.log") }
+    $withErrors = @($surfaces | Where-Object { $_.errorCount -gt 0 } | ForEach-Object { "$($_.surface) ($($_.errorCount))" })
+    if ($withErrors) { $failures.Add("AXE_ERRORS: $($withErrors -join ', '); triage them (summary.md, ACCESSIBILITY.md)") }
     if ($failures.Count -gt 0) { throw ($failures -join ' | ') }
     $exitCode = 0
 }
@@ -259,7 +263,7 @@ finally {
     $markdown | Set-Content -LiteralPath (Join-Path $LogRoot 'summary.md') -Encoding utf8
     if ($env:GITHUB_STEP_SUMMARY) { $markdown | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 }
     foreach ($surface in $surfaces | Where-Object { $_.errorCount -gt 0 }) {
-        Write-Host "::warning::Axe.Windows reported $($surface.errorCount) error(s) on $($surface.surface); see summary.md for triage."
+        Write-Host "::error::Axe.Windows reported $($surface.errorCount) error(s) on $($surface.surface); see summary.md for triage."
     }
 }
 exit $exitCode
