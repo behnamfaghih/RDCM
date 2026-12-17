@@ -789,6 +789,11 @@ public sealed class ProfileChangePlan
         if (display.Width != 0 || display.Height != 0) parts.Add($"{display.Width} × {display.Height}");
         if (display.Scale != 0) parts.Add($"{display.Scale}%");
         if (display.StartFullScreen) parts.Add("start in full screen");
+        if (display.WindowsKeys != WindowsKeyTarget.FullScreen)
+        {
+            var choice = RemoteDisplayOptions.WindowsKeyChoices.FirstOrDefault(item => item.Target == display.WindowsKeys);
+            parts.Add(choice is null ? "Windows key combinations set by a later version" : $"Windows key combinations {choice.Label.ToLowerInvariant()}");
+        }
         return string.Join(", ", parts);
     }
 

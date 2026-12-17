@@ -55,6 +55,9 @@
                                   AutomationProperties.Name="Template DPI scale for new tabs" />
                         <CheckBox x:Name="TemplateFullScreenBox" Content="Start in _full screen" Margin="0,12,0,0"
                                   AutomationProperties.Name="Template start in full screen" />
+                        <Label Content="_Windows key combinations" Target="{Binding ElementName=TemplateWindowsKeysBox}" Margin="0,12,0,0" />
+                        <ComboBox x:Name="TemplateWindowsKeysBox" DisplayMemberPath="Label"
+                                  AutomationProperties.Name="Template Windows key combinations" />
                     </StackPanel>
                 </Expander>
 

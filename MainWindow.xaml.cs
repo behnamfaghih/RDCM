@@ -572,6 +572,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var startScale = RemoteDisplayOptions.ScaleFor(display);
         session.SetResolution(startResolution);
         session.SetScale(startScale);
+        session.SetWindowsKeys(display?.WindowsKeys ?? WindowsKeyTarget.FullScreen);
         var windowsFormsHost = new SessionHost
         {
             Child = session,
