@@ -184,11 +184,11 @@
             </Trigger>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="Chrome" Property="Background"
-                        Value="{Binding (local:UiAssist.HoverBackground), RelativeSource={RelativeSource TemplatedParent}}" />
+                        Value="{Binding (local:UiAssist.HoverBackground), RelativeSource={RelativeSource TemplatedParent}, FallbackValue={StaticResource TransparentBrush}, TargetNullValue={StaticResource TransparentBrush}}" />
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
                 <Setter TargetName="Chrome" Property="Background"
-                        Value="{Binding (local:UiAssist.PressedBackground), RelativeSource={RelativeSource TemplatedParent}}" />
+                        Value="{Binding (local:UiAssist.PressedBackground), RelativeSource={RelativeSource TemplatedParent}, FallbackValue={StaticResource TransparentBrush}, TargetNullValue={StaticResource TransparentBrush}}" />
             </Trigger>
         </ControlTemplate.Triggers>
     </ControlTemplate>
