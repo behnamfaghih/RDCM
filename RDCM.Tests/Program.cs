@@ -270,6 +270,10 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         PinnedViewChecks.Desktop);
     Run("B12 tab order UI: Ctrl+Shift+Page Up/Page Down, the tab menu and a drop move a session tab, keep it selected with its session's windows where they were, follow Ctrl+1…9 and announce the position",
         TabOrderChecks.Desktop);
+    Run("C8 context Go to: with nothing typed the current item's actions come first; Actions mode lists only them, unavailable ones too, and typing filters them",
+        ContextPaletteChecks.Ordering);
+    Run("C8 context Go to UI: the selected connection's or focused session's actions lead, Actions for … names the item (never a Quick Connect address), announces the mode and switches back",
+        ContextPaletteChecks.Desktop);
     Run("focus release UI: Ctrl+Alt+Left and Ctrl+Alt+Right reach the connection list and session tab only for the current session, and are listed in F1",
         FocusReleaseChecks.Desktop);
     Run("failure recovery UI: Check connection, Reconnect when available, Cancel and Edit… are named, private, keyboard reachable, and ignore stale results",

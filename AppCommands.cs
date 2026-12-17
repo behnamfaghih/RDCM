@@ -68,6 +68,9 @@ public sealed class AppCommand
     public Func<string?>? UnavailableReason { get; init; }
     public Action Execute { get; init; } = static () => { };
 
+    /// <summary>C8: the command acts on the current session tab, so Go to… lists it among that session's actions.</summary>
+    public bool ActsOnCurrentSession { get; init; }
+
     /// <summary>A3: how the command treats several selected connections. Commands that ignore the list keep the default.</summary>
     public MultiSelectionBehaviour MultiSelection { get; init; } = MultiSelectionBehaviour.NotSelectionBased;
 

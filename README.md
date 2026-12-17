@@ -216,6 +216,8 @@ The connection list can show **All** connections (grouped), **Favourites**, or *
 
 The **command palette** (`Ctrl+Shift+P`, or **Go to…** in the command bar) is the fastest way to reach anything: type part of a connection, open session, or command and press `Enter`. With nothing typed it lists open sessions, recent and favourite connections, and commands; start with `>` to list only commands. It is a separate window, so it also appears above a connected remote desktop.
 
+**Go to…** also knows what you're working on. That's the current session if you were last working in the session area; otherwise the selected connection (or connections); otherwise the current session. With nothing typed, that item comes first, followed by its commands. For a session, that's its tab, then the commands for it, such as Move left or right, Reconnect, Full screen, Disconnect and Close. For one selected connection, it's the connection (Connect) or its open tab, then the commands for selected connections, such as Apply a template, Edit, Duplicate and Copy address. So `Enter` in a fresh Go to… only opens or shows the item. If the selection changes before you run one of these commands, it does nothing and says so. **Actions for *name*** (next to **Sessions**) lists only those actions, including ones that can't run now, with the reason. Type to filter them, and choose **All results** to go back.
+
 Choose **Sessions** in **Go to…** to see live counts and filter open tabs by name or state. Press `Enter` on a result to return to that tab. Temporary Quick Connect tabs appear under numbered private labels.
 
 Keyboard shortcuts (press `F1` for the full list, generated from the same command registry that handles the keys):

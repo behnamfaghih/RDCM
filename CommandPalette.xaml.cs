@@ -27,6 +27,8 @@ public partial class CommandPalette : Window
     private IReadOnlyList<PaletteSession> _sessions = [];
     private string _normalQuery = "";
     private bool _sessionsMode;
+    private readonly string? _actionsFor;
+    private bool _actionsMode;
     private bool _changingMode;
     private bool _refreshPending;
     private bool _closing;
@@ -38,7 +40,7 @@ public partial class CommandPalette : Window
     }
 
     internal CommandPalette(IReadOnlyList<PaletteItem> candidates, int connectionCount, string initialText,
-        Func<IReadOnlyList<PaletteSession>>? readSessions)
+        Func<IReadOnlyList<PaletteSession>>? readSessions, string? actionsFor = null)
     {
         InitializeComponent();
         ThemeManager.TrackWindow(this);
@@ -46,6 +48,13 @@ public partial class CommandPalette : Window
         _connectionCount = connectionCount;
         _readSessions = readSessions;
         SessionsModeButton.Visibility = readSessions is null ? Visibility.Collapsed : Visibility.Visible;
+        if (actionsFor is not null && candidates.Any(item => item.IsContextAction))
+        {
+            _actionsFor = actionsFor;
+            ActionsModeButton.Visibility = Visibility.Visible;
+            AutomationProperties.SetName(ActionsModeButton, $"Actions for {actionsFor}");
+            ActionsModeButton.ToolTip = $"Show only the actions for {actionsFor}";
+        }
         StateFilter.ItemsSource = Enum.GetValues<SessionPaletteFilter>();
         StateFilter.SelectedItem = SessionPaletteFilter.All;
         StateFilter.SelectionChanged += (_, _) => UpdateSessions(announce: true);
@@ -93,7 +102,7 @@ public partial class CommandPalette : Window
 
     private void UpdateResults()
     {
-        var results = CommandPaletteSearch.Filter(QueryBox.Text, _candidates, out var searchError);
+        var results = CommandPaletteSearch.Filter(QueryBox.Text, _candidates, out var searchError, _actionsMode);
         ResultsList.ItemsSource = results;
         ResultsList.SelectedIndex = results.Count > 0 ? 0 : -1;
         if (results.Count > 0)
@@ -105,8 +114,11 @@ public partial class CommandPalette : Window
         var commandsOnly = text.StartsWith(CommandPaletteSearch.CommandPrefix, StringComparison.Ordinal);
         NoResultsText.Visibility = results.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ResultsList.Visibility = results.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        NoResultsText.Text = searchError ?? (commandsOnly ? "No matching commands." : "No matching connections, sessions, saved views, or commands.");
-        ResultCountText.Text = text.Length == 0
+        NoResultsText.Text = searchError ?? (_actionsMode ? "No matching actions."
+            : commandsOnly ? "No matching commands." : "No matching connections, sessions, saved views, or commands.");
+        ResultCountText.Text = _actionsMode
+            ? $"Actions for {_actionsFor}: {results.Count} action{(results.Count == 1 ? "" : "s")}"
+            : text.Length == 0
             ? $"Type to search {_connectionCount} connection{(_connectionCount == 1 ? "" : "s")}"
             : results.Count == CommandPaletteSearch.MaxResults
                 ? $"Top {results.Count} results"
@@ -125,9 +137,43 @@ public partial class CommandPalette : Window
         }
     }
 
+    /// <summary>C8: lists only the current item's actions, or all results again; the result count announces the mode.</summary>
+    private void ActionsMode_Click(object sender, RoutedEventArgs e)
+    {
+        if (_actionsFor is null) return;
+        if (_sessionsMode)
+        {
+            // Leaving Sessions applies the mode and updates the results once, so it's announced once.
+            _actionsMode = true;
+            SessionsMode_Click(sender, e);
+            return;
+        }
+        SetActionsMode(!_actionsMode);
+        UpdateResults();
+        QueryBox.Focus();
+    }
+
+    private void SetActionsMode(bool on)
+    {
+        _actionsMode = on;
+        if (_actionsFor is not null)
+        {
+            ActionsModeButton.Content = on ? "All results" : "Actions";
+            AutomationProperties.SetName(ActionsModeButton, on ? "All results" : $"Actions for {_actionsFor}");
+            ActionsModeButton.ToolTip = on ? "Show all results again" : $"Show only the actions for {_actionsFor}";
+        }
+        KeyboardHint.Text = on ? "↑↓ Select  ·  Enter Run  ·  Esc Close" : "↑↓ Select  ·  Enter Run  ·  Esc Close  ·  > Commands only";
+        UiAssist.SetPlaceholder(QueryBox, on ? $"Search actions for {_actionsFor}" : "Search connections, sessions, and commands");
+        AutomationProperties.SetName(QueryBox, on ? $"Search actions for {_actionsFor}" : "Search connections, open sessions, and commands");
+        AutomationProperties.SetHelpText(QueryBox, on
+            ? "Type to filter these actions. Use the arrow keys to choose one and Enter to run it."
+            : "Type to filter. Start with > to show commands only. Use the arrow keys to choose a result and Enter to run it.");
+    }
+
     private void SessionsMode_Click(object sender, RoutedEventArgs e)
     {
         if (_readSessions is null) return;
+        if (!_sessionsMode && _actionsMode) SetActionsMode(false);
 
         _changingMode = true;
         _sessionsMode = !_sessionsMode;
@@ -155,9 +201,7 @@ public partial class CommandPalette : Window
         {
             QueryBox.Text = _normalQuery;
             QueryBox.CaretIndex = QueryBox.Text.Length;
-            UiAssist.SetPlaceholder(QueryBox, "Search connections, sessions, and commands");
-            AutomationProperties.SetName(QueryBox, "Search connections, open sessions, and commands");
-            AutomationProperties.SetHelpText(QueryBox, "Type to filter. Start with > to show commands only. Use the arrow keys to choose a result and Enter to run it.");
+            SetActionsMode(_actionsMode);
             _sessions = [];
             UpdateResults();
             _sessionRows.Clear();

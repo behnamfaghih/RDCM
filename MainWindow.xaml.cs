@@ -81,6 +81,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         InitializeFirstRunWelcome();
         _profiles.CollectionChanged += (_, _) => UpdateFirstRunWelcome();
         PreviewKeyDown += MainWindow_PreviewKeyDown;
+        PreviewGotKeyboardFocus += TrackSessionAreaFocus;
         WorkspaceTabs.GotKeyboardFocus += WorkspaceTabs_GotKeyboardFocus;
         Loaded += (_, _) => Dispatcher.BeginInvoke(ShowStartupNotices, System.Windows.Threading.DispatcherPriority.ContextIdle);
         // WPF does not raise live-region events by itself; announce status changes explicitly.
