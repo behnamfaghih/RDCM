@@ -191,6 +191,37 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
     public bool FocusRemoteDesktop() => !_disposed && _slot.Current is { } native && native.Focus();
 
     /// <summary>
+    /// R1-D4: once the control has entered full screen, activates its full-screen window, which has keyboard focus but
+    /// isn't the foreground window (<see cref="SessionFullScreen.WindowToActivateAfterEntering"/>). The input window can
+    /// belong to another thread, so the main window's thread's focus is read (GetGUIThreadInfo), as SessionView does.
+    /// </summary>
+    public bool ActivateFullScreenWindow(IntPtr main)
+    {
+        if (_disposed || !_fullScreen.IsEntered || main == IntPtr.Zero)
+        {
+            return false;
+        }
+        var info = new GuiThreadInfo { Size = Marshal.SizeOf<GuiThreadInfo>() };
+        var thread = GetWindowThreadProcessId(main, out _);
+        var focusRoot = thread != 0 && GetGUIThreadInfo(thread, ref info) && info.Focus != IntPtr.Zero
+            ? GetAncestor(info.Focus, GaRoot) : IntPtr.Zero;
+        var window = SessionFullScreen.WindowToActivateAfterEntering(main, GetForegroundWindow(), focusRoot, IsOwnWindow(focusRoot));
+        if (window == IntPtr.Zero)
+        {
+            return false;
+        }
+        var activated = SetForegroundWindow(window);
+        AppLog.Information($"Session {_controller.Identity.SessionId}: full-screen window {(activated ? "activated" : "not activated")}.");
+        return activated;
+    }
+
+    /// <summary>The foreground window belongs to this process (RDCM, or the control's window inside it).</summary>
+    public static bool ForegroundIsOwn() => IsOwnWindow(GetForegroundWindow());
+
+    private static bool IsOwnWindow(IntPtr window) =>
+        window != IntPtr.Zero && GetWindowThreadProcessId(window, out var process) != 0 && process == (uint)Environment.ProcessId;
+
+    /// <summary>
     /// Asks the control to show the connected session in its own full screen, on the monitor RDCM is on. Leaving it
     /// (Ctrl+Alt+Break or the connection bar's Restore) returns to this tab without reconnecting. Returns null when
     /// requested, otherwise a message for the user.
@@ -366,6 +397,42 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
 
     [DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr hwnd, int command);
+
+    private const uint GaRoot = 2;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct GuiThreadInfo
+    {
+        public int Size;
+        public int Flags;
+        public IntPtr Active;
+        public IntPtr Focus;
+        public IntPtr Capture;
+        public IntPtr MenuOwner;
+        public IntPtr MoveSize;
+        public IntPtr Caret;
+        public int CaretLeft;
+        public int CaretTop;
+        public int CaretRight;
+        public int CaretBottom;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetGUIThreadInfo(uint thread, ref GuiThreadInfo info);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(IntPtr hwnd);
 
     /// <summary>The remote session reported its desktop size (it changed or the session started). Diagnostics only.</summary>
     private void OnRemoteDesktopSizeChanged(int generation, int width, int height)

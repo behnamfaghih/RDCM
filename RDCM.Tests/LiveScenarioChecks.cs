@@ -346,10 +346,10 @@ internal static class LiveScenarioChecks
     }
 
     // ------------------------------------------------------------------------------------------------------------
-    // L2 S6: full screen from RDCM, leave with Ctrl+Alt+Break, same tab without reconnecting, focus back in RDCM.
-    // R1-D4 trace: the foreground and keyboard-focus windows after entering, then Ctrl+Alt+Break without a click, after a
-    // click, and (diagnostic only) after the harness puts keyboard focus in the control's input window. Only the first
-    // is a pass: a keyboard user can't click.
+    // L2 S6 and R1-D4: full screen from the tab's Full screen button; the control's full-screen window must then be the
+    // foreground window. Ctrl+Alt+Break is injected and recorded: with KeyboardHookMode 2 the control's full screen
+    // doesn't act on injected keys, in the bare control too (s6-bare). Left with the connection bar's Restore: same tab
+    // without reconnecting, RDCM active again with keyboard focus in the session, and Ctrl+Alt+Left then reaches RDCM.
     // ------------------------------------------------------------------------------------------------------------
 
     private static void FullScreen(string folder, string host, string user, ScenarioResult result)
@@ -366,57 +366,127 @@ internal static class LiveScenarioChecks
         var states = new List<RdpSessionState>();
         tab.Session.SessionChanged += snapshot => states.Add(snapshot.State);
         var generation = tab.Session.ControlGeneration;
-        var mainHandle = new WindowInteropHelper(lab.Window).Handle;
+        var window = lab.Window;
+        var mainHandle = new WindowInteropHelper(window).Handle;
         dynamic client = Ocx(tab.Session)!;
+        bool InFullScreen() => tab.Session.IsFullScreen && ReadSetting(() => (object)client.FullScreen) == "True";
         bool Left() => !tab.Session.IsFullScreen && ReadSetting(() => (object)client.FullScreen) == "False";
-        string Describe() => DescribeKeyboard(lab.Window, tab.Session);
+        string Describe() => $"{DescribeKeyboard(window, tab.Session)}; RDCM active {window.IsActive}";
 
-        LiveLabChecks.Enter("s6: entering full screen", TimeSpan.FromSeconds(30));
-        ClickSession(lab.Window, tab);
-        LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
-        result.Note("windowed, after a click on the session", Describe());
-        typeof(MainWindow).GetMethod("EnterFullScreen", NonPublicInstance)!.Invoke(lab.Window, [tab]);
-        var entered = LiveLabChecks.PumpUntil(() => tab.Session.IsFullScreen && ReadSetting(() => (object)client.FullScreen) == "True",
-            TimeSpan.FromSeconds(20));
-        result.Note("entered", $"{entered} (OnEnterFullScreenMode {observer.EnteredEntries})");
+        LiveLabChecks.Enter("s6: entering full screen", TimeSpan.FromSeconds(50));
+        var button = tab.View!.FullScreenButton;
+        var centre = button.PointToScreen(new System.Windows.Point(button.ActualWidth / 2, button.ActualHeight / 2));
+        SyntheticInput.ClickAt((int)centre.X, (int)centre.Y);
+        var enteredBy = "a click on the tab's Full screen button";
+        var entered = LiveLabChecks.PumpUntil(InFullScreen, TimeSpan.FromSeconds(20));
+        if (!entered)
+        {
+            enteredBy = "RDCM's Full screen command (the click didn't enter)";
+            typeof(MainWindow).GetMethod("EnterFullScreen", NonPublicInstance)!.Invoke(window, [tab]);
+            entered = LiveLabChecks.PumpUntil(InFullScreen, TimeSpan.FromSeconds(20));
+        }
+        result.Note("entered", $"{entered} through {enteredBy} (OnEnterFullScreenMode {observer.EnteredEntries})");
         if (!entered)
         {
             result.Fail("full screen wasn't entered");
             return;
         }
         LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
+        var (foregroundAfterEntering, _, focusAfterEntering) = Win.KeyboardState();
+        var fullScreenWindowForeground = foregroundAfterEntering != mainHandle &&
+                                         Win.ProcessTopLevel(visibleOnly: true).Contains(foregroundAfterEntering) &&
+                                         Win.Root(focusAfterEntering) == foregroundAfterEntering;
         result.Note("after entering", Describe());
         result.Note("own windows after entering", Win.Summary(mainHandle));
+        if (foregroundAfterEntering != mainHandle && foregroundAfterEntering != IntPtr.Zero)
+        {
+            LiveLabChecks.ScreenshotOf(foregroundAfterEntering, folder, "s6-full-screen.png");
+        }
 
-        var route = TryLeaveWithBreak(result, "", Left, Describe,
-        [
-            (BreakNoClick, () => { }),
-            (BreakAfterClick, () => { SyntheticInput.ClickScreenCenter(); LiveLabChecks.Pump(TimeSpan.FromSeconds(2)); }),
-            (BreakAfterHarnessFocus, () => result.Note("harness focus", FocusInputWindow(mainHandle)))
-        ]);
-        if (route is null)
+        LiveLabChecks.Enter("s6: injected Ctrl+Alt+Break", TimeSpan.FromSeconds(30));
+        var before = Describe();
+        SyntheticInput.Chord(Keys.Control, Keys.Alt, Keys.Cancel);
+        var leftBy = LiveLabChecks.PumpUntil(Left, TimeSpan.FromSeconds(10)) ? "injected Ctrl+Alt+Break" : null;
+        result.Note("injected Ctrl+Alt+Break", $"{(leftBy is null ? "stayed full screen" : "left full screen")}; keyboard before: {before}");
+        if (leftBy is null)
+        {
+            LiveLabChecks.Enter("s6: the connection bar's Restore", TimeSpan.FromSeconds(50));
+            var (restore, names) = FindConnectionBarButton(mainHandle, "Restore");
+            result.Note("connection bar buttons", names);
+            if (restore is { } point)
+            {
+                SyntheticInput.ClickAt(point.X, point.Y);
+                leftBy = LiveLabChecks.PumpUntil(Left, TimeSpan.FromSeconds(15)) ? "a click on the connection bar's Restore" : null;
+            }
+        }
+        if (leftBy is null)
         {
             LiveLabChecks.Enter("s6: leaving through RDCM (cleanup)", TimeSpan.FromSeconds(30));
             (typeof(EmbeddedRdpControl).GetField("_fullScreen", NonPublicInstance)!.GetValue(tab.Session) as SessionFullScreen)?.RequestExit();
             result.Note("cleanup", $"left through RDCM's own request, not a user exit: {LiveLabChecks.PumpUntil(Left, TimeSpan.FromSeconds(15))}");
         }
-        LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
         var foreground = GetForegroundWindow() == mainHandle;
+        var active = window.IsActive;
+        var keyboardInSession = SessionHasKeyboard(tab.Session);
+        result.Note("left by", leftBy ?? "no user exit");
         result.Note("after leaving", Describe());
         result.Note("OnEnter/OnLeaveFullScreenMode", $"{observer.EnteredEntries}/{observer.LeftEntries}");
         result.Note("states while full screen", string.Join(",", states));
         result.Note("same control generation", tab.Session.ControlGeneration == generation);
-        Lab.Screenshot(lab.Window, folder, "s6-after-exit.png");
+        Lab.Screenshot(window, folder, "s6-after-exit.png");
+
+        LiveLabChecks.Enter("s6: Ctrl+Alt+Left after returning", TimeSpan.FromSeconds(30));
+        var releases = observer.FocusEntries;
+        SyntheticInput.Chord(Keys.Control, Keys.Alt, Keys.Left);
+        var released = LiveLabChecks.PumpUntil(() => !SessionHasKeyboard(tab.Session) && Keyboard.FocusedElement is System.Windows.Controls.ListBoxItem,
+            TimeSpan.FromSeconds(5));
+        result.Note("Ctrl+Alt+Left after returning", $"{(released ? "keyboard in RDCM's connection list" : "keyboard didn't reach RDCM")}; " +
+                                                    $"OnFocusReleased +{observer.FocusEntries - releases}; {Describe()}");
         var stayed = tab.Session.Snapshot.State == RdpSessionState.Connected && !states.Contains(RdpSessionState.Connecting) &&
                      tab.Session.ControlGeneration == generation;
-        if (route == BreakNoClick && stayed && foreground)
+        if (fullScreenWindowForeground && leftBy is not null && stayed && foreground && active && keyboardInSession && released)
         {
-            result.Pass("entered with RDCM's command, left with Ctrl+Alt+Break without a click, same tab without reconnecting, RDCM in the foreground (synthetic keys)");
+            result.Pass($"entered through {enteredBy} with the full-screen window in the foreground, left by {leftBy}, same tab without " +
+                        "reconnecting, RDCM active with keyboard focus in the session, Ctrl+Alt+Left then reached RDCM (synthetic input)");
         }
         else
         {
-            result.Fail($"left {route ?? "not with Ctrl+Alt+Break"}, stayed connected in the same control {stayed}, RDCM foreground {foreground}");
+            result.Fail($"full-screen window foreground {fullScreenWindowForeground}, left by {leftBy ?? "no user exit"}, same tab without " +
+                        $"reconnecting {stayed}, RDCM foreground {foreground} and active {active}, keyboard in the session {keyboardInSession}, " +
+                        $"Ctrl+Alt+Left reached RDCM {released}");
         }
+    }
+
+    /// <summary>
+    /// The centre of the full-screen connection bar's button whose name contains <paramref name="name"/>, and every button
+    /// name. The bar belongs to this UI thread, so UI Automation runs on another thread while this one pumps.
+    /// </summary>
+    private static (System.Drawing.Point? Centre, string Names) FindConnectionBarButton(IntPtr main, string name)
+    {
+        var bar = Win.ProcessTopLevel(visibleOnly: true).FirstOrDefault(window => window != main && Win.ClassOf(window) == "BBarWindowClass");
+        if (bar == IntPtr.Zero)
+        {
+            return (null, "no connection bar window");
+        }
+        var search = Task.Run(() => AutomationElement.FromHandle(bar)
+            .FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button))
+            .Cast<AutomationElement>().Select(button => (button.Current.Name, button.Current.BoundingRectangle)).ToList());
+        LiveLabChecks.PumpUntil(() => search.IsCompleted, TimeSpan.FromSeconds(15));
+        if (!search.IsCompletedSuccessfully)
+        {
+            return (null, search.IsCompleted ? $"UI Automation failed ({search.Exception?.InnerException?.GetType().Name})" : "UI Automation didn't answer");
+        }
+        var buttons = search.Result;
+        var names = buttons.Count == 0 ? "none" : string.Join("/", buttons.Select(button => $"'{button.Name}'"));
+        var match = buttons.FirstOrDefault(button => button.Name?.Contains(name, StringComparison.OrdinalIgnoreCase) == true &&
+                                                     !button.BoundingRectangle.IsEmpty);
+        if (match.Name is null)
+        {
+            return (null, names);
+        }
+        var rect = match.BoundingRectangle;
+        return (new System.Drawing.Point((int)(rect.X + rect.Width / 2), (int)(rect.Y + rect.Height / 2)), names);
     }
 
     private const string BreakNoClick = "straight after entering (no click)";

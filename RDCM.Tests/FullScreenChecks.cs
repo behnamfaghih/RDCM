@@ -31,6 +31,33 @@ internal static class FullScreenChecks
             "full screen and retries exit after an unexpected event", PrivateLabel);
         run("full screen: windowed-only fallback is confirmed before Connect, including on retry", WindowedOnly);
         run("full screen: native events use DISPIDs 5 and 6 and the connection bar text is vtable slot 35", NativeContract);
+        run("full screen: RDCM activates the control's full-screen window and returns to the tab only from its own foreground (R1-D4)",
+            ForegroundRules);
+    }
+
+    private static void ForegroundRules()
+    {
+        IntPtr main = 0x100, fullScreen = 0x200, other = 0x300;
+        Require(SessionFullScreen.WindowToActivateAfterEntering(main, main, fullScreen, focusRootIsOwn: true) == fullScreen,
+            "RDCM's main window in the foreground hands it to the control's full-screen window, which has keyboard focus.");
+        Require(SessionFullScreen.WindowToActivateAfterEntering(main, other, fullScreen, focusRootIsOwn: true) == IntPtr.Zero,
+            "Another program in the foreground keeps it.");
+        Require(SessionFullScreen.WindowToActivateAfterEntering(main, fullScreen, fullScreen, focusRootIsOwn: true) == IntPtr.Zero,
+            "Nothing changes once the full-screen window is the foreground window.");
+        Require(SessionFullScreen.WindowToActivateAfterEntering(main, main, main, focusRootIsOwn: true) == IntPtr.Zero &&
+                SessionFullScreen.WindowToActivateAfterEntering(main, main, IntPtr.Zero, focusRootIsOwn: false) == IntPtr.Zero,
+            "Keyboard focus still in RDCM's main window, or nowhere, activates nothing.");
+        Require(SessionFullScreen.WindowToActivateAfterEntering(main, main, other, focusRootIsOwn: false) == IntPtr.Zero,
+            "Another process's window is never activated.");
+        Require(SessionFullScreen.WindowToActivateAfterEntering(IntPtr.Zero, IntPtr.Zero, fullScreen, focusRootIsOwn: true) == IntPtr.Zero,
+            "Without a main window nothing is activated.");
+
+        Require(SessionFullScreen.ReturnsToTabAfterLeaving(connected: true, tabSelected: true, foregroundIsOwn: true),
+            "A connected session in the selected tab returns RDCM to the foreground with keyboard focus in the session.");
+        Require(!SessionFullScreen.ReturnsToTabAfterLeaving(connected: true, tabSelected: true, foregroundIsOwn: false) &&
+                !SessionFullScreen.ReturnsToTabAfterLeaving(connected: true, tabSelected: false, foregroundIsOwn: true) &&
+                !SessionFullScreen.ReturnsToTabAfterLeaving(connected: false, tabSelected: true, foregroundIsOwn: true),
+            "Another program's foreground, another selected tab or an ended session (its own path) changes nothing.");
     }
 
     private static void EnterAndLeave()

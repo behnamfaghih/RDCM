@@ -1018,8 +1018,18 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
         UpdateSessionControls(tab);
-        if (tab.FullScreenTarget is not { } fullScreen || fullScreen.IsFullScreen)
+        if (tab.FullScreenTarget is not { } fullScreen)
         {
+            return;
+        }
+        if (fullScreen.IsFullScreen)
+        {
+            // R1-D4: once the control has moved keyboard focus into its own full-screen window.
+            if (tab.Session is { } entered)
+            {
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,
+                    new Action(() => entered.ActivateFullScreenWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle)));
+            }
             return;
         }
         if (fullScreen.Snapshot.State == RdpSessionState.Connected)
@@ -1027,6 +1037,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             StatusText.Text = fullScreen.FullScreenExitReason is { } why
                 ? $"{SessionLabel(tab)}: {why}"
                 : $"{SessionLabel(tab)} is back in its tab.";
+            if (tab.Session is { } session)
+            {
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() => ReturnToTab(tab, session)));
+            }
             return;
         }
         if (ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container) && tab.View is { } view)
@@ -1036,6 +1050,22 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             Activate();
             target.Focus();
         }
+    }
+
+    /// <summary>
+    /// R1-D4: the session left full screen and is still connected. RDCM becomes the active window again, with keyboard
+    /// focus in the session, when the tab is still selected and the foreground is RDCM's own (never another program's).
+    /// </summary>
+    private void ReturnToTab(WorkspaceTab tab, EmbeddedRdpControl session)
+    {
+        if (!Tabs.Contains(tab) || session.IsFullScreen ||
+            !SessionFullScreen.ReturnsToTabAfterLeaving(session.Snapshot.State == RdpSessionState.Connected,
+                ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container), EmbeddedRdpControl.ForegroundIsOwn()))
+        {
+            return;
+        }
+        Activate();
+        session.FocusRemoteDesktop();
     }
 
     /// <summary>
