@@ -7,6 +7,9 @@ using System.Windows.Threading;
 internal static class CheckWatchdogChecks
 {
     private static readonly TimeSpan ShortLimit = TimeSpan.FromSeconds(1);
+    // The watchdog waits at most its stall limit for the stalled thread's stack. A hosted runner can take over a second
+    // to start a new window's modal loop, so the dialog check allows more than ShortLimit (CI, 17 December 2026).
+    private static readonly TimeSpan DialogLimit = TimeSpan.FromSeconds(5);
     private const string DialogTitle = "Synthetic watchdog dialog";
 
     public static void RunAll(Action<string, Action> run)
@@ -23,7 +26,7 @@ internal static class CheckWatchdogChecks
         var exits = new List<string>();
         CheckWatchdog.Watch? watch = null;
         bool? dialogResult = true;
-        using (var watchdog = new CheckWatchdog(ShortLimit, TimeSpan.FromMinutes(1), Record(lines), Record(exits)))
+        using (var watchdog = new CheckWatchdog(DialogLimit, TimeSpan.FromMinutes(1), Record(lines), Record(exits)))
         {
             OnStaThread(() =>
             {
