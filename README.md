@@ -232,6 +232,7 @@ Keyboard shortcuts (press `F1` for the full list, generated from the same comman
 - `Ctrl+Shift+T`: Reopen the last closed session tab (saved connections only, the last 10 since RDCM started; Quick Connect tabs aren't kept)
 - `Ctrl+Tab` / `Ctrl+Shift+Tab`: Next / previous session tab
 - `Ctrl+1` … `Ctrl+9`: Go to session tab 1–9
+- `Ctrl+Shift+Page Up` / `Ctrl+Shift+Page Down`: Move the current session tab one place left / right. The tab's menu has **Move left** and **Move right**, and you can drag a tab's header onto another tab in the strip. The session isn't touched, and the status bar says the new position. The order isn't saved
 - `F2`: Edit selected profile
 - `Ctrl+D`: Add or remove the selected profile from favourites
 - `Ctrl+C` (outside text fields): Copy the selected profiles' addresses, one per line (the port only when it isn't 3389)

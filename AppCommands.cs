@@ -25,6 +25,8 @@ public readonly record struct Shortcut(Key Key, ModifierKeys Modifiers = Modifie
     {
         >= Key.D0 and <= Key.D9 => ((char)('0' + (key - Key.D0))).ToString(),
         Key.Return => "Enter",
+        Key.PageUp => "Page Up",
+        Key.PageDown => "Page Down",
         Key.Delete => "Del",
         Key.Escape => "Esc",
         Key.OemQuestion => "/",

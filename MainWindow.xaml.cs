@@ -612,6 +612,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         };
         AutomationProperties.SetName(tab.Container, WorkspaceTab.AutomationName(identity, tab.Status));
         tab.Container.ContextMenu = CreateSessionContextMenu(tab);
+        AllowTabDrag(tab);
 
         view.StatusTextBlock.SetBinding(TextBlock.TextProperty, new Binding(nameof(WorkspaceTab.Status)) { Source = tab });
         AutomationProperties.SetHelpText(view.StatusTextBlock, $"{identity.Name} session status");
@@ -1217,6 +1218,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             menu.Items.Add(new Separator());
             menu.Items.Add(saveAs);
         }
+        // B12: move the tab within the strip.
+        var moveLeft = CreateMenuItem("Move left", $"Move {SessionLabel(tab)} tab left", "\uE76B", _commands.Get("session.moveleft").DisplayShortcut,
+            (_, _) => MoveTab(tab, Tabs.IndexOf(tab) - 1));
+        var moveRight = CreateMenuItem("Move right", $"Move {SessionLabel(tab)} tab right", "\uE76C", _commands.Get("session.moveright").DisplayShortcut,
+            (_, _) => MoveTab(tab, Tabs.IndexOf(tab) + 1));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(moveLeft);
+        menu.Items.Add(moveRight);
         menu.Items.Add(new Separator());
         menu.Items.Add(CreateMenuItem("Close", $"Close {tab.Identity.Name} session tab",
             "\uE711", "Ctrl+W", (_, _) => CloseTab(tab, confirm: true)));
@@ -1231,6 +1240,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             reconnect.IsEnabled = CanReconnect(state) && !tab.PendingClose;
             disconnect.IsEnabled = CanDisconnect(state);
             if (saveAs is not null) saveAs.IsEnabled = !tab.PendingClose;
+            moveLeft.IsEnabled = Tabs.IndexOf(tab) > 0;
+            moveRight.IsEnabled = Tabs.IndexOf(tab) is var index && index >= 0 && index < Tabs.Count - 1;
         };
         return menu;
     }
