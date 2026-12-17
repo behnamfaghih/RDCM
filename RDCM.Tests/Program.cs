@@ -72,6 +72,10 @@ if (args is ["--live-lab", ..])
         : 2;
 }
 
+// L2 and L3 live scenarios on the same hosted lab only (refused anywhere else). Opt-in, never part of the ordinary suite.
+if (args is ["--live-scenarios", var scenarioOutput, .. var scenarioNames])
+    return LiveScenarioChecks.Run(scenarioOutput, scenarioNames);
+
 var testCount = 0;
 var failedTests = new List<string>();
 string? currentTest = null;

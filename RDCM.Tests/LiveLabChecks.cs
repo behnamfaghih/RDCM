@@ -28,7 +28,7 @@ internal static class LiveLabChecks
 
     private sealed record Phase(string Text, DateTime DeadlineUtc);
 
-    private static void Enter(string text, TimeSpan budget) =>
+    internal static void Enter(string text, TimeSpan budget) =>
         _phase = new(text, DateTime.UtcNow + budget + TimeSpan.FromSeconds(30));
 
     public static int Run(string outputDirectory, int cycles)
@@ -168,7 +168,7 @@ internal static class LiveLabChecks
         (snapshot.Failure is null ? "" : $", failure {snapshot.Failure}") +
         (snapshot.NativeDialogOpen ? ", the control's own dialog is open" : "");
 
-    private static bool PumpUntil(Func<bool> done, TimeSpan timeout)
+    internal static bool PumpUntil(Func<bool> done, TimeSpan timeout)
     {
         var clock = Stopwatch.StartNew();
         while (!done())
@@ -183,7 +183,7 @@ internal static class LiveLabChecks
         return true;
     }
 
-    private static void Pump(TimeSpan duration) => PumpUntil(() => false, duration);
+    internal static void Pump(TimeSpan duration) => PumpUntil(() => false, duration);
 
     private static void PumpOnce()
     {
@@ -192,7 +192,7 @@ internal static class LiveLabChecks
         Dispatcher.PushFrame(frame);
     }
 
-    private static void StartWatchdog(string outputDirectory)
+    internal static void StartWatchdog(string outputDirectory)
     {
         var thread = new Thread(() =>
         {
@@ -248,7 +248,7 @@ internal static class LiveLabChecks
     }
 
     /// <summary>RDCM's own window only, from the screen (the session area is a native child window).</summary>
-    private static string? Screenshot(Window window, string outputDirectory, string name) =>
+    internal static string? Screenshot(Window window, string outputDirectory, string name) =>
         Screenshot(new WindowInteropHelper(window).Handle, outputDirectory, name);
 
     /// <summary>One window of this process only, from the screen.</summary>
