@@ -880,8 +880,52 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         tab.Host?.Dispose();
         Tabs.Remove(tab);
         WorkspaceTabs.Items.Remove(tab.Container);
+        RememberClosedTab(tab.Identity);
         UpdateWorkspace();
         StatusText.Text = $"Closed {tab.Identity.Name} session";
+    }
+
+    private const int ClosedTabsKept = 10;
+
+    /// <summary>B17: saved connections whose tabs were closed, newest first. Kept in memory only, never saved.</summary>
+    private readonly List<Guid> _closedProfileIds = [];
+
+    private void RememberClosedTab(SessionIdentity identity)
+    {
+        // Quick Connect sessions are private and have no saved connection to reopen.
+        if (identity.ProfileId is not { } id)
+        {
+            return;
+        }
+        _closedProfileIds.Remove(id);
+        _closedProfileIds.Insert(0, id);
+        if (_closedProfileIds.Count > ClosedTabsKept)
+        {
+            _closedProfileIds.RemoveRange(ClosedTabsKept, _closedProfileIds.Count - ClosedTabsKept);
+        }
+    }
+
+    /// <summary>B17: the most recently closed saved connection that still exists and has no open tab.</summary>
+    private ConnectionProfile? NextClosedProfile() =>
+        _closedProfileIds
+            .Select(id => Profiles.FirstOrDefault(profile => profile.Id == id))
+            .FirstOrDefault(profile => profile is not null && Tabs.All(tab => tab.Identity.ProfileId != profile.Id));
+
+    /// <summary>
+    /// B17: reopens it through the usual entry point (Production confirmation included). It leaves the list only once its
+    /// tab is open, so No, or an error, keeps it. The new tab's own status names the connection.
+    /// </summary>
+    private void ReopenClosedTab()
+    {
+        if (NextClosedProfile() is not { } profile)
+        {
+            return;
+        }
+        OpenTab(profile);
+        if (Tabs.Any(tab => tab.Identity.ProfileId == profile.Id))
+        {
+            _closedProfileIds.Remove(profile.Id);
+        }
     }
 
     private void ReconnectTab_Click(object sender, RoutedEventArgs e)

@@ -187,6 +187,13 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
+            Id = "session.reopen", Title = "Reopen closed session tab", Category = SessionsCategory, Icon = "\uE7A7",
+            Shortcut = new(Key.T, ModifierKeys.Control | ModifierKeys.Shift),
+            Keywords = "undo close restore recently closed tab again",
+            CanExecute = () => NextClosedProfile() is not null, Execute = ReopenClosedTab
+        });
+        _commands.Add(new AppCommand
+        {
             Id = "session.reconnect", Title = "Reconnect current session", Category = SessionsCategory, Icon = "\uE72C",
             Keywords = "retry refresh", CanExecute = () => CurrentTab is { PendingClose: false } tab && CanReconnect(tab.Snapshot?.State ?? RdpSessionState.Created),
             Execute = () => { if (CurrentTab is { } tab) ReconnectTab(tab); }
