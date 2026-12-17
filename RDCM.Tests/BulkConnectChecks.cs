@@ -51,7 +51,8 @@ internal static class BulkConnectChecks
             new() { Name = name, Host = "127.0.0.1", Port = port, Group = group, Environment = environment };
         var profiles = new ProfileStore(Path.Combine(folder.FullName, "connections.json"));
         profiles.Save([
-            // Web 2 is saved before Web 1, so the saved order and the list's order differ.
+            // RDCM sorts connections by group and name as it loads them, so this order on disk doesn't matter; the
+            // Aardvark case below is the one where the list's order and Profiles differ.
             Profile("Lab one", "Lab"), Profile("Web 2", "Lab/Web"), Profile("Web 1", "Lab/Web"),
             Profile("Prod DB", "Lab/Db", "Production"),
             .. Enumerable.Range(1, 12).Select(index => Profile($"Bulk {index:00}", "Bulk"))]);

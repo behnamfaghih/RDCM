@@ -424,6 +424,7 @@ internal static class DialogTemplateChecks
                 new ConnectionProfile { Name = "Synthetic db", Host = "synthetic-db.example.invalid", Group = "Synthetic other" }
             ], ["Synthetic", "Synthetic other"])),
             ("Move to group", () => new MoveToGroupDialog([profile], GroupPath.Tree(["Synthetic", "Synthetic/Child"]))),
+            ("Add several connections", () => new AddSeveralDialog(GroupPath.Tree(["Synthetic", "Synthetic/Child"]))),
             ("Review import", () => new ProfileReviewDialog(ProfileChangePlan.Import([], [profile]))),
             ("Restore profiles", () => new ProfileReviewDialog([], _ => throw new InvalidOperationException("No synthetic recovery point."))),
             ("Saved views", () => new SavedViewsDialog(new SavedViewStore(Path.Combine(folder, "savedviews.json")), [view], "",

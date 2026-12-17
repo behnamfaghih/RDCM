@@ -135,6 +135,34 @@ public partial class MainWindow
         }
     }
 
+    private void AddSeveral_Click(object sender, RoutedEventArgs e) => AddSeveral();
+
+    /// <summary>A11: new connections from a pasted list or range, through the import review and a recovery point.</summary>
+    private void AddSeveral()
+    {
+        if (!CanModifyProfiles()) return;
+        var dialog = new AddSeveralDialog(GroupPath.Tree(Profiles.Select(profile => profile.Group))) { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            var review = new ProfileReviewDialog(_store.PreviewAddSeveral(Profiles, dialog.Entries, dialog.Group, dialog.Username))
+                { Owner = this };
+            if (review.ShowDialog() == true && review.Plan is { CanApply: true } reviewed)
+            {
+                ApplyReviewedProfileChange(reviewed);
+            }
+        }
+        catch (ProfileSourceChangedException exception)
+        {
+            ChoiceDialog.ShowMessage(this, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+        {
+            ChoiceDialog.ShowMessage(this, "Add unavailable",
+                "The current profiles could not be read or verified. Check file access and try again.", ChoiceDialogKind.Warning);
+        }
+    }
+
     private void RestoreProfiles_Click(object sender, RoutedEventArgs e)
     {
         IReadOnlyList<ProfileRecoveryPoint> points;

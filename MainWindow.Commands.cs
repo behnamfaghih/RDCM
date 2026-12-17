@@ -39,6 +39,11 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
+            Id = "connection.addseveral", Title = "Add several connections…", Category = ConnectionsCategory, Icon = "\uE710",
+            Keywords = "add create many multiple list paste range pattern servers hosts bulk", Execute = AddSeveral
+        });
+        _commands.Add(new AppCommand
+        {
             Id = "connection.quick", Title = "Quick Connect…", Category = ConnectionsCategory, Icon = "\uE768",
             Shortcut = new(Key.N, ModifierKeys.Control | ModifierKeys.Shift), AllowInTextInput = false,
             Keywords = "temporary private unsaved connection", Execute = ShowQuickConnect

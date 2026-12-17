@@ -303,6 +303,9 @@
                                     <MenuItem Header="New connection…" Click="Add_Click"
                                               local:UiAssist.Icon="&#xE710;" InputGestureText="Ctrl+N"
                                               AutomationProperties.Name="Create new connection profile" />
+                                    <MenuItem Header="Add several…" Click="AddSeveral_Click"
+                                              local:UiAssist.Icon="&#xE710;"
+                                              AutomationProperties.Name="Add several connection profiles" />
                                 </ContextMenu>
                             </ListBox.ContextMenu>
 
