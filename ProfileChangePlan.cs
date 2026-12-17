@@ -738,6 +738,10 @@ public sealed class ProfileChangePlan
         string.Equals(previous, saved, StringComparison.Ordinal) ? ""
             : $" Environment: {PreviewLabel(previous ?? "none")} → {PreviewLabel(saved ?? "none")}.";
 
+    // B7: a restore brings back the administrative session choice too, so the 2.1.0 checkpoint can undo it.
+    private static string DescribeAdminSession(bool previous, bool saved) =>
+        previous == saved ? "" : $" Administrative session: {(previous ? "on" : "off")} → {(saved ? "on" : "off")}.";
+
     private static string UsernameLabel(string username) => username.Length == 0 ? "none" : $"“{PreviewLabel(username)}”";
 
     private static ConnectionProfile Copy(ConnectionProfile profile, bool normalizeGroups)
@@ -751,7 +755,7 @@ public sealed class ProfileChangePlan
     {
         var metadataChanges = DescribeResources(saved.LocalResources, previous.LocalResources ?? RdpLocalResources.Defaults) +
             DescribeTags(saved.Tags, previous.Tags, compare: true) + DescribeDisplay(previous.Display, saved.Display) +
-            DescribeEnvironment(previous.Environment, saved.Environment);
+            DescribeEnvironment(previous.Environment, saved.Environment) + DescribeAdminSession(previous.AdminSession, saved.AdminSession);
         var fields = new[]
         {
             previous.Name != saved.Name ? $"name (was {PreviewLabel(previous.Name)})" : null,

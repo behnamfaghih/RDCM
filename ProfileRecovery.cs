@@ -39,8 +39,11 @@ public sealed partial class ProfileStore
     internal const string DisplayCheckpointVersion = "1.7.0";
     // TD-01 rule 3 for A8/A15: the release that first writes a profile's Environment member, as planned in the roadmap.
     internal const string EnvironmentCheckpointVersion = "1.9.0";
+    // TD-01 rule 3 for B7: the release that first writes a profile's AdminSession member.
+    internal const string AdminSessionCheckpointVersion = "2.1.0";
     private bool _displayCheckpointChecked;
     private bool _environmentCheckpointChecked;
+    private bool _adminSessionCheckpointChecked;
     private string RecoveryDirectory => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(FilePath))!, "profile-recovery");
 
     /// <summary>The folder holding recovery points and upgrade checkpoints, which an export must never replace.</summary>
@@ -62,7 +65,8 @@ public sealed partial class ProfileStore
     }
 
     public IReadOnlyList<ProfileRecoveryPoint> GetRecoveryPoints() =>
-        EnumerateRecoveryPoints(RecoveryDirectory).Take(MaxRecoveryPoints).Concat(UpgradePoints(EnvironmentCheckpointVersion))
+        EnumerateRecoveryPoints(RecoveryDirectory).Take(MaxRecoveryPoints).Concat(UpgradePoints(AdminSessionCheckpointVersion))
+            .Concat(UpgradePoints(EnvironmentCheckpointVersion))
             .Concat(UpgradePoints(DisplayCheckpointVersion))
             .Concat(UpgradePoints(TagsCheckpointVersion)).Concat(UpgradePoints(PreviousCheckpointVersion)).ToArray();
 
@@ -150,6 +154,7 @@ public sealed partial class ProfileStore
         var path = Path.GetFullPath(point.FilePath);
         var directory = Path.GetDirectoryName(path);
         if ((!string.Equals(directory, RecoveryDirectory, StringComparison.OrdinalIgnoreCase) &&
+             !string.Equals(directory, UpgradeDirectory(AdminSessionCheckpointVersion), StringComparison.OrdinalIgnoreCase) &&
              !string.Equals(directory, UpgradeDirectory(EnvironmentCheckpointVersion), StringComparison.OrdinalIgnoreCase) &&
              !string.Equals(directory, UpgradeDirectory(DisplayCheckpointVersion), StringComparison.OrdinalIgnoreCase) &&
              !string.Equals(directory, UpgradeDirectory(TagsCheckpointVersion), StringComparison.OrdinalIgnoreCase) &&
@@ -258,6 +263,9 @@ public sealed partial class ProfileStore
         // preferences but no environment is kept there, so a 1.7 or 1.8 build can restore it.
         PreserveMemberCheckpoint(inventory, EnvironmentCheckpointVersion, profile => profile.Environment is null,
             ref _environmentCheckpointChecked);
+        // B7: the same rule for the AdminSession member 2.1.0 adds, under before-2.1.0.
+        PreserveMemberCheckpoint(inventory, AdminSessionCheckpointVersion, profile => !profile.AdminSession,
+            ref _adminSessionCheckpointChecked);
     }
 
     private void PreserveMemberCheckpoint(IReadOnlyCollection<ConnectionProfile> inventory, string version,

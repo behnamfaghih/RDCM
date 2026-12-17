@@ -182,6 +182,10 @@
                             <TextBlock Text="Passwords are never stored. You'll be prompted when connecting."
                                        Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
                         </StackPanel>
+                        <!-- B7: as mstsc /admin, set before each connection. -->
+                        <CheckBox x:Name="AdminSessionBox" Content="Connect to the administrative _session" Margin="0,12,0,0"
+                                  AutomationProperties.Name="Connect to the administrative session"
+                                  AutomationProperties.HelpText="As mstsc /admin: a session for administering the remote computer, outside Remote Desktop Services licensing and load balancing. The remote computer decides who may use it." />
                     </StackPanel>
 
                     <!-- The Display and Local resources expanders are their sections' level 2 headings. -->

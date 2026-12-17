@@ -99,7 +99,8 @@ public partial class ProfileDialog : Window
                 LocalResources = profile.LocalResources,
                 Tags = profile.Tags,
                 Display = profile.Display,
-                Environment = profile.Environment
+                Environment = profile.Environment,
+                AdminSession = profile.AdminSession
             };
             NameBox.Text = Profile.Name;
             HostBox.Text = Profile.Host;
@@ -123,6 +124,7 @@ public partial class ProfileDialog : Window
         SetDisplayPreferences(Profile.Display);
         EnvironmentBox.ItemsSource = ProfileEnvironment.Choices;
         EnvironmentBox.SelectedItem = ProfileEnvironment.ToChoice(Profile.Environment);
+        AdminSessionBox.IsChecked = Profile.AdminSession;
         UpdateTagCount(announce: false);
         foreach (var (input, error) in _fields)
         {
@@ -321,7 +323,7 @@ public partial class ProfileDialog : Window
     private string CurrentValues() => string.Join("\u001F",
         NameBox.Text, HostBox.Text, PortBox.Text, UsernameBox.Text, GroupBox.Text, NotesBox.Text,
         ReadResourcePreferences(), TagBox.Text, string.Join("\u001F", _assignedTags), ReadDisplayPreferences(),
-        EnvironmentBox.SelectedItem);
+        EnvironmentBox.SelectedItem, AdminSessionBox.IsChecked);
 
     private void AddTag_Click(object sender, RoutedEventArgs e) => AddTag();
 
@@ -554,7 +556,8 @@ public partial class ProfileDialog : Window
             LocalResources = resources == RdpLocalResources.Defaults ? null : resources,
             Tags = _assignedTags.ToArray(),
             Display = ReadDisplayPreferences(),
-            Environment = ProfileEnvironment.FromChoice(EnvironmentBox.SelectedItem)
+            Environment = ProfileEnvironment.FromChoice(EnvironmentBox.SelectedItem),
+            AdminSession = AdminSessionBox.IsChecked == true
         };
         var issue = ProfileValidation.Validate(candidate, _existingProfiles);
         if (issue is not null)

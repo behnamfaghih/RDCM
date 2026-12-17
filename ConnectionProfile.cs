@@ -88,6 +88,13 @@ public sealed class ConnectionProfile : IJsonOnDeserialized
     [JsonIgnore]
     internal bool HasValidEnvironment { get; private set; } = true;
 
+    /// <summary>
+    /// B7: connect to the administrative session, as mstsc /admin. Written only when on, first by 2.1.0, whose first save
+    /// with it keeps the before-2.1.0 checkpoint (TD-01 rule 3). Declared last, so every older member keeps its order.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AdminSession { get; set; }
+
     void IJsonOnDeserialized.OnDeserialized()
     {
         if (_readMultilineNotes is { } lines && Notes is { } stored &&

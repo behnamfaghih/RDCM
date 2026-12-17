@@ -493,7 +493,7 @@ internal static class ForwardCompatibilityChecks
     {
         var profiles = (JsonArray)JsonNode.Parse(File.ReadAllText(path))!;
         foreach (var profile in profiles)
-            foreach (var member in new[] { "Display", "MultilineNotes", "Environment" })
+            foreach (var member in new[] { "Display", "MultilineNotes", "Environment", "AdminSession" })
                 profile!.AsObject().Remove(member);
         edit(profiles);
         File.Copy(path, path + ".bak", overwrite: true);

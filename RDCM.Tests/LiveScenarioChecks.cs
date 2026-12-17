@@ -26,7 +26,7 @@ internal static class LiveScenarioChecks
     private const string RdpClientClassId = "{8B918B82-7985-4C24-89DF-C33AD2BBFBCD}";
     private static readonly TimeSpan LoginTimeout = TimeSpan.FromSeconds(150);
 
-    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare"];
+    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "b7", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare"];
 
     public static int Run(string outputDirectory, IReadOnlyList<string> names)
     {
@@ -110,6 +110,7 @@ internal static class LiveScenarioChecks
             case "s6-bare": FullScreenBareControl(host, user, result); break;
             case "s8": DisplayPreference(folder, host, user, result); break;
             case "b8": WindowsKeys(host, user, result); break;
+            case "b7": AdminSession(host, user, result); break;
             case "s9": ReconnectWhenAvailable(folder, host, user, result); break;
             case "s11": KeyboardRouting(folder, host, user, result); break;
             case "s18": ProductionConfirmation(folder, host, user, result); break;
@@ -1480,6 +1481,44 @@ internal static class LiveScenarioChecks
     }
 
     // ------------------------------------------------------------------------------------------------------------
+    // B7: a connection set to the administrative session connects with ConnectToAdministerServer on.
+    // ------------------------------------------------------------------------------------------------------------
+
+    private static void AdminSession(string host, string user, ScenarioResult result)
+    {
+        using var lab = Lab.Open(host, user, adminSession: true);
+        var tab = lab.Connect(result);
+        if (tab is null)
+        {
+            return;
+        }
+        dynamic client = Ocx(tab.Session)!;
+        var setting = ReadSetting(() => (object)client.AdvancedSettings9.ConnectToAdministerServer);
+        result.Note("ConnectToAdministerServer", setting);
+        // As Save & reconnect after clearing it: the same control connects again, without it.
+        LiveLabChecks.Enter("b7: reconnecting without it", TimeSpan.FromSeconds(150));
+        tab.Session.DisconnectSession();
+        LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Disconnected or RdpSessionState.Failed, TimeSpan.FromSeconds(60));
+        tab.ReconnectTarget!.ReconnectWithIdentity(tab.Identity with { AdminSession = false });
+        if (!LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State == RdpSessionState.Connected, TimeSpan.FromSeconds(90)))
+        {
+            result.Fail($"reconnect without it didn't reach Connected ({tab.Session.Snapshot.State})");
+            return;
+        }
+        client = Ocx(tab.Session)!;
+        var cleared = ReadSetting(() => (object)client.AdvancedSettings9.ConnectToAdministerServer);
+        result.Note("ConnectToAdministerServer after reconnect", cleared);
+        if (setting == "True" && cleared == "False")
+        {
+            result.Pass("the administrative session was requested and the session connected; a reconnect without it cleared it");
+        }
+        else
+        {
+            result.Fail($"ConnectToAdministerServer {setting}, then {cleared}");
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
     // L2 S9: Remote Desktop Services stops; Reconnect when available waits and reconnects the same tab once it's back.
     // ------------------------------------------------------------------------------------------------------------
 
@@ -1600,12 +1639,12 @@ internal static class LiveScenarioChecks
         /// <param name="settings">Preferences to start with (G10: appearance and favourites); RDCM's defaults otherwise.</param>
         public static Lab Open(string host, string user, ProfileDisplay? display = null, string? environment = null,
             RdpLocalResources? resources = null, string name = "Live lab", IReadOnlyList<ConnectionProfile>? others = null,
-            AppSettings? settings = null)
+            AppSettings? settings = null, bool adminSession = false)
         {
             LiveLabChecks.Enter("opening RDCM", TimeSpan.FromSeconds(30));
             var folder = Directory.CreateTempSubdirectory("rdcm-live-scenario-");
             var profile = new ConnectionProfile { Name = name, Host = host, Port = 3389, Username = user, Group = "Lab",
-                Display = display, Environment = environment, LocalResources = resources };
+                Display = display, Environment = environment, LocalResources = resources, AdminSession = adminSession };
             var profiles = new List<ConnectionProfile>(others ?? []) { profile };
             new ProfileStore(Path.Combine(folder.FullName, "connections.json")).Save(profiles);
             if (settings is not null)

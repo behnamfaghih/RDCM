@@ -635,7 +635,7 @@ internal static class DisplayPreferenceChecks
         finally { folder.Delete(recursive: true); }
     }
 
-    private static void Modal<T>(Window owner, Action open, Action<T> drive) where T : Window
+    internal static void Modal<T>(Window owner, Action open, Action<T> drive) where T : Window
     {
         ExceptionDispatchInfo? failure = null;
         var found = false;
@@ -664,7 +664,7 @@ internal static class DisplayPreferenceChecks
         Require(found, $"{typeof(T).Name} opened.");
     }
 
-    private static void Invoke(Button button)
+    internal static void Invoke(Button button)
     {
         ((IInvokeProvider)new ButtonAutomationPeer(button)).Invoke();
         button.Dispatcher.Invoke(DispatcherPriority.Background, () => { });

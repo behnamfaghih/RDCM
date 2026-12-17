@@ -814,6 +814,22 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
     }
 
     /// <summary>
+    /// B7: sets the administrative session before a connection and reads it back. A connection the tab describes as
+    /// administrative never goes to an ordinary session (which a Connection Broker could send elsewhere), and an ordinary
+    /// one never keeps an earlier connection's administrative session: either stops the connection with a message.
+    /// </summary>
+    internal static void ApplyAdminSession(bool requested, Func<bool, bool> write, Func<bool?> read)
+    {
+        var accepted = write(requested);
+        if ((requested && !accepted) || read() is bool value && value != requested)
+        {
+            throw new RdpClientException(requested
+                ? "Remote Desktop didn't accept the administrative session for this connection. The connection was stopped."
+                : "Remote Desktop kept the administrative session of an earlier connection. Close the tab and connect again.");
+        }
+    }
+
+    /// <summary>
     /// E6: set before each connection (see NativeClient.ConfigureRedirection). Tests turn it off to reproduce the
     /// control's native error on a GNOME Remote Login hand-over.
     /// </summary>
@@ -1112,6 +1128,10 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             }
             ConfigureFullScreenSupport((object)client, (object)advanced, RemoteDisplayOptions.KeyboardHookMode(owner.WindowsKeys));
             ConfigureRedirection((object)client);
+            // B7: as mstsc /admin. Set on every connection, so a control that is reused after an edit doesn't keep it.
+            ApplyAdminSession(identity.AdminSession,
+                value => TrySet(() => advanced.ConnectToAdministerServer = value, "the administrative session"),
+                () => TryRead(() => (bool?)advanced.ConnectToAdministerServer));
             AppLog.Information($"Connecting with a {display.DesktopWidth} × {display.DesktopHeight} remote desktop; " +
                                $"desktop scale {display.DesktopScaleFactor}%, device scale {display.DeviceScaleFactor}%.");
             advanced.RDPPort = identity.Port;
