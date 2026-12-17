@@ -222,6 +222,8 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         ConnectionRecoveryChecks.Desktop);
     Run("failure recovery: palette actions, Cancel check, list and panel Edit…, a failed save, the deadline, tab close and exit cancel outstanding work",
         ConnectionRecoveryChecks.EditingAndTeardown);
+    Run("failure recovery UI: the production check shows an open and a refused loopback port in the panel within 5 s, and focus returns to Check connection",
+        ConnectionRecoveryChecks.LoopbackPanel);
     Run("security UI: warning button opens accessible details and displays unknown NLA", SecurityChecks.Desktop);
     Run("security native: a saved block and Quick Connect defaults reach the real ActiveX control", SecurityChecks.NativeResources);
     Run("quick connect UI: palette, shortcut, validation, temporary tab and restart", ProductivityChecks.QuickConnectUi);
