@@ -206,6 +206,8 @@ Fixtures saved by mstsc (UTF-16 with BOM), UTF-8 with and without BOM, malformed
 
 **Verify in the stage:** the event fires with RDCM's late-bound sink on Windows 11, in windowed mode and in full screen; and focus lands where Narrator announces it.
 
+**Results so far (C12, open):** offline, synthetic calls reach the sink with the direction unchanged, and the declared DISPID matches the installed type library. Live, with a windowed session, no event was logged with a Windows XP host (physical keys on 15 December 2026, synthetic keys on 16 December, before and after reconnect) or a RHEL 10 host (synthetic keys on 17 December). The direction values remain unknown, and RDCM keeps -1 and +1 provisional; it doesn't guess other values, install keyboard hooks or intercept the keys. **Release keyboard** worked with both hosts. Next: trace whether the control raises DISPID 23 at all, ahead of RDCM's handler, with these hosts and with a current Windows host.
+
 ---
 
 ## TD-07 Installer and distribution

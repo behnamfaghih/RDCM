@@ -12,9 +12,10 @@ using RDCM;
 using Point = System.Windows.Point;
 
 /// <summary>
-/// B5 and B6 failure recovery, checked with scripted probes, a controlled clock and synthetic tabs only. Nothing here
-/// resolves a name, opens a socket, creates a Remote Desktop control or reads user data. Real name resolution, real ports,
-/// Narrator and physical monitors still need a manual pass.
+/// B5 and B6 failure recovery, checked with scripted probes, a controlled clock and synthetic tabs. Only
+/// <see cref="LoopbackPanel"/> opens sockets, and only to 127.0.0.1 on this computer. Nothing here resolves a name, creates a
+/// Remote Desktop control or reads user data. Real name resolution, remote ports, Narrator and physical monitors still need a
+/// manual pass.
 /// </summary>
 internal static class ConnectionRecoveryChecks
 {
@@ -507,6 +508,84 @@ internal static class ConnectionRecoveryChecks
         clock.Advance(AvailabilityWait.GiveUpAfter);
         owner.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, () => { });
         Require(waitReconnect.Calls.Count == 0 && checkReconnect.Calls.Count == 0 && clock.Pending.Count == 0, "Nothing connects after exit.");
+    }
+
+    /// <summary>
+    /// The failed tab's panel with the production probe (B6), against this computer only: an IP literal skips name
+    /// resolution, a listening loopback port answers as open, and the same port after the listener stops is refused. Each
+    /// result appears in the panel within the 5-second bound, and keyboard focus ends on Check connection (via Cancel check
+    /// while a check is still running). Reconnect when available, with the real clock, reconnects the same tab once when the port answers.
+    /// </summary>
+    public static void LoopbackPanel()
+    {
+        using var fixture = new Fixture();
+        var owner = fixture.Owner;
+        owner.ReachabilityProbe = new SystemReachabilityProbe(
+            (_, _) => throw new InvalidOperationException("An IP literal must not be resolved."));
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        try
+        {
+            var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            var reconnect = new FakeReconnect();
+            var tab = fixture.Add(new SessionIdentity(Guid.NewGuid(), null, "Recovery loopback", "127.0.0.1", port, "", ""), reconnect);
+            reconnect.Reconnected = _ => fixture.Apply(tab, RdpSessionState.Connecting);
+            fixture.Select(tab);
+            var view = tab.View!;
+            var observed = new List<string>();
+
+            void PumpWhile(Func<bool> busy, string scenario)
+            {
+                var elapsed = System.Diagnostics.Stopwatch.StartNew();
+                while (busy())
+                {
+                    Require(elapsed.Elapsed < TimeSpan.FromSeconds(5), scenario);
+                    var frame = new DispatcherFrame();
+                    owner.Dispatcher.BeginInvoke(DispatcherPriority.Background, () => frame.Continue = false);
+                    Dispatcher.PushFrame(frame);
+                    Thread.Sleep(10);
+                }
+                Idle(owner);
+            }
+
+            string CheckNow()
+            {
+                view.CheckConnectionButton.Focus();
+                Require(view.CheckConnectionButton.IsKeyboardFocused, "Check connection takes keyboard focus.");
+                Click(view.CheckConnectionButton);
+                // A loopback connect can finish before Click returns; when it hasn't, Cancel check holds focus meanwhile.
+                var inFlight = tab.Recovery.Check is not null;
+                Require(!inFlight || (view.CancelCheckButton.IsKeyboardFocused && view.RecoveryResults.Text == ConnectionRecovery.Checking(port)),
+                    "While the real check runs, Cancel check holds focus and the panel says it is checking.");
+                observed.Add(inFlight ? "in flight" : "immediate");
+                PumpWhile(() => tab.Recovery.Check is not null, "The real check finishes within its bound.");
+                Require(view.CheckConnectionButton.IsKeyboardFocused && view.RecoveryResults.IsVisible,
+                    "The result is shown and focus returns to Check connection.");
+                return view.RecoveryResults.Text;
+            }
+
+            Require(CheckNow() == ConnectionRecovery.Describe(new(NameCheck.Literal, PortCheck.Open), port),
+                "A listening loopback port is reported as answering.");
+
+            // Reconnect when available, with the real clock: the first check finds the port answering and reconnects this tab once.
+            view.WaitButton.Focus();
+            Click(view.WaitButton);
+            PumpWhile(() => reconnect.Calls.Count == 0, "Reconnect when available connects once the loopback port answers.");
+            Require(reconnect.Calls.Count == 1 && tab.Recovery.Wait is null && !view.WaitingPanel.IsVisible,
+                "The answering port reconnects the same tab once and the wait ends.");
+
+            fixture.Apply(tab, RdpSessionState.Failed);
+            Idle(owner);
+            listener.Stop();
+            Require(CheckNow() == ConnectionRecovery.Describe(new(NameCheck.Literal, PortCheck.Refused), port),
+                "The same port with no listener is reported as refused.");
+            Require(reconnect.Calls.Count == 1, "A check never connects.");
+            Console.WriteLine($"RECOVERY LOOPBACK port={port}: open ({observed[0]}), reconnect once, refused ({observed[1]})");
+        }
+        finally
+        {
+            listener.Stop();
+        }
     }
 
     /// <summary>Closes the next modal of type T (for example a save failure message) once it opens.</summary>
