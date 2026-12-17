@@ -364,6 +364,13 @@ internal static class DuplicateChecks
                 Check(AutomationProperties.GetName(first) == plan.Rows[0].AccessibleName &&
                       plan.Rows[0].AccessibleName.Contains("Name: saved “Web”, imported “exact”"),
                     "Narrator reads the row with its comparison.");
+                // L7: Axe.Windows reported the comparison list of a row without differences (BoundingRectangleNotNull):
+                // visible, empty, zero-size and unnamed, so UI Automation exposed an empty list on screen in every such row.
+                var withDifferences = Comparisons(first);
+                var withoutDifferences = Comparisons(list.ItemContainerGenerator.ContainerFromIndex(1));
+                Check(withDifferences is { IsVisible: true, HasItems: true } && withoutDifferences is { IsVisible: false, HasItems: false } &&
+                      UIElementAutomationPeer.CreatePeerForElement(withoutDifferences).IsOffscreen(),
+                    "Only a row with differences shows its comparison list; an empty one isn't on screen for UI Automation.");
                 Check(box.IsEnabled && box.Items.Count == 2 && box.SelectedItem is ImportChoiceOption { Choice: ImportChoice.Skip } &&
                       AutomationProperties.GetName(box) == "Action for exact.rdp" &&
                       UIElementAutomationPeer.CreatePeerForElement(box).GetName() == "Action for exact.rdp" &&
@@ -497,6 +504,17 @@ internal static class DuplicateChecks
 
     private static Window? Modal(Window owner) =>
         Application.Current.Windows.OfType<Window>().LastOrDefault(window => window.Owner == owner && window.IsVisible);
+
+    /// <summary>The comparison list in a review row's template, its only ItemsControl.</summary>
+    private static ItemsControl? Comparisons(DependencyObject parent)
+    {
+        for (var index = 0; index < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, index);
+            if ((child as ItemsControl ?? Comparisons(child)) is { } found) return found;
+        }
+        return null;
+    }
 
     private static RdpFileResult Rdp(string fileName, string text) =>
         RdpFileImport.Parse(fileName, Encoding.Unicode.GetPreamble().Concat(Encoding.Unicode.GetBytes(text)).ToArray());
