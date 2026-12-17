@@ -97,6 +97,13 @@ if (args is ["--test-servers", var serverOutput, var serverChoice, .. var server
 var testCount = 0;
 var failedTests = new List<string>();
 string? currentTest = null;
+// RDCM_CHECKS_MATCHING: run only the checks whose name contains this text, for a quicker loop while developing. The
+// verify script and CI never set it.
+var onlyMatching = Environment.GetEnvironmentVariable("RDCM_CHECKS_MATCHING");
+if (onlyMatching is { Length: > 0 })
+{
+    Console.WriteLine($"NOTE RDCM_CHECKS_MATCHING is set: only checks whose name contains '{onlyMatching}' run; the count isn't the full suite's.");
+}
 // A check that never returns (for example behind a dialog nobody closes) fails with a report instead of hanging CI.
 using var watchdog = new CheckWatchdog(CheckWatchdog.DefaultStallLimit, CheckWatchdog.DefaultExitGrace,
     line => Console.WriteLine(Redact(line)), ExitAfterStall);
@@ -257,6 +264,10 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         ConnectionRecoveryChecks.LoopbackPanel);
     Run("E6 native window error: a native exception from a session's own window ends only that tab, with its message and a fresh control, while RDCM and the other tab stay open",
         NativeWindowErrorChecks.OnlyThatTabEnds);
+    Run("E6 native window error: a native exception in the window procedure of the control's host window or its panel stays out of Windows Forms' error handling and ends only that tab",
+        NativeWindowErrorChecks.HostWindowErrorStaysInItsTab);
+    Run("E6 native call error: a native exception during any kind of call into a session's control ends only that tab, with its message and a fresh control, while RDCM and the other tab stay open",
+        NativeWindowErrorChecks.CallErrorsStayInTheirTab);
     Run("security UI: warning button opens accessible details and displays unknown NLA", SecurityChecks.Desktop);
     Run("security native: a saved block and Quick Connect defaults reach the real ActiveX control", SecurityChecks.NativeResources);
     Run("quick connect UI: palette, shortcut, validation, temporary tab and restart", ProductivityChecks.QuickConnectUi);
@@ -371,6 +382,8 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         DiagnosticsChecks.FatalDispatchTimeout);
     Run("S20 fatal errors: when the diagnostic log write fails, the closing message says the details couldn't be saved instead of naming the file",
         DiagnosticsChecks.FatalLogWriteFailure);
+    Run("E3 fatal errors: an error that Windows Forms catches gets RDCM's closing message and one exit, never Windows Forms' own error dialog",
+        DiagnosticsChecks.FatalHandlerWindowsForms);
     Run("S20 redaction timing: an added connection, an in-place rename, a new Quick Connect tab and a changed session identity are redacted in the very next entry, without waiting for the dispatcher",
         DiagnosticsChecks.IdentityChangesProtectedAtOnce);
     Run("S20 redaction cost: a 300-profile bulk edit with the log on rebuilds the redactor a bounded number of times, not once per profile, and the next entry is redacted",
@@ -2705,6 +2718,10 @@ static string ReadEmbeddedManifest(string path)
 
 void Run(string name, Action test)
 {
+    if (onlyMatching is { Length: > 0 } && !name.Contains(onlyMatching, StringComparison.OrdinalIgnoreCase))
+    {
+        return;
+    }
     currentTest = name;
     using var watch = watchdog.Start(name);
     try
@@ -2944,6 +2961,8 @@ sealed class FakeSessionHost : IRdpNativeClient
     public int? FailInitializeFor { get; set; }
     /// <summary>E6: Connect on this generation fails with a native error, as EmbeddedRdpControl reports one.</summary>
     public int? NativeErrorOnConnectFor { get; set; }
+    /// <summary>E6: reading the state of this generation fails with a native error, as EmbeddedRdpControl reports one.</summary>
+    public int? NativeErrorOnReadFor { get; set; }
     public Func<int, ServerAuthenticationStatus> AuthenticationFor { get; set; } =
         _ => ServerAuthentication.Evaluate(ServerAuthentication.RequestedMode, (int)ServerAuthentication.RequestedMode, null);
 
@@ -3005,8 +3024,10 @@ sealed class FakeSessionHost : IRdpNativeClient
 
     public bool IsReady => Slot.Current is { Started: true };
 
-    public int ReadConnectionState() =>
-        Slot.Current?.State ?? throw new RdpClientException("The Remote Desktop control is not available.");
+    public int ReadConnectionState() => Slot.Current is { } current && NativeErrorOnReadFor == current.Generation
+        ? throw new RdpClientException("Couldn't read the connection state.",
+            new System.Runtime.InteropServices.SEHException("simulated: a native error while reading the state"))
+        : Slot.Current?.State ?? throw new RdpClientException("The Remote Desktop control is not available.");
 
     public ServerAuthenticationStatus BeginConnect(SessionIdentity identity)
     {

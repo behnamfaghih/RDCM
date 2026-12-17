@@ -155,6 +155,10 @@ public sealed class RdpConnectionController
     private bool _nativeAutoReconnecting;
     private bool _replacementPending;
     private long _dialogDispatch;
+    // E6: the current control replaced one that raised a native error, and nobody has asked to connect since.
+    private bool _replacedAfterNativeError;
+    // E6: the current control raised a native error too and was kept (see ReplaceAfterNativeError); Reconnect replaces it.
+    private bool _keptFaultedControl;
 
     // The last replacement left the session without a usable control; the next explicit Reconnect tries to create one.
     private bool _controlLost;
@@ -246,6 +250,17 @@ public sealed class RdpConnectionController
     /// <summary>Reconnects, optionally with an updated endpoint. Waits for the current native connection to end first.</summary>
     public bool Reconnect(SessionIdentity? identity = null)
     {
+        if (_keptFaultedControl && !_replacementPending && State != RdpSessionState.Disposed)
+        {
+            // Never connect a control that raised a native error: replace it first; that counts as this request's one.
+            _keptFaultedControl = false;
+            _replacedAfterNativeError = true;
+            RequestHardStop("reconnect requested on a control that raised a native error");
+        }
+        else
+        {
+            _replacedAfterNativeError = false;
+        }
         if (State != RdpSessionState.Disposed && _controlLost && !_replacementPending && !TryRestoreControl())
         {
             Publish();
@@ -320,14 +335,22 @@ public sealed class RdpConnectionController
         catch (RdpClientException exception)
         {
             _log("Could not read the Remote Desktop connection state.", exception);
-            if (State is not (RdpSessionState.Disconnected or RdpSessionState.Failed))
+            if (exception.InnerException is SEHException nativeError)
+            {
+                // E6: the control raised a native error. It is replaced (below), so this tab can connect again.
+                FailOnNativeError(nativeError.HResult);
+            }
+            else if (State is not (RdpSessionState.Disconnected or RdpSessionState.Failed))
             {
                 Finish(RdpSessionState.Failed, RdpEndReason.ControlError, "Remote Desktop stopped responding",
                     "The Remote Desktop control is no longer available. Close the tab and connect again.");
             }
-            ReplaceIfFaulted(exception);
             _lastNativeState = NativeNotConnected;
             _nativeActive = false;
+            if (ReplacementDue)
+            {
+                ReplaceNativeControl();
+            }
             Publish();
             return;
         }
@@ -836,6 +859,7 @@ public sealed class RdpConnectionController
     private void ReplaceNativeControl()
     {
         _replacementPending = false;
+        _keptFaultedControl = false;
         var replaced = TryReplaceControl();
         // Whatever the released control was doing went with it.
         _nativeActive = false;
@@ -908,6 +932,8 @@ public sealed class RdpConnectionController
         _connectedThisAttempt = true;
         _nativeActive = true;
         _autoReconnect = null;
+        // A control that connects works: a later native error gets its own replacement.
+        _replacedAfterNativeError = false;
         SetStatus(RdpEndReason.None, "Connected", null);
         ResetPhase();
     }
@@ -931,19 +957,23 @@ public sealed class RdpConnectionController
         {
             NativeDialogOpen = false;
         }
-        if (_replacementPending)
+        if (!_replacementPending)
         {
-            Publish();
-            return;
+            FailOnNativeError(errorCode);
         }
+        Publish();
+    }
+
+    /// <summary>E6: fails the session with its own message, unless it had already ended, and asks for a fresh control.</summary>
+    private void FailOnNativeError(int errorCode)
+    {
         _log($"Session {Identity.SessionId}: the Remote Desktop control raised a native error (0x{errorCode:X8}); only this session ends.", null);
         if (State is not (RdpSessionState.Disconnected or RdpSessionState.Failed))
         {
             Finish(RdpSessionState.Failed, RdpEndReason.ControlError, NativeWindowErrorMessage, NativeWindowErrorDetail,
                 new RdpFailureInfo(RdpFailureCategory.ClientError, ErrorCode: errorCode));
         }
-        RequestHardStop("it raised a native error");
-        Publish();
+        ReplaceAfterNativeError("it raised a native error");
     }
 
     /// <summary>E6: a call into the control failed with a native error; that control isn't used again.</summary>
@@ -951,8 +981,28 @@ public sealed class RdpConnectionController
     {
         if (exception.InnerException is SEHException && State != RdpSessionState.Disposed)
         {
-            RequestHardStop("a call into it failed with a native error");
+            ReplaceAfterNativeError("a call into it failed with a native error");
         }
+    }
+
+    /// <summary>
+    /// E6: one replacement per request to connect. A fresh control that fails too before anyone asks to connect again
+    /// stays, unused, until Reconnect replaces it, so a control that always fails can't make RDCM replace controls
+    /// without end.
+    /// </summary>
+    private void ReplaceAfterNativeError(string why)
+    {
+        if (_replacedAfterNativeError)
+        {
+            if (!_keptFaultedControl)
+            {
+                _keptFaultedControl = true;
+                _log($"Session {Identity.SessionId}: the replacement Remote Desktop control failed too; Reconnect replaces it.", null);
+            }
+            return;
+        }
+        _replacedAfterNativeError = true;
+        RequestHardStop(why);
     }
 
     private void FailAttempt() =>

@@ -52,7 +52,7 @@ RDCM's original source code is available under the [MIT License](LICENSE). The W
 
 Download `RDCM-<version>-win-x64.msi` and its matching SHA-256 checksum from the [latest GitHub release](https://github.com/behnamfaghih/RDCM/releases/latest). The release page includes validation details for the published MSI. The current installer is **unsigned**.
 
-See the [RDCM 2.0.1 notes](docs/releases/v2.0.1.md) for the current release and the [2.0.0 notes](docs/releases/v2.0.0.md) for everything new since 1.5.3. The source tree also contains unreleased work.
+See the [RDCM 2.0.2 notes](docs/releases/v2.0.2.md) for the current release, the [2.0.1 notes](docs/releases/v2.0.1.md) for the GNOME Remote Login fix and the [2.0.0 notes](docs/releases/v2.0.0.md) for everything new since 1.5.3. The source tree also contains unreleased work.
 
 RDCM installs for your Windows account only, without administrator rights, into `%LOCALAPPDATA%\Programs\RDCM`, and adds **RDCM - Remote Connection Manager** to the Start menu (no desktop shortcut) and to **Settings > Apps > Installed apps**. Nothing else on the computer changes: no services, firewall rules, saved credentials, or policies.
 

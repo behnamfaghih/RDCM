@@ -27,6 +27,7 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
     private RdpSessionState _lastPublishedState = RdpSessionState.Created;
     private bool _pendingWorkScheduled;
     private int _lastStaleGenerationLogged;
+    private int _faultedGeneration;
     private bool _disposed;
 
     /// <summary>Raised (in order) whenever the session state or status text changes.</summary>
@@ -167,13 +168,21 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         {
             return;
         }
-        if (!IsHandleCreated)
+        try
         {
-            _ = Handle;
+            if (!IsHandleCreated)
+            {
+                _ = Handle;
+            }
+            if (_slot.Current is { IsHandleCreated: false })
+            {
+                CallControl("creating its window", native => native.Handle);
+            }
         }
-        if (_slot.Current is { IsHandleCreated: false } native)
+        catch (SEHException exception)
         {
-            _ = native.Handle;
+            // E6: reported (generation 0: whichever control this panel was creating); only this session ends.
+            ReportNativeError(0, exception, "creating its window");
         }
     }
 
@@ -193,8 +202,18 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         }
     }
 
-    /// <summary>Moves keyboard focus into the remote desktop.</summary>
-    public bool FocusRemoteDesktop() => !_disposed && _slot.Current is { } native && native.Focus();
+    /// <summary>Moves keyboard focus into the remote desktop. False after a native error, which ends only this session.</summary>
+    public bool FocusRemoteDesktop()
+    {
+        try
+        {
+            return !_disposed && _slot.Current is not null && CallControl("moving keyboard focus into it", native => native.Focus());
+        }
+        catch (SEHException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>
     /// R1-D4: once the control has entered full screen, activates its full-screen window, which has keyboard focus but
@@ -217,7 +236,16 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         {
             return false;
         }
-        var activated = SetForegroundWindow(window);
+        bool activated;
+        try
+        {
+            // Activation is sent to the control's full-screen window, which runs its window procedure.
+            activated = CallControl("activating its full-screen window", _ => SetForegroundWindow(window));
+        }
+        catch (Exception exception) when (exception is SEHException or InvalidOperationException)
+        {
+            return false;
+        }
         AppLog.Information($"Session {_controller.Identity.SessionId}: full-screen window {(activated ? "activated" : "not activated")}.");
         return activated;
     }
@@ -226,25 +254,41 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
     public static bool ForegroundIsOwn() => IsOwnWindow(GetForegroundWindow());
 
     /// <summary>
-    /// R1-D4: makes RDCM's main window the foreground window again after full screen, when the foreground was left on the
-    /// control's window, now a child inside the tab. SetActiveWindow is the fallback for this thread's own window. Returns
-    /// whether the main window is the foreground window afterwards.
+    /// R1-D4: makes RDCM's main window the foreground window again after this session's full screen, when the foreground
+    /// was left on the control's window, now a child inside the tab. SetActiveWindow is the fallback for this thread's own
+    /// window. Returns whether the main window is the foreground window afterwards. Deactivating the control's window runs
+    /// its window procedure, so a native error there ends only this session.
     /// </summary>
-    public static bool ActivateMainWindow(IntPtr main)
+    public bool ActivateMainWindow(IntPtr main)
     {
-        if (main == IntPtr.Zero)
+        if (main == IntPtr.Zero || _disposed)
         {
             return false;
         }
-        if (GetForegroundWindow() != main)
+        bool Activate()
         {
-            SetForegroundWindow(main);
+            if (GetForegroundWindow() != main)
+            {
+                SetForegroundWindow(main);
+            }
+            if (GetForegroundWindow() != main)
+            {
+                SetActiveWindow(main);
+            }
+            return GetForegroundWindow() == main;
         }
-        if (GetForegroundWindow() != main)
+        if (_slot.Current is null)
         {
-            SetActiveWindow(main);
+            return Activate();
         }
-        return GetForegroundWindow() == main;
+        try
+        {
+            return CallControl("making RDCM the active window again", _ => Activate());
+        }
+        catch (SEHException)
+        {
+            return false;
+        }
     }
 
     private static bool IsOwnWindow(IntPtr window) =>
@@ -487,6 +531,89 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         _controller.OnNativeWindowError(exception.HResult, failedDispatch);
         UpdatePolling();
         SchedulePendingWork();
+    }
+
+    /// <summary>
+    /// E6 tests only: runs at the start of each call into a session's control, with the session and what the call does,
+    /// so a check can raise a native error there. RDCM never sets it.
+    /// </summary>
+    internal static Action<EmbeddedRdpControl, string>? BeforeNativeCallForTests { get; set; }
+
+    /// <summary>
+    /// E6: every call into the current control generation goes through here. A native error during the call is reported
+    /// (see <see cref="ReportNativeError"/>) and rethrown, so the caller still handles the failed call as before.
+    /// </summary>
+    private T CallControl<T>(string during, Func<NativeRdpControl, T> call)
+    {
+        var native = _disposed ? null : _slot.Current;
+        if (native is null)
+        {
+            throw new InvalidOperationException("The Remote Desktop control is not available.");
+        }
+        try
+        {
+            BeforeNativeCallForTests?.Invoke(this, during);
+            return call(native);
+        }
+        catch (SEHException exception)
+        {
+            ReportNativeError(native.Generation, exception, during);
+            throw;
+        }
+    }
+
+    /// <summary>A call through the current control's automation interface; see <see cref="CallControl{T}"/>.</summary>
+    private T CallClient<T>(string during, Func<dynamic, T> call) =>
+        CallControl(during, native => call(native.GetOcx() ?? throw new InvalidOperationException("The Remote Desktop control is not available.")));
+
+    /// <summary>
+    /// E6: a call into control generation <paramref name="generation"/> (0 for the current one), or a message to its host
+    /// window or to this panel, raised a native error. That control isn't trusted again: once the call or message has
+    /// unwound, the session fails with E6's message (unless it had already ended) and the control is replaced, as for a
+    /// native error from the control's own windows. Reported once per generation; one already released is ignored.
+    /// </summary>
+    private void ReportNativeError(int generation, SEHException exception, string during)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        var faulted = generation != 0 ? generation : _slot.Current?.Generation ?? 0;
+        if (faulted != 0 && faulted == _faultedGeneration)
+        {
+            return;
+        }
+        _faultedGeneration = faulted;
+        AppLog.Error($"Session {_controller.Identity.SessionId}: the Remote Desktop control raised a native error while {during}. " +
+                     "Only its session ends.", exception);
+        // Caught here, the error didn't end the guarded message it happened in (if any), so a sign-in window that message
+        // showed may still be open: reported without a message number, the replacement waits for that window to close.
+        System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(
+            System.Windows.Threading.DispatcherPriority.Normal,
+            new Action(() =>
+            {
+                if (!_disposed && (faulted == 0 || _slot.IsCurrent(faulted)))
+                {
+                    OnNativeWindowError(exception, failedDispatch: 0);
+                }
+            }));
+    }
+
+    /// <summary>
+    /// E6: a message to this panel, the control's parent, runs Windows Forms' window procedure, which would hand a native
+    /// error (for example from the control while the panel lays it out) to Windows Forms' error dialog. It ends only
+    /// this session instead.
+    /// </summary>
+    protected override void WndProc(ref Message m)
+    {
+        try
+        {
+            base.WndProc(ref m);
+        }
+        catch (SEHException exception)
+        {
+            ReportNativeError(0, exception, $"handling message 0x{m.Msg:X4} for its tab's panel");
+        }
     }
 
     /// <summary>Delivers a native event to the controller only if it came from the current control generation.</summary>
@@ -770,10 +897,31 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             {
                 AppLog.Warning($"Remote Desktop events are unavailable (0x{exception.HResult:X8}). Using state polling.");
                 owner._controller.NativeEventsAvailable = false;
+                if (exception is SEHException native)
+                {
+                    owner.ReportNativeError(Generation, native, "connecting its events");
+                }
             }
         }
 
         protected override void DetachSink() => DetachEvents();
+
+        /// <summary>
+        /// E6: Windows Forms subclasses the control's window, so a message to it runs the control's own window procedure
+        /// behind Windows Forms', which would hand a native error to Windows Forms' error dialog. It ends only this
+        /// session instead.
+        /// </summary>
+        protected override void WndProc(ref Message m)
+        {
+            try
+            {
+                base.WndProc(ref m);
+            }
+            catch (SEHException exception)
+            {
+                owner.ReportNativeError(Generation, exception, $"handling message 0x{m.Msg:X4} for its window");
+            }
+        }
 
         protected override void OnHandleCreated(EventArgs e)
         {
@@ -800,19 +948,30 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
     {
         public void Apply(RemoteDisplaySettings settings)
         {
+            if ((owner._disposed ? null : owner._slot.Current?.GetOcx()) is null)
+            {
+                throw new RemoteDisplayUpdateException("The Remote Desktop control is unavailable.");
+            }
             try
             {
-                dynamic client = (owner._disposed ? null : owner._slot.Current?.GetOcx())
-                    ?? throw new RemoteDisplayUpdateException("The Remote Desktop control is unavailable.");
-                client.UpdateSessionDisplaySettings(
-                    (uint)settings.DesktopWidth,
-                    (uint)settings.DesktopHeight,
-                    settings.PhysicalWidthMillimeters,
-                    settings.PhysicalHeightMillimeters,
-                    0u,
-                    settings.DesktopScaleFactor,
-                    settings.DeviceScaleFactor);
-                client.AdvancedSettings9.SmartSizing = true;
+                owner.CallClient("changing the display settings", client =>
+                {
+                    client.UpdateSessionDisplaySettings(
+                        (uint)settings.DesktopWidth,
+                        (uint)settings.DesktopHeight,
+                        settings.PhysicalWidthMillimeters,
+                        settings.PhysicalHeightMillimeters,
+                        0u,
+                        settings.DesktopScaleFactor,
+                        settings.DeviceScaleFactor);
+                    client.AdvancedSettings9.SmartSizing = true;
+                    return true;
+                });
+            }
+            catch (SEHException exception)
+            {
+                // E6: reported by CallClient; the session ends, and the display settings go back meanwhile.
+                throw new RemoteDisplayUpdateException("The Remote Desktop control stopped responding.", exception);
             }
             catch (COMException exception)
             {
@@ -835,19 +994,20 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
     private sealed class FullScreenClient(EmbeddedRdpControl owner) : IFullScreenControl
     {
         public void SetConnectionBarText(string text) =>
-            Invoke(control => RdpExtendedSettings.SetConnectionBarText(control, text), "The connection bar text couldn't be set.");
+            Invoke(control => RdpExtendedSettings.SetConnectionBarText(control, text), "The connection bar text couldn't be set.",
+                "setting the connection bar text");
 
         public void SetFullScreen(bool fullScreen) => Invoke(control =>
         {
             dynamic client = control;
             client.FullScreen = fullScreen;
-        }, "Remote Desktop rejected the full-screen request.");
+        }, "Remote Desktop rejected the full-screen request.", "changing full screen");
 
         public bool RestrictToWindow()
         {
             var confirmed = false;
             Invoke(control => confirmed = RdpExtendedSettings.RestrictToWindow(control),
-                "Remote Desktop could not confirm windowed mode.");
+                "Remote Desktop could not confirm windowed mode.", "restricting it to its window");
             return confirmed;
         }
 
@@ -855,14 +1015,13 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         {
             dynamic client = control;
             client.FullScreenTitle = title;
-        }, "The full-screen title couldn't be set.");
+        }, "The full-screen title couldn't be set.", "setting the full-screen title");
 
         public bool? ReadFullScreen()
         {
             try
             {
-                dynamic client = Ocx();
-                return (bool)client.FullScreen;
+                return owner.CallClient("reading full screen", client => (bool)client.FullScreen);
             }
             catch (Exception exception) when (NativeClient.IsNativeFailure(exception))
             {
@@ -870,11 +1029,12 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             }
         }
 
-        private object Ocx() => (owner._disposed ? null : owner._slot.Current?.GetOcx())
-            ?? throw new InvalidOperationException("The Remote Desktop control is unavailable.");
-
-        private void Invoke(Action<object> action, string message) =>
-            InvokeFullScreen(() => action(Ocx()), message);
+        private void Invoke(Action<object> action, string message, string during) =>
+            InvokeFullScreen(() => owner.CallClient(during, client =>
+            {
+                action((object)client);
+                return true;
+            }), message);
     }
 
     internal static void InvokeFullScreen(Action action, string message)
@@ -900,20 +1060,29 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         public bool ReplaceControl() => owner.ReplaceNativeControl();
 
         public int ReadConnectionState() =>
-            Invoke(client => (int)client.Connected, "Couldn't read the connection state");
+            Invoke(client => (int)client.Connected, "Couldn't read the connection state", "reading the connection state");
 
-        public RdpAuthenticationType? ReadConnectedAuthenticationType() =>
-            TryRead(() =>
+        public RdpAuthenticationType? ReadConnectedAuthenticationType()
+        {
+            try
             {
-                dynamic? control = owner._slot.Current?.GetOcx();
-                var value = (uint)control!.AdvancedSettings9.AuthenticationType;
-                return value <= 3 ? (RdpAuthenticationType?)value : null;
-            });
+                return owner.CallClient("reading how the session signed in", client =>
+                {
+                    var value = (uint)client.AdvancedSettings9.AuthenticationType;
+                    return value <= 3 ? (RdpAuthenticationType?)value : null;
+                });
+            }
+            catch (Exception exception) when (IsNativeFailure(exception) || exception is OverflowException)
+            {
+                // A native error was reported by CallClient and ends the session; the sign-in method stays unknown.
+                return null;
+            }
+        }
 
         public ServerAuthenticationStatus BeginConnect(SessionIdentity identity)
         {
             SecurityObservation = null;
-            return Invoke(client => Connect((object)client, identity), "Remote Desktop couldn't start the connection");
+            return Invoke(client => Connect((object)client, identity), "Remote Desktop couldn't start the connection", "connecting");
         }
 
         private ServerAuthenticationStatus Connect(dynamic client, SessionIdentity identity)
@@ -1003,6 +1172,7 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             }
         }
 
+        // Inside Connect a setting the control refuses is skipped, but a native error isn't: it ends the attempt (Invoke).
         private static bool TrySet(Action set, string what)
         {
             try
@@ -1010,7 +1180,7 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
                 set();
                 return true;
             }
-            catch (Exception exception) when (IsNativeFailure(exception) || exception is ArgumentException)
+            catch (Exception exception) when (IsRefusal(exception) || exception is ArgumentException)
             {
                 AppLog.Warning($"Remote Desktop didn't accept {what} before connecting (0x{exception.HResult:X8}).");
                 return false;
@@ -1020,11 +1190,13 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         private static T? TryRead<T>(Func<T?> action) where T : struct
         {
             try { return action(); }
-            catch (Exception exception) when (IsNativeFailure(exception) || exception is OverflowException)
+            catch (Exception exception) when (IsRefusal(exception) || exception is OverflowException)
             {
                 return null;
             }
         }
+
+        private static bool IsRefusal(Exception exception) => IsNativeFailure(exception) && exception is not SEHException;
 
         private static int? ReadResource(dynamic client, dynamic advanced, RdpResource resource) => TryRead<int>(() => resource switch
         {
@@ -1055,7 +1227,7 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
                 }
                 return true;
             }
-            catch (Exception exception) when (IsNativeFailure(exception))
+            catch (Exception exception) when (IsRefusal(exception))
             {
                 return false;
             }
@@ -1065,30 +1237,33 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         {
             client.Disconnect();
             return 0;
-        }, "Remote Desktop rejected the disconnect request");
+        }, "Remote Desktop rejected the disconnect request", "disconnecting");
 
         public RdpDisconnectInfo DescribeDisconnect(int reason)
         {
             try
             {
-                dynamic client = owner._slot.Current?.GetOcx() ?? throw new InvalidOperationException("Control unavailable.");
-                var extended = (int)client.ExtendedDisconnectReason;
-                return new RdpDisconnectInfo(extended, (string)client.GetErrorDescription((uint)reason, extended));
+                return owner.CallClient("describing why the connection ended", client =>
+                {
+                    var extended = (int)client.ExtendedDisconnectReason;
+                    return new RdpDisconnectInfo(extended, (string)client.GetErrorDescription((uint)reason, extended));
+                });
             }
             catch (Exception exception) when (IsNativeFailure(exception))
             {
+                // A native error was reported by CallClient: the session keeps the reason it ended with, and its
+                // control is replaced.
                 AppLog.Warning($"No description is available for disconnect reason {reason} (0x{exception.HResult:X8}).");
                 return new RdpDisconnectInfo(0, null);
             }
         }
 
-        private T Invoke<T>(Func<dynamic, T> action, string message)
+        /// <summary>A call through <see cref="CallClient{T}"/>; any failure, a native error included, becomes <see cref="RdpClientException"/>.</summary>
+        private T Invoke<T>(Func<dynamic, T> action, string message, string during)
         {
             try
             {
-                dynamic client = owner._slot.Current?.GetOcx()
-                    ?? throw new InvalidOperationException("The Remote Desktop control is not available.");
-                return action(client);
+                return owner.CallClient(during, action);
             }
             catch (Exception exception) when (IsNativeFailure(exception))
             {
