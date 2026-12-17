@@ -72,7 +72,7 @@
 | B15 | Live session thumbnails | Overview of many sessions | L | L | Rejected | No thumbnail API; airspace |
 | B16 | Tabs in separate windows | Two sessions side by side | M | L | Deferred | Moving the control between windows may disconnect; spike first |
 | B17 | Reopen a recently closed tab (Ctrl+Shift+T; last 10, kept in memory only, Quick Connect excluded) | Closing the wrong tab | M | S | P2 · 1.9 | **Status:** done for 2.1 (17 December 2026, unreleased). Ctrl+Shift+T and Go to… reopen the newest closed saved connection that isn't open again and still exists, through the usual Production confirmation; nothing is saved |
-| B18 | Session duration in the tab tooltip and status bar | "How long has this been open?" | L | S | P2 · 1.7 | |
+| B18 | Session duration in the tab tooltip and status bar | "How long has this been open?" | L | S | P2 · 1.7 | **Status:** done for 2.1 (17 December 2026, unreleased). A connected tab's tooltip says "Connected for …", and the status bar adds "current tab connected for …" (refreshed every 15 seconds while the current tab is connected); the count continues through automatic reconnection and starts again after a disconnection; nothing is saved |
 | B19 | **Tab overflow list:** a button at the end of the tab strip listing every open session with its state, filtered by typing | With 15 or more tabs, sessions scroll out of sight | H | S | P1 · 1.8 | |
 
 ## C. UI, UX and accessibility

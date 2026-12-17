@@ -596,6 +596,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             Tag = tab,
             ToolTip = WorkspaceTab.Describe(identity)
         };
+        // B18: built as it opens, so it says how long the session has been connected, and reset as it closes. The
+        // description screen readers get is set on its own (WPF would otherwise use the last tooltip shown).
+        tab.Container.ToolTipOpening += (_, _) => tab.Container.ToolTip = SessionToolTip(tab);
+        tab.Container.ToolTipClosing += (_, _) => tab.Container.ToolTip = WorkspaceTab.Describe(tab.Identity);
+        AutomationProperties.SetHelpText(tab.Container, WorkspaceTab.Describe(identity));
         tab.Container.MouseUp += (_, args) =>
         {
             if (args.ChangedButton == MouseButton.Middle)
@@ -690,6 +695,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var previousState = tab.Snapshot?.State;
         var previousServerAuthentication = tab.Snapshot?.ServerAuthentication;
         tab.Snapshot = snapshot;
+        TrackConnectionStart(tab, snapshot.State);
         if (snapshot.Identity != tab.Identity)
         {
             tab.UpdateIdentity(snapshot.Identity);
@@ -1307,13 +1313,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 group => SessionIndicator.Combine(group.Select(tab => tab.Snapshot?.State ?? RdpSessionState.Created)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SessionIndicators)));
 
-        var open = Tabs.Count(tab => tab.Snapshot?.State != RdpSessionState.Disposed);
-        var connected = Tabs.Count(tab => !tab.PendingClose && tab.Snapshot?.State == RdpSessionState.Connected);
-        var failed = Tabs.Count(tab => !tab.PendingClose && tab.Snapshot?.State == RdpSessionState.Failed);
-        SessionSummaryText.Text = open == 0
-            ? "No open sessions"
-            : $"{open} session{(open == 1 ? "" : "s")} · {connected} connected" +
-              (failed > 0 ? $" · {failed} failed" : "");
+        UpdateSessionSummary();
         _palette?.RefreshSessions();
     }
 
@@ -1346,6 +1346,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         if (sender == WorkspaceTabs && ReferenceEquals(e.Source, WorkspaceTabs))
         {
+            UpdateSessionSummary();
             _palette?.RefreshSessions();
         }
     }
@@ -1834,6 +1835,9 @@ public sealed class WorkspaceTab(SessionIdentity identity, EmbeddedRdpControl se
 
     /// <summary>The user closed the tab while the control's sign-in dialog was open; it closes once that dialog has closed.</summary>
     public bool PendingClose { get; set; }
+
+    /// <summary>B18: when the tab's connection started (RDCM's clock), or null when it isn't connected. Never saved.</summary>
+    public TimeSpan? ConnectedSince { get; set; }
     public TabItem Container { get; set; } = new();
     public TextBlock HeaderLabel { get; set; } = new();
 
@@ -1858,6 +1862,7 @@ public sealed class WorkspaceTab(SessionIdentity identity, EmbeddedRdpControl se
             if (HeaderBadge is not null) HeaderBadge.Environment = value.Environment;
             View?.SetEnvironment(value.Environment);
             Container.ToolTip = Describe(value);
+            AutomationProperties.SetHelpText(Container, Describe(value));
             UpdateAutomationName();
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Identity)));
         }
