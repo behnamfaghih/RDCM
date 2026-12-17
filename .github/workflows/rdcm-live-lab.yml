@@ -32,6 +32,12 @@ on:
       - 'SessionHost.cs'
       - 'SessionView.xaml'
       - 'SessionView.xaml.cs'
+      # S11 keyboard routing and S19 --connect hand-off.
+      - 'MainWindow.Commands.cs'
+      - 'MainWindow.JumpList.cs'
+      - 'App.xaml.cs'
+      - 'SingleInstance.cs'
+      - 'ConnectHandoff.cs'
   workflow_dispatch:
     inputs:
       confirm:
@@ -52,6 +58,14 @@ on:
         type: choice
         options: [Nla, None]
         default: Nla
+      scenarios:
+        description: 'Live scenarios to run, separated by spaces (empty: the default list)'
+        type: string
+        default: ''
+      showcase:
+        description: 'G10: connected-session screenshots and video'
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -65,7 +79,7 @@ jobs:
     name: Live RDP lab (${{ inputs.runner_image || 'windows-2022' }})
     if: github.event_name == 'pull_request' || inputs.confirm == 'disposable-runner'
     runs-on: ${{ inputs.runner_image || 'windows-2022' }}
-    timeout-minutes: 50
+    timeout-minutes: 80
     defaults:
       run:
         shell: pwsh
@@ -73,6 +87,8 @@ jobs:
       # Passed through env, never interpolated into scripts; pull requests use the defaults.
       LAB_CYCLES: ${{ inputs.cycles || '3' }}
       LAB_AUTH: ${{ inputs.authentication || 'Nla' }}
+      LAB_SCENARIOS: ${{ inputs.scenarios || '' }}
+      LAB_SHOWCASE: ${{ github.event_name == 'pull_request' || inputs.showcase }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -85,6 +101,7 @@ jobs:
         run: dotnet build .\RDCM.Tests\RDCM.Tests.csproj -c Release --nologo
 
       - name: Prepare the runner as its own Remote Desktop host
+        id: lab
         run: |
           if ($env:LAB_CYCLES -notmatch '^[1-9][0-9]?$') { throw 'cycles must be a number from 1 to 99.' }
           $log = Join-Path $env:RUNNER_TEMP "rdcm-live-lab-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
@@ -98,12 +115,55 @@ jobs:
           exit $LASTEXITCODE
 
       - name: Live scenarios (L2) and the C12 trace (L3)
-        timeout-minutes: 25
-        # Keys and clicks are synthetic (SendInput). s9 stops and starts this runner's Remote Desktop Services, so it runs last.
-        # s6 (full screen) is opt-in by name only: the control doesn't act on injected Ctrl+Alt+Break (PROGRESS L2).
+        if: always() && steps.lab.outcome == 'success'
+        timeout-minutes: 40
+        # Keys and clicks are synthetic (SendInput). s19 points this runner's Local AppData known folder at a temporary
+        # folder while it runs (restored afterwards). s9 stops and starts Remote Desktop Services, so it runs last.
         run: |
-          & .\RDCM.Tests\bin\Release\net10.0-windows\RDCM.Tests.exe --live-scenarios (Join-Path $env:LAB_LOG 'scenarios') c12 c12-bare s8 s18 s9
+          $names = @('c12', 'c12-bare', 's5', 's6', 's6-bare', 's8', 's11', 's18', 's19', 's9')
+          if ($env:LAB_SCENARIOS) { $names = @($env:LAB_SCENARIOS -split '\s+' | Where-Object { $_ }) }
+          foreach ($name in $names) { if ($name -notmatch '^[a-z0-9-]{1,20}$') { throw "Bad scenario name." } }
+          & .\RDCM.Tests\bin\Release\net10.0-windows\RDCM.Tests.exe --live-scenarios (Join-Path $env:LAB_LOG 'scenarios') @names
           exit $LASTEXITCODE
+
+      - name: G10 connected-session screenshots and video frames
+        id: g10
+        if: always() && steps.lab.outcome == 'success' && env.LAB_SHOWCASE == 'true'
+        timeout-minutes: 15
+        # A larger display for the captures (the VM is discarded). RDCM's window only: fictional demo connections and the
+        # runner's own throwaway session. Stops and starts Remote Desktop Services for the failure and recovery part.
+        run: |
+          ./.github/scripts/Set-RdcmDisplayScale.ps1 -Percent 100 -Width 1920 -Height 1080
+          if ($LASTEXITCODE -ne 0) { Write-Output 'The display stays at its original size.' }
+          & .\RDCM.Tests\bin\Release\net10.0-windows\RDCM.Tests.exe --live-scenarios (Join-Path $env:LAB_LOG 'g10') g10
+          exit $LASTEXITCODE
+
+      - name: Assemble the G10 video (ffmpeg fetched and checked in this job only, never used by RDCM)
+        if: always() && steps.g10.outcome != 'skipped'
+        timeout-minutes: 10
+        env:
+          FFMPEG_URL: https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip
+          FFMPEG_SHA256: B9BBBB3ACECE000CBEEC994F856649354E52C773807841E78908374B24D658FD
+        run: |
+          $frames = Join-Path $env:LAB_LOG 'g10\frames'
+          $count = @(Get-ChildItem -LiteralPath $frames -Filter 'frame-*.png' -ErrorAction SilentlyContinue).Count
+          if ($count -lt 20) { Write-Output "Only $count frames, so no video."; exit 0 }
+          $download = New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP 'ffmpeg-download')
+          $zip = Join-Path $download 'ffmpeg.zip'
+          Invoke-WebRequest -Uri $env:FFMPEG_URL -OutFile $zip
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+          if ($hash -ne $env:FFMPEG_SHA256) { throw "The ffmpeg download's SHA-256 $hash isn't the pinned one." }
+          $tool = Join-Path $env:RUNNER_TEMP 'ffmpeg'
+          Expand-Archive -LiteralPath $zip -DestinationPath $tool
+          $ffmpeg = (Get-ChildItem -LiteralPath $tool -Recurse -Filter 'ffmpeg.exe' | Select-Object -First 1).FullName
+          # About 45 seconds whatever the capture took: frames were taken twice a second.
+          $rate = [math]::Max(2, [math]::Round($count / 45, 2))
+          $video = Join-Path $env:LAB_LOG 'g10\rdcm-find-connect-recover.mp4'
+          & $ffmpeg -hide_banner -loglevel error -y -framerate $rate -i (Join-Path $frames 'frame-%05d.png') `
+            -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p' -c:v libx264 -preset slow -crf 28 -r 30 -movflags +faststart $video
+          if ($LASTEXITCODE -ne 0) { throw "ffmpeg exit $LASTEXITCODE (the frames stay in the artifact)." }
+          Write-Output ("Video: {0} frames at {1} per second, {2} s, {3:N0} bytes." -f $count, $rate, [math]::Round($count / $rate), (Get-Item -LiteralPath $video).Length)
+          Remove-Item -LiteralPath $frames -Recurse -Force
 
       - name: Upload live lab evidence
         if: always()

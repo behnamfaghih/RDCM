@@ -5,8 +5,11 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Input;
 using System.Windows.Interop;
+using Microsoft.Win32;
 using RDCM;
 
 /// <summary>
@@ -21,7 +24,7 @@ internal static class LiveScenarioChecks
     private const string RdpClientClassId = "{8B918B82-7985-4C24-89DF-C33AD2BBFBCD}";
     private static readonly TimeSpan LoginTimeout = TimeSpan.FromSeconds(150);
 
-    public static readonly string[] Names = ["c12", "c12-bare", "s6", "s8", "s9", "s18"];
+    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "s9", "s11", "s18", "s19", "g10"];
 
     public static int Run(string outputDirectory, IReadOnlyList<string> names)
     {
@@ -86,10 +89,15 @@ internal static class LiveScenarioChecks
         {
             case "c12": C12ThroughRdcm(folder, host, user, result); break;
             case "c12-bare": C12BareControl(host, user, result); break;
+            case "s5": RedirectionWarning(folder, host, user, result); break;
             case "s6": FullScreen(folder, host, user, result); break;
+            case "s6-bare": FullScreenBareControl(host, user, result); break;
             case "s8": DisplayPreference(folder, host, user, result); break;
             case "s9": ReconnectWhenAvailable(folder, host, user, result); break;
+            case "s11": KeyboardRouting(folder, host, user, result); break;
             case "s18": ProductionConfirmation(folder, host, user, result); break;
+            case "s19": ConnectFromSecondProcess(folder, host, user, result); break;
+            case "g10": Showcase(folder, host, user, result); break;
         }
     }
 
@@ -239,10 +247,342 @@ internal static class LiveScenarioChecks
     }
 
     // ------------------------------------------------------------------------------------------------------------
+    // L2 S5/E1: Windows' redirection warning (April 2026 update, CVE-2026-26151) with Windows defaults and with clipboard,
+    // drives, printers and microphone blocked. Microsoft documents the dialog for connections started from an .rdp file;
+    // RDCM never opens one, so the expectation is no dialog. A dialog that does appear is answered Cancel (no session may
+    // follow), then Continue on a reconnect (the session must connect).
+    // ------------------------------------------------------------------------------------------------------------
+
+    private static void RedirectionWarning(string folder, string host, string user, ScenarioResult result)
+    {
+        using (var policy = Registry.LocalMachine.OpenSubKey(@"Software\Policies\Microsoft\Windows NT\Terminal Services\Client"))
+        {
+            result.Note("policy RedirectionWarningDialogVersion", policy?.GetValue("RedirectionWarningDialogVersion") ?? "not set");
+        }
+        var blocked = new RdpLocalResources
+        {
+            Clipboard = RedirectionPreference.Block, Drives = RedirectionPreference.Block,
+            Printers = RedirectionPreference.Block, Microphone = RedirectionPreference.Block
+        };
+        var problems = new List<string>();
+        var warnings = 0;
+        foreach (var (label, resources) in new (string, RdpLocalResources?)[] { ("defaults", null), ("blocked", blocked) })
+        {
+            if (RedirectionCase(folder, host, user, label, resources, result, ref warnings) is { } problem)
+            {
+                problems.Add($"{label}: {problem}");
+            }
+        }
+        if (problems.Count > 0)
+        {
+            result.Fail(string.Join("; ", problems));
+        }
+        else
+        {
+            result.Pass(warnings == 0
+                ? "no redirection warning with defaults or with all four blocked, as designed for connections not started from an .rdp file; both connected, blocks read back off"
+                : "the warning appeared: Cancel opened no session, Continue connected; blocks read back off");
+        }
+    }
+
+    private static string? RedirectionCase(string folder, string host, string user, string label, RdpLocalResources? resources,
+        ScenarioResult result, ref int warnings)
+    {
+        using var lab = Lab.Open(host, user, resources: resources);
+        using var sentry = new DialogSentry(folder, $"s5-{label}");
+        var dialogEvents = 0;
+        LiveLabChecks.Enter($"s5 {label}: connecting", TimeSpan.FromSeconds(150));
+        var tab = lab.OpenTab();
+        if (tab is null)
+        {
+            return "no tab opened";
+        }
+        tab.Session.SessionChanged += snapshot => dialogEvents += snapshot.NativeDialogOpen ? 1 : 0;
+        LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Connected or RdpSessionState.Failed
+            or RdpSessionState.Disconnected, TimeSpan.FromSeconds(120));
+        string? problem = null;
+        if (sentry.Count > 0)
+        {
+            warnings++;
+            // The first dialog was answered Cancel: no session may follow. Then Continue on a reconnect.
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
+            result.Note($"{label}: after Cancel", $"{tab.Session.Snapshot.State} ({tab.Session.Snapshot.EndReason}); {DescribeKeyboard(lab.Window, tab.Session)}");
+            if (tab.Session.Snapshot.State == RdpSessionState.Connected)
+            {
+                problem = "Cancel on the dialog still connected";
+            }
+            else
+            {
+                sentry.Answer = DialogSentry.Continue;
+                LiveLabChecks.Enter($"s5 {label}: reconnecting to answer Continue", TimeSpan.FromSeconds(150));
+                tab.ReconnectTarget!.ReconnectWithIdentity(null);
+                LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Connected or RdpSessionState.Failed,
+                    TimeSpan.FromSeconds(120));
+                result.Note($"{label}: after Continue", tab.Session.Snapshot.State);
+            }
+        }
+        result.Note($"{label}: dialogs", sentry.Describe());
+        result.Note($"{label}: control dialog events (OnAuthenticationWarningDisplayed)", dialogEvents);
+        if (tab.Session.Snapshot.State != RdpSessionState.Connected)
+        {
+            return problem ?? $"didn't connect: {tab.Session.Snapshot.State} ({tab.Session.Snapshot.EndReason}) {tab.Session.Snapshot.Message}";
+        }
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
+        dynamic client = Ocx(tab.Session)!;
+        var readBack = $"clipboard {ReadSetting(() => (object)client.AdvancedSettings9.RedirectClipboard)}, " +
+                       $"drives {ReadSetting(() => (object)client.AdvancedSettings9.RedirectDrives)}, " +
+                       $"printers {ReadSetting(() => (object)client.AdvancedSettings9.RedirectPrinters)}, " +
+                       $"microphone {ReadSetting(() => (object)client.AdvancedSettings9.AudioCaptureRedirectionMode)}";
+        result.Note($"{label}: control settings", readBack);
+        result.Note($"{label}: extended RedirectionWarningDialogVersion",
+            ReadSetting(() => RdpExtendedSettings.GetUInt32(Ocx(tab.Session)!, "RedirectionWarningDialogVersion")));
+        result.Note($"{label}: keyboard once connected", DescribeKeyboard(lab.Window, tab.Session));
+        Lab.Screenshot(lab.Window, folder, $"s5-{label}-connected.png");
+        if (resources is not null && readBack != "clipboard False, drives False, printers False, microphone False")
+        {
+            problem ??= $"a requested block didn't read back off ({readBack})";
+        }
+        return problem;
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
     // L2 S6: full screen from RDCM, leave with Ctrl+Alt+Break, same tab without reconnecting, focus back in RDCM.
+    // R1-D4 trace: the foreground and keyboard-focus windows after entering, then Ctrl+Alt+Break without a click, after a
+    // click, and (diagnostic only) after the harness puts keyboard focus in the control's input window. Only the first
+    // is a pass: a keyboard user can't click.
     // ------------------------------------------------------------------------------------------------------------
 
     private static void FullScreen(string folder, string host, string user, ScenarioResult result)
+    {
+        using var lab = Lab.Open(host, user);
+        var tab = lab.Connect(result);
+        if (tab is null)
+        {
+            return;
+        }
+        using var observer = new RawObserver(Ocx(tab.Session)!);
+        result.Note("login", WaitForLogin(observer));
+        result.Note("Break chord", SyntheticInput.DescribeBreak());
+        var states = new List<RdpSessionState>();
+        tab.Session.SessionChanged += snapshot => states.Add(snapshot.State);
+        var generation = tab.Session.ControlGeneration;
+        var mainHandle = new WindowInteropHelper(lab.Window).Handle;
+        dynamic client = Ocx(tab.Session)!;
+        bool Left() => !tab.Session.IsFullScreen && ReadSetting(() => (object)client.FullScreen) == "False";
+        string Describe() => DescribeKeyboard(lab.Window, tab.Session);
+
+        LiveLabChecks.Enter("s6: entering full screen", TimeSpan.FromSeconds(30));
+        ClickSession(lab.Window, tab);
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
+        result.Note("windowed, after a click on the session", Describe());
+        typeof(MainWindow).GetMethod("EnterFullScreen", NonPublicInstance)!.Invoke(lab.Window, [tab]);
+        var entered = LiveLabChecks.PumpUntil(() => tab.Session.IsFullScreen && ReadSetting(() => (object)client.FullScreen) == "True",
+            TimeSpan.FromSeconds(20));
+        result.Note("entered", $"{entered} (OnEnterFullScreenMode {observer.EnteredEntries})");
+        if (!entered)
+        {
+            result.Fail("full screen wasn't entered");
+            return;
+        }
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
+        result.Note("after entering", Describe());
+        result.Note("own windows after entering", Win.Summary(mainHandle));
+
+        var route = TryLeaveWithBreak(result, "", Left, Describe,
+        [
+            (BreakNoClick, () => { }),
+            (BreakAfterClick, () => { SyntheticInput.ClickScreenCenter(); LiveLabChecks.Pump(TimeSpan.FromSeconds(2)); }),
+            (BreakAfterHarnessFocus, () => result.Note("harness focus", FocusInputWindow(mainHandle)))
+        ]);
+        if (route is null)
+        {
+            LiveLabChecks.Enter("s6: leaving through RDCM (cleanup)", TimeSpan.FromSeconds(30));
+            (typeof(EmbeddedRdpControl).GetField("_fullScreen", NonPublicInstance)!.GetValue(tab.Session) as SessionFullScreen)?.RequestExit();
+            result.Note("cleanup", $"left through RDCM's own request, not a user exit: {LiveLabChecks.PumpUntil(Left, TimeSpan.FromSeconds(15))}");
+        }
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
+        var foreground = GetForegroundWindow() == mainHandle;
+        result.Note("after leaving", Describe());
+        result.Note("OnEnter/OnLeaveFullScreenMode", $"{observer.EnteredEntries}/{observer.LeftEntries}");
+        result.Note("states while full screen", string.Join(",", states));
+        result.Note("same control generation", tab.Session.ControlGeneration == generation);
+        Lab.Screenshot(lab.Window, folder, "s6-after-exit.png");
+        var stayed = tab.Session.Snapshot.State == RdpSessionState.Connected && !states.Contains(RdpSessionState.Connecting) &&
+                     tab.Session.ControlGeneration == generation;
+        if (route == BreakNoClick && stayed && foreground)
+        {
+            result.Pass("entered with RDCM's command, left with Ctrl+Alt+Break without a click, same tab without reconnecting, RDCM in the foreground (synthetic keys)");
+        }
+        else
+        {
+            result.Fail($"left {route ?? "not with Ctrl+Alt+Break"}, stayed connected in the same control {stayed}, RDCM foreground {foreground}");
+        }
+    }
+
+    private const string BreakNoClick = "straight after entering (no click)";
+    private const string BreakAfterClick = "after a click on the full-screen session";
+    private const string BreakAfterHarnessFocus = "after the harness focused the control's input window (diagnostic, not a user path)";
+
+    /// <summary>Injects Ctrl+Alt+Break after each preparation in turn until the control leaves full screen; the route that worked, or null.</summary>
+    private static string? TryLeaveWithBreak(ScenarioResult result, string label, Func<bool> left, Func<string> describe,
+        (string Route, Action Prepare)[] attempts)
+    {
+        foreach (var (route, prepare) in attempts)
+        {
+            LiveLabChecks.Enter($"{label}Ctrl+Alt+Break {route}", TimeSpan.FromSeconds(40));
+            prepare();
+            var before = describe();
+            SyntheticInput.Chord(Keys.Control, Keys.Alt, Keys.Cancel);
+            var done = LiveLabChecks.PumpUntil(left, TimeSpan.FromSeconds(10));
+            result.Note($"{label}Ctrl+Alt+Break {route}", $"{(done ? "left full screen" : "stayed full screen")}; keyboard before: {before}");
+            if (done)
+            {
+                return route;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Diagnostic only: gives keyboard focus to the Remote Desktop control's input window outside RDCM's main window (the
+    /// full-screen one), as Windows would after a click. Returns what it found and did.
+    /// </summary>
+    private static string FocusInputWindow(IntPtr mainHandle)
+    {
+        var input = Win.ProcessTopLevel(visibleOnly: true)
+            .Where(top => top != mainHandle)
+            .SelectMany(top => Win.Children(top).Prepend(top))
+            .FirstOrDefault(window => Win.ClassOf(window).Contains("IHWindow", StringComparison.OrdinalIgnoreCase));
+        if (input == IntPtr.Zero)
+        {
+            return "no input window (IHWindowClass) outside RDCM's main window";
+        }
+        var root = Win.Root(input);
+        var foreground = SetForegroundWindow(root);
+        var target = GetWindowThreadProcessId(input, out _);
+        var current = GetCurrentThreadId();
+        var attached = target != current && AttachThreadInput(current, target, true);
+        SetFocus(input);
+        if (attached)
+        {
+            AttachThreadInput(current, target, false);
+        }
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
+        return $"{Win.ClassOf(input)} in {Win.ClassOf(root)}: SetForegroundWindow {foreground}, input thread {(target == current ? "is the UI thread" : "attached")}";
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // R1-D4 control: the bare Remote Desktop control (no RDCM code) in a plain form, KeyboardHookMode 2 (RDCM's) and 0.
+    // Ctrl+Alt+Break in windowed mode (the control's own hotkey), then FullScreen = true as RDCM's command sets it, with
+    // the same three leave attempts and the same foreground and focus trace.
+    // ------------------------------------------------------------------------------------------------------------
+
+    private static void FullScreenBareControl(string host, string user, ScenarioResult result)
+    {
+        result.Note("Break chord", SyntheticInput.DescribeBreak());
+        var incomplete = new List<int>();
+        foreach (var mode in new[] { 2, 0 })
+        {
+            var label = $"mode {mode}: ";
+            LiveLabChecks.Enter($"s6-bare: mode {mode} connecting", TimeSpan.FromSeconds(60));
+            using var form = new System.Windows.Forms.Form { Width = 1024, Height = 720, Text = $"Bare control, KeyboardHookMode {mode}",
+                StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen };
+            var control = new BareRdpControl { Dock = System.Windows.Forms.DockStyle.Fill };
+            form.Controls.Add(control);
+            form.Show();
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
+            dynamic client = control.GetOcx()!;
+            client.Server = host;
+            client.UserName = user;
+            client.AdvancedSettings9.EnableCredSspSupport = true;
+            client.AdvancedSettings9.AuthenticationLevel = 2;
+            client.SecuredSettings2.KeyboardHookMode = mode;
+            using var observer = new RawObserver(control.GetOcx()!);
+            client.Connect();
+            if (!LiveLabChecks.PumpUntil(() => observer.ConnectedEntries > 0 || observer.DisconnectedEntries > 0, TimeSpan.FromSeconds(60)) ||
+                observer.ConnectedEntries == 0)
+            {
+                result.Note($"{label}connect", $"didn't connect (disconnect reasons {string.Join("/", observer.DisconnectReasons)})");
+                incomplete.Add(mode);
+                continue;
+            }
+            var login = WaitForLogin(observer);
+            result.Note($"{label}login", login);
+            if (!login.StartsWith("OnLoginComplete")) incomplete.Add(mode);
+            var formHandle = form.Handle;
+            var controlHandle = control.Handle;
+            bool Left() => ReadSetting(() => (object)client.FullScreen) == "False";
+            string Describe() => DescribeKeyboard(formHandle, controlHandle);
+            void LeaveIfStill()
+            {
+                if (!Left())
+                {
+                    client.FullScreen = false;
+                    LiveLabChecks.PumpUntil(Left, TimeSpan.FromSeconds(10));
+                }
+            }
+            (string, Action)[] Attempts() =>
+            [
+                (BreakNoClick, () => { }),
+                (BreakAfterClick, () => { SyntheticInput.ClickScreenCenter(); LiveLabChecks.Pump(TimeSpan.FromSeconds(2)); }),
+                (BreakAfterHarnessFocus, () => result.Note($"{label}harness focus", FocusInputWindow(formHandle)))
+            ];
+
+            // The control's own hotkey in windowed mode (HotKeyFullScreen, Ctrl+Alt+Break by default).
+            LiveLabChecks.Enter($"s6-bare: mode {mode} windowed Ctrl+Alt+Break", TimeSpan.FromSeconds(40));
+            form.Activate();
+            SyntheticInput.ClickCenterOf(controlHandle);
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
+            var keyboardBefore = Describe();
+            var enteredBefore = observer.EnteredEntries;
+            SyntheticInput.Chord(Keys.Control, Keys.Alt, Keys.Cancel);
+            var byHotkey = LiveLabChecks.PumpUntil(() => observer.EnteredEntries > enteredBefore, TimeSpan.FromSeconds(8));
+            result.Note($"{label}windowed Ctrl+Alt+Break", $"{(byHotkey ? "entered full screen" : "stayed windowed")}; keyboard before: {keyboardBefore}");
+            if (byHotkey)
+            {
+                LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
+                result.Note($"{label}after the hotkey entered", Describe());
+                result.Note($"{label}hotkey: left with", TryLeaveWithBreak(result, $"{label}hotkey: ", Left, Describe, Attempts()) ?? "nothing");
+                LeaveIfStill();
+            }
+
+            // FullScreen = true, as RDCM's Full screen command sets it.
+            LiveLabChecks.Enter($"s6-bare: mode {mode} FullScreen = true", TimeSpan.FromSeconds(40));
+            form.Activate();
+            SyntheticInput.ClickCenterOf(controlHandle);
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
+            enteredBefore = observer.EnteredEntries;
+            client.FullScreen = true;
+            var entered = LiveLabChecks.PumpUntil(() => observer.EnteredEntries > enteredBefore || ReadSetting(() => (object)client.FullScreen) == "True",
+                TimeSpan.FromSeconds(15));
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
+            result.Note($"{label}after FullScreen = true", $"entered {entered}; {Describe()}");
+            result.Note($"{label}own windows after FullScreen = true", Win.Summary(formHandle));
+            if (entered)
+            {
+                result.Note($"{label}property: left with", TryLeaveWithBreak(result, $"{label}property: ", Left, Describe, Attempts()) ?? "nothing");
+                LeaveIfStill();
+                LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
+                result.Note($"{label}after leaving", $"{Describe()}; OnEnter/OnLeaveFullScreenMode {observer.EnteredEntries}/{observer.LeftEntries}");
+            }
+
+            LiveLabChecks.Enter($"s6-bare: mode {mode} disconnecting", TimeSpan.FromSeconds(60));
+            client.Disconnect();
+            LiveLabChecks.PumpUntil(() => observer.DisconnectedEntries > 0, TimeSpan.FromSeconds(30));
+            form.Close();
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
+        }
+        if (incomplete.Count == 0) result.Pass("recorded (synthetic keys)");
+        else result.Fail($"KeyboardHookMode {string.Join(", ", incomplete)} didn't connect or sign in");
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // L2 S11: keys typed into a connected session belong to the remote computer; RDCM's shortcuts never fire from the
+    // session surface (UI-UX-DESIGN constraint 4, TD-09's airspace rules). The same shortcuts act once the keyboard is
+    // back in RDCM's own window.
+    // ------------------------------------------------------------------------------------------------------------
+
+    private static void KeyboardRouting(string folder, string host, string user, ScenarioResult result)
     {
         using var lab = Lab.Open(host, user);
         var tab = lab.Connect(result);
@@ -254,56 +594,485 @@ internal static class LiveScenarioChecks
         {
             result.Note("login", WaitForLogin(observer));
         }
-        var states = new List<RdpSessionState>();
-        tab.Session.SessionChanged += snapshot => states.Add(snapshot.State);
-        var generation = tab.Session.ControlGeneration;
+        var window = lab.Window;
+        var sidebar = (FrameworkElement)window.FindName("ProfileSidebar");
+        var search = (UIElement)window.FindName("SearchBox");
+        var paletteField = typeof(MainWindow).GetField("_palette", NonPublicInstance)!;
+        Window? Palette() => paletteField.GetValue(window) as Window;
+        string State() => $"sidebar {sidebar.Visibility}, Go to… {(Palette() is null ? "closed" : "open")}, search box focused {search.IsKeyboardFocused}";
 
-        LiveLabChecks.Enter("s6: entering full screen", TimeSpan.FromSeconds(30));
-        // As a user would: input into the session first, so Windows lets the full-screen window take the foreground.
-        ClickSession(lab.Window, tab);
+        LiveLabChecks.Enter("s11: keyboard into the session", TimeSpan.FromSeconds(30));
+        ClickSession(window, tab);
         LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
-        typeof(MainWindow).GetMethod("EnterFullScreen", NonPublicInstance)!.Invoke(lab.Window, [tab]);
-        var entered = LiveLabChecks.PumpUntil(() => tab.Session.IsFullScreen, TimeSpan.FromSeconds(20));
-        result.Note("entered", entered);
-        if (!entered)
+        var inSession = SessionHasKeyboard(tab.Session);
+        result.Note("keyboard in the session", $"{inSession}; {DescribeKeyboard(window, tab.Session)}");
+        var baseline = State();
+        var leaked = new List<string>();
+        foreach (var (name, keys) in new (string, Keys[])[]
+                 {
+                     ("Ctrl+B", [Keys.Control, Keys.B]), ("Ctrl+Shift+P", [Keys.Control, Keys.Shift, Keys.P]), ("Ctrl+F", [Keys.Control, Keys.F])
+                 })
         {
-            result.Fail("full screen wasn't entered");
-            return;
-        }
-        LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
-        var mainHandle = new WindowInteropHelper(lab.Window).Handle;
-        result.Note("foreground after entering", GetForegroundWindow() == mainHandle ? "RDCM main window" : "another window (the full-screen session)");
-        if (GetForegroundWindow() == mainHandle)
-        {
-            // The full-screen session covers the display: a click in the middle gives it the keyboard, as a user's would.
-            SyntheticInput.ClickScreenCenter();
+            LiveLabChecks.Enter($"s11: {name} in the session", TimeSpan.FromSeconds(30));
+            SyntheticInput.Chord(keys);
             LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
-            result.Note("foreground after a click", GetForegroundWindow() == mainHandle ? "RDCM main window" : "another window (the full-screen session)");
+            var after = State();
+            result.Note($"{name} typed in the session", after == baseline ? "RDCM didn't act" : $"RDCM acted: {after}");
+            if (after == baseline)
+            {
+                continue;
+            }
+            leaked.Add(name);
+            Palette()?.Close();
+            typeof(MainWindow).GetMethod("SetSidebarCollapsed", NonPublicInstance)!.Invoke(window, [false]);
+            ClickSession(window, tab);
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
         }
+        result.Note("keyboard still in the session", SessionHasKeyboard(tab.Session));
 
-        LiveLabChecks.Enter("s6: Ctrl+Alt+Break", TimeSpan.FromSeconds(30));
-        SyntheticInput.Chord(Keys.Control, Keys.Alt, Keys.Cancel);
-        dynamic fullScreenClient = Ocx(tab.Session)!;
-        var left = LiveLabChecks.PumpUntil(() => !tab.Session.IsFullScreen &&
-            ReadSetting(() => (object)fullScreenClient.FullScreen) == "False", TimeSpan.FromSeconds(20));
-        LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
-        var foreground = GetForegroundWindow() == new WindowInteropHelper(lab.Window).Handle;
-        result.Note("control FullScreen after the keys", ReadSetting(() => (object)fullScreenClient.FullScreen));
-        result.Note("left with Ctrl+Alt+Break (injected)", left);
-        result.Note("states while full screen", string.Join(",", states));
-        result.Note("same control generation", tab.Session.ControlGeneration == generation);
-        result.Note("RDCM is the foreground window", foreground);
-        result.Note("keyboard focus", DescribeFocus(lab.Window));
-        Lab.Screenshot(lab.Window, folder, "s6-after-exit.png");
-        var stayed = tab.Session.Snapshot.State == RdpSessionState.Connected && !states.Contains(RdpSessionState.Connecting) &&
-                     tab.Session.ControlGeneration == generation;
-        if (left && stayed && foreground)
+        LiveLabChecks.Enter("s11: keyboard back to RDCM", TimeSpan.FromSeconds(30));
+        SyntheticInput.Chord(Keys.Control, Keys.Alt, Keys.Left);
+        var route = "Ctrl+Alt+Left (focus release)";
+        var released = LiveLabChecks.PumpUntil(() => !SessionHasKeyboard(tab.Session) && Keyboard.FocusedElement is not null, TimeSpan.FromSeconds(4));
+        if (!released && tab.View is { } view)
         {
-            result.Pass("entered and left full screen (Ctrl+Alt+Break) in the same tab without reconnecting; RDCM in the foreground (synthetic keys)");
+            route = "a click on Release keyboard";
+            var centre = view.AppControlsButton.PointToScreen(new System.Windows.Point(view.AppControlsButton.ActualWidth / 2, view.AppControlsButton.ActualHeight / 2));
+            SyntheticInput.ClickAt((int)centre.X, (int)centre.Y);
+            released = LiveLabChecks.PumpUntil(() => !SessionHasKeyboard(tab.Session) && Keyboard.FocusedElement is not null, TimeSpan.FromSeconds(4));
+        }
+        result.Note("keyboard back in RDCM", $"{released} through {route}; {DescribeKeyboard(window, tab.Session)}");
+
+        LiveLabChecks.Enter("s11: shortcuts in RDCM", TimeSpan.FromSeconds(40));
+        SyntheticInput.Chord(Keys.Control, Keys.F);
+        var searchFocused = LiveLabChecks.PumpUntil(() => search.IsKeyboardFocused, TimeSpan.FromSeconds(3));
+        result.Note("Ctrl+F in RDCM", searchFocused ? "search box focused" : $"no effect ({State()})");
+        SyntheticInput.Chord(Keys.Control, Keys.Shift, Keys.P);
+        var paletteOpened = LiveLabChecks.PumpUntil(() => Palette() is not null, TimeSpan.FromSeconds(3));
+        result.Note("Ctrl+Shift+P in RDCM", paletteOpened ? "Go to… opened" : $"no effect ({State()})");
+        if (paletteOpened)
+        {
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
+            Lab.Screenshot(window, folder, "s11-go-to.png");
+            SyntheticInput.Chord(Keys.Escape);
+            var closed = LiveLabChecks.PumpUntil(() => Palette() is null, TimeSpan.FromSeconds(3));
+            if (!closed) Palette()?.Close();
+            result.Note("Esc in Go to…", closed ? "closed" : "still open, closed by the harness");
+        }
+        var connected = tab.Session.Snapshot.State == RdpSessionState.Connected;
+        if (inSession && leaked.Count == 0 && released && searchFocused && paletteOpened && connected)
+        {
+            result.Pass("Ctrl+B, Ctrl+Shift+P and Ctrl+F typed in the session left RDCM alone; back in RDCM, Ctrl+F and Ctrl+Shift+P acted (synthetic keys)");
         }
         else
         {
-            result.Fail($"left {left}, stayed connected in the same control {stayed}, RDCM foreground {foreground}");
+            result.Fail($"keyboard in the session {inSession}, RDCM acted on {(leaked.Count == 0 ? "none" : string.Join(", ", leaked))}, " +
+                        $"released {released}, Ctrl+F {searchFocused}, Ctrl+Shift+P {paletteOpened}, still connected {connected}");
+        }
+    }
+
+    private static bool SessionHasKeyboard(EmbeddedRdpControl session) => Win.IsInside(session.Handle, Win.KeyboardState().Focus);
+
+    // ------------------------------------------------------------------------------------------------------------
+    // L2 S19: RDCM.exe --connect <id> from a second process opens a live tab in the RDCM.exe that is already running, and
+    // an unknown identifier opens nothing. RDCM has no data-folder override, so for this scenario only the runner's own
+    // Local AppData known folder points at a new temporary folder (User Shell Folders, restored afterwards); a new process
+    // must resolve it there before RDCM.exe starts. The first RDCM.exe is read through UI Automation.
+    // ------------------------------------------------------------------------------------------------------------
+
+    private static void ConnectFromSecondProcess(string folder, string host, string user, ScenarioResult result)
+    {
+        var exe = Path.Combine(AppContext.BaseDirectory, "RDCM.exe");
+        if (!File.Exists(exe))
+        {
+            result.Fail("RDCM.exe isn't next to the checks");
+            return;
+        }
+        var ownData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RDCM");
+        var ownBefore = Fingerprint(ownData);
+        var root = Directory.CreateTempSubdirectory("rdcm-s19-");
+        var localAppData = Directory.CreateDirectory(Path.Combine(root.FullName, "LocalAppData")).FullName;
+        var data = Directory.CreateDirectory(Path.Combine(localAppData, "RDCM")).FullName;
+        var profile = new ConnectionProfile { Name = "Lab desktop", Host = host, Port = 3389, Username = user, Group = "Lab" };
+        new ProfileStore(Path.Combine(data, "connections.json"), preserveUpgradeCheckpoint: false).Save([profile]);
+        new AppSettingsStore(Path.Combine(data, "settings.json")).Save(new AppSettings { DiagnosticLogEnabled = true });
+        Process? first = null;
+        void StopFirst()
+        {
+            try
+            {
+                if (first is { HasExited: false }) first.Kill(entireProcessTree: true);
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        }
+        LiveLabChecks.OnStall(StopFirst);
+        var redirect = new LocalAppDataRedirect(localAppData);
+        try
+        {
+            var probe = ResolveLocalAppDataInNewProcess();
+            var isolated = string.Equals(probe.TrimEnd('\\'), localAppData.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+            result.Note("data folder", isolated
+                ? "a new process resolves Local AppData to a new temporary folder (User Shell Folders, this runner only)"
+                : $"not isolated, a new process resolved '{probe}'");
+            if (!isolated)
+            {
+                result.Fail("RDCM's data folder couldn't be isolated, so RDCM.exe wasn't started");
+                return;
+            }
+
+            LiveLabChecks.Enter("s19: starting RDCM.exe", TimeSpan.FromSeconds(90));
+            first = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory })!;
+            var mainHandle = WaitForMainWindow(first, TimeSpan.FromSeconds(45));
+            var app = mainHandle == IntPtr.Zero ? null : AutomationElement.FromHandle(mainHandle);
+            var listed = app is not null &&
+                         LiveLabChecks.PumpUntil(() => Named(app, ControlType.ListItem).Contains(profile.Name), TimeSpan.FromSeconds(30));
+            result.Note("first RDCM.exe", listed
+                ? $"running; its list shows '{profile.Name}', which exists only in the temporary data folder"
+                : "its window or the seeded connection didn't appear");
+            if (!listed || app is null)
+            {
+                result.Fail("the first RDCM.exe didn't show the temporary data folder's connection");
+                return;
+            }
+
+            LiveLabChecks.Enter("s19: --connect from a second RDCM.exe", TimeSpan.FromSeconds(180));
+            var second = RunProcess(exe, "--connect", profile.Id.ToString("D"));
+            result.Note("second RDCM.exe --connect <id>", $"exit {second.Exit}");
+            string? connectedTab = null;
+            LiveLabChecks.PumpUntil(() => (connectedTab = Named(app, ControlType.TabItem)
+                .FirstOrDefault(name => name.StartsWith($"{profile.Name} session tab", StringComparison.Ordinal) &&
+                                        name.Contains(", Connected", StringComparison.Ordinal))) is not null, TimeSpan.FromSeconds(120));
+            var tabs = SessionTabs(app);
+            result.Note("tabs in the first RDCM.exe", tabs.Count == 0 ? "none" : string.Join(" | ", tabs));
+            var established = EstablishedRemoteDesktopConnections(first.Id);
+            result.Note("established Remote Desktop connections of the first RDCM.exe", established);
+            result.Note("RDCM.exe processes", Process.GetProcessesByName("RDCM").Length);
+            LiveLabChecks.ScreenshotOf(mainHandle, folder, "s19-connected.png");
+
+            LiveLabChecks.Enter("s19: --connect with an unknown identifier", TimeSpan.FromSeconds(90));
+            var unknown = RunProcess(exe, "--connect", Guid.NewGuid().ToString("D"));
+            var refused = LiveLabChecks.PumpUntil(() => StatusText(app).Contains("no longer exists", StringComparison.Ordinal), TimeSpan.FromSeconds(10));
+            var tabsAfter = SessionTabs(app);
+            result.Note("unknown identifier", $"exit {unknown.Exit}; status '{StatusText(app)}'; session tabs {tabsAfter.Count}");
+
+            var ownUnchanged = Fingerprint(ownData) == ownBefore;
+            result.Note("the runner's own Local AppData\\RDCM during s19", ownUnchanged ? $"unchanged ({(ownBefore == "absent" ? "absent" : "present")})" : "changed");
+            if (connectedTab is not null && second.Exit == 0 && established > 0 && tabs.Count == 1 && refused && tabsAfter.Count == 1 && ownUnchanged)
+            {
+                result.Pass("--connect from a second RDCM.exe opened a connected tab in the running RDCM.exe; an unknown identifier opened nothing");
+            }
+            else
+            {
+                result.Fail($"connected tab {connectedTab is not null}, second exit {second.Exit}, established {established}, tabs {tabs.Count}, " +
+                            $"unknown refused {refused} (tabs after {tabsAfter.Count}), own data unchanged {ownUnchanged}");
+            }
+        }
+        finally
+        {
+            StopFirst();
+            first?.WaitForExit(10_000);
+            LiveLabChecks.RemoveOnStall(StopFirst);
+            redirect.Dispose();
+            var restored = ResolveLocalAppDataInNewProcess();
+            result.Note("Local AppData restored", !restored.StartsWith(root.FullName, StringComparison.OrdinalIgnoreCase) && restored.Length > 0);
+            var log = Path.Combine(data, "Logs", DiagnosticLog.FileName);
+            if (File.Exists(log))
+            {
+                File.Copy(log, Path.Combine(folder, "s19-rdcm-diagnostics.log"), overwrite: true);
+            }
+            try { root.Delete(recursive: true); } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    private static string ResolveLocalAppDataInNewProcess() =>
+        RunProcess("pwsh.exe", "-NoProfile", "-NonInteractive", "-Command", "[Environment]::GetFolderPath('LocalApplicationData')").Output.Trim();
+
+    private static IntPtr WaitForMainWindow(Process process, TimeSpan timeout)
+    {
+        var handle = IntPtr.Zero;
+        LiveLabChecks.PumpUntil(() =>
+        {
+            process.Refresh();
+            handle = process.HasExited ? IntPtr.Zero : process.MainWindowHandle;
+            return handle != IntPtr.Zero || process.HasExited;
+        }, timeout);
+        return handle;
+    }
+
+    private static List<string> Named(AutomationElement root, ControlType type)
+    {
+        try
+        {
+            return root.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, type))
+                .Cast<AutomationElement>().Select(element => element.Current.Name).ToList();
+        }
+        catch (Exception exception) when (exception is ElementNotAvailableException or COMException or InvalidOperationException)
+        {
+            return [];
+        }
+    }
+
+    private static List<string> SessionTabs(AutomationElement root) =>
+        Named(root, ControlType.TabItem).Where(name => name.Contains(" session tab", StringComparison.Ordinal)).ToList();
+
+    private static string StatusText(AutomationElement root)
+    {
+        try
+        {
+            return root.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, "StatusText"))?
+                .Current.Name ?? "";
+        }
+        catch (Exception exception) when (exception is ElementNotAvailableException or COMException or InvalidOperationException)
+        {
+            return "";
+        }
+    }
+
+    /// <summary>TCP (IPv4 or IPv6) connections of <paramref name="processId"/> to a remote port 3389 in the ESTABLISHED state (netstat).</summary>
+    private static int EstablishedRemoteDesktopConnections(int processId) =>
+        RunProcess("netstat.exe", "-ano").Output
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .Count(parts => parts is [_, _, var remote, "ESTABLISHED", var owner] && remote.EndsWith(":3389", StringComparison.Ordinal) &&
+                            owner == processId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>Every file under <paramref name="folder"/> with its size and last write time, or "absent".</summary>
+    private static string Fingerprint(string folder) => !Directory.Exists(folder) ? "absent" :
+        string.Join("|", Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal).Select(file =>
+        {
+            var info = new FileInfo(file);
+            return $"{Path.GetRelativePath(folder, file)}:{info.Length}:{info.LastWriteTimeUtc.Ticks}";
+        }));
+
+    /// <summary>Points the current user's Local AppData known folder at another folder until disposed (runner only).</summary>
+    private sealed class LocalAppDataRedirect : IDisposable
+    {
+        private const string KeyPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders";
+        private const string ValueName = "Local AppData";
+        private readonly object? _original;
+        private readonly RegistryValueKind _kind;
+        private readonly Action _restore;
+        private bool _restored;
+
+        public LocalAppDataRedirect(string folder)
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(KeyPath, writable: true) ??
+                            throw new InvalidOperationException("The User Shell Folders key is missing.");
+            _original = key.GetValue(ValueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            _kind = _original is null ? RegistryValueKind.ExpandString : key.GetValueKind(ValueName);
+            _restore = Restore;
+            LiveLabChecks.OnStall(_restore);
+            key.SetValue(ValueName, folder, RegistryValueKind.ExpandString);
+        }
+
+        private void Restore()
+        {
+            if (_restored)
+            {
+                return;
+            }
+            _restored = true;
+            using var key = Registry.CurrentUser.OpenSubKey(KeyPath, writable: true);
+            if (_original is null) key?.DeleteValue(ValueName, throwOnMissingValue: false);
+            else key?.SetValue(ValueName, _original, _kind);
+        }
+
+        public void Dispose()
+        {
+            Restore();
+            LiveLabChecks.RemoveOnStall(_restore);
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // L8 G10: screenshots and video frames of a connected session in RDCM's window, with the fictional demo connections
+    // and the runner's own throwaway session: find the connection, connect, failure (Remote Desktop Services stopped),
+    // recovery (Check connection, Reconnect when available, the same tab reconnects). Frames go to frames/ for the video.
+    // ------------------------------------------------------------------------------------------------------------
+
+    private static void Showcase(string folder, string host, string user, ScenarioResult result)
+    {
+        var settings = new AppSettings { Appearance = "Dark", FavoriteProfileIds = [.. DemoMode.FavoriteIds] };
+        using var lab = Lab.Open(host, user, name: "Lab Desktop", others: DemoMode.Profiles(), settings: settings);
+        var window = lab.Window;
+        var shots = new List<string>();
+        void Shot(string name)
+        {
+            Lab.Screenshot(window, folder, $"{name}.png");
+            if (ToJpeg(folder, $"{name}.png")) shots.Add($"{name}.jpg");
+        }
+        var serviceStopped = false;
+        void StartService()
+        {
+            if (serviceStopped) result.Note("service restart", RunTool("net.exe", "start TermService"));
+            serviceStopped = false;
+        }
+        LiveLabChecks.OnStall(StartService);
+        var connected = false;
+        var failed = false;
+        var back = false;
+        try
+        {
+            using var recorder = new FrameRecorder(window, Path.Combine(folder, "frames"), TimeSpan.FromMilliseconds(500));
+            LiveLabChecks.Enter("g10: finding the connection", TimeSpan.FromSeconds(60));
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
+            Shot("g10-overview-dark");
+            var search = (FrameworkElement)window.FindName("SearchBox");
+            var centre = search.PointToScreen(new System.Windows.Point(search.ActualWidth / 2, search.ActualHeight / 2));
+            SyntheticInput.ClickAt((int)centre.X, (int)centre.Y);
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
+            foreach (var letter in "lab")
+            {
+                SyntheticInput.Chord((Keys)char.ToUpperInvariant(letter));
+                LiveLabChecks.Pump(TimeSpan.FromMilliseconds(350));
+            }
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
+            Shot("g10-find-dark");
+            var list = (System.Windows.Controls.ListBox)window.FindName("ConnectionsList");
+            list.SelectedItem = window.Profiles.Single(profile => profile.Id == lab.ProfileId);
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
+
+            LiveLabChecks.Enter("g10: connecting", TimeSpan.FromSeconds(200));
+            SyntheticInput.Chord(Keys.Control, Keys.Return);
+            var byKeys = LiveLabChecks.PumpUntil(() => window.Tabs.Count == 1, TimeSpan.FromSeconds(4));
+            result.Note("connect", byKeys ? "Ctrl+Enter in the search box" : "OpenTab (harness), Ctrl+Enter opened nothing");
+            var tab = window.Tabs.SingleOrDefault() ?? lab.OpenTab();
+            if (tab is null)
+            {
+                result.Fail("no tab opened");
+                return;
+            }
+            LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Connected or RdpSessionState.Failed
+                or RdpSessionState.Disconnected, TimeSpan.FromSeconds(120));
+            connected = tab.Session.Snapshot.State == RdpSessionState.Connected;
+            if (!connected)
+            {
+                result.Fail($"didn't connect: {tab.Session.Snapshot.State} ({tab.Session.Snapshot.EndReason})");
+                return;
+            }
+            using (var observer = new RawObserver(Ocx(tab.Session)!))
+            {
+                result.Note("login", WaitForLogin(observer));
+            }
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(12));
+            Shot("g10-connected-dark");
+
+            LiveLabChecks.Enter("g10: Remote Desktop Services stopped", TimeSpan.FromSeconds(240));
+            serviceStopped = true;
+            result.Note("stop", RunToolPumping("net.exe", "stop TermService /y"));
+            LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Failed or RdpSessionState.Disconnected, TimeSpan.FromSeconds(90));
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
+            Shot("g10-ended-dark");
+            tab.ReconnectTarget!.ReconnectWithIdentity(null);
+            failed = LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State == RdpSessionState.Failed, TimeSpan.FromSeconds(90));
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
+            Shot("g10-failed-dark");
+            Press(tab.View!.CheckConnectionButton);
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(6));
+            Shot("g10-checked-dark");
+            Press(tab.View.WaitButton);
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(6));
+            Shot("g10-waiting-dark");
+
+            LiveLabChecks.Enter("g10: Remote Desktop Services back", TimeSpan.FromSeconds(240));
+            result.Note("start", RunToolPumping("net.exe", "start TermService"));
+            serviceStopped = false;
+            back = LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State == RdpSessionState.Connected, TimeSpan.FromSeconds(150));
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(10));
+            Shot("g10-reconnected-dark");
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
+            result.Note("tab", $"{(window.Tabs.Count == 1 && ReferenceEquals(window.Tabs[0], tab) ? "same tab" : "tab changed")}, state {tab.Session.Snapshot.State}");
+            result.Note("video frames", recorder.Frames);
+        }
+        finally
+        {
+            StartService();
+            LiveLabChecks.RemoveOnStall(StartService);
+        }
+        typeof(MainWindow).GetMethod("SetAppearance", NonPublicInstance)!.Invoke(window, ["Light"]);
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
+        Shot("g10-connected-light");
+        result.Note("screenshots", string.Join(", ", shots));
+        if (connected && failed && back)
+        {
+            result.Pass("found, connected, failed with Remote Desktop Services stopped, reconnected in the same tab when it came back");
+        }
+        else
+        {
+            result.Fail($"connected {connected}, failed while stopped {failed}, reconnected {back}");
+        }
+    }
+
+    private static void Press(System.Windows.Controls.Button button)
+    {
+        try
+        {
+            if (new ButtonAutomationPeer(button).GetPattern(PatternInterface.Invoke) is IInvokeProvider invoke) invoke.Invoke();
+        }
+        catch (ElementNotEnabledException)
+        {
+            // Recorded by the screenshot: the button wasn't available.
+        }
+    }
+
+    /// <summary>A JPEG (quality 90) next to a PNG the harness wrote; false when there was no PNG.</summary>
+    private static bool ToJpeg(string folder, string png)
+    {
+        var source = Path.Combine(folder, png);
+        if (!File.Exists(source))
+        {
+            return false;
+        }
+        using var image = System.Drawing.Image.FromFile(source);
+        var codec = System.Drawing.Imaging.ImageCodecInfo.GetImageEncoders()
+            .First(encoder => encoder.FormatID == System.Drawing.Imaging.ImageFormat.Jpeg.Guid);
+        using var parameters = new System.Drawing.Imaging.EncoderParameters(1);
+        parameters.Param[0] = new System.Drawing.Imaging.EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 90L);
+        image.Save(Path.ChangeExtension(source, ".jpg"), codec, parameters);
+        return true;
+    }
+
+    /// <summary>Captures RDCM's window every <c>interval</c> on its own thread into frame-00001.png and so on, until disposed.</summary>
+    private sealed class FrameRecorder : IDisposable
+    {
+        private readonly IntPtr _window;
+        private readonly string _folder;
+        private readonly TimeSpan _interval;
+        private readonly Thread _thread;
+        private volatile bool _stop;
+        private int _frames;
+
+        public FrameRecorder(Window window, string folder, TimeSpan interval)
+        {
+            _window = new WindowInteropHelper(window).Handle;
+            _folder = Directory.CreateDirectory(folder).FullName;
+            _interval = interval;
+            _thread = new Thread(Record) { IsBackground = true, Name = "G10 frame recorder" };
+            _thread.Start();
+        }
+
+        public int Frames => Volatile.Read(ref _frames);
+
+        private void Record()
+        {
+            var clock = Stopwatch.StartNew();
+            var next = TimeSpan.Zero;
+            while (!_stop)
+            {
+                if (LiveLabChecks.ScreenshotOf(_window, _folder, $"frame-{Frames + 1:00000}.png") is not null)
+                {
+                    Interlocked.Increment(ref _frames);
+                }
+                next += _interval;
+                var wait = next - clock.Elapsed;
+                if (wait > TimeSpan.Zero) Thread.Sleep(wait);
+            }
+        }
+
+        public void Dispose()
+        {
+            _stop = true;
+            _thread.Join(TimeSpan.FromSeconds(5));
         }
     }
 
@@ -451,13 +1220,24 @@ internal static class LiveScenarioChecks
             _profile = profile;
         }
 
-        public static Lab Open(string host, string user, ProfileDisplay? display = null, string? environment = null)
+        public Guid ProfileId => _profile.Id;
+
+        /// <param name="others">More saved connections beside the lab's (G10: the fictional demo connections).</param>
+        /// <param name="settings">Preferences to start with (G10: appearance and favourites); RDCM's defaults otherwise.</param>
+        public static Lab Open(string host, string user, ProfileDisplay? display = null, string? environment = null,
+            RdpLocalResources? resources = null, string name = "Live lab", IReadOnlyList<ConnectionProfile>? others = null,
+            AppSettings? settings = null)
         {
             LiveLabChecks.Enter("opening RDCM", TimeSpan.FromSeconds(30));
             var folder = Directory.CreateTempSubdirectory("rdcm-live-scenario-");
-            var profile = new ConnectionProfile { Name = "Live lab", Host = host, Port = 3389, Username = user, Group = "Lab",
-                Display = display, Environment = environment };
-            new ProfileStore(Path.Combine(folder.FullName, "connections.json")).Save([profile]);
+            var profile = new ConnectionProfile { Name = name, Host = host, Port = 3389, Username = user, Group = "Lab",
+                Display = display, Environment = environment, LocalResources = resources };
+            var profiles = new List<ConnectionProfile>(others ?? []) { profile };
+            new ProfileStore(Path.Combine(folder.FullName, "connections.json")).Save(profiles);
+            if (settings is not null)
+            {
+                new AppSettingsStore(Path.Combine(folder.FullName, "settings.json")).Save(settings);
+            }
             var window = new MainWindow(new ProfileStore(Path.Combine(folder.FullName, "connections.json")),
                 new AppSettingsStore(Path.Combine(folder.FullName, "settings.json")))
             { Width = 1280, Height = 800, WindowStartupLocation = WindowStartupLocation.CenterScreen };
@@ -470,7 +1250,7 @@ internal static class LiveScenarioChecks
         public WorkspaceTab? OpenTab()
         {
             typeof(MainWindow).GetMethod("OpenTab", NonPublicInstance, [typeof(ConnectionProfile)])!
-                .Invoke(Window, [Window.Profiles.Single()]);
+                .Invoke(Window, [Window.Profiles.Single(profile => profile.Id == _profile.Id)]);
             return Window.Tabs.SingleOrDefault();
         }
 
@@ -519,12 +1299,16 @@ internal static class LiveScenarioChecks
         private readonly Action _connected;
         private readonly Action _login;
         private readonly Action<object> _disconnected;
+        private readonly Action _entered;
+        private readonly Action _left;
         private bool _disposed;
 
         public int FocusEntries { get; private set; }
         public int ConnectedEntries { get; private set; }
         public int LoginEntries { get; private set; }
         public int DisconnectedEntries { get; private set; }
+        public int EnteredEntries { get; private set; }
+        public int LeftEntries { get; private set; }
         public List<string> Directions { get; } = [];
         public List<string> DisconnectReasons { get; } = [];
 
@@ -535,10 +1319,14 @@ internal static class LiveScenarioChecks
             _connected = () => ConnectedEntries++;
             _login = () => LoginEntries++;
             _disconnected = reason => { DisconnectedEntries++; DisconnectReasons.Add(Convert.ToString(reason) ?? "null"); };
+            _entered = () => EnteredEntries++;
+            _left = () => LeftEntries++;
             ComEventsHelper.Combine(control, EventsIid, 23, _focus);
             ComEventsHelper.Combine(control, EventsIid, 2, _connected);
             ComEventsHelper.Combine(control, EventsIid, 3, _login);
             ComEventsHelper.Combine(control, EventsIid, 4, _disconnected);
+            ComEventsHelper.Combine(control, EventsIid, 5, _entered);
+            ComEventsHelper.Combine(control, EventsIid, 6, _left);
         }
 
         public void Dispose()
@@ -548,7 +1336,8 @@ internal static class LiveScenarioChecks
                 return;
             }
             _disposed = true;
-            foreach (var (dispId, handler) in new (int, Delegate)[] { (23, _focus), (2, _connected), (3, _login), (4, _disconnected) })
+            foreach (var (dispId, handler) in new (int, Delegate)[]
+                     { (23, _focus), (2, _connected), (3, _login), (4, _disconnected), (5, _entered), (6, _left) })
             {
                 try { ComEventsHelper.Remove(_control, EventsIid, dispId, handler); }
                 catch (Exception exception) when (exception is COMException or InvalidComObjectException) { }
@@ -608,10 +1397,314 @@ internal static class LiveScenarioChecks
         return $"exit {process.ExitCode}: {output.Trim().Replace(Environment.NewLine, " ")}";
     }
 
+    /// <summary><see cref="RunTool"/> on another thread while this one keeps RDCM's window responsive.</summary>
+    private static string RunToolPumping(string file, string arguments)
+    {
+        var task = Task.Run(() => RunTool(file, arguments));
+        LiveLabChecks.PumpUntil(() => task.IsCompleted, TimeSpan.FromSeconds(150));
+        return task.IsCompletedSuccessfully ? task.Result : "didn't finish";
+    }
+
+    /// <summary>Runs a program with its arguments passed as a list (no quoting) and returns its exit code and output.</summary>
+    private static (int Exit, string Output) RunProcess(string file, params string[] arguments)
+    {
+        var info = new ProcessStartInfo(file) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        foreach (var argument in arguments)
+        {
+            info.ArgumentList.Add(argument);
+        }
+        using var process = Process.Start(info)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(120_000))
+        {
+            process.Kill(entireProcessTree: true);
+            process.WaitForExit(10_000);
+            return (-1, "timed out");
+        }
+        return (process.ExitCode, output.Result + error.Result);
+    }
+
+    private static string DescribeKeyboard(Window window, EmbeddedRdpControl session) =>
+        DescribeKeyboard(new WindowInteropHelper(window).Handle, session.Handle);
+
+    /// <summary>
+    /// The foreground window, and the active and keyboard-focus windows of its thread (GetGUIThreadInfo, so the Remote
+    /// Desktop control's input window on another thread is seen), each by class and where it is: RDCM's (or the form's)
+    /// main window, inside the session, another top-level window of this process (such as the full-screen session), or
+    /// another process. Plus WPF's focused element.
+    /// </summary>
+    private static string DescribeKeyboard(IntPtr main, IntPtr session)
+    {
+        var (foreground, active, focus) = Win.KeyboardState();
+        string Role(IntPtr window)
+        {
+            if (window == IntPtr.Zero)
+            {
+                return "none";
+            }
+            var where = window == main ? "main window"
+                : Win.IsInside(session, window) ? "inside the session"
+                : Win.Root(window) == main ? "inside the main window"
+                : GetWindowThreadProcessId(window, out var owner) != 0 && owner == Win.OwnProcessId ? $"own top-level {Win.ClassOf(Win.Root(window))}"
+                : "another process";
+            return $"{Win.ClassOf(window)} ({where})";
+        }
+        var wpf = Keyboard.FocusedElement as DependencyObject;
+        return $"foreground {Role(foreground)}; active {Role(active)}; focus {Role(focus)}; WPF focus {wpf?.GetType().Name ?? "none"}";
+    }
+
+    /// <summary>Win32 window queries for the traces. Class names only: titles can carry a connection's name.</summary>
+    private static class Win
+    {
+        public static uint OwnProcessId { get; } = (uint)Environment.ProcessId;
+
+        public static List<IntPtr> ProcessTopLevel(bool visibleOnly)
+        {
+            var found = new List<IntPtr>();
+            EnumWindows((handle, _) =>
+            {
+                if ((!visibleOnly || IsWindowVisible(handle)) && GetWindowThreadProcessId(handle, out var owner) != 0 && owner == OwnProcessId)
+                {
+                    found.Add(handle);
+                }
+                return true;
+            }, IntPtr.Zero);
+            return found;
+        }
+
+        public static List<IntPtr> Children(IntPtr parent)
+        {
+            var found = new List<IntPtr>();
+            EnumChildWindows(parent, (handle, _) => { found.Add(handle); return true; }, IntPtr.Zero);
+            return found;
+        }
+
+        public static string ClassOf(IntPtr window)
+        {
+            var text = new System.Text.StringBuilder(256);
+            GetClassName(window, text, text.Capacity);
+            return text.ToString();
+        }
+
+        public static string Title(IntPtr window)
+        {
+            var text = new System.Text.StringBuilder(256);
+            GetWindowText(window, text, text.Capacity);
+            return text.ToString();
+        }
+
+        public static bool IsInside(IntPtr parent, IntPtr window) =>
+            parent != IntPtr.Zero && window != IntPtr.Zero && (window == parent || IsChild(parent, window));
+
+        public static IntPtr Root(IntPtr window) => GetAncestor(window, 2); // GA_ROOT
+
+        public static (IntPtr Foreground, IntPtr Active, IntPtr Focus) KeyboardState()
+        {
+            var foreground = GetForegroundWindow();
+            var thread = foreground == IntPtr.Zero ? 0 : GetWindowThreadProcessId(foreground, out _);
+            var info = new GuiThreadInfo { Size = Marshal.SizeOf<GuiThreadInfo>() };
+            return GetGUIThreadInfo(thread, ref info) ? (foreground, info.Active, info.Focus) : (foreground, IntPtr.Zero, IntPtr.Zero);
+        }
+
+        /// <summary>A dialog-like top-level window: a dialog class or a captioned window that isn't WPF's or a tooltip or menu.</summary>
+        public static bool IsDialogLike(IntPtr window)
+        {
+            var name = ClassOf(window);
+            if (name.StartsWith("HwndWrapper", StringComparison.Ordinal) || name is "tooltips_class32" or "#32768")
+            {
+                return false;
+            }
+            return name == "#32770" || (GetWindowLong(window, -16) & 0x00C00000) == 0x00C00000; // GWL_STYLE, WS_CAPTION
+        }
+
+        /// <summary>This process's visible top-level windows other than <paramref name="main"/>: class, size, position, topmost, child classes.</summary>
+        public static string Summary(IntPtr main)
+        {
+            var others = ProcessTopLevel(visibleOnly: true).Where(window => window != main).Select(window =>
+            {
+                GetWindowRect(window, out var rect);
+                var topmost = (GetWindowLong(window, -20) & 0x8) != 0; // GWL_EXSTYLE, WS_EX_TOPMOST
+                var children = Children(window).Select(ClassOf).Distinct().Take(12);
+                return $"{ClassOf(window)} {rect.Right - rect.Left}×{rect.Bottom - rect.Top} at {rect.Left},{rect.Top}" +
+                       $"{(topmost ? " topmost" : "")} [{string.Join(", ", children)}]";
+            }).ToList();
+            return others.Count == 0 ? "none besides the main window" : string.Join("; ", others);
+        }
+
+        private delegate bool EnumProc(IntPtr window, IntPtr parameter);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct Rect { public int Left, Top, Right, Bottom; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct GuiThreadInfo
+        {
+            public int Size, Flags;
+            public IntPtr Active, Focus, Capture, MenuOwner, MoveSize, Caret;
+            public Rect CaretRect;
+        }
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool EnumWindows(EnumProc callback, IntPtr parameter);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool EnumChildWindows(IntPtr parent, EnumProc callback, IntPtr parameter);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool IsWindowVisible(IntPtr window);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool IsChild(IntPtr parent, IntPtr window);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetAncestor(IntPtr window, uint flags);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetClassName(IntPtr window, System.Text.StringBuilder text, int capacity);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowText(IntPtr window, System.Text.StringBuilder text, int capacity);
+
+        [DllImport("user32.dll")]
+        private static extern int GetWindowLong(IntPtr window, int index);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetWindowRect(IntPtr window, out Rect rect);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetGUIThreadInfo(uint thread, ref GuiThreadInfo info);
+    }
+
+    /// <summary>
+    /// S5: watches, on its own thread, for a dialog-like window of this process that wasn't visible when it started (the
+    /// control's modal dialogs block the UI thread inside Connect). Each one is captured and answered through UI Automation:
+    /// Cancel, or Continue once <see cref="Answer"/> says so; closed if no such button exists.
+    /// </summary>
+    private sealed class DialogSentry : IDisposable
+    {
+        public const string Cancel = "Cancel";
+        public const string Continue = "Continue";
+        private static readonly string[] CancelNames = ["Cancel", "Don't connect", "Do not connect", "No", "Close"];
+        private static readonly string[] ContinueNames = ["Connect", "Continue", "Yes", "OK", "Allow"];
+        private readonly HashSet<IntPtr> _known;
+        private readonly List<string> _seen = [];
+        private readonly string _folder;
+        private readonly string _prefix;
+        private readonly Thread _thread;
+        private volatile bool _stop;
+
+        public DialogSentry(string folder, string prefix)
+        {
+            _folder = folder;
+            _prefix = prefix;
+            _known = [.. Win.ProcessTopLevel(visibleOnly: true)];
+            _thread = new Thread(Watch) { IsBackground = true, Name = "S5 dialog sentry" };
+            _thread.Start();
+        }
+
+        public volatile string Answer = Cancel;
+
+        public int Count
+        {
+            get { lock (_seen) return _seen.Count; }
+        }
+
+        public string Describe()
+        {
+            lock (_seen) return _seen.Count == 0 ? "none" : string.Join("; ", _seen);
+        }
+
+        private void Watch()
+        {
+            while (!_stop)
+            {
+                foreach (var window in Win.ProcessTopLevel(visibleOnly: true))
+                {
+                    if (!_known.Add(window) || !Win.IsDialogLike(window))
+                    {
+                        continue;
+                    }
+                    var shot = LiveLabChecks.ScreenshotOf(window, _folder, $"{_prefix}-dialog{Count + 1}.png");
+                    var title = Win.Title(window);
+                    var answer = Respond(window);
+                    lock (_seen) _seen.Add($"'{title}' ({Win.ClassOf(window)}): {answer}; screenshot {shot ?? "-"}");
+                }
+                Thread.Sleep(200);
+            }
+        }
+
+        private string Respond(IntPtr window)
+        {
+            var answer = Answer;
+            var wanted = answer == Continue ? ContinueNames : CancelNames;
+            try
+            {
+                var buttons = AutomationElement.FromHandle(window)
+                    .FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button))
+                    .Cast<AutomationElement>().Select(button => (Element: button, Name: button.Current.Name.Replace("&", ""))).ToList();
+                var names = string.Join("/", buttons.Select(button => button.Name));
+                foreach (var name in wanted)
+                {
+                    var match = buttons.FirstOrDefault(button => string.Equals(button.Name, name, StringComparison.OrdinalIgnoreCase));
+                    if (match.Element is not null && match.Element.TryGetCurrentPattern(InvokePattern.Pattern, out var pattern))
+                    {
+                        ((InvokePattern)pattern).Invoke();
+                        return $"pressed {match.Name} ({answer}); buttons {names}";
+                    }
+                }
+                PostMessage(window, 0x0010, IntPtr.Zero, IntPtr.Zero); // WM_CLOSE
+                return $"no {answer} button among {names}; closed";
+            }
+            catch (Exception exception) when (exception is ElementNotAvailableException or InvalidOperationException or COMException)
+            {
+                PostMessage(window, 0x0010, IntPtr.Zero, IntPtr.Zero);
+                return $"UI Automation failed ({exception.GetType().Name}); closed";
+            }
+        }
+
+        public void Dispose()
+        {
+            _stop = true;
+            _thread.Join(TimeSpan.FromSeconds(5));
+        }
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+    }
+
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
 
-    private enum Keys : ushort { Cancel = 0x03, Control = 0x11, Alt = 0x12, Left = 0x25, Right = 0x27 }
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(IntPtr window);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AttachThreadInput(uint attach, uint attachTo, [MarshalAs(UnmanagedType.Bool)] bool doAttach);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetFocus(IntPtr window);
+
+    private enum Keys : ushort
+    {
+        Cancel = 0x03, Return = 0x0D, Shift = 0x10, Control = 0x11, Alt = 0x12, Escape = 0x1B, Left = 0x25, Right = 0x27,
+        B = 0x42, F = 0x46, P = 0x50
+    }
 
     /// <summary>SendInput with both the virtual key and its scan code (the Remote Desktop client reads scan codes).</summary>
     private static class SyntheticInput
@@ -643,9 +1736,24 @@ internal static class LiveScenarioChecks
             {
                 return;
             }
-            SetCursorPos((rect.Left + rect.Right) / 2, (rect.Top + rect.Bottom) / 2);
+            ClickAt((rect.Left + rect.Right) / 2, (rect.Top + rect.Bottom) / 2);
+        }
+
+        public static void ClickAt(int x, int y)
+        {
+            SetCursorPos(x, y);
             Send([MouseInput(MouseLeftDown), MouseInput(MouseLeftUp)]);
         }
+
+        /// <summary>
+        /// A physical Ctrl+Break sends VK_CANCEL with scan code 0x46 and the extended flag (E0 46); the Remote Desktop client
+        /// reads scan codes, so Break always gets that pair rather than whatever MapVirtualKey returns for VK_CANCEL.
+        /// </summary>
+        private const ushort BreakScanCode = 0x46;
+
+        public static string DescribeBreak() =>
+            $"VK_CANCEL with scan code 0x{BreakScanCode:X2} and the extended flag (E0 46, a physical Ctrl+Break); " +
+            $"MapVirtualKey(VK_CANCEL) gives 0x{MapVirtualKey((uint)Keys.Cancel, 0):X2}";
 
         private static Input KeyInput(Keys key, bool up)
         {
@@ -658,7 +1766,7 @@ internal static class LiveScenarioChecks
                     Keyboard = new KeyboardInput
                     {
                         VirtualKey = (ushort)key,
-                        ScanCode = (ushort)MapVirtualKey((uint)key, 0),
+                        ScanCode = key == Keys.Cancel ? BreakScanCode : (ushort)MapVirtualKey((uint)key, 0),
                         Flags = (up ? KeyUp : 0) | (extended ? ExtendedKey : 0)
                     }
                 }
