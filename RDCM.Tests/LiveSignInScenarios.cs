@@ -185,8 +185,8 @@ internal static partial class LiveScenarioChecks
     /// <summary>One tab with no saved sign-in: what the control was told, and whether Windows' prompt offers Remember me.</summary>
     private static string PromptOffers(string address, string user, bool quickConnect, bool policy)
     {
-        LiveLabChecks.Enter($"d2-prompt: {(quickConnect ? "Quick Connect" : "profile")}, policy {policy}", TimeSpan.FromSeconds(120));
         using var lab = Lab.Open(address, user, name: "No saved sign-in");
+        LiveLabChecks.Enter($"d2-prompt: {(quickConnect ? "Quick Connect" : "profile")}, policy {policy}", TimeSpan.FromSeconds(150));
         var restore = policy ? SetPasswordSavingPolicy() : null;
         try
         {
@@ -211,7 +211,7 @@ internal static partial class LiveScenarioChecks
             var boxes = prompts.CheckBoxes();
             prompts.CancelAll();
             LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State is not (RdpSessionState.Connecting or RdpSessionState.Connected), TimeSpan.FromSeconds(30));
-            var remember = boxes.Any(name => name.Contains("Remember", StringComparison.OrdinalIgnoreCase));
+            var remember = boxes.Any(name => name.StartsWith("Remember", StringComparison.OrdinalIgnoreCase));
             return $"AllowCredentialSaving {setting}; Remember me {(remember ? "offered" : "not offered")}; prompt {prompts.Describe()}; " +
                    $"check boxes [{string.Join(", ", boxes)}]; tab {tab.Session.Snapshot.State}";
         }
@@ -249,11 +249,13 @@ internal static partial class LiveScenarioChecks
     }
 
     /// <summary>
-    /// Windows' credential prompt (CredentialUIBroker.exe) and the control's own sign-in window. Names of check boxes are
-    /// read through UI Automation; nothing is typed, titles aren't recorded, and a prompt is closed by its Cancel button.
+    /// Windows' credential prompt: in this process (class "Credential Dialog Xaml Host", as the control shows it) or in
+    /// CredentialUIBroker.exe. Its check boxes are read through UI Automation from a worker thread (the prompt runs a modal
+    /// loop on this thread); nothing is typed, titles aren't recorded, and a prompt is closed like its Cancel button.
     /// </summary>
     private sealed class PromptWatch
     {
+        private const string PromptClass = "Credential Dialog Xaml Host";
         private readonly Stopwatch _since = Stopwatch.StartNew();
         private readonly List<string> _seen = [];
 
@@ -266,48 +268,45 @@ internal static partial class LiveScenarioChecks
         {
             if (_since.ElapsedMilliseconds < 500) return false;
             _since.Restart();
-            var windows = BrokerWindows();
-            var ownWindow = tab?.Session.Snapshot.NativeDialogOpen == true;
-            if (ownWindow) _seen.Add("the control's own sign-in window");
-            if (windows.Count == 0) return ownWindow;
+            var windows = PromptWindows();
+            if (windows.Count == 0) return false;
             _seen.Add("Windows' credential prompt");
             if (cancel) CancelAll();
             return true;
         }
 
-        public List<string> CheckBoxes() => BrokerWindows()
-            .SelectMany(window => window.FindAll(TreeScope.Descendants,
-                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.CheckBox)).Cast<AutomationElement>())
-            .Select(box => box.Current.Name).ToList();
+        /// <summary>Each check box of the open prompts, as "name (on|off)".</summary>
+        public List<string> CheckBoxes()
+        {
+            var windows = PromptWindows();
+            var read = Task.Run(() => windows.SelectMany(window =>
+                AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants,
+                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.CheckBox)).Cast<AutomationElement>())
+                .Select(box => $"{box.Current.Name} ({(box.TryGetCurrentPattern(TogglePattern.Pattern, out var toggle) &&
+                    ((TogglePattern)toggle).Current.ToggleState == ToggleState.On ? "on" : "off")})").ToList());
+            LiveLabChecks.PumpUntil(() => read.IsCompleted, TimeSpan.FromSeconds(20));
+            return read.IsCompletedSuccessfully ? read.Result : [$"unreadable ({read.Exception?.InnerException?.GetType().Name ?? "timeout"})"];
+        }
 
         public void CancelAll()
         {
-            foreach (var window in BrokerWindows())
+            foreach (var window in PromptWindows())
             {
-                var cancel = window.FindFirst(TreeScope.Descendants, new AndCondition(
-                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
-                    new PropertyCondition(AutomationElement.NameProperty, "Cancel")));
-                if (cancel?.TryGetCurrentPattern(InvokePattern.Pattern, out var pattern) == true)
-                {
-                    ((InvokePattern)pattern).Invoke();
-                }
-                else
-                {
-                    PostMessage(new IntPtr(window.Current.NativeWindowHandle), 0x0010, IntPtr.Zero, IntPtr.Zero);
-                }
+                PostMessage(window, 0x0010, IntPtr.Zero, IntPtr.Zero);
             }
             LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
         }
 
-        private static List<AutomationElement> BrokerWindows()
+        private static List<IntPtr> PromptWindows()
         {
-            var found = new List<AutomationElement>();
+            var found = LiveLabChecks.VisibleProcessWindows().Where(window => LiveLabChecks.WindowClass(window) == PromptClass).ToList();
             foreach (var process in Process.GetProcessesByName("CredentialUIBroker"))
             {
                 using (process)
                 {
                     found.AddRange(AutomationElement.RootElement.FindAll(TreeScope.Children,
-                        new PropertyCondition(AutomationElement.ProcessIdProperty, process.Id)).Cast<AutomationElement>());
+                            new PropertyCondition(AutomationElement.ProcessIdProperty, process.Id)).Cast<AutomationElement>()
+                        .Select(element => new IntPtr(element.Current.NativeWindowHandle)));
                 }
             }
             return found;
