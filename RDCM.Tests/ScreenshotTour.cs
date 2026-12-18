@@ -74,7 +74,9 @@ internal static class ScreenshotTour
             RequireStandardScale(window);
             FitFrame(window);
             MoveCursorAway();
+            StartStallGuard(new WindowInteropHelper(window).Handle);
 
+            Begin("capturing the dialogs", TimeSpan.FromMinutes(4));
             WithoutTabs(window);
             WithTabs(window);
         }
@@ -145,6 +147,8 @@ internal static class ScreenshotTour
                     dialog =>
                     {
                         dialog.TagsExpander.IsExpanded = true;
+                        Pump(TimeSpan.FromSeconds(0.5));
+                        FitOver(window, dialog);
                         Pump(TimeSpan.FromSeconds(1));
                         Shot($"connection-editor-{suffix}", window, dialog);
                     });
@@ -235,15 +239,18 @@ internal static class ScreenshotTour
     {
         var lab = Environment.GetEnvironmentVariable("RDCM_SCREENSHOT_LAB") == "1";
         SetTheme(window, "Dark");
+        Begin("opening the lab tabs", TimeSpan.FromSeconds(60));
         var first = OpenTab(window, "Lab desktop 01");
         var second = OpenTab(window, "Lab desktop 02");
+        Begin("waiting for the lab sessions", TimeSpan.FromSeconds(lab ? 170 : 80));
         WaitForEnd(window, [first, second], TimeSpan.FromSeconds(lab ? 150 : 60));
         if (lab && first.Session.Snapshot.State == RdpSessionState.Connected)
         {
             // A first sign-in prepares the new account's desktop.
-            Console.WriteLine("Waiting for the lab desktops to finish signing in.");
+            Begin("waiting for the lab desktops to finish signing in", TimeSpan.FromSeconds(100));
             Pump(TimeSpan.FromSeconds(75));
         }
+        Begin("capturing the overview, search and Go to…", TimeSpan.FromMinutes(2));
 
         // The overview: two Lab sessions and a branch server that is still connecting (its address is a documentation one).
         var branch = OpenTab(window, "Perth branch server");
@@ -277,6 +284,7 @@ internal static class ScreenshotTour
         }
 
         // A fictional computer: Remote Desktop can't find it, Check connection says why, and Reconnect when available waits.
+        Begin("showing a failed tab's recovery", TimeSpan.FromMinutes(2.5));
         var failed = OpenTab(window, "Print server");
         WaitForEnd(window, [failed], TimeSpan.FromSeconds(90));
         Select(window, Profile(window, "Print server"));
@@ -295,6 +303,7 @@ internal static class ScreenshotTour
             Shot($"failure-recovery-{theme.ToLowerInvariant()}", window);
         }
 
+        Begin("capturing Sessions", TimeSpan.FromMinutes(1));
         SelectTab(window, first);
         foreach (var theme in Themes)
         {
@@ -337,6 +346,7 @@ internal static class ScreenshotTour
 
     private static void Close(MainWindow window)
     {
+        Begin("closing RDCM", TimeSpan.FromSeconds(75));
         foreach (var tab in window.Tabs.ToList())
         {
             tab.Session.DisconnectSession();
@@ -350,6 +360,17 @@ internal static class ScreenshotTour
     // ------------------------------------------------------------------------------------------------------------
     // Window, theme and dialog helpers
     // ------------------------------------------------------------------------------------------------------------
+
+    /// <summary>Keeps a dialog taller than the main window inside its picture: centred over it, with a margin.</summary>
+    private static void FitOver(Window owner, Window dialog)
+    {
+        const double margin = 24;
+        var height = Math.Min(dialog.ActualHeight, owner.ActualHeight - 2 * margin);
+        dialog.SizeToContent = SizeToContent.Manual;
+        dialog.Height = height;
+        dialog.Top = owner.Top + (owner.ActualHeight - height) / 2;
+        dialog.Left = owner.Left + (owner.ActualWidth - dialog.ActualWidth) / 2;
+    }
 
     private static void RequireStandardScale(Window window)
     {
@@ -606,6 +627,82 @@ internal static class ScreenshotTour
         }
         throw new InvalidOperationException("The RDCM source folder (RDCM.sln with docs\\screenshots\\demo-profiles.json) wasn't found above the test runner.");
     }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // Stall guard: a modal window nobody expects (a Windows or Remote Desktop prompt) blocks the UI thread.
+    // ------------------------------------------------------------------------------------------------------------
+
+    private sealed record TourStep(string Text, DateTime DeadlineUtc);
+
+    private static TourStep _step = new("starting", DateTime.MaxValue);
+    private const int MaxStalls = 4;
+
+    private static void Begin(string text, TimeSpan budget)
+    {
+        Volatile.Write(ref _step, new TourStep(text, DateTime.UtcNow + budget));
+        Console.WriteLine($"STEP {text}");
+    }
+
+    /// <summary>
+    /// Past the current step's deadline, prints this process's other visible windows (class, title and dialog text) and
+    /// Windows' sign-in prompts, then asks those windows to close, so the tour carries on with the tabs in whatever
+    /// honest state that leaves. After <see cref="MaxStalls"/> stalls the tour ends with exit code 3. Nothing is captured.
+    /// </summary>
+    private static void StartStallGuard(IntPtr mainWindow)
+    {
+        var thread = new Thread(() =>
+        {
+            for (var stalls = 0; ;)
+            {
+                Thread.Sleep(1000);
+                var step = Volatile.Read(ref _step);
+                if (DateTime.UtcNow < step.DeadlineUtc) continue;
+                var windows = LiveLabChecks.VisibleProcessWindows().Where(handle => handle != mainWindow).ToList();
+                Console.WriteLine($"STALL while {step.Text}. Other windows of this process: " +
+                    (windows.Count == 0 ? "none" : string.Join("; ", windows.Select(DescribeWindow))) +
+                    $". Sign-in windows of other processes: {LiveLabChecks.OtherProcessPrompts()}");
+                Console.Out.Flush();
+                if (++stalls >= MaxStalls) Environment.Exit(3);
+                foreach (var handle in windows) PostMessage(handle, CloseMessage, IntPtr.Zero, IntPtr.Zero);
+                Interlocked.CompareExchange(ref _step, step with { DeadlineUtc = DateTime.UtcNow.AddSeconds(30) }, step);
+            }
+        }) { IsBackground = true, Name = "Screenshot stall guard" };
+        thread.Start();
+    }
+
+    private static string DescribeWindow(IntPtr handle)
+    {
+        var texts = new List<string>();
+        EnumChildWindows(handle, (child, _) =>
+        {
+            if (LiveLabChecks.WindowClass(child) == "Static" && WindowText(child) is { Length: > 0 } text) texts.Add(text);
+            return true;
+        }, IntPtr.Zero);
+        return $"'{WindowText(handle)}' class {LiveLabChecks.WindowClass(handle)}" +
+               (texts.Count == 0 ? "" : $" saying \"{string.Join(" ", texts)}\"");
+    }
+
+    private static string WindowText(IntPtr handle)
+    {
+        var text = new System.Text.StringBuilder(512);
+        GetWindowText(handle, text, text.Capacity);
+        return text.ToString();
+    }
+
+    private const uint CloseMessage = 0x0010; // WM_CLOSE
+
+    private delegate bool ChildWindowProc(IntPtr window, IntPtr parameter);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EnumChildWindows(IntPtr parent, ChildWindowProc callback, IntPtr parameter);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowText(IntPtr window, System.Text.StringBuilder text, int capacity);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct NativeRect
