@@ -693,10 +693,10 @@
                 <TextBlock x:Name="SessionSummaryText" Grid.Column="2" Style="{StaticResource CaptionText}"
                            VerticalAlignment="Center" Margin="16,0,0,0" Text="No open sessions" />
                 <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="16,0,0,0" Background="{StaticResource TransparentBrush}"
-                            ToolTip="Profiles are stored locally in %LOCALAPPDATA%\RDCM. Passwords are never saved; Remote Desktop prompts for credentials when needed.">
+                            ToolTip="Profiles are stored locally in %LOCALAPPDATA%\RDCM. RDCM never saves passwords: Windows signs you in, and Windows may remember the sign-in in Credential Manager.">
                     <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE72E;" FontSize="11"
                                Foreground="{DynamicResource SecondaryText}" Margin="0,0,6,0" />
-                    <TextBlock Text="Passwords never saved" Style="{StaticResource CaptionText}" VerticalAlignment="Center" />
+                    <TextBlock Text="RDCM saves no passwords" Style="{StaticResource CaptionText}" VerticalAlignment="Center" />
                 </StackPanel>
             </Grid>
         </Border>
