@@ -54,6 +54,8 @@ internal static class LiveTestServerChecks
             return 2;
         }
         AppDomain.CurrentDomain.ProcessExit += (_, _) => RunPendingCleanup();
+        // A crash on any thread ends the process without ProcessExit: the lent sign-in entry and the raw folders go first.
+        AppDomain.CurrentDomain.UnhandledException += (_, _) => RunPendingCleanup();
         return RunOne(outputDirectory, number, servers[number - 1], names);
     }
 

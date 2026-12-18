@@ -87,7 +87,7 @@ Researched 11 December 2026 from vendor documentation and public issue trackers.
 | [TigerVNC](https://tigervnc.org/doc/vncviewer.html) and [RealVNC](https://help.realvnc.com/hc/en-us/articles/360003502672) | VNC viewers and remote access | Searchable connect history; shared read-only device lists | Different protocol; RealVNC requires sign-in and paid plans for many uses |
 | [RustDesk](https://rustdesk.com/pricing) (AGPL) | Remote support with its own relay | Recent, Favourites and tags as tabs; bulk actions | Address book needs the paid Pro server |
 
-**What this means for RDCM.** Mixed-DPI scaling is the most common complaint about Windows RDP managers, and RDCM already handles it. Every surveyed manager offers credential storage; RDCM deliberately leaves that to Windows and investigates letting Windows remember sign-ins instead ([TD-04](TECHNICAL-DECISIONS.md#td-04-windows-managed-sign-in-experimental)). Import from the tools people are leaving, retry-until-available, bulk editing and full screen are standard and missing from RDCM.
+**What this means for RDCM.** Mixed-DPI scaling is the most common complaint about Windows RDP managers, and RDCM already handles it. Every surveyed manager offers credential storage; RDCM deliberately leaves that to Windows and, from 2.1, lets Windows remember sign-ins instead ([TD-04](TECHNICAL-DECISIONS.md#td-04-windows-managed-sign-in-experimental)). Import from the tools people are leaving, retry-until-available, bulk editing and full screen are standard and missing from RDCM.
 
 ## Differentiators
 

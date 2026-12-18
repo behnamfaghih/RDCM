@@ -15,6 +15,9 @@ on:
       - '.github/scripts/Initialize-RdcmLiveLab.ps1'
       - 'RDCM.Tests/LiveLab*.cs'
       - 'RDCM.Tests/LiveScenarioChecks.cs'
+      - 'RDCM.Tests/LiveSignInScenarios.cs'
+      - 'RdpExtendedSettings.cs'
+      - 'WindowsRdpPolicy.cs'
       - 'MainWindow.Recovery.cs'
       - 'ConnectionRecovery.cs'
       # The harness opens and closes tabs through MainWindow's own methods.

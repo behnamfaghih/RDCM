@@ -88,7 +88,9 @@ internal static partial class LiveScenarioChecks
         if (signedIn && !prompts.Seen && leaks is null && result.Observations["AllowCredentialSaving"] == expected.ToString())
         {
             result.Pass("the saved sign-in was reused with no prompt on connecting, reconnecting in the same tab and in a new tab; " +
-                        $"AllowCredentialSaving {expected}; nothing of it in RDCM's data, trace or Copy details");
+                        $"AllowCredentialSaving {expected}; " + (SecretProbe is null
+                            ? "the password wasn't looked for (no password known to this run)"
+                            : "the password wasn't in RDCM's data, trace or Copy details"));
         }
         else
         {
@@ -188,6 +190,7 @@ internal static partial class LiveScenarioChecks
         using var lab = Lab.Open(address, user, name: "No saved sign-in");
         LiveLabChecks.Enter($"d2-prompt: {(quickConnect ? "Quick Connect" : "profile")}, policy {policy}", TimeSpan.FromSeconds(150));
         var restore = policy ? SetPasswordSavingPolicy() : null;
+        if (restore is not null) LiveLabChecks.OnStall(restore);
         // Before the tab opens: the control shows the prompt in a modal loop inside its first connection attempt.
         using var prompts = new PromptWatch();
         try
@@ -213,12 +216,22 @@ internal static partial class LiveScenarioChecks
             var boxes = prompts.CheckBoxes();
             LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State is not (RdpSessionState.Connecting or RdpSessionState.Connected), TimeSpan.FromSeconds(30));
             var remember = boxes.Any(name => name.StartsWith("Remember", StringComparison.OrdinalIgnoreCase));
-            return $"AllowCredentialSaving {setting}; Remember me {(remember ? "offered" : "not offered")}; prompt {prompts.Describe()}; " +
+            // "Not offered" counts only for a prompt that was read and cancelled: no prompt, an unreadable one or one that
+            // couldn't be cancelled says nothing about the check box.
+            var answer = remember ? "offered"
+                : !prompts.Seen ? "unknown (no prompt)"
+                : !prompts.AllRead ? "unknown (prompt not read)"
+                : "not offered";
+            return $"AllowCredentialSaving {setting}; Remember me {answer}; prompt {prompts.Describe()}; " +
                    $"check boxes [{string.Join(", ", boxes)}]; tab {tab.Session.Snapshot.State}";
         }
         finally
         {
-            restore?.Invoke();
+            if (restore is not null)
+            {
+                LiveLabChecks.RemoveOnStall(restore);
+                restore();
+            }
         }
     }
 
@@ -271,7 +284,12 @@ internal static partial class LiveScenarioChecks
             _thread.Start();
         }
 
+        private bool _unread;
+
         public bool Seen { get { lock (_lock) return _seen.Count > 0; } }
+
+        /// <summary>Every prompt seen was read and cancelled through its own Cancel button.</summary>
+        public bool AllRead { get { lock (_lock) return _seen.Count > 0 && !_unread; } }
 
         public string Describe() { lock (_lock) return _seen.Count == 0 ? "none" : string.Join(", ", _seen.Distinct()); }
 
@@ -280,7 +298,22 @@ internal static partial class LiveScenarioChecks
 
         private void Watch()
         {
-            while (!_stop.Token.WaitHandle.WaitOne(300))
+            try
+            {
+                WatchUntilStopped();
+            }
+            catch (Exception exception)
+            {
+                // A prompt closing mid-read (or any other surprise) ends the watch; it never ends the process.
+                lock (_lock) _unread = true;
+                Trace.WriteLine($"D2 prompt watch stopped: {exception.GetType().Name}.");
+            }
+        }
+
+        private void WatchUntilStopped()
+        {
+            var stop = _stop.Token.WaitHandle;
+            while (!stop.WaitOne(300))
             {
                 foreach (var window in PromptWindows())
                 {
@@ -288,7 +321,11 @@ internal static partial class LiveScenarioChecks
                     Trace.WriteLine("D2 prompt watch: a credential prompt is open; reading it and pressing Cancel.");
                     var boxes = ReadAndCancel(window);
                     Trace.WriteLine($"D2 prompt watch: {string.Join("; ", boxes)}.");
-                    lock (_lock) _boxes.AddRange(boxes.Where(line => !line.StartsWith("cancel", StringComparison.Ordinal)));
+                    lock (_lock)
+                    {
+                        _boxes.AddRange(boxes.Where(line => !line.StartsWith("cancel", StringComparison.Ordinal)));
+                        _unread |= !boxes.Contains("cancel pressed") || boxes.Any(line => line.StartsWith("unreadable", StringComparison.Ordinal));
+                    }
                     Thread.Sleep(2000);
                     if (IsWindowVisible(window))
                     {
@@ -320,7 +357,7 @@ internal static partial class LiveScenarioChecks
                 "if ($x) { $x.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); 'cancel pressed' } else { 'cancel not found' }";
             var start = new ProcessStartInfo("powershell.exe")
             {
-                UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true
+                UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true
             };
             foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-Command", script })
             {
@@ -330,6 +367,7 @@ internal static partial class LiveScenarioChecks
             {
                 using var reader = Process.Start(start)!;
                 var output = reader.StandardOutput.ReadToEndAsync();
+                _ = reader.StandardError.ReadToEndAsync(); // drained, never printed
                 if (!reader.WaitForExit(20000))
                 {
                     reader.Kill();
@@ -352,17 +390,38 @@ internal static partial class LiveScenarioChecks
                 {
                     found.AddRange(AutomationElement.RootElement.FindAll(TreeScope.Children,
                             new PropertyCondition(AutomationElement.ProcessIdProperty, process.Id)).Cast<AutomationElement>()
-                        .Select(element => new IntPtr(element.Current.NativeWindowHandle)));
+                        .Select(element => new IntPtr(element.Current.NativeWindowHandle))
+                        .Where(OwnedHere));
                 }
             }
             return found;
         }
 
+        /// <summary>
+        /// A broker prompt counts only when a window of this process owns it, so another program's prompt on the owner's PC
+        /// is never read or cancelled. On a disposable GitHub-hosted runner every broker prompt is this run's.
+        /// </summary>
+        private static bool OwnedHere(IntPtr window)
+        {
+            if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true") return true;
+            var owner = GetWindow(window, 4); // GW_OWNER
+            if (owner == IntPtr.Zero) return false;
+            GetWindowThreadProcessId(owner, out var processId);
+            return processId == (uint)Environment.ProcessId;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetWindow(IntPtr window, uint command);
+
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
         public void Dispose()
         {
             _stop.Cancel();
-            _thread.Join(TimeSpan.FromSeconds(5));
-            _stop.Dispose();
+            // A reader can take up to 20 s; the token source is left to the finaliser if the thread is still busy, so the
+            // thread never sees it disposed.
+            if (_thread.Join(TimeSpan.FromSeconds(30))) _stop.Dispose();
         }
 
         [DllImport("user32.dll")]

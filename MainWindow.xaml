@@ -561,7 +561,7 @@
                                         Click="FirstRunAction_Click" />
                             </WrapPanel>
                             <TextBlock x:Name="FirstRunPasswordNote" Style="{StaticResource CaptionText}"
-                                       Text="RDCM never stores passwords. Windows Security asks for them when you connect."
+                                       Text="RDCM never stores passwords. Windows signs you in and can remember the sign-in."
                                        TextAlignment="Center" TextWrapping="Wrap" Margin="0,16,0,0" />
                         </StackPanel>
 

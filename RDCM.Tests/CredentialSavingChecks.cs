@@ -60,6 +60,27 @@ internal static class CredentialSavingChecks
                 Require(stopped, $"{state}: a control reporting {reported?.ToString() ?? "nothing"} stops the connection.");
             }
         }
+
+        // Security details say what Windows may do with the sign-in, and RDCM's own promise, for each policy state.
+        foreach (var (state, offered) in new[] { (SecurityPolicyState.NotConfigured, true), (SecurityPolicyState.Managed, true),
+                     (SecurityPolicyState.Denied, false), (SecurityPolicyState.Unknown, false) })
+        {
+            var row = SecurityDetails.For(Snapshot(state)).Single(item => item.Name == "Password saving policy").Description;
+            Require(row.Contains(offered ? "Windows may offer to remember the sign-in; remove it in Windows Credential Manager."
+                                         : "Windows won't offer to remember the sign-in.", StringComparison.Ordinal) &&
+                    row.EndsWith("RDCM does not save passwords.", StringComparison.Ordinal),
+                $"{state}: the Security details row reads \"{row}\".");
+        }
+    }
+
+    private static RdpSessionSnapshot Snapshot(SecurityPolicyState passwordSaving)
+    {
+        var auth = ServerAuthentication.Evaluate(ServerAuthentication.RequestedMode, 0, 0);
+        var native = new NativeSecurityObservation(1, true, new(new(PolicyReadState.NotConfigured), passwordSaving,
+            SecurityPolicyState.NotConfigured, SecurityPolicyState.NotConfigured), [], auth);
+        return new RdpSessionSnapshot(1, RdpSessionState.Connected, RdpEndReason.None, "Connected", null,
+            SessionIdentity.ForQuickConnect(new("d2.example.test", 3389, "")), ServerAuthentication: auth,
+            Security: new(Guid.NewGuid(), native, null));
     }
 
     private static WindowsRdpPolicy Policy(int? machine, int? user) => WindowsRdpPolicy.Read((hive, _, name, max) =>
