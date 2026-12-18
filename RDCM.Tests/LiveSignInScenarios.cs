@@ -188,6 +188,8 @@ internal static partial class LiveScenarioChecks
         using var lab = Lab.Open(address, user, name: "No saved sign-in");
         LiveLabChecks.Enter($"d2-prompt: {(quickConnect ? "Quick Connect" : "profile")}, policy {policy}", TimeSpan.FromSeconds(150));
         var restore = policy ? SetPasswordSavingPolicy() : null;
+        // Before the tab opens: the control shows the prompt in a modal loop inside its first connection attempt.
+        using var prompts = new PromptWatch();
         try
         {
             if (quickConnect)
@@ -204,7 +206,6 @@ internal static partial class LiveScenarioChecks
             {
                 return "no tab opened";
             }
-            using var prompts = new PromptWatch();
             LiveLabChecks.PumpUntil(() => prompts.Seen ||
                                           tab.Session.Snapshot.State is RdpSessionState.Failed or RdpSessionState.Connected, PromptTimeout);
             LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
