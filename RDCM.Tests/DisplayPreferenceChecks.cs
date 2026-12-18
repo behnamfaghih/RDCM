@@ -180,10 +180,10 @@ internal static class DisplayPreferenceChecks
             "1.5.3 keeps every older member and drops Display.");
 
         // This version reports a member a later version adds under Display, as S1 does for any unknown member.
-        var later = json.Replace("\"StartFullScreen\": true", "\"StartFullScreen\": true, \"Monitors\": 2", StringComparison.Ordinal);
+        var later = json.Replace("\"StartFullScreen\": true", "\"StartFullScreen\": true, \"Panels\": 2", StringComparison.Ordinal);
         Require(later != json, "The fixture gained a later member.");
         var read = ProfileStore.Deserialize(later, out var unrecognised);
-        Require(unrecognised == "$[0].Display.Monitors" && read.Single().Display == profile.Display,
+        Require(unrecognised == "$[0].Display.Panels" && read.Single().Display == profile.Display,
             "A later member under Display is reported and the recognised values still load.");
     }
 
@@ -421,9 +421,13 @@ internal static class DisplayPreferenceChecks
             Display = ProfileDisplay.From(fit, hundred, false, WindowsKeyTarget.FullScreen, FullScreenMonitors.All) };
         var json = Member(spanning);
         Require(Names(json).SequenceEqual(["Monitors"]) && json.GetProperty("Monitors").GetInt32() == 1, $"Only the choice is written ({json}).");
-        Require(RemoteDisplayOptions.UseMultimon(FullScreenMonitors.All) && !RemoteDisplayOptions.UseMultimon(FullScreenMonitors.Current) &&
-                !RemoteDisplayOptions.UseMultimon((FullScreenMonitors)7),
-            "All monitors is UseMultimon; a value this version doesn't offer uses one monitor.");
+        Require(RemoteDisplayOptions.SpansMonitors(FullScreenMonitors.All, transient: false, windowedOnly: false) &&
+                !RemoteDisplayOptions.SpansMonitors(FullScreenMonitors.Current, transient: false, windowedOnly: false) &&
+                !RemoteDisplayOptions.SpansMonitors((FullScreenMonitors)7, transient: false, windowedOnly: false),
+            "All monitors spans; a value this version doesn't offer uses one monitor.");
+        Require(!RemoteDisplayOptions.SpansMonitors(FullScreenMonitors.All, transient: true, windowedOnly: false) &&
+                !RemoteDisplayOptions.SpansMonitors(FullScreenMonitors.All, transient: false, windowedOnly: true),
+            "A temporary session, or a control kept in its window for privacy, never spans.");
         var format = typeof(ProfileChangePlan).GetMethod("FormatDisplay", NonPublicStatic)!;
         Require((string)format.Invoke(null, [spanning.Display])! == "full screen on all monitors" &&
                 (string)format.Invoke(null, [new ProfileDisplay { Monitors = (FullScreenMonitors)7 }])! == "full screen monitors set by a later version",

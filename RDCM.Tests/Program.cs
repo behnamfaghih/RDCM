@@ -2481,6 +2481,13 @@ void RunDpiTests()
                 RdpExtendedSettings.SetUseMultimon(control, false);
                 ((IMsRdpClientNonScriptable5)control).GetUseMultimon(out allMonitors);
                 Assert(!allMonitors);
+                // B3: all monitors is container-handled with the Minimize button hidden; one monitor puts both back.
+                dynamic advanced = ((dynamic)control).AdvancedSettings9;
+                advanced.ConnectionBarShowMinimizeButton = false;
+                Assert(!(bool)advanced.ConnectionBarShowMinimizeButton);
+                advanced.ConnectionBarShowMinimizeButton = true;
+                advanced.ContainerHandledFullScreen = 0;
+                Assert((int)advanced.ContainerHandledFullScreen == 0);
             }
             catch (Exception exception)
             {

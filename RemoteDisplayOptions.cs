@@ -138,10 +138,6 @@ public static class RemoteDisplayOptions
         return ([.. WindowsKeyChoices, saved], saved);
     }
 
-    /// <summary>
-    /// B8: IMsRdpClientSecuredSettings.KeyboardHookMode for a choice: 0 this computer, 1 the remote computer, 2 the remote
-    /// computer only in full screen. A value this version doesn't offer uses the default, 2.
-    /// </summary>
     /// <summary>B3: the choices, the default first.</summary>
     public static IReadOnlyList<MonitorChoice> MonitorChoices { get; } =
     [
@@ -161,9 +157,18 @@ public static class RemoteDisplayOptions
         return ([.. MonitorChoices, saved], saved);
     }
 
-    /// <summary>B3: the control's UseMultimon; a value this version doesn't offer uses the default, one monitor.</summary>
-    internal static bool UseMultimon(FullScreenMonitors monitors) => monitors == FullScreenMonitors.All;
+    /// <summary>
+    /// B3: whether a connection's full screen spans every monitor (container-handled, with the control's UseMultimon). A
+    /// value this version doesn't offer uses the default, one monitor. Never for a temporary session, nor for a control
+    /// generation restricted to its window to keep a temporary session's address private.
+    /// </summary>
+    internal static bool SpansMonitors(FullScreenMonitors monitors, bool transient, bool windowedOnly) =>
+        monitors == FullScreenMonitors.All && !transient && !windowedOnly;
 
+    /// <summary>
+    /// B8: IMsRdpClientSecuredSettings.KeyboardHookMode for a choice: 0 this computer, 1 the remote computer, 2 the remote
+    /// computer only in full screen. A value this version doesn't offer uses the default, 2.
+    /// </summary>
     internal static int KeyboardHookMode(WindowsKeyTarget target) => target switch
     {
         WindowsKeyTarget.Local => 0,

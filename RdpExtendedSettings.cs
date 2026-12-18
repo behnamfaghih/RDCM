@@ -58,6 +58,15 @@ public interface IMsRdpClientNonScriptable5
     /// <summary>put_UseMultimon (slot 53).</summary>
     void SetUseMultimon([MarshalAs(UnmanagedType.VariantBool)] bool value);
     void GetUseMultimon([MarshalAs(UnmanagedType.VariantBool)] out bool value);
+
+    /// <summary>get_RemoteMonitorCount (slot 55).</summary>
+    void GetRemoteMonitorCount(out uint count);
+
+    /// <summary>GetRemoteMonitorsBoundingBox (slot 56), in screen coordinates with right and bottom inclusive.</summary>
+    void GetRemoteMonitorsBoundingBox(out int left, out int top, out int right, out int bottom);
+
+    /// <summary>get_RemoteMonitorLayoutMatchesLocal (slot 57).</summary>
+    void GetRemoteMonitorLayoutMatchesLocal([MarshalAs(UnmanagedType.VariantBool)] out bool matches);
 }
 
 /// <summary>Extended properties of the Remote Desktop control that RDCM sets.</summary>

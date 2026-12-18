@@ -35,6 +35,186 @@ internal static class FullScreenChecks
             MultimonContract);
         run("full screen: RDCM activates the control's full-screen window and returns to the tab only from its own foreground (R1-D4)",
             ForegroundRules);
+        run("B3 monitors: both container-handled full-screen requests reach the session, never as entry or exit, and a failing " +
+            "receiver stays out of COM", SpanningRequests);
+        run("B3 monitors: a session connected across every monitor gets one display update that fits it to its tab", SpanningConnectFitsTab);
+        run("B3 monitors: full screen covers every monitor when the host gives them all, else the one it gave, else the monitor RDCM is on",
+            SpanningBounds);
+        run("B3 monitors: the spanning window covers the virtual screen, is owned by RDCM, ignores scale changes, turns a close into " +
+            "leaving full screen and gives the session's control back to its tab", SpanningWindowHoldsAndReturns);
+    }
+
+    private static void SpanningRequests()
+    {
+        static int DispId(string name) => typeof(IMsTscAxEvents).GetMethod(name)!.GetCustomAttribute<DispIdAttribute>()!.Value;
+        var library = TypeLibraryMembers(typeof(IMsTscAxEvents).GUID);
+        int Declared(string name) => library.SingleOrDefault(member => member.Name == name).MemberId;
+        Require(DispId(nameof(IMsTscAxEvents.OnRequestGoFullScreen)) == Declared("OnRequestGoFullScreen") &&
+                DispId(nameof(IMsTscAxEvents.OnRequestLeaveFullScreen)) == Declared("OnRequestLeaveFullScreen") &&
+                DispId(nameof(IMsTscAxEvents.OnEnterFullScreenMode)) == Declared("OnEnterFullScreenMode") &&
+                DispId(nameof(IMsTscAxEvents.OnLeaveFullScreenMode)) == Declared("OnLeaveFullScreenMode"),
+            $"The full-screen events and requests use the DISPIDs the installed control's type library gives them " +
+            $"({Declared("OnRequestGoFullScreen")} and {Declared("OnRequestLeaveFullScreen")} for the requests).");
+        var events = new List<bool>();
+        var requests = 0;
+        var sink = new RdpClientEventSink(_ => throw new InvalidOperationException("Not dispatched to the controller."), _ => true,
+            fullScreenChanged: events.Add, fullScreenRequested: () => requests++);
+        sink.OnRequestGoFullScreen();
+        sink.OnRequestLeaveFullScreen();
+        Require(requests == 2 && events.Count == 0, "Each request reaches the session's receiver, and neither is taken as entry or exit.");
+        var failing = new RdpClientEventSink(_ => { }, _ => true, fullScreenRequested: () => throw new InvalidOperationException("Receiver failed."));
+        failing.OnRequestGoFullScreen();
+        failing.OnRequestLeaveFullScreen();
+        var silent = new RdpClientEventSink(_ => { }, _ => true);
+        silent.OnRequestGoFullScreen();
+        silent.OnRequestLeaveFullScreen();
+    }
+
+    private static void SpanningConnectFitsTab()
+    {
+        var client = new FakeDisplayClient { Connected = true };
+        var delay = new FakeSettleDelay();
+        var display = new RemoteDisplayCoordinator(client, () => client.Connected, delay.Restart,
+            () => new SessionAreaMetrics(1024, 768, new Dpi(96)));
+        display.SetSessionArea(new SessionAreaMetrics(1024, 768, new Dpi(96)));
+        display.SettingsForConnect();
+        display.OnConnectAcrossMonitors();
+        display.OnConnected();
+        delay.Elapse(display);
+        Require(client.Applied is [{ DesktopWidth: 1024, DesktopHeight: 768 }],
+            $"One update fits the session to its tab ({string.Join(", ", client.Applied.Select(s => $"{s.DesktopWidth}x{s.DesktopHeight}"))}).");
+        display.OnControlResized();
+        delay.Elapse(display);
+        Require(client.Applied.Count == 1, "Only once: the tab's size is then the size sent.");
+        display.OnRemoteSizeAcrossMonitors(1024, 768);
+        delay.Elapse(display);
+        Require(client.Applied.Count == 1, "The remote desktop reporting the size sent changes nothing.");
+        display.OnRemoteSizeAcrossMonitors(3440, 2520);
+        delay.Elapse(display);
+        Require(client.Applied is [_, { DesktopWidth: 1024, DesktopHeight: 768 }],
+            "Laid out across the monitors again (a host's hand-over) in its tab, the session is fitted to the tab once more.");
+        display.SuspendForFullScreen();
+        display.OnRemoteSizeAcrossMonitors(3440, 2520);
+        delay.Elapse(display);
+        Require(client.Applied.Count == 2, "Nothing is sent while full screen.");
+
+        var single = new FakeDisplayClient { Connected = true };
+        var singleDelay = new FakeSettleDelay();
+        var oneMonitor = new RemoteDisplayCoordinator(single, () => single.Connected, singleDelay.Restart,
+            () => new SessionAreaMetrics(1024, 768, new Dpi(96)));
+        oneMonitor.SetSessionArea(new SessionAreaMetrics(1024, 768, new Dpi(96)));
+        oneMonitor.SettingsForConnect();
+        oneMonitor.OnConnected();
+        singleDelay.Elapse(oneMonitor);
+        Require(single.Applied.Count == 0, "A session on one monitor still connects at its tab's size and needs no update.");
+
+        var fixedClient = new FakeDisplayClient { Connected = false };
+        var fixedDelay = new FakeSettleDelay();
+        var fixedSize = new RemoteDisplayCoordinator(fixedClient, () => fixedClient.Connected, fixedDelay.Restart,
+            () => new SessionAreaMetrics(1024, 768, new Dpi(96)));
+        fixedSize.SetSessionArea(new SessionAreaMetrics(1024, 768, new Dpi(96)));
+        fixedSize.SetResolution(RemoteDisplayOptions.Resolutions.Single(item => item.Width == 1920));
+        fixedSize.SettingsForConnect();
+        fixedSize.OnConnectAcrossMonitors();
+        fixedClient.Connected = true;
+        fixedSize.OnConnected();
+        fixedDelay.Elapse(fixedSize);
+        Require(fixedClient.Applied is [{ DesktopWidth: 1920, DesktopHeight: 1080 }],
+            "A fixed resolution is sent once too, so the tab shows that resolution rather than the layout across the monitors.");
+    }
+
+    private static void SpanningBounds()
+    {
+        System.Drawing.Rectangle top = new(-702, -1440, 3440, 1440), primary = new(0, 0, 1920, 1080), all = new(-702, -1440, 3440, 2520);
+        System.Drawing.Rectangle[] monitors = [top, primary];
+        Require(SpanningWindow.BoundsFor(all, monitors, primary, matchesLocal: true, System.Drawing.Rectangle.FromLTRB(-702, -1440, 2738, 1080)) == all,
+            "A remote layout that matches the local monitors spans the virtual screen.");
+        Require(SpanningWindow.BoundsFor(all, monitors, top, matchesLocal: false, primary) == primary,
+            "A host that gave one monitor, at the primary monitor's place, gets that monitor, wherever RDCM is.");
+        Require(SpanningWindow.BoundsFor(all, monitors, top, matchesLocal: false, new System.Drawing.Rectangle(0, 0, 944, 620)) == top &&
+                SpanningWindow.BoundsFor(all, monitors, primary, matchesLocal: false, null) == primary,
+            "A layout at no monitor's place (a host that kept the tab's size), or none known, gets the monitor RDCM is on.");
+    }
+
+    private const int WmDpiChanged = 0x02E0;
+    private const int WmClose = 0x0010;
+    private const uint GwOwner = 4;
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetWindow(IntPtr window, uint command);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+
+    private static void SpanningWindowHoldsAndReturns()
+    {
+        using var main = new System.Windows.Forms.Form { Text = "RDCM stand-in", StartPosition = System.Windows.Forms.FormStartPosition.Manual,
+            Bounds = new System.Drawing.Rectangle(40, 40, 640, 480), ShowInTaskbar = false };
+        var home = new System.Windows.Forms.Panel { Dock = System.Windows.Forms.DockStyle.Fill };
+        var session = new System.Windows.Forms.Panel { Dock = System.Windows.Forms.DockStyle.Fill };
+        home.Controls.Add(session);
+        main.Controls.Add(home);
+        main.Show();
+        var leaves = 0;
+        var spanning = new SpanningWindow("Web 01", System.Drawing.Color.Black, () => leaves++);
+        try
+        {
+            spanning.Present(session, main.Handle);
+            var virtualScreen = System.Windows.Forms.SystemInformation.VirtualScreen;
+            Require(ReferenceEquals(session.Parent, spanning) && spanning.Visible && spanning.Bounds == virtualScreen,
+                $"The session's control is in the window, which covers the virtual screen ({spanning.Bounds} for {virtualScreen}).");
+            Require(spanning.FormBorderStyle == System.Windows.Forms.FormBorderStyle.None && !spanning.ShowInTaskbar &&
+                    GetWindow(spanning.Handle, GwOwner) == main.Handle && spanning.Text == "Web 01",
+                "Borderless, owned by RDCM's main window (so not in the taskbar or Alt+Tab on its own), named for the connection.");
+
+            var suggested = Marshal.AllocHGlobal(16);
+            try
+            {
+                Marshal.WriteInt32(suggested, 0, 10);
+                Marshal.WriteInt32(suggested, 4, 10);
+                Marshal.WriteInt32(suggested, 8, 410);
+                Marshal.WriteInt32(suggested, 12, 310);
+                SendMessage(spanning.Handle, WmDpiChanged, (144 << 16) | 144, suggested);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(suggested);
+            }
+            Require(spanning.Bounds == virtualScreen, $"A monitor's scale change doesn't resize it ({spanning.Bounds}).");
+
+            spanning.Close();
+            Require(leaves == 1 && !spanning.IsDisposed && ReferenceEquals(session.Parent, spanning) && !session.IsDisposed,
+                "Closing it (Alt+F4) asks to leave full screen instead, and the session's control stays in it, not disposed.");
+
+            spanning.ReturnTo(home, session);
+            Require(ReferenceEquals(session.Parent, home) && !session.IsDisposed && spanning.IsDisposed,
+                "Leaving gives the control back to its tab and closes the window.");
+
+            var outside = new SpanningWindow("Web 01", System.Drawing.Color.Black, () => leaves++);
+            outside.Present(session, main.Handle);
+            SendMessage(outside.Handle, WmClose, IntPtr.Zero, IntPtr.Zero);
+            Require(leaves == 2 && outside.IsDisposed && session.Parent is null && !session.IsDisposed,
+                "Closed from outside (another program, or Windows), the window goes but takes the control out first, and asks to leave.");
+            outside.ReturnTo(home, session);
+            Require(ReferenceEquals(session.Parent, home) && !session.IsDisposed, "Leaving then gives the control back to its tab.");
+
+            var released = new System.Windows.Forms.Panel();
+            var again = new SpanningWindow("Web 01", System.Drawing.Color.Black, () => leaves++);
+            again.Present(released, main.Handle);
+            again.ReturnTo(home, session);
+            Require(released.Parent is null && !released.IsDisposed && again.IsDisposed && ReferenceEquals(session.Parent, home),
+                "A control that is no longer the session's (a released generation) leaves the window without being disposed by it, " +
+                "and isn't put in the tab.");
+            released.Dispose();
+        }
+        finally
+        {
+            if (!spanning.IsDisposed)
+            {
+                spanning.Controls.Clear();
+                spanning.Dispose();
+            }
+        }
     }
 
     private static void ForegroundRules()
@@ -490,12 +670,39 @@ internal static class FullScreenChecks
             "IMsRdpClientNonScriptable5 is declared vtable only.");
         var methods = declared.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .OrderBy(method => method.MetadataToken).ToArray();
-        Require(methods.SkipLast(2).All(method => method.ReturnType == typeof(void) && method.GetParameters().Length == 0),
+        Require(methods.SkipLast(5).All(method => method.ReturnType == typeof(void) && method.GetParameters().Length == 0),
             "Each placeholder takes exactly one vtable slot.");
+        var slots = TypeLibraryMembers(declared.GUID).ToDictionary(member => (member.Name, member.Kind), member => member.Slot);
+        var put = slots.GetValueOrDefault(("UseMultimon", System.Runtime.InteropServices.ComTypes.INVOKEKIND.INVOKE_PROPERTYPUT), -1);
+        var get = slots.GetValueOrDefault(("UseMultimon", System.Runtime.InteropServices.ComTypes.INVOKEKIND.INVOKE_PROPERTYGET), -1);
+        Require(put == 3 + Array.IndexOf(methods, declared.GetMethod(nameof(IMsRdpClientNonScriptable5.SetUseMultimon))) &&
+                get == 3 + Array.IndexOf(methods, declared.GetMethod(nameof(IMsRdpClientNonScriptable5.GetUseMultimon))),
+            $"put_UseMultimon and get_UseMultimon are slots {put} and {get} in the type library, and declared there.");
+        Require(declared.GetMethod(nameof(IMsRdpClientNonScriptable5.SetUseMultimon))!.GetParameters().Single()
+                    .GetCustomAttribute<MarshalAsAttribute>()!.Value == UnmanagedType.VariantBool,
+            "The value is passed as a VARIANT_BOOL.");
+        int Slot(string name, System.Runtime.InteropServices.ComTypes.INVOKEKIND kind) => slots.GetValueOrDefault((name, kind), -1);
+        int Declared(string name) => 3 + Array.IndexOf(methods, declared.GetMethod(name));
+        var countSlot = Slot("RemoteMonitorCount", System.Runtime.InteropServices.ComTypes.INVOKEKIND.INVOKE_PROPERTYGET);
+        var box = Slot("GetRemoteMonitorsBoundingBox", System.Runtime.InteropServices.ComTypes.INVOKEKIND.INVOKE_FUNC);
+        var matches = Slot("RemoteMonitorLayoutMatchesLocal", System.Runtime.InteropServices.ComTypes.INVOKEKIND.INVOKE_PROPERTYGET);
+        Require(countSlot == Declared(nameof(IMsRdpClientNonScriptable5.GetRemoteMonitorCount)) &&
+                box == Declared(nameof(IMsRdpClientNonScriptable5.GetRemoteMonitorsBoundingBox)) &&
+                matches == Declared(nameof(IMsRdpClientNonScriptable5.GetRemoteMonitorLayoutMatchesLocal)),
+            $"The remote monitor count, bounding box and layout match are slots {countSlot}, {box} and {matches} in the type library, and declared there.");
+        Require(declared.GetMethod(nameof(IMsRdpClientNonScriptable5.GetRemoteMonitorsBoundingBox))!.GetParameters()
+                    .All(parameter => parameter.IsOut && parameter.ParameterType == typeof(int).MakeByRefType()) &&
+                declared.GetMethod(nameof(IMsRdpClientNonScriptable5.GetRemoteMonitorLayoutMatchesLocal))!.GetParameters().Single()
+                    .GetCustomAttribute<MarshalAsAttribute>()!.Value == UnmanagedType.VariantBool,
+            "The bounding box is four LONGs and the layout match a VARIANT_BOOL, each passed out.");
+    }
+
+    /// <summary>The members of an interface or dispinterface in the installed control's own type library (mstscax.dll).</summary>
+    private static List<(string Name, System.Runtime.InteropServices.ComTypes.INVOKEKIND Kind, int Slot, int MemberId)> TypeLibraryMembers(Guid interfaceId)
+    {
         var library = LoadTypeLibEx(Path.Combine(Environment.SystemDirectory, "mstscax.dll"), 2);
-        var guid = declared.GUID;
-        library.GetTypeInfoOfGuid(ref guid, out var info);
-        var slots = new Dictionary<(string, System.Runtime.InteropServices.ComTypes.INVOKEKIND), int>();
+        library.GetTypeInfoOfGuid(ref interfaceId, out var info);
+        var members = new List<(string, System.Runtime.InteropServices.ComTypes.INVOKEKIND, int, int)>();
         info.GetTypeAttr(out var attributes);
         try
         {
@@ -508,21 +715,13 @@ internal static class FullScreenChecks
                     var function = Marshal.PtrToStructure<System.Runtime.InteropServices.ComTypes.FUNCDESC>(pointer);
                     var names = new string[1];
                     info.GetNames(function.memid, names, 1, out _);
-                    slots[(names[0], function.invkind)] = function.oVft / IntPtr.Size;
+                    members.Add((names[0], function.invkind, function.oVft / IntPtr.Size, function.memid));
                 }
                 finally { info.ReleaseFuncDesc(pointer); }
             }
         }
         finally { info.ReleaseTypeAttr(attributes); }
-        var put = slots.GetValueOrDefault(("UseMultimon", System.Runtime.InteropServices.ComTypes.INVOKEKIND.INVOKE_PROPERTYPUT), -1);
-        var get = slots.GetValueOrDefault(("UseMultimon", System.Runtime.InteropServices.ComTypes.INVOKEKIND.INVOKE_PROPERTYGET), -1);
-        Require(put == 3 + Array.IndexOf(methods, declared.GetMethod(nameof(IMsRdpClientNonScriptable5.SetUseMultimon))) &&
-                get == 3 + Array.IndexOf(methods, declared.GetMethod(nameof(IMsRdpClientNonScriptable5.GetUseMultimon))),
-            $"put_UseMultimon and get_UseMultimon are slots {put} and {get} in the type library, and declared there.");
-        Require(methods[^2].GetParameters().Single().GetCustomAttribute<MarshalAsAttribute>()!.Value == UnmanagedType.VariantBool,
-            "The value is passed as a VARIANT_BOOL.");
-        Require(slots.GetValueOrDefault(("RemoteMonitorCount", System.Runtime.InteropServices.ComTypes.INVOKEKIND.INVOKE_PROPERTYGET), -1) ==
-                LiveScenarioChecks.RemoteMonitorCountSlot, "The b3 scenario reads RemoteMonitorCount at its type library slot.");
+        return members;
     }
 
     [DllImport("oleaut32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]

@@ -18,6 +18,7 @@ public interface IMsTscAxEvents
     [DispId(5)] void OnEnterFullScreenMode();
     [DispId(6)] void OnLeaveFullScreenMode();
     [DispId(8)] void OnRequestGoFullScreen();
+    [DispId(9)] void OnRequestLeaveFullScreen();
     [DispId(10)] void OnFatalError(int errorCode);
     [DispId(12)] void OnRemoteDesktopSizeChange(int width, int height);
     // OnAutoReconnecting(disconnectReason, attemptCount, [out] pArcContinueStatus). Observed live (mstscax 10.0.26100):
@@ -39,6 +40,7 @@ public interface IMsTscAxEvents
 /// <paramref name="remoteDesktopSizeChanged"/> receives the size the remote session reports (diagnostics only).
 /// <paramref name="fullScreenChanged"/> receives true when the control enters its own full screen and false when it leaves.
 /// <paramref name="focusReleased"/> receives the direction value of the control's OnFocusReleased, unchanged.
+/// <paramref name="fullScreenRequested"/> is told of each container-handled full-screen request, either way (B3).
 /// </summary>
 [ComVisible(true)]
 [ClassInterface(ClassInterfaceType.None)]
@@ -47,7 +49,8 @@ public sealed class RdpClientEventSink(
     Func<int, bool> continueAutoReconnect,
     Action<int, int>? remoteDesktopSizeChanged = null,
     Action<bool>? fullScreenChanged = null,
-    Action<int>? focusReleased = null)
+    Action<int>? focusReleased = null,
+    Action? fullScreenRequested = null)
     : IMsTscAxEvents
 {
     // AutoReconnectContinueState.autoReconnectContinueStop
@@ -65,9 +68,21 @@ public sealed class RdpClientEventSink(
     public void OnEnterFullScreenMode() => fullScreenChanged?.Invoke(true);
     public void OnLeaveFullScreenMode() => fullScreenChanged?.Invoke(false);
 
-    public void OnRequestGoFullScreen()
+    // Raised only in container-handled full screen: the control has switched itself to or from full screen and asks the
+    // container to follow. The receiver decides (B3); request-only mode of a temporary session never leaves the tab.
+    public void OnRequestGoFullScreen() => OnFullScreenRequested();
+    public void OnRequestLeaveFullScreen() => OnFullScreenRequested();
+
+    private void OnFullScreenRequested()
     {
-        // Request-only mode protects temporary sessions. Never honour a request to leave the tab.
+        try
+        {
+            fullScreenRequested?.Invoke();
+        }
+        catch
+        {
+            // Contained at the COM boundary; the poll's watchdog still follows the control's full-screen state.
+        }
     }
 
     // Raised when the user presses the control's focus-release keys in the session; the control handles the keys itself.

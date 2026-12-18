@@ -29,6 +29,15 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
     private int _lastStaleGenerationLogged;
     private int _faultedGeneration;
     private bool _disposed;
+    // B3: the control generation connected to span every monitor in full screen (0 when none), and the window that holds
+    // the control while it does.
+    private int _spanningGeneration;
+    private SpanningWindow? _spanning;
+    private long _spanningShownAt;
+    private bool _spanningReadFailureLogged;
+
+    // B3: how long after entering a layout that doesn't match the local monitors is taken as the host's answer.
+    private const int SpanningSettleMilliseconds = 3000;
 
     /// <summary>Raised (in order) whenever the session state or status text changes.</summary>
     public event Action<RdpSessionSnapshot>? SessionChanged;
@@ -114,6 +123,14 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         _fullScreen = new SessionFullScreen(new FullScreenClient(this), _display, _slot.IsCurrent,
             message => AppLog.Warning($"Session {_controller.Identity.SessionId}: {message}"),
             () => _controller.Identity.IsTransient);
+        // First, so the control is back in its tab before anything else reacts to the end of full screen.
+        _fullScreen.Changed += () =>
+        {
+            if (!_fullScreen.IsActive)
+            {
+                ReturnFromSpanning();
+            }
+        };
         _fullScreen.Changed += () => FullScreenChanged?.Invoke(_fullScreen.IsActive);
         _resizeTimer.Tick += (_, _) =>
         {
@@ -123,7 +140,10 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         Dock = DockStyle.Fill;
         BackColor = System.Drawing.Color.FromArgb(20, 21, 23);
         // E6: a native error from the control's own windows ends only this session.
-        _messageGuard = new RdpMessageGuard(() => _disposed || !IsHandleCreated ? IntPtr.Zero : Handle, OnNativeWindowError);
+        // While full screen on all monitors the control is in the spanning window, which the guard then covers instead.
+        _messageGuard = new RdpMessageGuard(
+            () => _disposed || !IsHandleCreated ? IntPtr.Zero : _spanning is { IsHandleCreated: true } spanning ? spanning.Handle : Handle,
+            OnNativeWindowError);
         // The first generation's ActiveX control is created with its window (see EnsureHandle).
         _slot.TryCreate();
     }
@@ -413,6 +433,179 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             }));
     }
 
+    /// <summary>B3: the current control generation was connected to span every monitor in full screen.</summary>
+    private bool SpansMonitors => _spanningGeneration != 0 && _slot.Current?.Generation == _spanningGeneration;
+
+    /// <summary>
+    /// B3: OnRequestGoFullScreen or OnRequestLeaveFullScreen (container-handled full screen) from a generation. Only a
+    /// generation that spans the monitors is followed, after the native callback, and from the control's FullScreen
+    /// property rather than the event, so the order the requests arrive in doesn't matter. Nothing escapes into COM.
+    /// </summary>
+    private void OnNativeFullScreenRequested(int generation)
+    {
+        try
+        {
+            if (_disposed || generation != _spanningGeneration || !IsHandleCreated)
+            {
+                return;
+            }
+            BeginInvoke(new Action(() => FollowSpanning(generation)));
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // Nothing escapes into COM; the poll's watchdog still follows the control's full-screen state.
+            AppLog.Warning($"Session {_controller.Identity.SessionId}: a full-screen request couldn't be followed (0x{exception.HResult:X8}).");
+        }
+    }
+
+    /// <summary>
+    /// OnEnterFullScreenMode or OnLeaveFullScreenMode. From a generation that spans the monitors they are followed after
+    /// the callback, like its requests (B3), so the control never moves windows inside its own event.
+    /// </summary>
+    private void OnNativeFullScreenEvent(int generation, bool entered)
+    {
+        if (generation != 0 && generation == _spanningGeneration)
+        {
+            OnNativeFullScreenRequested(generation);
+            return;
+        }
+        OnNativeFullScreenChanged(generation, entered);
+    }
+
+    private void FollowSpanningLater()
+    {
+        var generation = _spanningGeneration;
+        BeginInvoke(new Action(() => FollowSpanning(generation)));
+    }
+
+    private void FollowSpanning(int generation)
+    {
+        try
+        {
+            if (_disposed || generation == 0 || generation != _spanningGeneration || !_slot.IsCurrent(generation))
+            {
+                return;
+            }
+            var actual = new FullScreenClient(this).ReadFullScreen();
+            if (_fullScreen.IsActive)
+            {
+                if (actual == true && !_fullScreen.IsEntered)
+                {
+                    OnNativeFullScreenChanged(generation, entered: true);
+                }
+                else if (actual == false && _fullScreen.IsEntered)
+                {
+                    OnNativeFullScreenChanged(generation, entered: false);
+                }
+                return;
+            }
+            if (actual != true)
+            {
+                return;
+            }
+            // The control switched itself without RDCM asking: it does so while connecting, including after a host's
+            // hand-over, and on Ctrl+Alt+Break in the tab. The session stays in its tab (RDCM's Full screen enters), and the
+            // control goes back to windowed so its state matches the tab.
+            CallClient("keeping it in its tab", client =>
+            {
+                client.FullScreen = false;
+                return true;
+            });
+        }
+        catch (Exception exception) when (NativeClient.IsNativeFailure(exception) || exception is RdpClientException)
+        {
+            // A native error was reported by CallClient and ends the session; anything else leaves the watchdog to follow.
+            AppLog.Warning($"Session {_controller.Identity.SessionId}: following full screen on every monitor failed (0x{exception.HResult:X8}).");
+        }
+    }
+
+    /// <summary>B3: moves the current control into the window across every monitor (created when needed).</summary>
+    private void ShowSpanning()
+    {
+        if (_slot.Current is not { } native)
+        {
+            throw new RdpClientException("The Remote Desktop control was replaced. Try again.");
+        }
+        _spanning ??= new SpanningWindow(SessionFullScreen.ConnectionBarText(_controller.Identity), BackColor,
+            () => BeginInvoke(new Action(() => _fullScreen.RequestExit())));
+        _spanning.Present(native, IsHandleCreated ? GetAncestor(Handle, GaRoot) : IntPtr.Zero);
+        _spanningShownAt = Environment.TickCount64;
+        _spanningReadFailureLogged = false;
+    }
+
+    /// <summary>
+    /// B3: the spanning window follows the monitors the host gave the session (<see cref="SpanningWindow.BoundsFor"/>): all
+    /// of them, one, or the monitor RDCM is on. A layout that doesn't match is taken as the answer only once it has had
+    /// time to settle, so full screen doesn't shrink while the control is still laying out every monitor.
+    /// </summary>
+    private void FitSpanningToLayout()
+    {
+        if (_spanning is not { IsDisposed: false } spanning || !_fullScreen.IsEntered || !SpansMonitors)
+        {
+            return;
+        }
+        try
+        {
+            var (matches, box) = CallClient<(bool, System.Drawing.Rectangle)>("reading the remote monitors", client =>
+            {
+                var monitors = (IMsRdpClientNonScriptable5)(object)client;
+                monitors.GetRemoteMonitorLayoutMatchesLocal(out var same);
+                monitors.GetRemoteMonitorsBoundingBox(out var left, out var top, out var right, out var bottom);
+                return (same, System.Drawing.Rectangle.FromLTRB(left, top, right + 1, bottom + 1));
+            });
+            if (!matches && Environment.TickCount64 - _spanningShownAt < SpanningSettleMilliseconds)
+            {
+                return;
+            }
+            var bounds = SpanningWindow.BoundsFor(SystemInformation.VirtualScreen, [.. Screen.AllScreens.Select(screen => screen.Bounds)],
+                Screen.FromHandle(GetAncestor(Handle, GaRoot)).Bounds, matches, box);
+            if (spanning.Bounds != bounds)
+            {
+                spanning.Bounds = bounds;
+                AppLog.Information($"Session {_controller.Identity.SessionId}: full screen covers {bounds.Width} × {bounds.Height} " +
+                                   $"({(matches ? "every monitor" : "the monitors the computer gave")}).");
+            }
+        }
+        catch (Exception exception) when (NativeClient.IsNativeFailure(exception))
+        {
+            // Not known yet, or the control refused: the window stays where it is (logged once per full screen; the poll
+            // asks again). A native error was reported by CallClient and ends the session.
+            if (!_spanningReadFailureLogged)
+            {
+                _spanningReadFailureLogged = true;
+                AppLog.Information($"Session {_controller.Identity.SessionId}: the remote monitors couldn't be read (0x{exception.HResult:X8}).");
+            }
+        }
+    }
+
+    /// <summary>B3: the control back in its tab and the spanning window closed. Repeated calls change nothing.</summary>
+    private void ReturnFromSpanning()
+    {
+        if (_spanning is not { } spanning)
+        {
+            return;
+        }
+        _spanning = null;
+        try
+        {
+            spanning.ReturnTo(this, _slot.Current);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // Moving a control that raised a native error (E6) can fail again: the window still goes, with the control,
+            // which is being replaced anyway.
+            AppLog.Warning($"Session {_controller.Identity.SessionId}: the control couldn't be moved back into its tab (0x{exception.HResult:X8}).");
+            try
+            {
+                spanning.Dispose();
+            }
+            catch (Exception inner) when (inner is not OutOfMemoryException)
+            {
+                AppLog.Warning($"Session {_controller.Identity.SessionId}: the full-screen window couldn't be closed (0x{inner.HResult:X8}).");
+            }
+        }
+    }
+
     /// <summary>Asks the control to leave full screen and returns the session to windowed without a display update.</summary>
     private void LeaveFullScreenNow()
     {
@@ -519,6 +712,12 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         }
         RemoteDesktopSize = (width, height);
         AppLog.Information($"Session {_controller.Identity.SessionId}: the remote desktop reports {width} × {height}.");
+        if (SpansMonitors)
+        {
+            // B3: the session laid itself out across the monitors again (a host's hand-over, or a reconnect) while in its
+            // tab. Only queues a fit: the full-screen window follows the host's layout from the poll, outside this callback.
+            _display.OnRemoteSizeAcrossMonitors(width, height);
+        }
     }
 
     /// <summary>E6: the control raised a native error from one of its windows. Only this session ends; its control is replaced.</summary>
@@ -717,6 +916,7 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         {
             _fullScreen.Reconcile(native.Generation, IsSessionConnected);
             _fullScreen.RequestPrivateExit();
+            FitSpanningToLayout();
         }
         UpdatePolling();
     }
@@ -788,6 +988,7 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             // controller asks a connected control to disconnect, then events are detached and the control released.
             // A full-screen session is asked to leave full screen first (best effort).
             _fullScreen.RequestExit();
+            ReturnFromSpanning();
             _controller.Shutdown();
             _disposed = true;
             _pollTimer.Dispose();
@@ -914,8 +1115,9 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
                         handler => owner.DispatchNativeEvent(generation, handler),
                         attempt => owner.ContinueAutoReconnect(generation, attempt),
                         (width, height) => owner.OnRemoteDesktopSizeChanged(generation, width, height),
-                        entered => owner.OnNativeFullScreenChanged(generation, entered),
-                        direction => owner.OnNativeFocusReleased(generation, direction)),
+                        entered => owner.OnNativeFullScreenEvent(generation, entered),
+                        direction => owner.OnNativeFocusReleased(generation, direction),
+                        () => owner.OnNativeFullScreenRequested(generation)),
                     typeof(IMsTscAxEvents));
                 owner._controller.NativeEventsAvailable = true;
             }
@@ -1023,11 +1225,70 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             Invoke(control => RdpExtendedSettings.SetConnectionBarText(control, text), "The connection bar text couldn't be set.",
                 "setting the connection bar text");
 
-        public void SetFullScreen(bool fullScreen) => Invoke(control =>
+        public void SetFullScreen(bool fullScreen)
         {
-            dynamic client = control;
-            client.FullScreen = fullScreen;
-        }, "Remote Desktop rejected the full-screen request.", "changing full screen");
+            if (!owner.SpansMonitors)
+            {
+                Invoke(control =>
+                {
+                    dynamic client = control;
+                    client.FullScreen = fullScreen;
+                }, "Remote Desktop rejected the full-screen request.", "changing full screen");
+                return;
+            }
+            // B3: the control moves into the spanning window before it goes full screen, and back into its tab when it
+            // leaves, whatever the control answers. Its request events (or the poll's watchdog) confirm the change.
+            if (!fullScreen)
+            {
+                try
+                {
+                    Invoke(control =>
+                    {
+                        dynamic client = control;
+                        client.FullScreen = false;
+                    }, "Remote Desktop rejected the full-screen request.", "changing full screen");
+                }
+                finally
+                {
+                    owner.ReturnFromSpanning();
+                }
+                return;
+            }
+            try
+            {
+                owner.ShowSpanning();
+            }
+            catch (Exception exception) when (exception is not (OutOfMemoryException or RdpClientException))
+            {
+                owner.ReturnFromSpanning();
+                throw new RdpClientException("Remote Desktop couldn't show this session on every monitor.", exception);
+            }
+            catch (RdpClientException)
+            {
+                owner.ReturnFromSpanning();
+                throw;
+            }
+            try
+            {
+                Invoke(control =>
+                {
+                    dynamic client = control;
+                    // Off first when the control already counts itself full screen: going full screen lays out every
+                    // monitor again, after the display updates that fitted the session to its tab.
+                    if ((bool)client.FullScreen)
+                    {
+                        client.FullScreen = false;
+                    }
+                    client.FullScreen = true;
+                }, "Remote Desktop rejected the full-screen request.", "changing full screen");
+            }
+            catch
+            {
+                owner.ReturnFromSpanning();
+                throw;
+            }
+            owner.FollowSpanningLater();
+        }
 
         public bool RestrictToWindow()
         {
@@ -1131,11 +1392,8 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
                 AppLog.Warning($"The remote scaling couldn't be set before connecting (0x{exception.HResult:X8}).");
                 owner._display.OnConnectScaleUnavailable();
             }
-            ConfigureFullScreenSupport((object)client, (object)advanced, RemoteDisplayOptions.KeyboardHookMode(owner.WindowsKeys));
-            // B3: set on every connection, off included, so a control that is reused after an edit doesn't keep it. Optional,
-            // like the settings above: a control that refuses it connects, and full screen then covers one monitor.
-            TrySet(() => RdpExtendedSettings.SetUseMultimon((object)client, RemoteDisplayOptions.UseMultimon(owner.Monitors)),
-                "the monitors for full screen");
+            var spans = ConfigureMonitors((object)client, (object)advanced, identity, instance.Generation);
+            ConfigureFullScreenSupport((object)client, (object)advanced, RemoteDisplayOptions.KeyboardHookMode(owner.WindowsKeys), spans);
             ConfigureRedirection((object)client);
             // B7: as mstsc /admin. Set on every connection, so a control that is reused after an edit doesn't keep it.
             ApplyAdminSession(identity.AdminSession,
@@ -1177,15 +1435,45 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         }
 
         /// <summary>
+        /// B3 (TD-05): full screen on every monitor is container-handled with UseMultimon, because the control's own full
+        /// screen covers one monitor even when the session has several. Set on every connection, off included, so a control
+        /// reused after an edit doesn't keep it; a windowed-only generation keeps its restriction. Optional, like the other
+        /// settings here: when the control refuses either, full screen covers one monitor. Returns whether it spans.
+        /// </summary>
+        private bool ConfigureMonitors(object client, dynamic advanced, SessionIdentity identity, int generation)
+        {
+            var windowedOnly = owner._fullScreen.IsWindowedOnly(generation);
+            var spans = RemoteDisplayOptions.SpansMonitors(owner.Monitors, identity.IsTransient, windowedOnly) &&
+                        TrySet(() => advanced.ContainerHandledFullScreen = 1, "full screen on every monitor") &&
+                        TrySet(() => RdpExtendedSettings.SetUseMultimon(client, true), "the monitors for full screen");
+            if (!spans)
+            {
+                if (!windowedOnly)
+                {
+                    TrySet(() => advanced.ContainerHandledFullScreen = 0, "full screen on one monitor");
+                }
+                TrySet(() => RdpExtendedSettings.SetUseMultimon(client, false), "the monitors for full screen");
+            }
+            owner._spanningGeneration = spans ? generation : 0;
+            if (spans)
+            {
+                owner._display.OnConnectAcrossMonitors();
+            }
+            return spans;
+        }
+
+        /// <summary>
         /// Before connecting (the control refuses these while connected): the connection bar's Restore and Minimize
         /// buttons and where Windows key combinations go (B8: the profile's choice; by default the remote computer only in
         /// full screen, the control's own default, set explicitly). Each is optional: a control that refuses one still
         /// connects in the tab. SessionFullScreen.ConnectSafely applies the mandatory temporary-session privacy policy last.
+        /// The Minimize button is hidden when full screen spans the monitors (B3): container-handled, it would only raise a
+        /// request.
         /// </summary>
-        private static void ConfigureFullScreenSupport(dynamic client, dynamic advanced, int keyboardHookMode)
+        private static void ConfigureFullScreenSupport(dynamic client, dynamic advanced, int keyboardHookMode, bool spans)
         {
             TrySet(() => advanced.ConnectionBarShowRestoreButton = true, "the connection bar's Restore button");
-            TrySet(() => advanced.ConnectionBarShowMinimizeButton = true, "the connection bar's Minimize button");
+            TrySet(() => advanced.ConnectionBarShowMinimizeButton = !spans, "the connection bar's Minimize button");
             TrySet(() => client.SecuredSettings2.KeyboardHookMode = keyboardHookMode, "where Windows key combinations go");
         }
 

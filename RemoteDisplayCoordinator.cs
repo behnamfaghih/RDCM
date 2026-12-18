@@ -95,6 +95,8 @@ public sealed class RemoteDisplayCoordinator
     private bool _failureReported;
     private bool _suspended;
     private bool _resyncPending;
+    // B3: the remote layout may not be the size sent (across the monitors); the next settle sends the resolution once.
+    private bool _acrossMonitorsFitPending;
 
     public RemoteDisplayCoordinator(
         IRemoteDisplayClient client,
@@ -151,11 +153,35 @@ public sealed class RemoteDisplayCoordinator
         // A new connection starts windowed with these settings; a re-sync owed to an earlier connection no longer applies.
         _suspended = false;
         _resyncPending = false;
+        _acrossMonitorsFitPending = false;
         var settings = RemoteDisplayPlan.For(Resolution, Scale, Area);
         _sentDesktopSize = (settings.DesktopWidth, settings.DesktopHeight);
         ActiveResolution = Resolution;
         ActiveScale = Scale;
         return settings;
+    }
+
+    /// <summary>
+    /// B3: the session connects across every monitor, not at the size sent, so once connected the settle sends its
+    /// resolution once (the tab's size for Fit to tab): one monitor in its tab.
+    /// </summary>
+    public void OnConnectAcrossMonitors() => _acrossMonitorsFitPending = true;
+
+    /// <summary>
+    /// B3: a session that spans the monitors in full screen reports a remote desktop size. Any size but the one sent (a
+    /// layout across the monitors again, after a host's hand-over or a reconnect) gets its resolution once more after the
+    /// settle delay; nothing is sent while full screen, where leaving re-syncs anyway.
+    /// </summary>
+    public void OnRemoteSizeAcrossMonitors(int width, int height)
+    {
+        if (_sentDesktopSize != (width, height))
+        {
+            _acrossMonitorsFitPending = true;
+            if (!_suspended && _isConnected())
+            {
+                _restartSettleDelay();
+            }
+        }
     }
 
     /// <summary>The control couldn't take the remote scaling before connecting: it connects at 100%.</summary>
@@ -177,6 +203,11 @@ public sealed class RemoteDisplayCoordinator
             return;
         }
         StatusChanged?.Invoke(Describe());
+        if (_acrossMonitorsFitPending)
+        {
+            _restartSettleDelay();
+            return;
+        }
         // The window may have been resized or moved to another monitor while the user was signing in.
         RequestFitCheck();
     }
@@ -224,6 +255,12 @@ public sealed class RemoteDisplayCoordinator
             {
                 TryApply();
             }
+            return;
+        }
+        if (_acrossMonitorsFitPending && _isConnected())
+        {
+            _acrossMonitorsFitPending = false;
+            TryApply();
             return;
         }
         if (_isConnected() && Resolution.IsFitToTab && RemoteDisplayPlan.DesktopSize(Resolution, Area) != _sentDesktopSize)
@@ -276,6 +313,7 @@ public sealed class RemoteDisplayCoordinator
 
         UpdatesSent++;
         _sentDesktopSize = (settings.DesktopWidth, settings.DesktopHeight);
+        _acrossMonitorsFitPending = false;
         _failureReported = false;
         ActiveResolution = Resolution;
         ActiveScale = Scale;
