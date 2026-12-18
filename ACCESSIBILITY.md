@@ -1,11 +1,11 @@
 # RDCM accessibility
 
-RDCM aims to make connection management usable with keyboard navigation and Windows accessibility settings. RDCM supports 64-bit Windows 10 and 11 with the .NET 10 Desktop Runtime and the Windows Remote Desktop control. [System requirements](README.md#install)
+RDCM aims to make connection management usable with keyboard navigation and Windows accessibility settings. RDCM supports 64-bit Windows 10 and 11 with the .NET 10 Desktop Runtime and the Windows Remote Desktop control. [System requirements](docs/INSTALL.md#install)
 
 ## Using RDCM
 
 - Press `F1` for keyboard shortcuts. The list takes focus so you can use `Page Down` and `Page Up` immediately. `Tab` moves to **Close**. Press `Esc` to return to the previous window. Use `Ctrl+Shift+P` for the command palette.
-- RDCM respects Windows High Contrast and adapts its interface to each monitor’s display scaling. [Display scaling](README.md#monitors-with-different-scaling)
+- RDCM respects Windows High Contrast and adapts its interface to each monitor’s display scaling. [Display scaling](docs/USER-GUIDE.md#monitors-with-different-scaling)
 - Pinned saved views in the sidebar are named buttons in a group named "Pinned saved views": one Tab stop, arrow keys between them, Enter or Space to open, and **Unpin from sidebar** on each one's context menu (Menu key or Shift+F10). Each button's help text says what the view shows. In **Saved views…**, **Pin to sidebar** / **Unpin from sidebar** (`Alt+P`) acts on the selected view and the status line announces the change; at 10 pins it's unavailable and its help text says why. Not yet verified: Narrator, High Contrast, and 100% and 175% monitors.
 - While you search the connection list, each row's matched text is bold on a highlight background, so it isn't shown by colour alone; the match colours reach 4.5:1 in Light and Dark, and High Contrast uses the system Highlight and HighlightText colours. The row's text and accessible name don't change. Not yet verified: what Narrator reads in a highlighted row, a live High Contrast theme, and 100% and 175% monitors.
 - In the Light and Dark themes, text reaches at least 4.5:1 contrast, and resting text boxes, drop-downs and search fields have a boundary of at least 3:1. High Contrast uses only Windows system colours. The connection editor's **Tags** and **Local resources** headings and every check box and option button caption (for example in **Settings**, **Filters** and **Export connections**) use the theme's text colour; an unavailable one shows the disabled text colour.

@@ -1,65 +1,117 @@
 # RDCM screenshots
 
-Screenshots of the installed RDCM build on Windows, using eight fictional connection profiles across Development, Production and Staging. All hostnames use `example.com`, and `EXAMPLE\demo.admin` is a sample username. No passwords or real server details are included. The live-session pictures and video also show one lab connection named after a disposable runner's generated computer name (see [A live session](#a-live-session)).
+RDCM's own window with a fictional organisation's 26 connections, in the dark and light themes. Each picture follows your GitHub theme; the links under it open both versions at full size (1280 × 800).
 
-## Dark appearance
+[Overview](#overview) · [Search and tags](#search-and-tags) · [Go to…](#go-to) · [Connection editor](#connection-editor) · [Importing .rdp files](#importing-rdp-files) · [Add several connections](#add-several-connections) · [Production confirmation](#production-confirmation) · [Failure and recovery](#failure-and-recovery) · [Sessions](#sessions) · [How these were made](#how-these-were-made)
 
-Grouped profiles, favourite stars and the session workspace.
+## Overview
 
-![RDCM dark appearance with eight grouped profiles](overview-dark.jpg)
+Nested groups with environment labels, favourites, recent connections and three pinned saved views, and four session tabs. The branch offices' addresses are documentation addresses that never answer, so their tabs are honestly still connecting.
 
-## Light appearance
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="overview-dark.png">
+  <img src="overview-light.png" alt="RDCM with grouped connections and four session tabs, the selected one connecting to Perth branch server">
+</picture>
 
-The same connection workspace in light mode.
+[Dark](overview-dark.png) · [Light](overview-light.png)
 
-![RDCM light appearance with eight grouped profiles](overview-light.jpg)
+## Search and tags
 
-## Profile editor
+`tag:web syd` keeps the connections tagged "web" whose details contain "syd", and highlights the matched words.
 
-Host, port, username, group and notes, with separate Save and Save & connect actions.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="search-dark.png">
+  <img src="search-light.png" alt="The connection list filtered by tag:web syd, with syd highlighted in three host names">
+</picture>
 
-![RDCM profile editor showing a fictional web server](profile-editor.jpg)
+[Dark](search-dark.png) · [Light](search-light.png)
 
-## Search
+## Go to…
 
-The query `web prod` finds the two production web servers.
+`Ctrl+Shift+P` opens one search for connections, sessions and commands. With nothing typed, the selected connection and its commands come first.
 
-![Multiword profile search showing two of eight connections](search.jpg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="go-to-dark.png">
+  <img src="go-to-light.png" alt="Go to… listing SQL 01 and the commands for it, then recent connections">
+</picture>
 
-## Compact favourites
+[Dark](go-to-dark.png) · [Light](go-to-light.png)
 
-Three starred connections in the compact, single-line list.
+## Connection editor
 
-![Favourite profiles displayed in compact mode](favourites-compact.jpg)
+Name, address, port, group, environment and tags, then sign-in, display, local resources and notes. There is no password field: Windows asks when you connect.
 
-## Command palette
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="connection-editor-dark.png">
+  <img src="connection-editor-light.png" alt="The Edit connection dialog for SQL 01 with its group, Production label and two tags">
+</picture>
 
-Favourite connections and application commands, available from Go to… or Ctrl+Shift+P.
+[Dark](connection-editor-dark.png) · [Light](connection-editor-light.png)
 
-![RDCM command palette with favourite connections and commands](command-palette.jpg)
+## Importing .rdp files
 
-## A live session
+Five `.rdp` files, reviewed before anything is saved: two new connections, one similar to a saved one, one that is already saved, and one that goes through a Remote Desktop gateway. The last two are skipped, the gateway file with the reason. Passwords and display or local resource settings in the files are never applied.
 
-A connected session in its tab, beside the grouped list, in the dark and light appearances.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="import-review-dark.png">
+  <img src="import-review-light.png" alt="The import review: 3 to add and 2 to skip, with one exact duplicate and one similar connection">
+</picture>
 
-![RDCM in dark mode with a connected Remote Desktop session in a tab](session-connected-dark.jpg)
+[Dark](import-review-dark.png) · [Light](import-review-light.png)
 
-![RDCM in light mode with a connected Remote Desktop session in a tab](session-connected-light.jpg)
+## Add several connections
+
+A range such as `kiosk[01-08].wh.example.net` adds eight computers to one group with one user name, after the same review.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="add-several-dark.png">
+  <img src="add-several-light.png" alt="Add several connections with a range of eight kiosks">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="add-several-review-dark.png">
+  <img src="add-several-review-light.png" alt="The review of the eight new kiosk connections">
+</picture>
+
+[Dark](add-several-dark.png) · [Light](add-several-light.png) · Review: [dark](add-several-review-dark.png) · [light](add-several-review-light.png)
+
+## Production confirmation
+
+A connection labelled Production asks before it connects. The question can be turned off in Settings.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="production-confirmation-dark.png">
+  <img src="production-confirmation-light.png" alt="Connect to a production server? for SQL 01, with Connect and Cancel">
+</picture>
+
+[Dark](production-confirmation-dark.png) · [Light](production-confirmation-light.png)
 
 ## Failure and recovery
 
-With the remote computer's Remote Desktop Services stopped, the tab explains the failure. **Check connection** adds what it found (the name resolves, port 3389 doesn't answer), and **Reconnect when available** waits and reconnects the same tab once the service is back.
+The print server's name doesn't resolve. The tab says what Remote Desktop reported, **Check connection** adds what it found (the name wasn't found, so port 3389 wasn't checked), and **Reconnect when available** keeps checking and reconnects the same tab once the computer answers.
 
-![The failure panel after Check connection, with Try again, Reconnect when available and Copy details](session-check-connection.jpg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="failure-recovery-dark.png">
+  <img src="failure-recovery-light.png" alt="A failed tab with the Check connection result, Try again, Close tab, and Reconnect when available waiting with Cancel">
+</picture>
 
-![Reconnect when available waiting for the remote computer, with Cancel](session-reconnect-when-available.jpg)
+[Dark](failure-recovery-dark.png) · [Light](failure-recovery-light.png)
 
-[session-find-connect-recover.mp4](session-find-connect-recover.mp4) (50 seconds) shows the whole sequence: find the connection, connect with Ctrl+Enter, the failure, Check connection, Reconnect when available, and the same tab reconnecting.
+## Sessions
 
-These four pictures and the video come from the opt-in live lab (`.github/workflows/rdcm-live-lab.yml`, run 49992091433): a disposable GitHub-hosted Windows Server 2022 runner that connects to itself with a throwaway account created inside the job. "Lab Desktop" is the only connection that isn't one of the fictional demo profiles; its address is the runner's generated computer name, and the remote desktop is the runner's own (its desktop shortcuts were moved aside). Keys and clicks were synthetic. Frames are captures of RDCM's window only, taken twice a second and assembled in the job by an ffmpeg build downloaded there with a pinned SHA-256; RDCM doesn't use or ship it.
+**Go to… › Sessions** lists the open sessions with their state and filters them by state.
 
-## Demo profiles and capture notes
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="sessions-dark.png">
+  <img src="sessions-light.png" alt="The Sessions list in Go to…, with three sessions and their states">
+</picture>
 
-[demo-profiles.json](demo-profiles.json) can be loaded with **Import** to reproduce the connection list. Import adds profiles; use an empty demo workspace to avoid mixing them with your own. Mark Developer Workstation, Database Server and Web Server 01 as favourites to reproduce the starred entries.
+[Dark](sessions-dark.png) · [Light](sessions-light.png)
 
-Captured on 24 November 2026 at 1266 × 793 pixels. A temporary host loaded the installed `RDCM.dll` and its original resources, using the existing `MainWindow(ProfileStore, AppSettingsStore)` constructor with isolated demo files. The installed application binary and normal user profile store were not modified. The JPEGs are direct window captures; no remote sessions were connected for these screenshots.
+## How these were made
+
+- **Script:** [`New-RdcmScreenshots.ps1`](../../.github/scripts/New-RdcmScreenshots.ps1) runs `RDCM.Tests.exe --screenshots <folder>` ([`ScreenshotTour.cs`](../../RDCM.Tests/ScreenshotTour.cs)). It imports the data set into a new temporary folder through RDCM's own JSON import, adds the favourites, recent connections and pinned saved views, and opens RDCM's real window with a visible frame of 1280 × 800 on a display at 100 % (it refuses any other scale).
+- **Data:** [`demo-profiles.json`](demo-profiles.json), an invented organisation: host names under `example.com`, `example.net` and `.test`, and addresses only from the documentation ranges 192.0.2.0/24, 198.51.100.0/24 and 203.0.113.0/24. No real host, account or password.
+- **Runner:** the manual workflow [`rdcm-screenshots.yml`](../../.github/workflows/rdcm-screenshots.yml) on a GitHub-hosted Windows Server 2022 runner with the display at 1920 × 1080 and 100 %, run 50214539219 on 18 December 2026.
+- **What is captured:** RDCM's own windows only (PrintWindow), a dialog composed over its main window at its real position. No remote desktop is shown: every connection is fictional, so each tab shows the state RDCM really reached.
+- [`docs/social-preview.png`](../social-preview.png) (1280 × 640) is composed by the same run from the dark overview.
