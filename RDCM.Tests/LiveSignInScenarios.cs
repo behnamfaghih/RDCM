@@ -295,16 +295,39 @@ internal static partial class LiveScenarioChecks
             }
         }
 
+        /// <summary>
+        /// Read from another process (Windows PowerShell's UI Automation client), as a screen reader would: a client in this
+        /// process waits forever on the prompt, which runs on this process's UI thread inside the control's call.
+        /// </summary>
         private static List<string> ReadCheckBoxes(IntPtr window)
         {
+            const string script =
+                "Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes; " +
+                "$w = [Windows.Automation.AutomationElement]::FromHandle([IntPtr][long]$args[0]); " +
+                "$c = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::CheckBox); " +
+                "foreach ($b in $w.FindAll([Windows.Automation.TreeScope]::Descendants, $c)) { " +
+                "$t = $b.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Current.ToggleState; " +
+                "'{0} ({1})' -f $b.Current.Name, $(if ($t -eq 'On') { 'on' } else { 'off' }) }";
+            var start = new ProcessStartInfo("powershell.exe")
+            {
+                UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true
+            };
+            foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-Command", script, window.ToInt64().ToString() })
+            {
+                start.ArgumentList.Add(argument);
+            }
             try
             {
-                return AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants,
-                        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.CheckBox)).Cast<AutomationElement>()
-                    .Select(box => $"{box.Current.Name} ({(box.TryGetCurrentPattern(TogglePattern.Pattern, out var toggle) &&
-                        ((TogglePattern)toggle).Current.ToggleState == ToggleState.On ? "on" : "off")})").ToList();
+                using var reader = Process.Start(start)!;
+                var output = reader.StandardOutput.ReadToEndAsync();
+                if (!reader.WaitForExit(20000))
+                {
+                    reader.Kill();
+                    return ["unreadable (timeout)"];
+                }
+                return [.. output.Result.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
             }
-            catch (Exception exception) when (exception is ElementNotAvailableException or InvalidOperationException or COMException)
+            catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)
             {
                 return [$"unreadable ({exception.GetType().Name})"];
             }

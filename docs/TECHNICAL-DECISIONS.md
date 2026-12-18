@@ -9,7 +9,7 @@ Each record states its **status**: *Decided* (approved and binding), *Proposed* 
 | [TD-01](#td-01-forward-compatible-saved-data) | Forward-compatible saved data (D1) | Decided; in progress |
 | [TD-02](#td-02-rdp-file-import) | `.rdp` file import (A1a, A2) | Proposed |
 | [TD-03](#td-03-rdcman-rdg-import-deferred) | RDCMan `.rdg` import (A1b) | Deferred |
-| [TD-04](#td-04-windows-managed-sign-in-experimental) | Windows-managed sign-in (D2) | Experimental |
+| [TD-04](#td-04-windows-managed-sign-in-experimental) | Windows-managed sign-in (D2) | Adopted for 2.1 |
 | [TD-05](#td-05-full-screen-sessions) | Full-screen sessions (B1, B3) | Proposed |
 | [TD-06](#td-06-keyboard-focus-release) | Keyboard focus release (B4) | Proposed |
 | [TD-07](#td-07-installer-and-distribution) | Installer and distribution (F4, F6) | Proposed |
@@ -145,7 +145,7 @@ G8: seven files saved by mstsc 10.0.20348 itself on a hosted windows-2022 runner
 
 ## TD-04 Windows-managed sign-in (experimental)
 
-**Status:** Spike stopped at the credential boundary (18 December 2026); waiting for the owner's product decision. **Backlog:** D2.
+**Status:** Adopted by the owner on 18 December 2026, without a Forget command; implemented for 2.1 (see *Adopted* at the end). The heading keeps its old anchor. **Backlog:** D2.
 
 **Goal.** Let Windows remember the sign-in so a reconnect doesn't prompt every time, while RDCM never collects, sees, stores, logs or exports a password.
 
@@ -176,7 +176,20 @@ G8: seven files saved by mstsc 10.0.20348 itself on a hosted windows-2022 runner
 
   The remaining checks are one "Remember me" sign-in against a test server, then a reconnect and a new tab, and step 4 (the policy, Quick Connect, and RDCM's data, logs and **Copy details**). The alternative is to close D2.
 
-**If adopted:** RDCM shows no password UI at all. A **Forget saved sign-in** command is optional. If offered, it must say that Windows and other Remote Desktop apps on this account will also forget the sign-in, and ask for confirmation. The simpler alternative is to document where Windows Credential Manager keeps the entry and let users remove it there.
+**Adopted (owner, 18 December 2026; implemented for 2.1).**
+- Before every connection, profiles and Quick Connect alike, the tab sets `AllowCredentialSaving` through the vtable-only declaration (slots 45 and 46, checked against mstscax's type library). It is on when `DisablePasswordSaving` isn't set or is 0, and off when the policy is 1 or can't be read (conflicting machine and user values, or an unreadable key). A control that refuses to turn it on still connects without the box (logged). A control that keeps it on when it must be off stops the connection with a message. Set on every connection, so a control reused after a policy change doesn't keep an earlier answer.
+- RDCM has no password UI and no Forget command, and stores, logs and exports nothing new. The **Security** details say whether Windows may offer to remember the sign-in.
+- Removal is Windows' own: **Credential Manager > Windows Credentials**, the entry `TERMSRV/<computer>`, **Remove** (or `cmdkey /delete:TERMSRV/<computer>`). It removes the sign-in for every Remote Desktop app on the account, including Remote Desktop Connection.
+
+**Verification (18 December 2026).**
+- Automated, host-free: the decision for each policy state, the stop when the control reports on against the policy, the slots from the type library, and a real unconnected control taking it on and off.
+- Hosted runner lab (disposable Windows Server 2022, the runner's own listener certificate trusted, a domain-password `TERMSRV` entry written with `cmdkey /add`, the kind "Remember me" saves). Run 50212208720:
+  - `d2`: RDCM reused the saved sign-in with no prompt on connecting, on a reconnect in the same tab and in a new tab. AllowCredentialSaving read back True. The password wasn't in RDCM's data files, the trace or Copy details.
+  - `d2-bare`: a bare control did the same.
+  - Windows' prompt for a connection with no saved sign-in (in the process, "Credential Dialog Xaml Host") offers **Remember me, ticked by default**. Screenshot review by Claude, run 50211439818.
+- `d2-prompt` (the policy hides the option, profile and Quick Connect): see PROGRESS for the run.
+- Test server 2 (owner PC, harness only, a temporary session-only domain-password entry, deleted afterwards and confirmed gone): Windows did **not** hand the saved sign-in to the session. There was no prompt; the remote sign-in screen showed, and the host ended the session after 120 s (reason 2). This happened on the first connection, the reconnect and the new tab, with RDCM and with a bare control alike. Cause, consistent with Windows' CredSSP rules: saved credentials are delegated only after mutual authentication, and this host's certificate isn't trusted on the PC (NTLM, workgroup). Remote Desktop Connection applies the same rule. With the harness's generic entry, the same host signs in in about 6 s. The password wasn't in RDCM's data files, the trace or Copy details.
+- Not verified: Windows writing the entry when a user ticks the box (that needs a password typed into the prompt, which the run doesn't do); a domain-joined client or Kerberos host; a user-level `DisablePasswordSaving` on the owner PC (the policy was set only on the runner).
 
 ---
 
