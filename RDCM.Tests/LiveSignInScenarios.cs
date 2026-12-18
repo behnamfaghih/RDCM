@@ -229,8 +229,8 @@ internal static partial class LiveScenarioChecks
         {
             if (restore is not null)
             {
-                LiveLabChecks.RemoveOnStall(restore);
                 restore();
+                LiveLabChecks.RemoveOnStall(restore);
             }
         }
     }
@@ -315,16 +315,27 @@ internal static partial class LiveScenarioChecks
             var stop = _stop.Token.WaitHandle;
             while (!stop.WaitOne(300))
             {
-                foreach (var window in PromptWindows())
+                List<IntPtr> windows;
+                try
                 {
+                    windows = PromptWindows();
+                }
+                catch (Exception exception) when (exception is ElementNotAvailableException or InvalidOperationException or COMException)
+                {
+                    continue; // a broker window closed while it was listed; look again
+                }
+                foreach (var window in windows)
+                {
+                    if (_stop.IsCancellationRequested) return;
                     lock (_lock) _seen.Add("Windows' credential prompt");
                     Trace.WriteLine("D2 prompt watch: a credential prompt is open; reading it and pressing Cancel.");
                     var boxes = ReadAndCancel(window);
                     Trace.WriteLine($"D2 prompt watch: {string.Join("; ", boxes)}.");
                     lock (_lock)
                     {
-                        _boxes.AddRange(boxes.Where(line => !line.StartsWith("cancel", StringComparison.Ordinal)));
-                        _unread |= !boxes.Contains("cancel pressed") || boxes.Any(line => line.StartsWith("unreadable", StringComparison.Ordinal));
+                        _boxes.AddRange(boxes.Where(line => !line.StartsWith("cancel", StringComparison.Ordinal) && line != "read done"));
+                        _unread |= !boxes.Contains("read done") || !boxes.Contains("cancel pressed") ||
+                                   boxes.Any(line => line.StartsWith("unreadable", StringComparison.Ordinal));
                     }
                     Thread.Sleep(2000);
                     if (IsWindowVisible(window))
@@ -346,14 +357,14 @@ internal static partial class LiveScenarioChecks
         {
             // -Command takes no arguments after the script, so the handle (a number) is part of the text.
             var script =
-                "Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes; " +
+                "$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes; " +
                 $"$w = [Windows.Automation.AutomationElement]::FromHandle([IntPtr][long]{window.ToInt64()}); " +
                 "$c = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::CheckBox); " +
                 "foreach ($b in $w.FindAll([Windows.Automation.TreeScope]::Descendants, $c)) { " +
                 "$t = $b.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Current.ToggleState; " +
                 "'{0} ({1})' -f $b.Current.Name, $(if ($t -eq 'On') { 'on' } else { 'off' }) }; " +
                 "$n = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, 'Cancel'); " +
-                "$x = $w.FindFirst([Windows.Automation.TreeScope]::Descendants, $n); " +
+                "'read done'; $x = $w.FindFirst([Windows.Automation.TreeScope]::Descendants, $n); " +
                 "if ($x) { $x.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); 'cancel pressed' } else { 'cancel not found' }";
             var start = new ProcessStartInfo("powershell.exe")
             {
@@ -403,7 +414,8 @@ internal static partial class LiveScenarioChecks
         /// </summary>
         private static bool OwnedHere(IntPtr window)
         {
-            if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true") return true;
+            if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
+                Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") == "github-hosted") return true;
             var owner = GetWindow(window, 4); // GW_OWNER
             if (owner == IntPtr.Zero) return false;
             GetWindowThreadProcessId(owner, out var processId);
@@ -419,8 +431,8 @@ internal static partial class LiveScenarioChecks
         public void Dispose()
         {
             _stop.Cancel();
-            // A reader can take up to 20 s; the token source is left to the finaliser if the thread is still busy, so the
-            // thread never sees it disposed.
+            // A reader can take up to 20 s; if the thread is still busy the token source isn't disposed (its wait handle's
+            // SafeHandle is released by its own finaliser), so the thread never sees it disposed.
             if (_thread.Join(TimeSpan.FromSeconds(30))) _stop.Dispose();
         }
 

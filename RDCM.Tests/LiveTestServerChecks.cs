@@ -155,11 +155,17 @@ internal static class LiveTestServerChecks
 
     private static void RunPendingCleanup()
     {
-        lock (CleanupLock)
+        // Bounded: a crash handler must not wait forever on a cleanup another thread is running.
+        if (!System.Threading.Monitor.TryEnter(CleanupLock, TimeSpan.FromSeconds(30))) return;
+        try
         {
             var cleanup = _pendingCleanup;
             _pendingCleanup = null;
             cleanup?.Invoke();
+        }
+        finally
+        {
+            System.Threading.Monitor.Exit(CleanupLock);
         }
     }
 
