@@ -227,7 +227,7 @@ G8: seven files saved by mstsc 10.0.20348 itself on a hosted windows-2022 runner
 *How it works.* A connection whose **Full screen monitors** preference is **All monitors** connects with container-handled full screen and `UseMultimon` on. Both are set before every connection the tab makes; off included for one monitor, so a reused control doesn't keep them.
 - **On connecting:** the control asks to go full screen while connecting (`OnRequestGoFullScreen`, DISPID 8), and RDCM declines. The session stays in its tab, and one display update fits it to the tab as one monitor.
 - **Entering full screen:** RDCM's **Full screen** moves the live control into a borderless window across the virtual screen, owned by the main window, then sets `FullScreen`. The control lays out each remote monitor at its local monitor's place. Seen live: no disconnect while the control moves, and the control draws one output per monitor at its exact position.
-- **Leaving:** **Restore**, Ctrl+Alt+Break or RDCM make the control raise `OnRequestLeaveFullScreen` (DISPID 9). The control goes back to its tab, and one display update fits it again.
+- **Leaving:** **Restore**, Ctrl+Alt+Break or RDCM make the control raise `OnRequestLeaveFullScreen` (DISPID 9). Live, the control's own leave was exercised by setting its `FullScreen` to false, which raises the same request; clicking **Restore** and a physical Ctrl+Alt+Break aren't verified yet. The control goes back to its tab, and one display update fits it again.
 - **Requests RDCM didn't make** are declined, so a session never goes full screen on connecting or after a host's hand-over.
 - **Minimize button:** hidden on the connection bar, because in this mode it only raises a request.
 - **Never spanning:** temporary sessions, and control generations kept in their window for privacy.
@@ -239,7 +239,8 @@ G8: seven files saved by mstsc 10.0.20348 itself on a hosted windows-2022 runner
 *Live result, 18 December 2026, owner PC, scenario `b3`:* full screen was entered, then left by the control itself (as Restore and Ctrl+Alt+Break do), and after a reconnect entered again and left through RDCM.
 - Test server 1: full screen spanned both monitors with two remote monitors, both times.
 - Test server 2: full screen covered RDCM's monitor with one remote monitor, both times.
-- Ctrl+Alt+Break in the tab doesn't enter full screen in this mode: the control's request is declined like the one it makes while connecting. RDCM's **Full screen** enters.
+
+*Ctrl+Alt+Break in the tab* doesn't enter full screen in this mode: the control's request is declined like the one it makes while connecting, and RDCM's **Full screen** enters. By design, from the declined-request rule; not pressed live.
 
 *Deferred as B3b: choosing particular monitors.* The control recognises a `SelectedMonitors` extended property, but its value type and monitor numbering are undocumented.
 

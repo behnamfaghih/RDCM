@@ -315,9 +315,10 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         window != IntPtr.Zero && GetWindowThreadProcessId(window, out var process) != 0 && process == (uint)Environment.ProcessId;
 
     /// <summary>
-    /// Asks the control to show the connected session in its own full screen, on the monitor RDCM is on. Leaving it
-    /// (Ctrl+Alt+Break or the connection bar's Restore) returns to this tab without reconnecting. Returns null when
-    /// requested, otherwise a message for the user.
+    /// Asks the control to show the connected session full screen: in its own full screen on the monitor RDCM is on, or,
+    /// when the connection spans every monitor (B3), in RDCM's borderless window across them. Leaving it (Ctrl+Alt+Break
+    /// or the connection bar's Restore) returns to this tab without reconnecting. Returns null when requested, otherwise
+    /// a message for the user.
     /// </summary>
     public string? EnterFullScreen(bool closing)
     {
@@ -592,11 +593,16 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            // Moving a control that raised a native error (E6) can fail again: the window still goes, with the control,
-            // which is being replaced anyway.
+            // A native error while moving the control (E6): only this session ends and its control is replaced. The window
+            // still goes, without disposing the control, which its slot releases.
             AppLog.Warning($"Session {_controller.Identity.SessionId}: the control couldn't be moved back into its tab (0x{exception.HResult:X8}).");
+            if (exception is SEHException native)
+            {
+                ReportNativeError(0, native, "moving it back into its tab");
+            }
             try
             {
+                spanning.Controls.Clear();
                 spanning.Dispose();
             }
             catch (Exception inner) when (inner is not OutOfMemoryException)
@@ -1260,6 +1266,10 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             }
             catch (Exception exception) when (exception is not (OutOfMemoryException or RdpClientException))
             {
+                if (exception is SEHException native)
+                {
+                    owner.ReportNativeError(0, native, "moving it to full screen on every monitor");
+                }
                 owner.ReturnFromSpanning();
                 throw new RdpClientException("Remote Desktop couldn't show this session on every monitor.", exception);
             }

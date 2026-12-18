@@ -97,6 +97,8 @@ public sealed class RemoteDisplayCoordinator
     private bool _resyncPending;
     // B3: the remote layout may not be the size sent (across the monitors); the next settle sends the resolution once.
     private bool _acrossMonitorsFitPending;
+    // B3: the last size reported that differed from the size sent, answered once; a host that clamps isn't asked again.
+    private (int Width, int Height)? _acrossMonitorsAnswered;
 
     public RemoteDisplayCoordinator(
         IRemoteDisplayClient client,
@@ -154,6 +156,7 @@ public sealed class RemoteDisplayCoordinator
         _suspended = false;
         _resyncPending = false;
         _acrossMonitorsFitPending = false;
+        _acrossMonitorsAnswered = null;
         var settings = RemoteDisplayPlan.For(Resolution, Scale, Area);
         _sentDesktopSize = (settings.DesktopWidth, settings.DesktopHeight);
         ActiveResolution = Resolution;
@@ -168,14 +171,21 @@ public sealed class RemoteDisplayCoordinator
     public void OnConnectAcrossMonitors() => _acrossMonitorsFitPending = true;
 
     /// <summary>
-    /// B3: a session that spans the monitors in full screen reports a remote desktop size. Any size but the one sent (a
-    /// layout across the monitors again, after a host's hand-over or a reconnect) gets its resolution once more after the
-    /// settle delay; nothing is sent while full screen, where leaving re-syncs anyway.
+    /// B3: a session that spans the monitors in full screen reports a remote desktop size. A size other than the one sent
+    /// (a layout across the monitors again, after a host's hand-over or a reconnect) gets its resolution once more after
+    /// the settle delay, but the same size again only after the host has shown the size sent: a host that clamps the
+    /// size isn't asked again. Nothing is sent while full screen, where leaving re-syncs anyway.
     /// </summary>
     public void OnRemoteSizeAcrossMonitors(int width, int height)
     {
-        if (_sentDesktopSize != (width, height))
+        if (_sentDesktopSize == (width, height))
         {
+            _acrossMonitorsAnswered = null;
+            return;
+        }
+        if (_acrossMonitorsAnswered != (width, height))
+        {
+            _acrossMonitorsAnswered = (width, height);
             _acrossMonitorsFitPending = true;
             if (!_suspended && _isConnected())
             {

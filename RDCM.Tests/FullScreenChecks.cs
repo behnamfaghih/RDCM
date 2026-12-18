@@ -98,6 +98,26 @@ internal static class FullScreenChecks
         delay.Elapse(display);
         Require(client.Applied.Count == 2, "Nothing is sent while full screen.");
 
+        var clampClient = new FakeDisplayClient { Connected = true };
+        var clampDelay = new FakeSettleDelay();
+        var clamping = new RemoteDisplayCoordinator(clampClient, () => clampClient.Connected, clampDelay.Restart,
+            () => new SessionAreaMetrics(1024, 768, new Dpi(96)));
+        clamping.SetSessionArea(new SessionAreaMetrics(1024, 768, new Dpi(96)));
+        clamping.SettingsForConnect();
+        clamping.OnConnectAcrossMonitors();
+        clamping.OnConnected();
+        clampDelay.Elapse(clamping);
+        clamping.OnRemoteSizeAcrossMonitors(800, 600);
+        clampDelay.Elapse(clamping);
+        clamping.OnRemoteSizeAcrossMonitors(800, 600);
+        clampDelay.Elapse(clamping);
+        Require(clampClient.Applied.Count == 2,
+            $"A host that answers with another size is asked once more, not again for the same answer ({clampClient.Applied.Count} updates).");
+        clamping.OnRemoteSizeAcrossMonitors(1024, 768);
+        clamping.OnRemoteSizeAcrossMonitors(800, 600);
+        clampDelay.Elapse(clamping);
+        Require(clampClient.Applied.Count == 3, "Once the host has shown the size sent, a later different layout is answered again.");
+
         var single = new FakeDisplayClient { Connected = true };
         var singleDelay = new FakeSettleDelay();
         var oneMonitor = new RemoteDisplayCoordinator(single, () => single.Connected, singleDelay.Restart,
