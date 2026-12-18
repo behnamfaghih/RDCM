@@ -7,7 +7,7 @@
 .DESCRIPTION
     1. Runs the installer project's PublishRdcm target: the same clean, framework-dependent win-x64 publish (no symbols,
        ContinuousIntegrationBuild) that the MSI packages. That target already fails on any file outside RdcmShippedFile.
-    2. Requires the publish folder, RdcmShippedFile and the README's ZIP section to name exactly the four expected files.
+    2. Requires the publish folder, RdcmShippedFile and the install guide's ZIP section (docs/INSTALL.md) to name exactly the four expected files.
     3. Writes RDCM-<version>-win-x64.zip with the in-box Compress-Archive (TD-07) and its .sha256 in sha256sum layout.
     4. Reopens the ZIP: exactly those four entries at its root (no folders, no duplicates), each byte-identical to the
        published file, and the checksum line matches the archive.
@@ -22,7 +22,7 @@ param(
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 
-# The four program files the MSI installs and the README promises; NoInstallZipChecks.Shipped holds the same list.
+# The four program files the MSI installs and the install guide (docs/INSTALL.md) promises; NoInstallZipChecks.Shipped holds the same list.
 $Expected = @('RDCM.exe', 'RDCM.dll', 'RDCM.deps.json', 'RDCM.runtimeconfig.json')
 
 function Assert-SameNames([string]$What, [string[]]$Actual) {
@@ -49,16 +49,16 @@ dotnet msbuild $wixproj -restore -t:PublishRdcm -p:Configuration=Release -nologo
 if ($LASTEXITCODE -ne 0) { throw "PublishRdcm failed ($LASTEXITCODE)." }
 $publish = Join-Path $RepoRoot 'installer\obj\publish\Release'
 
-# 2. Publish folder, installer list and README agree.
+# 2. Publish folder, installer list and install guide agree.
 Assert-SameNames 'The publish folder' @(Get-ChildItem -LiteralPath $publish -Recurse -File |
     ForEach-Object { [IO.Path]::GetRelativePath($publish, $_.FullName).Replace('\', '/') })
 Assert-SameNames 'RdcmShippedFile' @(([xml](Get-Content -LiteralPath $wixproj -Raw)).SelectNodes('//RdcmShippedFile') |
     ForEach-Object { $_.Include -split ';' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-$section = [regex]::Match((Get-Content -LiteralPath (Join-Path $RepoRoot 'README.md') -Raw), '(?ms)^### No-install ZIP.*?(?=^## |\z)').Value
+$section = [regex]::Match((Get-Content -LiteralPath (Join-Path $RepoRoot 'docs\INSTALL.md') -Raw), '(?ms)^### No-install ZIP.*?(?=^## |\z)').Value
 # Only the list sentence: the next one names RDCM.exe again (the embedded icon).
 $promise = [regex]::Match($section, 'exactly the four program files[^:\r\n]*:(?<list>[^\r\n]*?)\.(?:\s|$)')
-if (-not $promise.Success) { throw 'README: the No-install ZIP section no longer lists the four program files.' }
-Assert-SameNames 'The README ZIP section' @([regex]::Matches($promise.Groups['list'].Value, '`([^`]+)`') | ForEach-Object { $_.Groups[1].Value })
+if (-not $promise.Success) { throw 'docs/INSTALL.md: the No-install ZIP section no longer lists the four program files.' }
+Assert-SameNames 'The install guide ZIP section' @([regex]::Matches($promise.Groups['list'].Value, '`([^`]+)`') | ForEach-Object { $_.Groups[1].Value })
 
 # 3. The archive and its checksum line.
 $zipName = "RDCM-$version-win-x64.zip"
@@ -100,7 +100,7 @@ $manifest = [ordered]@{
     zipSha256 = $zipHash
     entries   = @($entries | Sort-Object { $_.name } -CaseSensitive)
     publish   = 'dotnet msbuild installer\RDCM.Installer.wixproj -restore -t:PublishRdcm -p:Configuration=Release'
-    agreement = 'publish folder, RdcmShippedFile, README ZIP section and ZIP entries name the same four files; entries byte-match the publish output'
+    agreement = 'publish folder, RdcmShippedFile, install guide ZIP section and ZIP entries name the same four files; entries byte-match the publish output'
 }
 $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $OutDir 'manifest.json') -Encoding utf8
 Write-Host "ZIP $zipName ($($manifest.zipSize) bytes) SHA-256 $zipHash"

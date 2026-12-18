@@ -195,7 +195,7 @@ internal static class ReadmeChecks
         try
         {
             var store = new ProfileStore(Path.Combine(folder.FullName, "connections.json"));
-            var plan = store.PreviewImport([], path);
+            var plan = store.PreviewImport(store.Load(), path);
             Require(plan.CanApply, "the import can be applied");
             store.Apply(plan);
             var imported = store.Load();

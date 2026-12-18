@@ -1,6 +1,6 @@
 # RDCM Definition of Done
 
-> Quality gates for every stage and release · reviewed 12 December 2026 · how stages are planned and approved is in the [Roadmap](ROADMAP.md#how-the-roadmap-is-run); build and contribution steps are in [CONTRIBUTING.md](../CONTRIBUTING.md); release mechanics are in the [README](../README.md#releasing)
+> Quality gates for every stage and release · reviewed 12 December 2026 · how stages are planned and approved is in the [Roadmap](ROADMAP.md#how-the-roadmap-is-run); build and contribution steps are in [CONTRIBUTING.md](../CONTRIBUTING.md); release mechanics are in [Install, upgrade and build](INSTALL.md#releasing)
 
 A stage or release is done only when every applicable item below is met **with evidence**: command output, a check result, or a recorded manual test with its date, Windows build and monitor setup. An item that couldn't be verified is reported as *not verified*, with the reason. It is never reported as passed.
 

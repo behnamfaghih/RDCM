@@ -10,7 +10,7 @@ For a feature request, describe what you’re trying to do and where RDCM falls 
 
 ## Build and test
 
-Build RDCM on Windows with the .NET 10 SDK and the Remote Desktop ActiveX control included with Windows. [Build instructions](README.md#build-and-run-from-source)
+Build RDCM on Windows with the .NET 10 SDK and the Remote Desktop ActiveX control included with Windows. [Build instructions](docs/INSTALL.md#build-and-run-from-source)
 
 For code changes, run the existing checks in PowerShell from the repository root.
 
@@ -18,7 +18,7 @@ For code changes, run the existing checks in PowerShell from the repository root
 dotnet run --project .\RDCM.Tests\RDCM.Tests.csproj
 ```
 
-The automated checks don’t require an RDP host. [Verification](README.md#verification)
+The automated checks don’t require an RDP host. [Verification](docs/INSTALL.md#verification)
 
 ## Open a pull request
 

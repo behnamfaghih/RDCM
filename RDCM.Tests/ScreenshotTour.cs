@@ -89,7 +89,8 @@ internal static class ScreenshotTour
     private static void Seed(string folder, string demoData)
     {
         var store = new ProfileStore(Path.Combine(folder, "connections.json"));
-        var plan = store.PreviewImport([], demoData);
+        // As RDCM does: the import is reviewed against the inventory it loaded (here an empty one).
+        var plan = store.PreviewImport(store.Load(), demoData);
         if (!plan.CanApply) throw new InvalidOperationException("The demo data set can't be imported.");
         store.Apply(plan);
         var expected = ProfileStore.Deserialize(File.ReadAllText(demoData));
