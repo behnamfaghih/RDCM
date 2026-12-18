@@ -6,7 +6,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png">
-  <img src="docs/screenshots/overview-light.png" alt="RDCM with grouped connections, environment labels, favourites and pinned views in the sidebar, and a connected Remote Desktop session in one of three tabs">
+  <img src="docs/screenshots/overview-light.png" alt="RDCM with grouped connections, environment labels, favourites and pinned saved views in the sidebar, and four session tabs connecting to branch office computers">
 </picture>
 
 ## What sets it apart
@@ -16,7 +16,7 @@
 - **Find any computer from the keyboard.** Search highlights what matched, `tag:` and `group:` filters narrow it, saved views pin to the sidebar, and **Go to…** (`Ctrl+Shift+P`) reaches every connection, session and command.
 - **Know where you're connecting.** Production, Staging, Test and Development labels on rows and tabs, and a question before RDCM connects to Production.
 - **Recover in the same tab.** A failed tab says what went wrong, **Check connection** tests the name and port, and **Reconnect when available** reconnects once the computer answers.
-- **Changes you can review and undo.** Imports, bulk edits and workspace fixes are reviewed first and save a recovery point, `Ctrl+Z` brings back removed connections, and files from newer versions are kept, not overwritten.
+- **Changes you can review and undo.** Imports, bulk edits and workspace fixes show what will change and save a recovery point first, `Ctrl+Z` undoes the last connection change, and a file written by a newer RDCM is kept aside, never lost.
 
 RDCM is keyboard-first, follows Windows High Contrast and draws sharply on every monitor's scale ([accessibility](ACCESSIBILITY.md)). It is free, open source and has no cloud service, telemetry or third-party runtime dependency.
 
