@@ -6,14 +6,6 @@ name: RDCM screenshots (manual)
 # dark and light themes. Only RDCM's own windows are captured, and no remote desktop: every connection is fictional, so each
 # tab shows RDCM's honest connecting or failure state. Review the pictures, then copy them into docs/screenshots.
 on:
-  # TEMPORARY while the gallery is built on this branch (workflow_dispatch works only once the file is on main).
-  push:
-    branches: [docs/readme-screenshots]
-    paths:
-      - '.github/workflows/rdcm-screenshots.yml'
-      - '.github/scripts/New-RdcmScreenshots.ps1'
-      - 'RDCM.Tests/ScreenshotTour.cs'
-      - 'docs/screenshots/demo-profiles.json'
   workflow_dispatch:
 
 permissions:
