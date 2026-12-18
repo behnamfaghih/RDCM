@@ -381,7 +381,7 @@ G8: seven files saved by mstsc 10.0.20348 itself on a hosted windows-2022 runner
 
 **Status:** Proposed for stage S23. **Backlog:** F11.
 
-**Design.** `RDCM.exe --demo` uses a new temporary folder (`%TEMP%\RDCM-Demo-<random>`) seeded with built-in fictional profiles based on `docs/screenshots/demo-profiles.json`. Host names use reserved example domains, so connections fail safely. The single-instance name is derived from the data folder, so a demo window can run beside a normal one. The title bar says "Demo", and the folder is deleted on exit (best effort). The stores already take file paths (for example `SavedViewStore(string filePath)`), so the change is choosing the data folder once at startup.
+**Design.** `RDCM.exe --demo` uses a new temporary folder (`%TEMP%\RDCM-Demo-<random>`) seeded with eight built-in fictional profiles (the 1.x screenshot data set; since 18 December 2026 the README screenshots use the larger set in `docs/screenshots/demo-profiles.json`). Host names use reserved example domains, so connections fail safely. The single-instance name is derived from the data folder, so a demo window can run beside a normal one. The title bar says "Demo", and the folder is deleted on exit (best effort). The stores already take file paths (for example `SavedViewStore(string filePath)`), so the change is choosing the data folder once at startup.
 
 **Tests:** after a demo run, a real data folder (a temporary stand-in for `%LOCALAPPDATA%\RDCM` in the check) is byte-identical; demo and normal instances don't hand off to each other; the demo folder is removed.
 

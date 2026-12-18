@@ -38,7 +38,7 @@ public static class DemoMode
     /// <summary>True for the demo window's title, so a normal RDCM never brings a demo window forward instead of its own.</summary>
     public static bool IsDemoWindowTitle(string? title) => string.Equals(title, WindowTitle, StringComparison.Ordinal);
 
-    /// <summary>Starred in the seeded preferences, as in docs/screenshots.</summary>
+    /// <summary>Starred in the seeded preferences.</summary>
     public static IReadOnlyList<Guid> FavoriteIds { get; } =
     [
         Guid.Parse("5ee52fa7-7797-4c02-8709-053bdf7cf77e"),
@@ -46,7 +46,10 @@ public static class DemoMode
         Guid.Parse("87de4387-0070-47ac-9705-9fd8c972517e")
     ];
 
-    /// <summary>The fictional connections of docs/screenshots/demo-profiles.json, with hosts under <c>rdcm.example</c>.</summary>
+    /// <summary>
+    /// Eight fictional connections with hosts under <c>rdcm.example</c>: the screenshot data set of 1.x, kept as it was. The
+    /// README screenshots now use the larger set in docs/screenshots/demo-profiles.json.
+    /// </summary>
     public static List<ConnectionProfile> Profiles() =>
     [
         Profile("5ee52fa7-7797-4c02-8709-053bdf7cf77e", "Developer Workstation", "dev-01", "Development", "Local development and debugging."),
