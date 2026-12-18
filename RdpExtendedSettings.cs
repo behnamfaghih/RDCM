@@ -39,8 +39,8 @@ public interface IMsRdpClientNonScriptable3
 
 /// <summary>
 /// IMsRdpClientNonScriptable5 (mstscax.dll), vtable only. UseMultimon uses slots 53 and 54 (FUNCDESC.oVft in the type
-/// library; a check reads it), after IUnknown's 3 slots and the 50 inherited methods. As above, the placeholders only keep
-/// that position and are never called.
+/// library; a check reads it), after IUnknown's 3 slots and the 50 inherited methods; AllowCredentialSaving, inherited from
+/// IMsRdpClientNonScriptable4, uses slots 45 and 46. As above, the placeholders only keep that position and are never called.
 /// </summary>
 [ComImport]
 [Guid("4F6996D5-D7B1-412C-B0FF-063718566907")]
@@ -52,7 +52,13 @@ public interface IMsRdpClientNonScriptable5
     void Slot19(); void Slot20(); void Slot21(); void Slot22(); void Slot23(); void Slot24(); void Slot25(); void Slot26();
     void Slot27(); void Slot28(); void Slot29(); void Slot30(); void Slot31(); void Slot32(); void Slot33(); void Slot34();
     void Slot35(); void Slot36(); void Slot37(); void Slot38(); void Slot39(); void Slot40(); void Slot41(); void Slot42();
-    void Slot43(); void Slot44(); void Slot45(); void Slot46(); void Slot47(); void Slot48(); void Slot49(); void Slot50();
+    void Slot43(); void Slot44();
+
+    /// <summary>put_AllowCredentialSaving (slot 45, IMsRdpClientNonScriptable4): Windows' sign-in prompt offers "Remember me".</summary>
+    void SetAllowCredentialSaving([MarshalAs(UnmanagedType.VariantBool)] bool value);
+    void GetAllowCredentialSaving([MarshalAs(UnmanagedType.VariantBool)] out bool value);
+
+    void Slot47(); void Slot48(); void Slot49(); void Slot50();
     void Slot51(); void Slot52();
 
     /// <summary>put_UseMultimon (slot 53).</summary>
@@ -113,6 +119,22 @@ public static class RdpExtendedSettings
         {
             throw new InvalidOperationException("Remote Desktop did not confirm the monitors for full screen.");
         }
+    }
+
+    /// <summary>
+    /// D2 (TD-04): whether Windows' own sign-in prompt offers to remember the sign-in. Must be set before connecting. RDCM
+    /// never sees, stores or removes the saved sign-in; Windows Credential Manager keeps it.
+    /// </summary>
+    /// <exception cref="InvalidCastException">The control doesn't implement IMsRdpClientNonScriptable5.</exception>
+    /// <exception cref="COMException">The control rejected the value.</exception>
+    public static void SetAllowCredentialSaving(object control, bool value) =>
+        ((IMsRdpClientNonScriptable5)control).SetAllowCredentialSaving(value);
+
+    /// <inheritdoc cref="SetAllowCredentialSaving"/>
+    public static bool GetAllowCredentialSaving(object control)
+    {
+        ((IMsRdpClientNonScriptable5)control).GetAllowCredentialSaving(out var value);
+        return value;
     }
 
     internal static void ConfirmBarText(string text, string? actual)

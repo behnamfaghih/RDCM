@@ -690,7 +690,7 @@ internal static class FullScreenChecks
             "IMsRdpClientNonScriptable5 is declared vtable only.");
         var methods = declared.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .OrderBy(method => method.MetadataToken).ToArray();
-        Require(methods.SkipLast(5).All(method => method.ReturnType == typeof(void) && method.GetParameters().Length == 0),
+        Require(methods.Where(method => method.Name.StartsWith("Slot", StringComparison.Ordinal)).All(method => method.ReturnType == typeof(void) && method.GetParameters().Length == 0),
             "Each placeholder takes exactly one vtable slot.");
         var slots = TypeLibraryMembers(declared.GUID).ToDictionary(member => (member.Name, member.Kind), member => member.Slot);
         var put = slots.GetValueOrDefault(("UseMultimon", System.Runtime.InteropServices.ComTypes.INVOKEKIND.INVOKE_PROPERTYPUT), -1);
@@ -718,7 +718,7 @@ internal static class FullScreenChecks
     }
 
     /// <summary>The members of an interface or dispinterface in the installed control's own type library (mstscax.dll).</summary>
-    private static List<(string Name, System.Runtime.InteropServices.ComTypes.INVOKEKIND Kind, int Slot, int MemberId)> TypeLibraryMembers(Guid interfaceId)
+    internal static List<(string Name, System.Runtime.InteropServices.ComTypes.INVOKEKIND Kind, int Slot, int MemberId)> TypeLibraryMembers(Guid interfaceId)
     {
         var library = LoadTypeLibEx(Path.Combine(Environment.SystemDirectory, "mstscax.dll"), 2);
         library.GetTypeInfoOfGuid(ref interfaceId, out var info);
@@ -745,7 +745,7 @@ internal static class FullScreenChecks
     }
 
     [DllImport("oleaut32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
-    private static extern System.Runtime.InteropServices.ComTypes.ITypeLib LoadTypeLibEx(string file, int registration);
+    internal static extern System.Runtime.InteropServices.ComTypes.ITypeLib LoadTypeLibEx(string file, int registration);
 
     /// <summary>The toolbar button without a session (MainWindow wires its tab-specific name and state).</summary>
     public static void Desktop()

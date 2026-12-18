@@ -440,6 +440,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         DiagnosticsChecks.StartupTiming);
 });
 SecurityChecks.RunAll(Run);
+CredentialSavingChecks.RunAll(Run);
 ProfileRecoveryChecks.RunAll(Run);
 RdpImportChecks.RunAll(Run);
 MstscGatewayFixtureChecks.RunAll(Run);

@@ -20,7 +20,11 @@ internal static class LiveTestServerChecks
     private const int RdpPort = 3389;
     private const int ExitBlocked = 4;
     // s9 stops this PC's own Remote Desktop Services, so it never runs here.
-    private static readonly string[] Allowed = ["c12", "c12-bare", "s5", "s6", "s8", "b3", "b3-bare", "b3-bare-one", "s11", "s18", "s19", "e6", "e6-off", "e6-bare"];
+    // d2-prompt sets a user policy and runs on the hosted runner only.
+    private static readonly string[] Allowed = ["c12", "c12-bare", "s5", "s6", "s8", "b3", "b3-bare", "b3-bare-one", "s11", "s18", "s19", "e6", "e6-off", "e6-bare", "d2", "d2-bare"];
+    // The goal forbids signing in to a test server as an administrator. Group membership can't be seen without signing in,
+    // so this refuses the well-known administrator names; the account in use is the owner's test account.
+    private static readonly string[] AdministratorNames = ["administrator", "admin", "root"];
     private static readonly TimeSpan ReachTimeout = TimeSpan.FromSeconds(5);
     private static readonly object CleanupLock = new();
     private static Action? _pendingCleanup;
@@ -64,6 +68,11 @@ internal static class LiveTestServerChecks
         var saved = ReadGenericCredential($"RDCM-Test/{entry.Host}");
         var user = saved?.User ?? entry.User;
         var password = saved?.Password ?? entry.Password;
+        if (IsAdministratorName(user))
+        {
+            Console.WriteLine($"FAIL {label}: the account is named like an administrator; the harness never signs in as one.");
+            return 2;
+        }
         var redactor = new Redactor(entry.Host, $"test-server-{number}", user, password);
         var console = Console.Out;
         Console.SetOut(new RedactingWriter(console, redactor));
@@ -71,9 +80,16 @@ internal static class LiveTestServerChecks
         var raw = Directory.CreateTempSubdirectory("rdcm-test-server-raw-");
         var started = DateTime.UtcNow;
         var lentCredential = false;
+        // D2: what "Remember me" saves is a domain-password entry, so d2 lends that kind instead of a generic one.
+        var lentType = names.Any(name => name.StartsWith("d2", StringComparison.Ordinal)) ? CredTypeDomainPassword : CredTypeGeneric;
         _pendingCleanup = () =>
         {
-            if (lentCredential) DeleteGenericCredential($"TERMSRV/{entry.Host}");
+            LiveScenarioChecks.SecretProbe = null;
+            if (lentCredential)
+            {
+                DeleteCredential($"TERMSRV/{entry.Host}", lentType);
+                Console.WriteLine($"{label}: temporary sign-in entry {(HasSavedSignIn(entry.Host) ? "STILL PRESENT" : "removed")}.");
+            }
             // A watchdog exit leaves the scenario trace open; close it so it can be read and deleted.
             foreach (var listener in Trace.Listeners.OfType<TextWriterTraceListener>().ToList())
             {
@@ -100,6 +116,11 @@ internal static class LiveTestServerChecks
             if (HasSavedSignIn(entry.Host))
             {
                 Console.WriteLine($"{label}: Windows already holds a sign-in for this server; used as it is.");
+                if (lentType == CredTypeDomainPassword)
+                {
+                    Console.WriteLine($"BLOCKED {label}: d2 can't tell which saved sign-in the control used.");
+                    return ExitBlocked;
+                }
             }
             else if (string.IsNullOrEmpty(user) || string.IsNullOrEmpty(password))
             {
@@ -107,8 +128,19 @@ internal static class LiveTestServerChecks
             }
             else
             {
-                lentCredential = WriteSessionCredential($"TERMSRV/{entry.Host}", user, password);
-                Console.WriteLine($"{label}: temporary session-only sign-in entry {(lentCredential ? "written" : "could not be written")}.");
+                var form = WriteSessionCredential($"TERMSRV/{entry.Host}", user, password, lentType);
+                lentCredential = form is not null;
+                Console.WriteLine($"{label}: temporary session-only {(lentType == CredTypeDomainPassword ? "domain-password" : "generic")} " +
+                                  $"sign-in entry {(lentCredential ? $"written ({form})" : "could not be written")}.");
+            }
+            if (!string.IsNullOrEmpty(password))
+            {
+                // A short password would match inside ordinary words, so it counts only as a whole token.
+                var secret = password;
+                LiveScenarioChecks.SecretProbe = secret.Length >= 4
+                    ? text => text.Contains(secret, StringComparison.Ordinal)
+                    : text => System.Text.RegularExpressions.Regex.IsMatch(text,
+                        $"(?<![A-Za-z0-9]){System.Text.RegularExpressions.Regex.Escape(secret)}(?![A-Za-z0-9])");
             }
             LiveLabChecks.ScreenshotsAllowed = false;
             return LiveScenarioChecks.RunAgainst(raw.FullName, names, entry.Host, user ?? "", label);
@@ -275,6 +307,10 @@ internal static class LiveTestServerChecks
             Require(NameError(["nope"]) is not null, "unknown refused");
             Require(NameError([]) is not null, "empty refused");
             Require(NameError(["s8", "c12"]) is null, "known scenarios accepted");
+            Require(NameError(["d2"]) is null && NameError(["d2-prompt"]) is not null, "d2 allowed, d2-prompt (user policy) refused");
+            Require(IsAdministratorName("Administrator") && IsAdministratorName(@"HOST\admin") && IsAdministratorName("root@example.test") &&
+                    !IsAdministratorName("labuser") && !IsAdministratorName(@"HOST\administrators-team") && !IsAdministratorName(null),
+                "administrator account names refused");
         });
     }
 
@@ -304,11 +340,24 @@ internal static class LiveTestServerChecks
 
     private static bool RemoveLeftoverHarnessEntry(string target)
     {
-        if (!CredRead(target, CredTypeGeneric, 0, out var pointer)) return false;
-        bool ours;
-        try { ours = Marshal.PtrToStructure<Credential>(pointer).Comment == HarnessComment; }
-        finally { CredFree(pointer); }
-        return ours && CredDelete(target, CredTypeGeneric, 0);
+        var removed = false;
+        foreach (var type in new[] { CredTypeGeneric, CredTypeDomainPassword })
+        {
+            if (!CredRead(target, type, 0, out var pointer)) continue;
+            bool ours;
+            try { ours = Marshal.PtrToStructure<Credential>(pointer).Comment == HarnessComment; }
+            finally { CredFree(pointer); }
+            removed |= ours && CredDelete(target, type, 0);
+        }
+        return removed;
+    }
+
+    internal static bool IsAdministratorName(string? user)
+    {
+        var name = user ?? "";
+        name = name[(name.LastIndexOf('\\') + 1)..];
+        if (name.IndexOf('@') is var at and > 0) name = name[..at];
+        return AdministratorNames.Contains(name.Trim(), StringComparer.OrdinalIgnoreCase);
     }
 
     private static (string? User, string? Password)? ReadGenericCredential(string target)
@@ -328,22 +377,33 @@ internal static class LiveTestServerChecks
         }
     }
 
-    private static bool WriteSessionCredential(string target, string user, string password)
+    /// <summary>
+    /// Writes the session-only entry; returns the user name form used (never the value), or null. A domain-password entry
+    /// needs a qualified name, so a bare one is tried as given and then as a local account (".\name").
+    /// </summary>
+    private static string? WriteSessionCredential(string target, string user, string password, int type)
     {
+        var forms = type == CredTypeDomainPassword && !user.Contains('\\') && !user.Contains('@')
+            ? new[] { (user, "user name as given"), ($@".\{user}", "local-account form") }
+            : new[] { (user, "user name as given") };
         var blob = Marshal.StringToCoTaskMemUni(password);
         try
         {
-            var credential = new Credential
+            foreach (var (name, form) in forms)
             {
-                Type = CredTypeGeneric,
-                TargetName = target,
-                Comment = HarnessComment,
-                CredentialBlobSize = (uint)(password.Length * 2),
-                CredentialBlob = blob,
-                Persist = CredPersistSession,
-                UserName = user
-            };
-            return CredWrite(ref credential, 0);
+                var credential = new Credential
+                {
+                    Type = type,
+                    TargetName = target,
+                    Comment = HarnessComment,
+                    CredentialBlobSize = (uint)(password.Length * 2),
+                    CredentialBlob = blob,
+                    Persist = CredPersistSession,
+                    UserName = name
+                };
+                if (CredWrite(ref credential, 0)) return form;
+            }
+            return null;
         }
         finally
         {
@@ -351,9 +411,9 @@ internal static class LiveTestServerChecks
         }
     }
 
-    private static void DeleteGenericCredential(string target)
+    private static void DeleteCredential(string target, int type)
     {
-        if (!CredDelete(target, CredTypeGeneric, 0))
+        if (!CredDelete(target, type, 0))
             Console.WriteLine($"test servers: removing the temporary sign-in entry failed (error {Marshal.GetLastWin32Error()}).");
     }
 

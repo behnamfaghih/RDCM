@@ -1042,6 +1042,27 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
     }
 
     /// <summary>
+    /// D2 (TD-04): whether Windows' sign-in prompt may offer "Remember me" for this connection. Only when the
+    /// DisablePasswordSaving policy is not set or allows it; a policy that forbids it, or one that can't be read, keeps it
+    /// off. Turning it on is optional (a control that refuses just doesn't offer it); a control that keeps it on when it
+    /// must be off stops the connection, so RDCM never offers what the policy forbids.
+    /// </summary>
+    internal static void ApplyCredentialSaving(SecurityPolicyState passwordSaving, Func<bool, bool> write, Func<bool?> read)
+    {
+        var allowed = CredentialSavingAllowed(passwordSaving);
+        write(allowed);
+        if (!allowed && read() is not false)
+        {
+            throw new RdpClientException(
+                "Remote Desktop didn't confirm that it won't offer to remember the sign-in, which Windows policy forbids here. The connection was stopped.");
+        }
+    }
+
+    /// <summary>D2: "Remember me" is offered only when the DisablePasswordSaving policy is not configured or allows saving.</summary>
+    internal static bool CredentialSavingAllowed(SecurityPolicyState passwordSaving) =>
+        passwordSaving is SecurityPolicyState.NotConfigured or SecurityPolicyState.Managed;
+
+    /// <summary>
     /// E6: set before each connection (see NativeClient.ConfigureRedirection). Tests turn it off to reproduce the
     /// control's native error on a GNOME Remote Login hand-over.
     /// </summary>
@@ -1418,6 +1439,11 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             var readBack = TryRead(() => (int?)(uint)advanced.AuthenticationLevel);
             var credSsp = TryRead(() => (bool?)advanced.EnableCredSspSupport);
             var policy = WindowsRdpPolicy.Read();
+            // D2 (TD-04): Windows' own sign-in prompt may offer to remember the sign-in. Set on every connection, so a control
+            // reused after the policy changed doesn't keep an earlier answer. RDCM never sees or stores the sign-in.
+            ApplyCredentialSaving(policy.PasswordSaving,
+                value => TrySet(() => RdpExtendedSettings.SetAllowCredentialSaving((object)client, value), "remembering the sign-in in Windows"),
+                () => TryRead(() => (bool?)RdpExtendedSettings.GetAllowCredentialSaving((object)client)));
             var status = ServerAuthentication.Evaluate(ServerAuthentication.RequestedMode, readBack, policy.ServerIdentity);
             SecurityObservation = new(instance.Generation, credSsp, policy, [], status);
 

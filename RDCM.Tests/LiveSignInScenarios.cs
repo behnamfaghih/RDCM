@@ -1,0 +1,319 @@
+using System.Diagnostics;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Windows.Automation;
+using Microsoft.Win32;
+using RDCM;
+
+/// <summary>
+/// D2 (TD-04) live scenarios. <c>d2</c>: a sign-in Windows saved for the host (on the test servers, a temporary
+/// domain-password entry the harness writes and deletes) is reused with no prompt on the first connection, a reconnect in
+/// the same tab and a new tab, and nothing of it reaches RDCM's data, log or Copy details. <c>d2-prompt</c> (hosted runner
+/// only): with no saved sign-in, Windows' prompt offers "Remember me" for a connection and Quick Connect, and doesn't once
+/// the DisablePasswordSaving policy is set. Nothing is ever typed into a prompt; every prompt is cancelled.
+/// </summary>
+internal static partial class LiveScenarioChecks
+{
+    private const string PasswordSavingPolicyKey = @"Software\Policies\Microsoft\Windows NT\Terminal Services";
+    private const string PasswordSavingPolicyValue = "DisablePasswordSaving";
+    private static readonly TimeSpan PromptTimeout = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// Set by the test-server harness: whether a text contains the lent password. The scenario never gets the password, and
+    /// only counts the places where the probe matches.
+    /// </summary>
+    internal static Func<string, bool>? SecretProbe { get; set; }
+
+    private static void ReuseSavedSignIn(string folder, string host, string user, ScenarioResult result)
+    {
+        var expected = EmbeddedRdpControl.CredentialSavingAllowed(WindowsRdpPolicy.Read().PasswordSaving);
+        using var lab = Lab.Open(host, user, name: "Saved sign-in");
+        var prompts = new PromptWatch();
+
+        var first = lab.OpenTab();
+        if (first is null)
+        {
+            result.Fail("no tab opened");
+            return;
+        }
+        result.Note("first connection", WaitForSignIn(lab, first, 1, prompts));
+        result.Note("AllowCredentialSaving", ReadSetting(() => RdpExtendedSettings.GetAllowCredentialSaving(Ocx(first.Session)!)));
+        var generation = first.Session.ControlGeneration;
+
+        // A reconnect in the same tab, as Reconnect does, on the same control.
+        LiveLabChecks.Enter("d2: reconnecting in the same tab", LoginTimeout);
+        first.Session.DisconnectSession();
+        LiveLabChecks.PumpUntil(() => first.Session.Snapshot.State is RdpSessionState.Disconnected or RdpSessionState.Failed, TimeSpan.FromSeconds(60));
+        first.ReconnectTarget!.ReconnectWithIdentity(first.Identity);
+        result.Note("reconnect in the same tab", WaitForSignIn(lab, first, 2, prompts) +
+                                                 (first.Session.ControlGeneration == generation ? "" : " (control replaced)"));
+
+        // A new tab for the same connection.
+        LiveLabChecks.Enter("d2: a new tab", LoginTimeout);
+        first.Session.DisconnectSession();
+        LiveLabChecks.PumpUntil(() => first.Session.Snapshot.State is RdpSessionState.Disconnected or RdpSessionState.Failed, TimeSpan.FromSeconds(60));
+        typeof(MainWindow).GetMethod("CloseTab", NonPublicInstance, [typeof(WorkspaceTab), typeof(bool)])!.Invoke(lab.Window, [first, false]);
+        LiveLabChecks.PumpUntil(() => lab.Window.Tabs.Count == 0, TimeSpan.FromSeconds(30));
+        var second = lab.OpenTab();
+        result.Note("new tab", second is null ? "no tab opened" : WaitForSignIn(lab, second, 1, prompts));
+        var details = second is null ? "" : RdpDiagnosticReport.Build(second.Session.Snapshot, DateTimeOffset.Now, "live scenario", "live scenario");
+        File.WriteAllText(Path.Combine(folder, "d2-copy-details.txt"), details);
+        second?.Session.DisconnectSession();
+        LiveLabChecks.PumpUntil(() => lab.Window.Tabs.All(tab => !tab.Session.HasActiveSession), TimeSpan.FromSeconds(30));
+
+        result.Note("sign-in prompts", prompts.Describe());
+        var files = lab.Folder.EnumerateFiles("*", SearchOption.AllDirectories).ToList();
+        result.Note("RDCM data files", string.Join(", ", files.Select(file => Path.GetRelativePath(lab.Folder.FullName, file.FullName))));
+        string? leaks = null;
+        if (SecretProbe is { } probe)
+        {
+            var places = files.Select(file => (Place: file.Name, Text: ReadShared(file.FullName)))
+                .Append((Place: "trace", Text: ReadShared(Path.Combine(folder, "rdcm-trace.log"))))
+                .Append((Place: "Copy details", Text: details))
+                .Where(place => probe(place.Text)).Select(place => place.Place).ToList();
+            leaks = places.Count == 0 ? null : string.Join(", ", places);
+            result.Note("password in RDCM data, trace or Copy details", leaks ?? $"none ({files.Count + 2} places)");
+        }
+        else
+        {
+            result.Note("password in RDCM data, trace or Copy details", "not checked (no password known to this run)");
+        }
+
+        var signedIn = result.Observations["first connection"].StartsWith("signed in") &&
+                       result.Observations["reconnect in the same tab"].StartsWith("signed in") &&
+                       !result.Observations["reconnect in the same tab"].Contains("replaced") &&
+                       result.Observations["new tab"].StartsWith("signed in");
+        if (signedIn && !prompts.Seen && leaks is null && result.Observations["AllowCredentialSaving"] == expected.ToString())
+        {
+            result.Pass("the saved sign-in was reused with no prompt on connecting, reconnecting in the same tab and in a new tab; " +
+                        $"AllowCredentialSaving {expected}; nothing of it in RDCM's data, trace or Copy details");
+        }
+        else
+        {
+            result.Fail($"signed in each time {signedIn}, prompt {prompts.Seen}, AllowCredentialSaving " +
+                        $"{result.Observations["AllowCredentialSaving"]} (expected {expected}), password found in {leaks ?? "none"}");
+        }
+    }
+
+    /// <summary>
+    /// D2 diagnosis: the same saved sign-in with a bare control and no RDCM code (CredSSP, server authentication Warn,
+    /// AllowCredentialSaving on), so a result can be told apart from RDCM's. Records the control's events.
+    /// </summary>
+    private static void ReuseSavedSignInBareControl(string host, string user, ScenarioResult result)
+    {
+        LiveLabChecks.Enter("d2-bare: connecting", LoginTimeout + TimeSpan.FromSeconds(30));
+        using var form = new System.Windows.Forms.Form { Width = 1024, Height = 720, Text = "Bare control, saved sign-in",
+            StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen };
+        var control = new BareRdpControl { Dock = System.Windows.Forms.DockStyle.Fill };
+        form.Controls.Add(control);
+        form.Show();
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
+        dynamic client = control.GetOcx()!;
+        client.Server = host;
+        client.UserName = user;
+        client.AdvancedSettings9.EnableCredSspSupport = true;
+        client.AdvancedSettings9.AuthenticationLevel = 2;
+        RdpExtendedSettings.SetAllowCredentialSaving(control.GetOcx()!, true);
+        using var observer = new RawObserver(control.GetOcx()!);
+        var prompts = new PromptWatch();
+        var clock = Stopwatch.StartNew();
+        client.Connect();
+        LiveLabChecks.PumpUntil(() => observer.LoginEntries > 0 || observer.DisconnectedEntries > 0 || prompts.Poll(null), LoginTimeout);
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
+        result.Note("raw events", string.Join(", ", observer.Events));
+        result.Note("sign-in prompts", prompts.Describe());
+        var signedIn = observer.LoginEntries > 0;
+        if ((int)client.Connected != 0) client.Disconnect();
+        LiveLabChecks.PumpUntil(() => observer.DisconnectedEntries > 0, TimeSpan.FromSeconds(20));
+        form.Close();
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
+        if (signedIn) result.Pass($"the bare control signed in with the saved sign-in after {clock.Elapsed.TotalSeconds:0} s, no prompt");
+        else result.Fail($"the bare control didn't sign in (disconnect reasons {string.Join("/", observer.DisconnectReasons)}, prompts {prompts.Describe()})");
+    }
+
+    /// <summary>Waits for the tab's first control to report its <paramref name="logins"/>th sign-in; a prompt ends the wait.</summary>
+    private static string WaitForSignIn(Lab lab, WorkspaceTab tab, int logins, PromptWatch prompts)
+    {
+        LiveLabChecks.Enter("d2: waiting for the sign-in", LoginTimeout);
+        var clock = Stopwatch.StartNew();
+        LiveLabChecks.PumpUntil(() => prompts.Poll(tab) || lab.LoginCount(tab) >= logins ||
+                                      tab.Session.Snapshot.State == RdpSessionState.Failed ||
+                                      (tab.Session.Snapshot.State == RdpSessionState.Disconnected && clock.Elapsed.TotalSeconds > 10), LoginTimeout);
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
+        return lab.LoginCount(tab) >= logins && tab.Session.Snapshot.State == RdpSessionState.Connected
+            ? $"signed in after {clock.Elapsed.TotalSeconds:0} s"
+            : $"not signed in after {clock.Elapsed.TotalSeconds:0} s: {DescribeUnconnected(tab.Session)}; prompts {prompts.Describe()}; " +
+              $"raw events {lab.RawEvents(tab)}";
+    }
+
+    private static void SignInPrompt(string host, string user, ScenarioResult result)
+    {
+        if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
+            Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") != "github-hosted")
+        {
+            result.Fail("refused: d2-prompt sets a user policy, so it runs only on a disposable GitHub-hosted runner");
+            return;
+        }
+        // The runner's own address: Windows holds the lab's sign-in for its name only, so this connection has none.
+        var address = Dns.GetHostAddresses(host).FirstOrDefault(item => item.AddressFamily == AddressFamily.InterNetwork &&
+                                                                         !IPAddress.IsLoopback(item));
+        if (address is null)
+        {
+            result.Fail("the runner's IPv4 address wasn't found");
+            return;
+        }
+        result.Note("profile, no policy", PromptOffers(address.ToString(), user, quickConnect: false, policy: false));
+        result.Note("Quick Connect, no policy", PromptOffers(address.ToString(), user, quickConnect: true, policy: false));
+        result.Note("profile, DisablePasswordSaving", PromptOffers(address.ToString(), user, quickConnect: false, policy: true));
+        result.Note("Quick Connect, DisablePasswordSaving", PromptOffers(address.ToString(), user, quickConnect: true, policy: true));
+        var offered = result.Observations["profile, no policy"].StartsWith("AllowCredentialSaving True; Remember me offered") &&
+                      result.Observations["Quick Connect, no policy"].StartsWith("AllowCredentialSaving True; Remember me offered");
+        var hidden = result.Observations["profile, DisablePasswordSaving"].StartsWith("AllowCredentialSaving False; Remember me not offered") &&
+                     result.Observations["Quick Connect, DisablePasswordSaving"].StartsWith("AllowCredentialSaving False; Remember me not offered");
+        if (offered && hidden)
+        {
+            result.Pass("Windows' prompt offered Remember me for a connection and Quick Connect, and not under DisablePasswordSaving; every prompt was cancelled");
+        }
+        else
+        {
+            result.Fail($"offered without the policy {offered}, hidden with it {hidden}");
+        }
+    }
+
+    /// <summary>One tab with no saved sign-in: what the control was told, and whether Windows' prompt offers Remember me.</summary>
+    private static string PromptOffers(string address, string user, bool quickConnect, bool policy)
+    {
+        LiveLabChecks.Enter($"d2-prompt: {(quickConnect ? "Quick Connect" : "profile")}, policy {policy}", TimeSpan.FromSeconds(120));
+        using var lab = Lab.Open(address, user, name: "No saved sign-in");
+        var restore = policy ? SetPasswordSavingPolicy() : null;
+        try
+        {
+            if (quickConnect)
+            {
+                typeof(MainWindow).GetMethod("OpenQuickConnect", NonPublicInstance)!
+                    .Invoke(lab.Window, [new QuickConnectEndpoint(address, 3389, user)]);
+            }
+            else
+            {
+                lab.OpenTab();
+            }
+            var tab = lab.Window.Tabs.SingleOrDefault();
+            if (tab is null)
+            {
+                return "no tab opened";
+            }
+            var prompts = new PromptWatch();
+            LiveLabChecks.PumpUntil(() => prompts.Poll(tab, cancel: false) ||
+                                          tab.Session.Snapshot.State is RdpSessionState.Failed or RdpSessionState.Connected, PromptTimeout);
+            var setting = Ocx(tab.Session) is { } control ? ReadSetting(() => RdpExtendedSettings.GetAllowCredentialSaving(control)) : "no control";
+            var boxes = prompts.CheckBoxes();
+            prompts.CancelAll();
+            LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State is not (RdpSessionState.Connecting or RdpSessionState.Connected), TimeSpan.FromSeconds(30));
+            var remember = boxes.Any(name => name.Contains("Remember", StringComparison.OrdinalIgnoreCase));
+            return $"AllowCredentialSaving {setting}; Remember me {(remember ? "offered" : "not offered")}; prompt {prompts.Describe()}; " +
+                   $"check boxes [{string.Join(", ", boxes)}]; tab {tab.Session.Snapshot.State}";
+        }
+        finally
+        {
+            restore?.Invoke();
+        }
+    }
+
+    /// <summary>DisablePasswordSaving = 1 for this (throwaway) user; the action puts the value back as it was.</summary>
+    private static Action SetPasswordSavingPolicy()
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(PasswordSavingPolicyKey, writable: true);
+        var previous = key.GetValue(PasswordSavingPolicyValue);
+        key.SetValue(PasswordSavingPolicyValue, 1, RegistryValueKind.DWord);
+        return () =>
+        {
+            using var restore = Registry.CurrentUser.CreateSubKey(PasswordSavingPolicyKey, writable: true);
+            if (previous is null) restore.DeleteValue(PasswordSavingPolicyValue, throwOnMissingValue: false);
+            else restore.SetValue(PasswordSavingPolicyValue, previous, RegistryValueKind.DWord);
+        };
+    }
+
+    private static string ReadShared(string path)
+    {
+        try
+        {
+            using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            return reader.ReadToEnd();
+        }
+        catch (IOException)
+        {
+            return "";
+        }
+    }
+
+    /// <summary>
+    /// Windows' credential prompt (CredentialUIBroker.exe) and the control's own sign-in window. Names of check boxes are
+    /// read through UI Automation; nothing is typed, titles aren't recorded, and a prompt is closed by its Cancel button.
+    /// </summary>
+    private sealed class PromptWatch
+    {
+        private readonly Stopwatch _since = Stopwatch.StartNew();
+        private readonly List<string> _seen = [];
+
+        public bool Seen => _seen.Count > 0;
+
+        public string Describe() => _seen.Count == 0 ? "none" : string.Join(", ", _seen.Distinct());
+
+        /// <summary>True once a prompt is open (checked twice a second). With <paramref name="cancel"/>, it is cancelled.</summary>
+        public bool Poll(WorkspaceTab? tab, bool cancel = true)
+        {
+            if (_since.ElapsedMilliseconds < 500) return false;
+            _since.Restart();
+            var windows = BrokerWindows();
+            var ownWindow = tab?.Session.Snapshot.NativeDialogOpen == true;
+            if (ownWindow) _seen.Add("the control's own sign-in window");
+            if (windows.Count == 0) return ownWindow;
+            _seen.Add("Windows' credential prompt");
+            if (cancel) CancelAll();
+            return true;
+        }
+
+        public List<string> CheckBoxes() => BrokerWindows()
+            .SelectMany(window => window.FindAll(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.CheckBox)).Cast<AutomationElement>())
+            .Select(box => box.Current.Name).ToList();
+
+        public void CancelAll()
+        {
+            foreach (var window in BrokerWindows())
+            {
+                var cancel = window.FindFirst(TreeScope.Descendants, new AndCondition(
+                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
+                    new PropertyCondition(AutomationElement.NameProperty, "Cancel")));
+                if (cancel?.TryGetCurrentPattern(InvokePattern.Pattern, out var pattern) == true)
+                {
+                    ((InvokePattern)pattern).Invoke();
+                }
+                else
+                {
+                    PostMessage(new IntPtr(window.Current.NativeWindowHandle), 0x0010, IntPtr.Zero, IntPtr.Zero);
+                }
+            }
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
+        }
+
+        private static List<AutomationElement> BrokerWindows()
+        {
+            var found = new List<AutomationElement>();
+            foreach (var process in Process.GetProcessesByName("CredentialUIBroker"))
+            {
+                using (process)
+                {
+                    found.AddRange(AutomationElement.RootElement.FindAll(TreeScope.Children,
+                        new PropertyCondition(AutomationElement.ProcessIdProperty, process.Id)).Cast<AutomationElement>());
+                }
+            }
+            return found;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool PostMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+    }
+}

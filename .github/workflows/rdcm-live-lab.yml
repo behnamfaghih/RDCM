@@ -58,6 +58,11 @@ on:
         type: choice
         options: [Nla, None]
         default: Nla
+      credential:
+        description: 'Kind of saved sign-in for the lab host (D2: Domain is what Remember me saves)'
+        type: choice
+        options: [Generic, Domain]
+        default: Generic
       scenarios:
         description: 'Live scenarios to run, separated by spaces (empty: the default list)'
         type: string
@@ -87,6 +92,7 @@ jobs:
       # Passed through env, never interpolated into scripts; pull requests use the defaults.
       LAB_CYCLES: ${{ inputs.cycles || '3' }}
       LAB_AUTH: ${{ inputs.authentication || 'Nla' }}
+      LAB_CREDENTIAL: ${{ inputs.credential || 'Generic' }}
       LAB_SCENARIOS: ${{ inputs.scenarios || '' }}
       LAB_SHOWCASE: ${{ github.event_name == 'pull_request' || inputs.showcase }}
     steps:
@@ -106,7 +112,7 @@ jobs:
           if ($env:LAB_CYCLES -notmatch '^[1-9][0-9]?$') { throw 'cycles must be a number from 1 to 99.' }
           $log = Join-Path $env:RUNNER_TEMP "rdcm-live-lab-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           "LAB_LOG=$log" >> $env:GITHUB_ENV
-          ./.github/scripts/Initialize-RdcmLiveLab.ps1 -LogRoot $log -Authentication $env:LAB_AUTH -ConfirmDisposableRunner
+          ./.github/scripts/Initialize-RdcmLiveLab.ps1 -LogRoot $log -Authentication $env:LAB_AUTH -CredentialKind $env:LAB_CREDENTIAL -ConfirmDisposableRunner
 
       - name: Connect and disconnect with RDCM
         timeout-minutes: 15

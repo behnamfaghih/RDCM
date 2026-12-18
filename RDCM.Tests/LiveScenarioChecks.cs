@@ -20,13 +20,13 @@ using RDCM;
 /// (SendInput) and every result says so. Writes scenarios.json and screenshots of RDCM's window. The only other route in is
 /// <see cref="LiveTestServerChecks"/> (the owner's test servers, owner PC only, no screenshots), through <see cref="RunAgainst"/>.
 /// </summary>
-internal static class LiveScenarioChecks
+internal static partial class LiveScenarioChecks
 {
     private const BindingFlags NonPublicInstance = BindingFlags.NonPublic | BindingFlags.Instance;
     private const string RdpClientClassId = "{8B918B82-7985-4C24-89DF-C33AD2BBFBCD}";
     private static readonly TimeSpan LoginTimeout = TimeSpan.FromSeconds(150);
 
-    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "b7", "b3", "b3-bare", "b3-bare-one", "b12", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare"];
+    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "b7", "b3", "b3-bare", "b3-bare-one", "b12", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare", "d2", "d2-bare", "d2-prompt"];
 
     public static int Run(string outputDirectory, IReadOnlyList<string> names)
     {
@@ -123,6 +123,9 @@ internal static class LiveScenarioChecks
             case "e6": HandOver(host, user, result, redirectionServerName: true); break;
             case "e6-off": HandOver(host, user, result, redirectionServerName: false); break;
             case "e6-bare": HandOverBareControl(host, user, result, useRedirectionServerName: true); break;
+            case "d2": ReuseSavedSignIn(folder, host, user, result); break;
+            case "d2-bare": ReuseSavedSignInBareControl(host, user, result); break;
+            case "d2-prompt": SignInPrompt(host, user, result); break;
         }
     }
 
@@ -1991,6 +1994,12 @@ internal static class LiveScenarioChecks
         }
 
         public Guid ProfileId => _profile.Id;
+
+        /// <summary>D2: the lab's own data folder (connections and preferences), scanned before it is deleted.</summary>
+        public DirectoryInfo Folder => _folder;
+
+        /// <summary>How many times the tab's first control reported OnLoginComplete.</summary>
+        public int LoginCount(WorkspaceTab tab) => _observed.TryGetValue(tab, out var observer) ? observer.LoginEntries : 0;
 
         /// <param name="others">More saved connections beside the lab's (G10: the fictional demo connections).</param>
         /// <param name="settings">Preferences to start with (G10: appearance and favourites); RDCM's defaults otherwise.</param>
