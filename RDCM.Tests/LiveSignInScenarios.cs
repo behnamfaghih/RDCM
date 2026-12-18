@@ -283,14 +283,19 @@ internal static partial class LiveScenarioChecks
             {
                 foreach (var window in PromptWindows())
                 {
-                    var boxes = ReadCheckBoxes(window);
-                    lock (_lock)
+                    lock (_lock) _seen.Add("Windows' credential prompt");
+                    Trace.WriteLine("D2 prompt watch: a credential prompt is open; reading it and pressing Cancel.");
+                    var boxes = ReadAndCancel(window);
+                    Trace.WriteLine($"D2 prompt watch: {string.Join("; ", boxes)}.");
+                    lock (_lock) _boxes.AddRange(boxes.Where(line => !line.StartsWith("cancel", StringComparison.Ordinal)));
+                    Thread.Sleep(2000);
+                    if (IsWindowVisible(window))
                     {
-                        _seen.Add("Windows' credential prompt");
-                        _boxes.AddRange(boxes);
+                        // Cancel wasn't reachable: close it as its title bar's close button would.
+                        Trace.WriteLine("D2 prompt watch: still open; sending SC_CLOSE.");
+                        PostMessage(window, 0x0112, new IntPtr(0xF060), IntPtr.Zero);
+                        Thread.Sleep(2000);
                     }
-                    PostMessage(window, 0x0010, IntPtr.Zero, IntPtr.Zero);
-                    Thread.Sleep(1000);
                 }
             }
         }
@@ -299,7 +304,7 @@ internal static partial class LiveScenarioChecks
         /// Read from another process (Windows PowerShell's UI Automation client), as a screen reader would: a client in this
         /// process waits forever on the prompt, which runs on this process's UI thread inside the control's call.
         /// </summary>
-        private static List<string> ReadCheckBoxes(IntPtr window)
+        private static List<string> ReadAndCancel(IntPtr window)
         {
             const string script =
                 "Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes; " +
@@ -307,7 +312,10 @@ internal static partial class LiveScenarioChecks
                 "$c = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::CheckBox); " +
                 "foreach ($b in $w.FindAll([Windows.Automation.TreeScope]::Descendants, $c)) { " +
                 "$t = $b.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Current.ToggleState; " +
-                "'{0} ({1})' -f $b.Current.Name, $(if ($t -eq 'On') { 'on' } else { 'off' }) }";
+                "'{0} ({1})' -f $b.Current.Name, $(if ($t -eq 'On') { 'on' } else { 'off' }) }; " +
+                "$n = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, 'Cancel'); " +
+                "$x = $w.FindFirst([Windows.Automation.TreeScope]::Descendants, $n); " +
+                "if ($x) { $x.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); 'cancel pressed' } else { 'cancel not found' }";
             var start = new ProcessStartInfo("powershell.exe")
             {
                 UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true
@@ -357,5 +365,8 @@ internal static partial class LiveScenarioChecks
 
         [DllImport("user32.dll")]
         private static extern bool PostMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsWindowVisible(IntPtr window);
     }
 }
