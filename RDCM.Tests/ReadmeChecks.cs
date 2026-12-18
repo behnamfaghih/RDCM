@@ -13,16 +13,20 @@ internal static class ReadmeChecks
 {
     public const int MaxReadmeLines = 120;
 
-    /// <summary>The README and the pages it hands its reference material to.</summary>
-    private static readonly string[] LinkedPages = ["README.md", "docs/screenshots/README.md", "docs/USER-GUIDE.md", "docs/INSTALL.md"];
+    /// <summary>The README, the pages it hands its reference material to, and the pages whose links point into them.</summary>
+    private static readonly string[] LinkedPages =
+    [
+        "README.md", "docs/screenshots/README.md", "docs/USER-GUIDE.md", "docs/INSTALL.md",
+        "ACCESSIBILITY.md", "CONTRIBUTING.md", "docs/ARCHITECTURE.md", "docs/DEFINITION-OF-DONE.md", "docs/FEATURE-BACKLOG.md"
+    ];
 
     public static void RunAll(Action<string, Action> run)
     {
-        run($"README: at most {MaxReadmeLines} lines, and every relative link and image in README, the screenshot gallery, the user guide and the install guide resolves (files and #anchors)",
+        run($"README: at most {MaxReadmeLines} lines, and every relative link and image in README, the screenshot gallery, the user and install guides and the pages that link into them resolves, with GitHub's case-sensitive names (files and #anchors)",
             Links);
         run("demo data set: docs/screenshots/demo-profiles.json imports through RDCM's JSON import as 20 to 28 fictional connections (hosts under example.com, example.net or .test, IPv4 only from the documentation ranges) in nested groups with every environment",
             DemoData);
-        run("README links: GitHub heading anchors, duplicate headings, links in code ignored, external links skipped, missing files and anchors reported",
+        run("README links: GitHub heading anchors, duplicate headings, links in code ignored (also with CRLF line ends), external links skipped, missing files, wrongly cased names and missing anchors reported",
             LinkParsing);
     }
 
@@ -61,7 +65,7 @@ internal static class ReadmeChecks
                 yield return $"{target} is outside the repository";
                 continue;
             }
-            if (!File.Exists(resolved) && !Directory.Exists(resolved))
+            if (!ExistsWithExactCase(root, resolved))
             {
                 yield return $"{target} doesn't exist";
                 continue;
@@ -72,10 +76,29 @@ internal static class ReadmeChecks
         }
     }
 
+    /// <summary>
+    /// Whether the file or folder exists under exactly this spelling, as on GitHub. File.Exists ignores case on Windows, so
+    /// each segment below the repository root is compared ordinally with the names its folder really holds.
+    /// </summary>
+    internal static bool ExistsWithExactCase(string root, string path)
+    {
+        var current = Path.TrimEndingDirectorySeparator(root);
+        foreach (var segment in Path.GetRelativePath(current, path).Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (segment == ".") continue; // the repository root itself
+            if (!Directory.Exists(current)) return false;
+            var match = Directory.GetFileSystemEntries(current).FirstOrDefault(entry => string.Equals(Path.GetFileName(entry), segment, StringComparison.Ordinal));
+            if (match is null) return false;
+            current = match;
+        }
+        return File.Exists(current) || Directory.Exists(current);
+    }
+
     /// <summary>Link and image targets in Markdown and inline HTML, outside code blocks and code spans.</summary>
     internal static IEnumerable<string> Targets(string markdown)
     {
-        var text = Regex.Replace(markdown, @"(?ms)^ {0,3}(```|~~~).*?^ {0,3}\1[^\r\n]*$", "");
+        // Line ends as on a CRLF checkout would otherwise keep the fence pattern's $ from matching.
+        var text = Regex.Replace(markdown.Replace("\r\n", "\n"), @"(?ms)^ {0,3}(```|~~~).*?^ {0,3}\1[^\r\n]*$", "");
         text = Regex.Replace(text, @"(`+)[^`\r\n].*?\1", "");
         foreach (Match match in Regex.Matches(text, @"\]\(\s*<?([^)\s>]+)>?(?:\s+""[^""]*"")?\s*\)"))
             yield return match.Groups[1].Value;
@@ -146,6 +169,8 @@ internal static class ReadmeChecks
         Require(Slug("See [the guide](docs/USER-GUIDE.md)") == "see-the-guide", "link text");
         var anchors = Anchors("# RDCM\n\n## Install\n\n```\n## Not a heading\n```\n\n## Install\n<a id=\"kept\"></a>\n");
         Require(anchors.SetEquals(["rdcm", "install", "install-1", "kept"]), $"anchors {string.Join(", ", anchors)}");
+        var crlf = Targets("```\r\n[fenced](in-fence.md)\r\n```\r\n[real](outside-fence.md)\r\n").ToList();
+        Require(crlf.SequenceEqual(["outside-fence.md"]), $"CRLF fences: {string.Join(", ", crlf)}");
 
         var folder = Directory.CreateTempSubdirectory("rdcm-readme-links-");
         try
@@ -160,11 +185,12 @@ internal static class ReadmeChecks
                 "[ok](docs/GUIDE.md#full-screen) [here](#page) [mail](mailto:someone@example.com)",
                 "`[code](missing-in-code.md)`", "```", "[fenced](missing-in-fence.md)", "```",
                 "[gone](docs/MISSING.md) [bad anchor](docs/GUIDE.md#nothing) ![lost](lost.png)", "[out](../outside.md)",
-                "<img src=\"absent.png\">"));
+                "[case](docs/guide.md) [folder case](Docs/GUIDE.md)", "<img src=\"absent.png\">"));
             var broken = BrokenLinks(folder.FullName, page).ToList();
             Require(broken.SequenceEqual([
                 "docs/MISSING.md doesn't exist", "docs/GUIDE.md#nothing: no heading or anchor #nothing", "lost.png doesn't exist",
-                "../outside.md is outside the repository", "absent.png doesn't exist"]), $"reported {string.Join(" | ", broken)}");
+                "../outside.md is outside the repository", "docs/guide.md doesn't exist", "Docs/GUIDE.md doesn't exist",
+                "absent.png doesn't exist"]), $"reported {string.Join(" | ", broken)}");
         }
         finally
         {
