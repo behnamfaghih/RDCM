@@ -51,7 +51,7 @@ The persisted members only grew from 1.0.0 to 1.5.3 (address and local resources
 
 ### Decision
 
-These guarantees are binding. The exact per-store behaviour is settled in stage S1 and documented in the README's data section.
+These guarantees are binding. The exact per-store behaviour is settled in stage S1 and documented in the user guide ([Other RDCM versions and kept files](USER-GUIDE.md#other-rdcm-versions-and-kept-files)).
 - **Detection is structural.** A strict read (`UnmappedMemberHandling.Disallow`) is tried first. If it fails but a lenient read succeeds, the file has members this version doesn't know. Only the JSON path of the first unknown member is reported; values are never shown or logged.
 - **Nothing is dropped silently.** RDCM tells the user when a file contains details it doesn't recognise. Before it overwrites such a file it keeps the original byte-for-byte beside it (for example `connections.json.newer-<time>-<id>.json`), verified and durable, and says so.
 - **A newer format is never touched.** A `connections.json` whose root is an object rather than an array is neither loaded nor changed, and it is never replaced from `.bak`.
