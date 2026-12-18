@@ -12,6 +12,8 @@ on:
       - '.github/workflows/rdcm-no-install-zip.yml'
       - '.github/scripts/New-RdcmNoInstallZip.ps1'
       - '.github/scripts/Test-RdcmNoInstallZip.ps1'
+      # The ZIP section of the install guide names the four files the script checks.
+      - 'docs/INSTALL.md'
   workflow_dispatch:
 
 permissions:

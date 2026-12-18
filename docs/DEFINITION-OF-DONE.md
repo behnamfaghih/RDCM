@@ -1,6 +1,6 @@
 # RDCM Definition of Done
 
-> Quality gates for every stage and release · reviewed 12 December 2026 · how stages are planned and approved is in the [Roadmap](ROADMAP.md#how-the-roadmap-is-run); build and contribution steps are in [CONTRIBUTING.md](../CONTRIBUTING.md); release mechanics are in the [README](../README.md#releasing)
+> Quality gates for every stage and release · reviewed 12 December 2026 · how stages are planned and approved is in the [Roadmap](ROADMAP.md#how-the-roadmap-is-run); build and contribution steps are in [CONTRIBUTING.md](../CONTRIBUTING.md); release mechanics are in [Install, upgrade and build](INSTALL.md#releasing)
 
 A stage or release is done only when every applicable item below is met **with evidence**: command output, a check result, or a recorded manual test with its date, Windows build and monitor setup. An item that couldn't be verified is reported as *not verified*, with the reason. It is never reported as passed.
 
@@ -18,7 +18,7 @@ A stage or release is done only when every applicable item below is met **with e
 - [ ] **Privacy.** No password or credential appears in saved data, logs, messages, exports or **Copy details**. Any new file is covered by the no-credentials check. Any new diagnostic output uses the existing redaction.
 - [ ] **Dependencies.** No new package, tool, service or external executable. `project.assets.json` still lists no libraries, and the shipped-file list is unchanged unless the stage intends it ([TD-08](TECHNICAL-DECISIONS.md#td-08-dependency-compliance)).
 - [ ] **Independent review.** The change was reviewed against the stage's requirements. Valid findings were fixed; rejected findings are recorded with the reason. At most two corrective iterations; after that the stage stops and the blocker is escalated.
-- [ ] **Documentation.** README, ACCESSIBILITY.md and the backlog status reflect the change, and a release-note entry is drafted.
+- [ ] **Documentation.** README, the [user guide](USER-GUIDE.md) (`docs/USER-GUIDE.md`), ACCESSIBILITY.md and the backlog status reflect the change, and a release-note entry is drafted.
 - [ ] **Discoveries.** Anything found but not fixed is in the [backlog](FEATURE-BACKLOG.md) with an ID.
 - [ ] **Stopped.** No work beyond the acceptance criteria.
 

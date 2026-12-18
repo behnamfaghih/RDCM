@@ -94,6 +94,11 @@ if (args is ["--live-scenarios", var scenarioOutput, .. var scenarioNames])
 if (args is ["--test-servers", var serverOutput, var serverChoice, .. var serverScenarios])
     return LiveTestServerChecks.Run(serverOutput, serverChoice, serverScenarios);
 
+// README screenshots only (.github/scripts/New-RdcmScreenshots.ps1 on rdcm-screenshots.yml): opens RDCM's real window with the
+// demo data set in a temporary workspace and saves PNGs of RDCM's own windows. Opt-in, never part of the ordinary suite.
+if (args is ["--screenshots", var screenshotFolder])
+    return ScreenshotTour.Run(screenshotFolder);
+
 var testCount = 0;
 var failedTests = new List<string>();
 string? currentTest = null;
@@ -463,6 +468,7 @@ TemplateChecks.RunAll(Run);
 EnvironmentLabelChecks.RunAll(Run);
 WorkspaceCheckChecks.RunAll(Run);
 DemoModeChecks.RunAll(Run);
+ReadmeChecks.RunAll(Run);
 Run("A14 notes storage: several lines save as one-line Notes 1.5.3 accepts plus MultilineNotes, round-trip through the store, exports and recovery points, and keep the 1.7.0 checkpoint",
     EditorSectionChecks.MultilineNotesStorage);
 RunLifecycleTests();

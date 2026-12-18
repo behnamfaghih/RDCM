@@ -1,0 +1,88 @@
+# Install, upgrade and build RDCM
+
+The installer, upgrades and removal, the planned no-install ZIP, building and checking RDCM from source, and how a release is made. For how RDCM works once it's installed, see the [user guide](USER-GUIDE.md).
+
+## Install
+
+Download `RDCM-<version>-win-x64.msi` and its matching SHA-256 checksum from the [latest GitHub release](https://github.com/behnamfaghih/RDCM/releases/latest). The release page includes validation details for the published MSI. The current installer is **unsigned**.
+
+See the [RDCM 2.0.2 notes](releases/v2.0.2.md) for the current release, the [2.0.1 notes](releases/v2.0.1.md) for the GNOME Remote Login fix and the [2.0.0 notes](releases/v2.0.0.md) for everything new since 1.5.3. The source tree also contains unreleased work.
+
+RDCM installs for your Windows account only, without administrator rights, into `%LOCALAPPDATA%\Programs\RDCM`, and adds **RDCM - Remote Connection Manager** to the Start menu (no desktop shortcut) and to **Settings > Apps > Installed apps**. Nothing else on the computer changes: no services, firewall rules, saved credentials, or policies.
+
+Requirements: 64-bit Windows 10 or 11 with the built-in Remote Desktop client (`mstscax.dll`), and the **.NET 10 Desktop Runtime (x64)** from <https://dotnet.microsoft.com/download/dotnet/10.0>. The installer checks for the runtime first and stops with a message if it's missing.
+
+- **Upgrade**: open the newer MSI. If RDCM is running, the installer asks you to close it; **Ignore** asks RDCM to close itself (it asks before disconnecting open sessions and is never forcibly terminated). Installing an older version over a newer one is refused with an explanation. If an upgrade fails or is cancelled, the previous version stays installed and working. Rarely, a failure at the very end leaves an extra entry for the version that failed in **Installed apps**, because Windows Installer can't remove a per-user registration without administrator rights; uninstall that entry, and the working version stays in place.
+- **Repair**: in Control Panel > **Programs and Features**, right-click RDCM and choose **Repair** to restore missing or damaged program files.
+- **Uninstall**: **Settings > Apps > Installed apps > RDCM - Remote Connection Manager > Uninstall** removes the program files, the shortcut, and the installer's own registry key (`HKCU\Software\RDCM\Installer`).
+
+The installer leaves all data under `%LOCALAPPDATA%\RDCM` in place, including profiles, preferences, templates, and recovery points. Before upgrading, export your profiles and keep a separate backup of that directory. Older RDCM versions can discard resource restrictions when saving. See the [1.2.0 upgrade and recovery notes](releases/v1.2.0.md#upgrade-and-recovery).
+
+Windows may show an Unknown Publisher or SmartScreen warning for the unsigned MSI. Compare its SHA-256 with the published checksum and keep Windows security protections enabled.
+
+### No-install ZIP (planned, not yet published)
+
+A no-install ZIP is planned for a future release ([F4](FEATURE-BACKLOG.md), [TD-07](TECHNICAL-DECISIONS.md#td-07-installer-and-distribution)). Current releases publish only the MSI, so use the MSI for now. When a release includes a ZIP, it will be listed on the release page with its own SHA-256 checksum, and the archive will contain exactly the four program files the MSI installs: `RDCM.exe`, `RDCM.dll`, `RDCM.deps.json` and `RDCM.runtimeconfig.json`. The app icon is built into `RDCM.exe`, so there is no separate icon file.
+
+- **Choose the MSI** for everyday use: Start menu entry, upgrades, repair, uninstall from **Installed apps**, and a check for the .NET runtime before anything is installed.
+- **Choose the ZIP** to try RDCM without installing it, or where you can't run installers. Extract it to a folder you own and run `RDCM.exe`. You update it by replacing the folder and remove it by deleting the folder. There's no Start menu entry or uninstall entry.
+- **Runtime:** the ZIP has the same requirements as the MSI, including the .NET 10 Desktop Runtime (x64), but nothing checks for the runtime in advance. If it's missing, Windows shows a prompt to download it when you start `RDCM.exe`.
+- **Shared data:** both builds keep profiles, preferences, templates and recovery points in `%LOCALAPPDATA%\RDCM` for your Windows account, never in the program folder. A ZIP copy and an installed copy therefore use the same data, and deleting the ZIP folder leaves that data in place. Don't run a newer and an older RDCM against the same data without the backup described above.
+
+## Build and run from source
+
+Open `RDCM.csproj` in Visual Studio, or run:
+
+```powershell
+dotnet run --project .\RDCM.csproj
+```
+
+Requires Windows, the .NET 10 SDK, and the registered Windows Remote Desktop ActiveX component (`mstscax.dll`). To build the installer (WiX Toolset v7 is restored from NuGet; see [Releasing](#releasing)):
+
+```powershell
+dotnet build .\installer\RDCM.Installer.wixproj -c Release
+```
+
+The MSI is written to `installer\bin\x64\Release\RDCM-<version>-win-x64.msi`.
+
+### Demo mode
+
+To try RDCM with fictional connections in a temporary folder, without your own data, run `dotnet run --project .\RDCM.csproj -- --demo`. See [Demo mode](USER-GUIDE.md#demo-mode-not-yet-in-a-release).
+
+## Verification
+
+Run the built-in, dependency-free model and persistence checks with:
+
+```powershell
+dotnet run --project .\RDCM.Tests\RDCM.Tests.csproj
+```
+
+The suite runs without contacting an RDP host. It checks that saved profiles and settings contain no password or credential fields. It exercises profile migration and recovery, workspace changes, keyboard routing, WPF windows, the native control and scripted session failures. The runner reports display checks it skips when monitors with different scaling are unavailable. See [local release checks](ARCHITECTURE.md#local-release-checks-14-december-2026) for both build configurations and the remaining manual work.
+
+## Releasing
+
+1. **Version.** Set `<Version>` in `Directory.Build.props`, the only place it is defined; the executable, **Copy details**, the MSI, and Add/Remove Programs all use it. The product name, publisher, and copyright are there too. Every release needs a higher `major.minor.patch` version. Never change only a fourth part: Windows Installer ignores it, so `1.0.0.1` and `1.0.0` count as the same version and either one silently replaces the other (same-version rebuilds are allowed), with no downgrade protection in either direction.
+2. **Build** the MSI (see above). The build always republishes RDCM from clean for win-x64 (framework-dependent), fails if the publish output gains or loses a file compared with the reviewed list (`RdcmShippedFile` in `installer\RDCM.Installer.wixproj`), and runs Windows Installer validation. Two builds of the same commit contain identical program files; the MSI files differ only in their generated product and package codes and timestamps.
+3. **Sign** (when a code-signing certificate is available). No certificate, key, or password belongs in this repository.
+
+   ```powershell
+   dotnet build .\installer\RDCM.Installer.wixproj -c Release -p:SigningCertificateThumbprint=<SHA-1 thumbprint> -p:TimestampUrl=<RFC 3161 timestamp URL>
+   ```
+
+   `RDCM.exe` and `RDCM.dll` are signed before packaging, then the MSI is signed. The optional pipeline uses SHA-256, RFC 3161 timestamping, and `signtool verify /pa`. `signtool.exe` comes from the Windows SDK. Pass `-p:SignToolPath=<path>` if it isn't on `PATH`. Signing is optional for RDCM releases.
+4. **Test the MSI** before publishing it: a clean install, an upgrade from the previous release with profiles present, uninstall (profiles kept) and reinstall, an older version being refused, an upgrade while RDCM is running, and a connection to a real server from the installed build.
+5. **Publish** the MSI with its SHA-256 hash.
+
+Rules for `installer\Package.wxs`:
+
+- Never change the `UpgradeCode`; it identifies RDCM across versions.
+- Upgrades install the new version first and remove the previous one afterwards (`afterInstallFinalize`). A per-user install has no administrator rights, and Windows Installer can't roll back product registration in that mode, so removing the previous version first would leave it orphaned (files without an Add/Remove Programs entry) whenever an upgrade failed.
+- Because both versions are briefly installed together, every file has its own component. Never change a component's GUID while its file keeps its name and folder; give a new file a new component with a new GUID; when a file is dropped, delete its component, and the file is removed with the previous version.
+- During an upgrade, files of an equal version are replaced too (`REINSTALLMODE` `emus`), so a rebuilt package of the same version installs its own binaries.
+- Keep user data out of the package: nothing in `%LOCALAPPDATA%\RDCM` may be authored, so installs, upgrades, and uninstalls never touch it.
+
+The installer is built with WiX Toolset v7: `WixToolset.Sdk` (its version is fixed by the `Sdk="WixToolset.Sdk/7.0.1"` attribute in the project file; NuGet lock files don't cover MSBuild SDKs, so its hash isn't verified) and `WixToolset.Util.wixext` and `WixToolset.Netfx.wixext` (versions and hashes pinned in `installer\packages.lock.json`). Their binaries are provided under the Open Source Maintenance Fee EULA, accepted in the project file (`AcceptEula`). That fee applies to revenue-generating use by organisations with an annual gross revenue of US$10,000 or more; check whether it applies before distributing commercially. The MSI includes WiX's own custom-action binaries (closing a running RDCM and checking for the .NET runtime), which the licence allows to be redistributed with its notices. RDCM itself has no NuGet runtime dependencies.
+
+## Licences
+
+RDCM's original source code is available under the [MIT License](../LICENSE). The Windows Remote Desktop components supplied by Windows and the WiX installer toolchain retain their own terms. See the [v1.0.0 stable release notes](releases/v1.0.0.md) for automated test evidence, maintainer-reported manual validation, download verification and the unsigned-installer limitation.

@@ -1,0 +1,51 @@
+name: RDCM screenshots (manual)
+
+# Captures the README screenshots and docs/social-preview.png on a disposable GitHub-hosted runner
+# (.github/scripts/New-RdcmScreenshots.ps1, host: RDCM.Tests --screenshots): RDCM's real window with the fictional demo data
+# set (docs/screenshots/demo-profiles.json) in a temporary workspace, at 1280 x 800 on a 1920 x 1080 display at 100 %, in the
+# dark and light themes. Only RDCM's own windows are captured, and no remote desktop: every connection is fictional, so each
+# tab shows RDCM's honest connecting or failure state. Review the pictures, then copy them into docs/screenshots.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rdcm-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    name: Screenshots (windows-2022)
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build the checks
+        run: dotnet build .\RDCM.Tests\RDCM.Tests.csproj -c Release --nologo
+
+      - name: Set the display to 1920x1080 at 100 %
+        run: ./.github/scripts/Set-RdcmDisplayScale.ps1 -Percent 100 -Width 1920 -Height 1080
+
+      - name: Capture RDCM's windows
+        timeout-minutes: 15
+        run: ./.github/scripts/New-RdcmScreenshots.ps1 -OutDir (Join-Path $env:RUNNER_TEMP 'rdcm-screenshots')
+
+      - name: Upload the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rdcm-screenshots-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rdcm-screenshots/
+          if-no-files-found: warn
+          retention-days: 14
