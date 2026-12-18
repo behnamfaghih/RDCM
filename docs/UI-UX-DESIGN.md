@@ -330,7 +330,7 @@ Implemented in `Themes/Colors.xaml`, `Themes/Controls.xaml` and `ThemeManager.cs
 ### W3 — Full screen and back (B1, B4)
 
 1. **⛶ Full screen** in the session toolbar, the tab menu or Go to… (only while connected; otherwise disabled with the reason in its tooltip).
-2. The session fills the monitor RDCM is on. The control's connection bar shows the profile name. Windows key combinations go to the remote computer unless the connection's **Windows key combinations** preference is **On this computer**.
+2. The session fills the monitor RDCM is on, or every monitor when the connection's **Full screen monitors** preference is **All monitors**. All monitors moves the session into RDCM's own borderless window across the monitors, with no Minimize button on the connection bar. If the remote computer gives fewer monitors, the window covers the one it gave, or RDCM's. The control's connection bar shows the profile name. Windows key combinations go to the remote computer unless the connection's **Windows key combinations** preference is **On this computer**.
 3. Ctrl+Alt+Break, or **Restore** on the connection bar, returns to the same tab without reconnecting. The session fits the tab after one display update.
 4. In windowed mode, Ctrl+Alt+Left moves focus to the connection list and Ctrl+Alt+Right to the tab strip; Narrator announces the target.
 

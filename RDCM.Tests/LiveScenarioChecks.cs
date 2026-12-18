@@ -26,7 +26,7 @@ internal static class LiveScenarioChecks
     private const string RdpClientClassId = "{8B918B82-7985-4C24-89DF-C33AD2BBFBCD}";
     private static readonly TimeSpan LoginTimeout = TimeSpan.FromSeconds(150);
 
-    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "b7", "b12", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare"];
+    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "b7", "b3", "b3-bare", "b3-bare-one", "b12", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare"];
 
     public static int Run(string outputDirectory, IReadOnlyList<string> names)
     {
@@ -111,6 +111,9 @@ internal static class LiveScenarioChecks
             case "s8": DisplayPreference(folder, host, user, result); break;
             case "b8": WindowsKeys(host, user, result); break;
             case "b7": AdminSession(host, user, result); break;
+            case "b3": AllMonitors(host, user, result); break;
+            case "b3-bare": AllMonitorsContainerFullScreen(host, user, result, multimon: true); break;
+            case "b3-bare-one": AllMonitorsContainerFullScreen(host, user, result, multimon: false); break;
             case "b12": MoveConnectedTab(host, user, result); break;
             case "s9": ReconnectWhenAvailable(folder, host, user, result); break;
             case "s11": KeyboardRouting(folder, host, user, result); break;
@@ -1482,6 +1485,302 @@ internal static class LiveScenarioChecks
     }
 
     // ------------------------------------------------------------------------------------------------------------
+    // B3: a connection set to All monitors connects with UseMultimon on, before and after a reconnect, and stays in its tab.
+    // Full screen moves the control into RDCM's spanning window: across every monitor when the host gives the session all
+    // of them (as many remote monitors as local ones), else on the monitor the host gave or RDCM's. Leaving puts the control
+    // back in its tab, fitted to it when the host takes display updates. Geometry and counts only: no screenshot, no remote
+    // content.
+    // ------------------------------------------------------------------------------------------------------------
+
+    // IMsRdpClientNonScriptable5's remote monitor answers, read as RDCM reads them; null when the control can't tell yet.
+    private static uint? RemoteMonitorCount(object control)
+    {
+        try
+        {
+            ((IMsRdpClientNonScriptable5)control).GetRemoteMonitorCount(out var count);
+            return count;
+        }
+        catch (Exception exception) when (exception is COMException or InvalidCastException)
+        {
+            return null;
+        }
+    }
+
+    private static string RemoteLayout(object control)
+    {
+        try
+        {
+            var monitors = (IMsRdpClientNonScriptable5)control;
+            monitors.GetRemoteMonitorsBoundingBox(out var left, out var top, out var right, out var bottom);
+            monitors.GetRemoteMonitorLayoutMatchesLocal(out var matches);
+            return $"monitors {RemoteMonitorCount(control)?.ToString() ?? "?"}; bounding box {left},{top} to {right},{bottom}; matches local {matches}";
+        }
+        catch (Exception exception) when (exception is COMException or InvalidCastException)
+        {
+            return $"unavailable (0x{exception.HResult:X8})";
+        }
+    }
+
+    private static void AllMonitors(string host, string user, ScenarioResult result)
+    {
+        using var lab = Lab.Open(host, user, new ProfileDisplay { Monitors = FullScreenMonitors.All });
+        var tab = lab.Connect(result);
+        if (tab is null)
+        {
+            return;
+        }
+        // A host that hands the client over (GNOME Remote Login) does so just after the first connection: let it settle,
+        // with the one display update that fits the session to its tab. The timeline records only changes.
+        using var observer = new RawObserver(Ocx(tab.Session)!);
+        dynamic watched = Ocx(tab.Session)!;
+        var timeline = new List<string>();
+        var clock = Stopwatch.StartNew();
+        var last = "";
+        void Sample(TimeSpan length)
+        {
+            var until = clock.Elapsed + length;
+            while (clock.Elapsed < until)
+            {
+                var now = $"FullScreen {ReadSetting(() => (object)watched.FullScreen)}, remote monitors {RemoteMonitorCount(Ocx(tab.Session)!)?.ToString() ?? "?"}";
+                if (now != last)
+                {
+                    timeline.Add($"{clock.Elapsed.TotalSeconds:0.0} s {now}");
+                    last = now;
+                }
+                LiveLabChecks.Pump(TimeSpan.FromMilliseconds(250));
+            }
+        }
+        Sample(TimeSpan.FromSeconds(10));
+        result.Note("timeline after connecting", string.Join("; ", timeline));
+        if (tab.Session.Snapshot.State != RdpSessionState.Connected)
+        {
+            result.Fail($"didn't stay connected ({tab.Session.Snapshot.State})");
+            return;
+        }
+        bool UseMultimon()
+        {
+            ((IMsRdpClientNonScriptable5)Ocx(tab.Session)!).GetUseMultimon(out var on);
+            return on;
+        }
+        var span = System.Windows.Forms.SystemInformation.VirtualScreen;
+        var local = System.Windows.Forms.Screen.AllScreens.Length;
+        var mainHandle = new WindowInteropHelper(lab.Window).Handle;
+        dynamic client = Ocx(tab.Session)!;
+        IntPtr Root() => Win.Root(NativeHost(tab.Session)?.Handle ?? IntPtr.Zero);
+        string Where()
+        {
+            var root = Root();
+            Win.RectOf(root, out var left, out var top, out var right, out var bottom);
+            return $"{(root == mainHandle ? "RDCM's window" : Win.ClassOf(root))} {right - left}×{bottom - top} at {left},{top}";
+        }
+        // Where full screen must be: every monitor when the host gave them all, else the monitor it gave, else RDCM's.
+        System.Drawing.Rectangle Expected()
+        {
+            var monitors = (IMsRdpClientNonScriptable5)Ocx(tab.Session)!;
+            monitors.GetRemoteMonitorLayoutMatchesLocal(out var matches);
+            monitors.GetRemoteMonitorsBoundingBox(out var left, out var top, out var right, out var bottom);
+            return SpanningWindow.BoundsFor(span, [.. System.Windows.Forms.Screen.AllScreens.Select(screen => screen.Bounds)],
+                System.Windows.Forms.Screen.FromHandle(mainHandle).Bounds, matches, System.Drawing.Rectangle.FromLTRB(left, top, right + 1, bottom + 1));
+        }
+        bool Spanning(System.Drawing.Rectangle expected)
+        {
+            var root = Root();
+            Win.RectOf(root, out var left, out var top, out var right, out var bottom);
+            return root != mainHandle && root != IntPtr.Zero && System.Drawing.Rectangle.FromLTRB(left, top, right, bottom) == expected;
+        }
+        var display = (RemoteDisplayCoordinator)typeof(EmbeddedRdpControl).GetField("_display", NonPublicInstance)!.GetValue(tab.Session)!;
+        var first = UseMultimon();
+        var declined = !tab.Session.IsFullScreen && ReadSetting(() => (object)client.FullScreen) == "False" && Root() == mainHandle;
+        var windowedBefore = RemoteMonitorCount(Ocx(tab.Session)!);
+        result.Note("UseMultimon", first.ToString());
+        result.Note("local monitors", $"{local}; virtual screen {span}");
+        result.Note("after connecting", $"in its tab {declined} (control's own request declined); remote monitors {windowedBefore?.ToString() ?? "unavailable"}");
+
+        bool InFullScreen() => tab.Session.IsFullScreen && ReadSetting(() => (object)client.FullScreen) == "True";
+        bool Left() => !tab.Session.IsFullScreen && ReadSetting(() => (object)client.FullScreen) == "False";
+        // No click into the session: nothing on the remote screen (a sign-in screen, perhaps) is touched.
+        LiveLabChecks.Enter("b3: entering full screen", TimeSpan.FromSeconds(50));
+        typeof(MainWindow).GetMethod("EnterFullScreen", NonPublicInstance)!.Invoke(lab.Window, [tab]);
+        var entered = LiveLabChecks.PumpUntil(InFullScreen, TimeSpan.FromSeconds(20));
+        // The host's layout, and the window following it from the session's poll, settle within a few seconds (a smaller
+        // layout counts after 3 s). Pumped as an idle message loop, so the poll's timer fires as it does in RDCM.
+        void Settle()
+        {
+            var settle = Stopwatch.StartNew();
+            while (settle.Elapsed < TimeSpan.FromSeconds(6))
+            {
+                System.Windows.Forms.Application.DoEvents();
+                Thread.Sleep(50);
+            }
+        }
+        Settle();
+        var expected = Expected();
+        var spanned = Spanning(expected);
+        var remote = RemoteMonitorCount(Ocx(tab.Session)!);
+        var allGiven = expected == span;
+        result.Note("full screen", $"control in {Where()}, expected {expected.Width}×{expected.Height} at {expected.X},{expected.Y}; " +
+                                   $"remote monitors {remote?.ToString() ?? "unavailable"}; layout {RemoteLayout(Ocx(tab.Session)!)}");
+        var updatesBeforeLeaving = display.UpdatesSent;
+        result.Note("own windows in full screen", Win.Summary(mainHandle));
+        // Left as Restore and Ctrl+Alt+Break leave: the control leaves by itself and raises OnRequestLeaveFullScreen, which
+        // RDCM follows. (The second pass, after the reconnect, leaves through RDCM.)
+        LiveLabChecks.Enter("b3: leaving full screen", TimeSpan.FromSeconds(30));
+        client.FullScreen = false;
+        var left = LiveLabChecks.PumpUntil(() => Left() && Root() == mainHandle, TimeSpan.FromSeconds(15));
+        timeline.Clear();
+        timeline.Add($"left at {clock.Elapsed.TotalSeconds:0.0} s");
+        Sample(TimeSpan.FromSeconds(6));
+        result.Note("timeline after leaving", string.Join("; ", timeline));
+        result.Note("events", string.Join(", ", observer.Events));
+        var windowedAfter = RemoteMonitorCount(Ocx(tab.Session)!);
+        // A host that refuses display updates (0x8000FFFF, for any session) keeps the layout it has; one that takes the
+        // update fits the session to its tab as one monitor.
+        var fitted = display.UpdatesSent > updatesBeforeLeaving;
+        var home = Root() == mainHandle;
+        result.Note("after leaving", $"control in {Where()}; display update {(fitted ? "accepted" : "refused or not sent")}; " +
+                                     $"remote monitors {windowedAfter?.ToString() ?? "unavailable"}");
+        result.Note("full screen entered, left", $"{entered}, {left}");
+
+        LiveLabChecks.Enter("b3: reconnecting", TimeSpan.FromSeconds(150));
+        tab.Session.DisconnectSession();
+        LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Disconnected or RdpSessionState.Failed, TimeSpan.FromSeconds(60));
+        tab.ReconnectTarget!.ReconnectWithIdentity(null);
+        if (!LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State == RdpSessionState.Connected, TimeSpan.FromSeconds(90)))
+        {
+            result.Fail($"reconnect didn't reach Connected ({tab.Session.Snapshot.State})");
+            return;
+        }
+        var again = UseMultimon();
+        result.Note("UseMultimon after reconnect", again.ToString());
+        LiveLabChecks.Enter("b3: full screen after the reconnect", TimeSpan.FromSeconds(60));
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(5));
+        client = Ocx(tab.Session)!;
+        typeof(MainWindow).GetMethod("EnterFullScreen", NonPublicInstance)!.Invoke(lab.Window, [tab]);
+        var enteredAgain = LiveLabChecks.PumpUntil(InFullScreen, TimeSpan.FromSeconds(20));
+        Settle();
+        var expectedAgain = Expected();
+        var spannedAgain = Spanning(expectedAgain);
+        result.Note("full screen after the reconnect", $"control in {Where()}, expected {expectedAgain.Width}×{expectedAgain.Height} at " +
+                                                       $"{expectedAgain.X},{expectedAgain.Y}; layout {RemoteLayout(Ocx(tab.Session)!)}");
+        (typeof(EmbeddedRdpControl).GetField("_fullScreen", NonPublicInstance)!.GetValue(tab.Session) as SessionFullScreen)?.RequestExit();
+        var leftAgain = LiveLabChecks.PumpUntil(() => Left() && Root() == mainHandle, TimeSpan.FromSeconds(15));
+        result.Note("full screen after the reconnect: entered, at the expected place, left", $"{enteredAgain}, {spannedAgain}, {leftAgain}");
+        if (first && again && declined && entered && spanned && (!allGiven || remote == local) && left && home && (!fitted || windowedAfter == 1) &&
+            enteredAgain && spannedAgain && leftAgain)
+        {
+            result.Pass((allGiven ? $"Full screen spanned every monitor ({remote} remote for {local} local)"
+                                  : $"The host gave {remote} monitor(s) for {local} local, and full screen covered {expected.Width}×{expected.Height}") +
+                        $"; the control's own leave put the session back in its tab{(fitted ? ", fitted to it as one monitor" : " (the host refused the display update)")}; " +
+                        "the same full screen after a reconnect, leaving through RDCM");
+        }
+        else
+        {
+            result.Fail($"UseMultimon {first}, after reconnect {again}; stayed in its tab on connecting {declined}; full screen entered " +
+                        $"{entered}, at the expected place {spanned}, every monitor given {allGiven}, remote monitors {remote?.ToString() ?? "unavailable"} " +
+                        $"for {local} local; left {left}, back in its tab {home}, update {fitted}, then remote monitors {windowedAfter?.ToString() ?? "unavailable"}; " +
+                        $"after the reconnect entered {enteredAgain}, at the expected place {spannedAgain}, left {leftAgain}");
+        }
+    }
+
+    private static System.Windows.Forms.AxHost? NativeHost(EmbeddedRdpControl session)
+    {
+        var slot = typeof(EmbeddedRdpControl).GetField("_slot", NonPublicInstance)!.GetValue(session)!;
+        return slot.GetType().GetProperty("Current")!.GetValue(slot) as System.Windows.Forms.AxHost;
+    }
+
+    // B3 spike, owner PC only: container-handled full screen with a bare control, as RDCM runs it. Windowed connection, a
+    // display update, then the live control moves into a borderless form across the virtual screen and FullScreen is set;
+    // then FullScreen is cleared and the control moves back. b3-bare-one connects without UseMultimon, to tell a host that
+    // refuses display updates from one that refuses them only across monitors. Events, the control's monitor answers and
+    // this process's windows (class and size only).
+    private static void AllMonitorsContainerFullScreen(string host, string user, ScenarioResult result, bool multimon)
+    {
+        var span = System.Windows.Forms.SystemInformation.VirtualScreen;
+        LiveLabChecks.Enter("b3-bare", TimeSpan.FromSeconds(150));
+        using var form = new System.Windows.Forms.Form { Text = "Bare control, container-handled", StartPosition = System.Windows.Forms.FormStartPosition.Manual,
+            Bounds = new System.Drawing.Rectangle(100, 100, 1024, 720) };
+        var control = new BareRdpControl { Dock = System.Windows.Forms.DockStyle.Fill };
+        form.Controls.Add(control);
+        form.Show();
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
+        dynamic client = control.GetOcx()!;
+        client.Server = host;
+        client.UserName = user;
+        client.AdvancedSettings9.EnableCredSspSupport = true;
+        client.AdvancedSettings9.AuthenticationLevel = 2;
+        client.AdvancedSettings9.ContainerHandledFullScreen = 1;
+        RdpExtendedSettings.SetConnectionBarText((object)control.GetOcx()!, "Spike");
+        RdpExtendedSettings.SetUseMultimon((object)control.GetOcx()!, multimon);
+        ((EmbeddedRdpControl.IMsRdpPreferredRedirectionInfo)control.GetOcx()!).SetUseRedirectionServerName(true);
+        using var observer = new RawObserver(control.GetOcx()!);
+        client.Connect();
+        if (!LiveLabChecks.PumpUntil(() => observer.ConnectedEntries > 0 || observer.DisconnectedEntries > 0, TimeSpan.FromSeconds(60)) ||
+            observer.ConnectedEntries == 0)
+        {
+            result.Fail($"didn't connect (disconnect reasons {string.Join("/", observer.DisconnectReasons)})");
+            return;
+        }
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(15));
+        string Windows() => string.Join("; ", Win.ProcessTopLevel(visibleOnly: true).Select(window =>
+        {
+            Win.RectOf(window, out var left, out var top, out var right, out var bottom);
+            return $"{Win.ClassOf(window)} {right - left}×{bottom - top} at {left},{top}";
+        }));
+        result.Note("windowed", $"FullScreen {ReadSetting(() => (object)client.FullScreen)}; {RemoteLayout(control.GetOcx()!)}; events {string.Join(", ", observer.Events.Skip(1))}");
+        var mark = observer.Events.Count;
+        // As RDCM's fit-to-tab display update would: does it collapse the monitor layout?
+        client.FullScreen = false;
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
+        result.Note("windowed, FullScreen = false", $"read {ReadSetting(() => (object)client.FullScreen)}; events {string.Join(", ", observer.Events.Skip(mark))}");
+        mark = observer.Events.Count;
+        string update;
+        try
+        {
+            client.UpdateSessionDisplaySettings((uint)control.Width, (uint)control.Height, 0u, 0u, 0u, 100u, 100u);
+            client.AdvancedSettings9.SmartSizing = true;
+            update = "sent";
+        }
+        catch (Exception exception) when (exception is COMException or InvalidCastException or ArgumentException)
+        {
+            update = $"refused 0x{exception.HResult:X8}";
+        }
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(6));
+        var outputs = Win.Children(control.Handle).Select(child =>
+        {
+            Win.RectOf(child, out var left, out var top, out var right, out var bottom);
+            return $"{Win.ClassOf(child)} {right - left}×{bottom - top} at {left},{top}";
+        });
+        result.Note("windowed, display update", $"{update}; {RemoteLayout(control.GetOcx()!)}; events {string.Join(", ", observer.Events.Skip(mark))}; {string.Join("; ", outputs.Take(8))}");
+        mark = observer.Events.Count;
+        using var spanning = new System.Windows.Forms.Form { FormBorderStyle = System.Windows.Forms.FormBorderStyle.None,
+            StartPosition = System.Windows.Forms.FormStartPosition.Manual, Bounds = span, ShowInTaskbar = false };
+        spanning.Show();
+        spanning.Bounds = span;
+        spanning.Controls.Add(control);
+        spanning.Activate();
+        control.Focus();
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
+        result.Note("moved, before FullScreen", $"FullScreen {ReadSetting(() => (object)client.FullScreen)}; events {string.Join(", ", observer.Events.Skip(mark))}");
+        mark = observer.Events.Count;
+        client.FullScreen = true;
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(5));
+        result.Note("FullScreen = true", $"read {ReadSetting(() => (object)client.FullScreen)}; {RemoteLayout(control.GetOcx()!)}; events {string.Join(", ", observer.Events.Skip(mark))}; windows {Windows()}");
+        mark = observer.Events.Count;
+        client.FullScreen = false;
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
+        result.Note("FullScreen = false", $"read {ReadSetting(() => (object)client.FullScreen)}; events {string.Join(", ", observer.Events.Skip(mark))}; windows {Windows()}");
+        mark = observer.Events.Count;
+        form.Controls.Add(control);
+        spanning.Hide();
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(4));
+        result.Note("moved back", $"FullScreen {ReadSetting(() => (object)client.FullScreen)}; connected {ReadSetting(() => (object)client.Connected)}; " +
+                                  $"{RemoteLayout(control.GetOcx()!)}; events {string.Join(", ", observer.Events.Skip(mark))}");
+        client.Disconnect();
+        LiveLabChecks.PumpUntil(() => observer.DisconnectedEntries > 0, TimeSpan.FromSeconds(30));
+        result.Pass("spike recorded");
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
     // B7: a connection set to the administrative session connects with ConnectToAdministerServer on.
     // ------------------------------------------------------------------------------------------------------------
 
@@ -1808,6 +2107,9 @@ internal static class LiveScenarioChecks
         private readonly Action _authenticationShown;
         private readonly Action _authenticationDismissed;
         private readonly Action<object> _logonError;
+        private readonly Action _requestGo;
+        private readonly Action _requestLeave;
+        private readonly Action _requestMinimize;
         private readonly Stopwatch _clock = Stopwatch.StartNew();
         private bool _disposed;
 
@@ -1838,6 +2140,9 @@ internal static class LiveScenarioChecks
             _authenticationShown = () => Log("OnAuthenticationWarningDisplayed");
             _authenticationDismissed = () => Log("OnAuthenticationWarningDismissed");
             _logonError = code => Log($"OnLogonError {code}");
+            _requestGo = () => Log("OnRequestGoFullScreen");
+            _requestLeave = () => Log("OnRequestLeaveFullScreen");
+            _requestMinimize = () => Log("OnRequestContainerMinimize");
             foreach (var (dispId, handler) in Handlers())
             {
                 ComEventsHelper.Combine(control, EventsIid, dispId, handler);
@@ -1851,7 +2156,8 @@ internal static class LiveScenarioChecks
         private (int DispId, Delegate Handler)[] Handlers() =>
         [
             (23, _focus), (2, _connected), (3, _login), (4, _disconnected), (5, _entered), (6, _left), (1, _connecting),
-            (10, _fatalError), (11, _warning), (18, _authenticationShown), (19, _authenticationDismissed), (22, _logonError)
+            (10, _fatalError), (11, _warning), (18, _authenticationShown), (19, _authenticationDismissed), (22, _logonError),
+            (8, _requestGo), (9, _requestLeave), (14, _requestMinimize)
         ];
 
         public void Dispose()
@@ -2000,6 +2306,12 @@ internal static class LiveScenarioChecks
                 return true;
             }, IntPtr.Zero);
             return found;
+        }
+
+        public static void RectOf(IntPtr window, out int left, out int top, out int right, out int bottom)
+        {
+            GetWindowRect(window, out var rect);
+            (left, top, right, bottom) = (rect.Left, rect.Top, rect.Right, rect.Bottom);
         }
 
         public static List<IntPtr> Children(IntPtr parent)

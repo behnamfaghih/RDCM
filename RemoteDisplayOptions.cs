@@ -27,6 +27,22 @@ public sealed record WindowsKeyChoice(string Label, WindowsKeyTarget Target)
 }
 
 /// <summary>
+/// B3: which monitors a full-screen session covers, as mstsc's "Use all my monitors for the remote session". Saved as a
+/// number; <see cref="Current"/>, the control's own default, is omitted.
+/// </summary>
+public enum FullScreenMonitors
+{
+    Current = 0,
+    All = 1
+}
+
+/// <summary>A B3 picker choice; ToString gives screen readers the label.</summary>
+public sealed record MonitorChoice(string Label, FullScreenMonitors Monitors)
+{
+    public override string ToString() => Label;
+}
+
+/// <summary>
 /// B2: a saved profile's display preferences, used when a new tab opens for it. Saved as the profile's optional
 /// <c>Display</c> member, with each value only when it differs from its default (Fit to tab, 100%, windowed, Windows key
 /// combinations only in full screen), so a profile
@@ -56,9 +72,13 @@ public sealed record ProfileDisplay
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public WindowsKeyTarget WindowsKeys { get; init; }
 
+    /// <summary>B3: the monitors full screen covers in the new tab, set before each connection it makes.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public FullScreenMonitors Monitors { get; init; }
+
     [JsonIgnore]
     public bool IsDefault => Width == 0 && Height == 0 && (Scale == 0 || Scale == DefaultScale) && !StartFullScreen &&
-        WindowsKeys == WindowsKeyTarget.FullScreen;
+        WindowsKeys == WindowsKeyTarget.FullScreen && Monitors == FullScreenMonitors.Current;
 
     /// <summary>The preferences as saved: null when every value is the default, and 100% written as omitted.</summary>
     public static ProfileDisplay? Normalize(ProfileDisplay? display) =>
@@ -67,9 +87,9 @@ public sealed record ProfileDisplay
         : display;
 
     public static ProfileDisplay? From(RemoteResolution resolution, RemoteScale scale, bool startFullScreen,
-        WindowsKeyTarget windowsKeys = WindowsKeyTarget.FullScreen) =>
+        WindowsKeyTarget windowsKeys = WindowsKeyTarget.FullScreen, FullScreenMonitors monitors = FullScreenMonitors.Current) =>
         Normalize(new() { Width = resolution.Width, Height = resolution.Height, Scale = scale.Percent, StartFullScreen = startFullScreen,
-            WindowsKeys = windowsKeys });
+            WindowsKeys = windowsKeys, Monitors = monitors });
 }
 
 public static class RemoteDisplayOptions
@@ -117,6 +137,33 @@ public static class RemoteDisplayOptions
         var saved = new WindowsKeyChoice("Set by a later version (saved)", target);
         return ([.. WindowsKeyChoices, saved], saved);
     }
+
+    /// <summary>B3: the choices, the default first.</summary>
+    public static IReadOnlyList<MonitorChoice> MonitorChoices { get; } =
+    [
+        new("The monitor RDCM is on", FullScreenMonitors.Current),
+        new("All monitors", FullScreenMonitors.All)
+    ];
+
+    /// <summary>B3: as <see cref="WindowsKeysFor"/>, a value saved by a later version is listed as saved.</summary>
+    internal static (IReadOnlyList<MonitorChoice> Choices, MonitorChoice Selected) MonitorsFor(ProfileDisplay? display)
+    {
+        var monitors = display?.Monitors ?? FullScreenMonitors.Current;
+        if (MonitorChoices.FirstOrDefault(choice => choice.Monitors == monitors) is { } listed)
+        {
+            return (MonitorChoices, listed);
+        }
+        var saved = new MonitorChoice("Set by a later version (saved)", monitors);
+        return ([.. MonitorChoices, saved], saved);
+    }
+
+    /// <summary>
+    /// B3: whether a connection's full screen spans every monitor (container-handled, with the control's UseMultimon). A
+    /// value this version doesn't offer uses the default, one monitor. Never for a temporary session, nor for a control
+    /// generation restricted to its window to keep a temporary session's address private.
+    /// </summary>
+    internal static bool SpansMonitors(FullScreenMonitors monitors, bool transient, bool windowedOnly) =>
+        monitors == FullScreenMonitors.All && !transient && !windowedOnly;
 
     /// <summary>
     /// B8: IMsRdpClientSecuredSettings.KeyboardHookMode for a choice: 0 this computer, 1 the remote computer, 2 the remote

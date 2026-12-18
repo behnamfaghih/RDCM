@@ -37,6 +37,38 @@ public interface IMsRdpClientNonScriptable3
     void GetConnectionBarText([MarshalAs(UnmanagedType.BStr)] out string text);
 }
 
+/// <summary>
+/// IMsRdpClientNonScriptable5 (mstscax.dll), vtable only. UseMultimon uses slots 53 and 54 (FUNCDESC.oVft in the type
+/// library; a check reads it), after IUnknown's 3 slots and the 50 inherited methods. As above, the placeholders only keep
+/// that position and are never called.
+/// </summary>
+[ComImport]
+[Guid("4F6996D5-D7B1-412C-B0FF-063718566907")]
+[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IMsRdpClientNonScriptable5
+{
+    void Slot03(); void Slot04(); void Slot05(); void Slot06(); void Slot07(); void Slot08(); void Slot09(); void Slot10();
+    void Slot11(); void Slot12(); void Slot13(); void Slot14(); void Slot15(); void Slot16(); void Slot17(); void Slot18();
+    void Slot19(); void Slot20(); void Slot21(); void Slot22(); void Slot23(); void Slot24(); void Slot25(); void Slot26();
+    void Slot27(); void Slot28(); void Slot29(); void Slot30(); void Slot31(); void Slot32(); void Slot33(); void Slot34();
+    void Slot35(); void Slot36(); void Slot37(); void Slot38(); void Slot39(); void Slot40(); void Slot41(); void Slot42();
+    void Slot43(); void Slot44(); void Slot45(); void Slot46(); void Slot47(); void Slot48(); void Slot49(); void Slot50();
+    void Slot51(); void Slot52();
+
+    /// <summary>put_UseMultimon (slot 53).</summary>
+    void SetUseMultimon([MarshalAs(UnmanagedType.VariantBool)] bool value);
+    void GetUseMultimon([MarshalAs(UnmanagedType.VariantBool)] out bool value);
+
+    /// <summary>get_RemoteMonitorCount (slot 55).</summary>
+    void GetRemoteMonitorCount(out uint count);
+
+    /// <summary>GetRemoteMonitorsBoundingBox (slot 56), in screen coordinates with right and bottom inclusive.</summary>
+    void GetRemoteMonitorsBoundingBox(out int left, out int top, out int right, out int bottom);
+
+    /// <summary>get_RemoteMonitorLayoutMatchesLocal (slot 57).</summary>
+    void GetRemoteMonitorLayoutMatchesLocal([MarshalAs(UnmanagedType.VariantBool)] out bool matches);
+}
+
 /// <summary>Extended properties of the Remote Desktop control that RDCM sets.</summary>
 public static class RdpExtendedSettings
 {
@@ -66,6 +98,21 @@ public static class RdpExtendedSettings
         bar.SetConnectionBarText(text);
         bar.GetConnectionBarText(out var actual);
         ConfirmBarText(text, actual);
+    }
+
+    /// <summary>B3: whether full screen covers all monitors. Must be set before connecting.</summary>
+    /// <exception cref="InvalidCastException">The control doesn't implement IMsRdpClientNonScriptable5.</exception>
+    /// <exception cref="COMException">The control rejected the value.</exception>
+    /// <exception cref="InvalidOperationException">The control did not confirm the value.</exception>
+    public static void SetUseMultimon(object control, bool value)
+    {
+        var monitors = (IMsRdpClientNonScriptable5)control;
+        monitors.SetUseMultimon(value);
+        monitors.GetUseMultimon(out var actual);
+        if (actual != value)
+        {
+            throw new InvalidOperationException("Remote Desktop did not confirm the monitors for full screen.");
+        }
     }
 
     internal static void ConfirmBarText(string text, string? actual)

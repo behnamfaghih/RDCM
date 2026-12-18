@@ -577,6 +577,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         session.SetResolution(startResolution);
         session.SetScale(startScale);
         session.SetWindowsKeys(display?.WindowsKeys ?? WindowsKeyTarget.FullScreen);
+        session.SetMonitors(display?.Monitors ?? FullScreenMonitors.Current);
         var windowsFormsHost = new SessionHost
         {
             Child = session,

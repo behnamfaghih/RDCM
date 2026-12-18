@@ -182,7 +182,7 @@ G8: seven files saved by mstsc 10.0.20348 itself on a hosted windows-2022 runner
 
 ## TD-05 Full-screen sessions
 
-**Status:** Implemented in S6. Live sessions and accessibility still require verification. **Backlog:** B1 (B3 optional).
+**Status:** Implemented in S6. Live sessions and accessibility still require verification. **Backlog:** B1, B3 (all monitors, container-handled; see below).
 
 **Control interfaces (Confirmed):**
 
@@ -208,7 +208,41 @@ G8: seven files saved by mstsc 10.0.20348 itself on a hosted windows-2022 runner
 
 **Verify in the stage:** which monitor the control uses (expected: the one RDCM is on); whether entering full screen causes a display update or a reconnect (the acceptance criterion requires no reconnect); DPI transitions between the 100% and 175% monitors; the connection bar's behaviour; and Narrator announcements on entry and exit.
 
-**B3, monitor selection** (optional): `UseMultimon` is on a vtable-only interface and selected monitors are an extended property; both must be set before connecting. It stays out of the mandatory scope.
+**B3, monitor selection** (2.1).
+
+*Interface.* `UseMultimon` and the remote layout answers are on the vtable-only `IMsRdpClientNonScriptable5`. The slots come from the type library's `FUNCDESC.oVft`, which a check reads:
+
+| Slot | Member |
+|---|---|
+| 53 | put `UseMultimon` |
+| 54 | get `UseMultimon` |
+| 55 | `RemoteMonitorCount` |
+| 56 | `GetRemoteMonitorsBoundingBox` |
+| 57 | `RemoteMonitorLayoutMatchesLocal` |
+
+*Why container-handled.* The control's own full screen covers only one monitor, even when the session has several. Seen live on 18 December 2026, owner PC with two monitors:
+- With UseMultimon on, test server 1 laid the session out on both monitors, but the control's own full-screen window covered only the larger one, with RDCM's control and with a bare one.
+- Windows' own client (`mstsc /multimon /f`) hosts the control container-handled and spans the virtual screen.
+
+*How it works.* A connection whose **Full screen monitors** preference is **All monitors** connects with container-handled full screen and `UseMultimon` on. Both are set before every connection the tab makes; off included for one monitor, so a reused control doesn't keep them.
+- **On connecting:** the control asks to go full screen while connecting (`OnRequestGoFullScreen`, DISPID 8), and RDCM declines. The session stays in its tab, and one display update fits it to the tab as one monitor.
+- **Entering full screen:** RDCM's **Full screen** moves the live control into a borderless window across the virtual screen, owned by the main window, then sets `FullScreen`. The control lays out each remote monitor at its local monitor's place. Seen live: no disconnect while the control moves, and the control draws one output per monitor at its exact position.
+- **Leaving:** **Restore**, Ctrl+Alt+Break or RDCM make the control raise `OnRequestLeaveFullScreen` (DISPID 9). Live, the control's own leave was exercised by setting its `FullScreen` to false, which raises the same request; clicking **Restore** and a physical Ctrl+Alt+Break aren't verified yet. The control goes back to its tab, and one display update fits it again.
+- **Requests RDCM didn't make** are declined, so a session never goes full screen on connecting or after a host's hand-over.
+- **Minimize button:** hidden on the connection bar, because in this mode it only raises a request.
+- **Never spanning:** temporary sessions, and control generations kept in their window for privacy.
+
+*Host limits.*
+- When the host gives fewer monitors, the poll moves the window, after 3 s, to the one monitor the host gave, else to the monitor RDCM is on. That's what `mstsc` does: test server 2 allows one monitor, with `mstsc /multimon /f` too.
+- A host that refuses display updates (`0x8000FFFF`, as both test servers did at times, for any session) keeps the layout it has in the tab.
+
+*Live result, 18 December 2026, owner PC, scenario `b3`:* full screen was entered, then left by the control itself (as Restore and Ctrl+Alt+Break do), and after a reconnect entered again and left through RDCM.
+- Test server 1: full screen spanned both monitors with two remote monitors, both times.
+- Test server 2: full screen covered RDCM's monitor with one remote monitor, both times.
+
+*Ctrl+Alt+Break in the tab* doesn't enter full screen in this mode: the control's request is declined like the one it makes while connecting, and RDCM's **Full screen** enters. By design, from the declined-request rule; not pressed live.
+
+*Deferred as B3b: choosing particular monitors.* The control recognises a `SelectedMonitors` extended property, but its value type and monitor numbering are undocumented.
 
 ---
 

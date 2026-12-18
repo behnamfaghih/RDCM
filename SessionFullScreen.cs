@@ -39,9 +39,9 @@ internal interface IFullScreenTarget
 }
 
 /// <summary>
-/// Native full screen of one session (TD-05). The control takes the session full screen itself (not container-handled);
-/// RDCM only asks it to enter, follows its OnEnterFullScreenMode and OnLeaveFullScreenMode events, and suspends its own
-/// display updates meanwhile. The state belongs to the control generation that entered it: events from any other
+/// Native full screen of one session (TD-05). The control takes the session full screen itself, or, for a connection
+/// that spans every monitor (B3), container-handled in RDCM's window across them; RDCM asks it to enter, follows its
+/// full-screen events (or, container-handled, its requests and state), and suspends its own display updates meanwhile. The state belongs to the control generation that entered it: events from any other
 /// generation change nothing, and a fresh generation always starts windowed. All members run on the UI thread.
 /// </summary>
 public sealed class SessionFullScreen
@@ -49,7 +49,8 @@ public sealed class SessionFullScreen
     public const string ExitKeys = "Ctrl+Alt+Break";
 
     public const string Help =
-        "Show this session full screen on the monitor RDCM is on. Press Ctrl+Alt+Break, or Restore on the connection " +
+        "Show this session full screen on the monitor RDCM is on, or on all monitors if the connection's Full screen " +
+        "monitors setting says so. Press Ctrl+Alt+Break, or Restore on the connection " +
         "bar, to return to this tab. Windows key combinations go where the connection's Windows key combinations setting " +
         "says; by default, to the remote computer only while it is full screen.";
 
