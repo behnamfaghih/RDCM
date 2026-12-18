@@ -51,10 +51,19 @@ function Initialize-ScreenshotLab {
     Set-ItemProperty -Path $ts -Name fDenyTSConnections -Value 0
     Set-ItemProperty -Path "$ts\WinStations\RDP-Tcp" -Name UserAuthentication -Value 1
     Enable-NetFirewallRule -DisplayGroup 'Remote Desktop' -ErrorAction SilentlyContinue
-    New-Item -Path 'HKLM:\SOFTWARE\Microsoft\ServerManager' -Force | Out-Null
-    Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\ServerManager' -Name DoNotOpenServerManagerAtLogon -Value 1 -Type DWord
-    Get-ScheduledTask -TaskPath '\Microsoft\Windows\Server Manager\' -ErrorAction SilentlyContinue | Disable-ScheduledTask -ErrorAction SilentlyContinue | Out-Null
-    New-Item -Path 'HKLM:\System\CurrentControlSet\Control\Network\NewNetworkWindowOff' -Force | Out-Null
+    # Cosmetic only, so a refusal is reported and the lab carries on. The policy key is the Group Policy setting "Do not
+    # display Server Manager automatically at logon"; the image's own key belongs to TrustedInstaller.
+    try {
+        $policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Server\ServerManager'
+        if (-not (Test-Path -LiteralPath $policy)) { New-Item -Path $policy -Force | Out-Null }
+        Set-ItemProperty -Path $policy -Name DoNotOpenAtLogon -Value 1 -Type DWord
+        Get-ScheduledTask -TaskPath '\Microsoft\Windows\Server Manager\' -ErrorAction SilentlyContinue |
+            Disable-ScheduledTask -ErrorAction SilentlyContinue | Out-Null
+        $flyout = 'HKLM:\System\CurrentControlSet\Control\Network\NewNetworkWindowOff'
+        if (-not (Test-Path -LiteralPath $flyout)) { New-Item -Path $flyout | Out-Null }
+    } catch {
+        Write-Output "The sign-in desktop keeps its defaults: $($_.Exception.Message)"
+    }
     $aside = New-Item -ItemType Directory -Force -Path (Join-Path ([IO.Path]::GetTempPath()) 'rdcm-desktop-shortcuts')
     Get-ChildItem -Path 'C:\Users\Public\Desktop', 'C:\Users\Default\Desktop' -Filter '*.lnk' -Force -ErrorAction SilentlyContinue |
         ForEach-Object { Move-Item -LiteralPath $_.FullName -Destination (Join-Path $aside "$([guid]::NewGuid()).lnk") -ErrorAction SilentlyContinue }
