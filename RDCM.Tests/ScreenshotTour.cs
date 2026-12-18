@@ -61,6 +61,7 @@ internal static class ScreenshotTour
         MainWindow? window = null;
         try
         {
+            RequireStandardColours();
             Seed(workspace.FullName, demoData);
             window = new MainWindow(new ProfileStore(Path.Combine(workspace.FullName, "connections.json")),
                 new AppSettingsStore(Path.Combine(workspace.FullName, "settings.json")))
@@ -257,12 +258,18 @@ internal static class ScreenshotTour
         SelectTab(window, tabs[^1]);
         Select(window, Profile(window, "Perth branch server"));
         Console.WriteLine($"Overview tabs: {Describe(window)}");
-        if (tabs[^1].Session.Snapshot.State != RdpSessionState.Connecting)
-            throw new InvalidOperationException($"Perth branch server is {tabs[^1].Session.Snapshot.State}, not connecting.");
+        void RequireConnecting()
+        {
+            if (tabs.Any(tab => tab.Session.Snapshot.State != RdpSessionState.Connecting))
+                throw new InvalidOperationException($"The overview shows four connecting tabs, but the tabs are: {Describe(window)}.");
+        }
         foreach (var theme in Themes)
         {
             SetTheme(window, theme);
+            RequireConnecting();
             Shot($"overview-{theme.ToLowerInvariant()}", window);
+            // A tab here only goes from connecting to failed, so connecting after the capture means connecting during it.
+            RequireConnecting();
         }
         SocialPreview(Path.Combine(_output, "overview-dark.png"));
 
@@ -357,6 +364,13 @@ internal static class ScreenshotTour
         dialog.Height = height;
         dialog.Top = owner.Top + (owner.ActualHeight - height) / 2;
         dialog.Left = owner.Left + (owner.ActualWidth - dialog.ActualWidth) / 2;
+    }
+
+    private static void RequireStandardColours()
+    {
+        if (SystemParameters.HighContrast)
+            throw new InvalidOperationException(
+                "Windows High Contrast is on. The screenshots show RDCM's dark and light themes, so turn High Contrast off first.");
     }
 
     private static void RequireStandardScale(Window window)
@@ -647,9 +661,9 @@ internal static class ScreenshotTour
     }
 
     /// <summary>
-    /// Past the current step's deadline, prints this process's other visible windows (class, title and dialog text) and
-    /// Windows' sign-in prompts, then asks those windows to close, so the tour carries on with the tabs in whatever
-    /// honest state that leaves. After <see cref="MaxStalls"/> stalls the tour ends with exit code 3. Nothing is captured.
+    /// Past the current step's deadline, prints this process's other visible windows (class, title and dialog text; never
+    /// its console) and Windows' sign-in prompts, then asks those windows to close so the tour can finish; a tour that
+    /// stalled fails. After <see cref="MaxStalls"/> stalls it ends with exit code 3. Nothing is captured.
     /// </summary>
     private static void StartStallGuard(IntPtr mainWindow)
     {
@@ -660,7 +674,8 @@ internal static class ScreenshotTour
                 Thread.Sleep(1000);
                 var step = Volatile.Read(ref _step);
                 if (DateTime.UtcNow < step.DeadlineUtc) continue;
-                var windows = LiveLabChecks.VisibleProcessWindows().Where(handle => handle != mainWindow).ToList();
+                var console = GetConsoleWindow();
+                var windows = LiveLabChecks.VisibleProcessWindows().Where(handle => handle != mainWindow && handle != console).ToList();
                 Console.WriteLine($"STALL while {step.Text}. Other windows of this process: " +
                     (windows.Count == 0 ? "none" : string.Join("; ", windows.Select(DescribeWindow))) +
                     $". Sign-in windows of other processes: {LiveLabChecks.OtherProcessPrompts()}");
@@ -685,10 +700,11 @@ internal static class ScreenshotTour
                (texts.Count == 0 ? "" : $" saying \"{string.Join(" ", texts)}\"");
     }
 
+    /// <summary>A window's text without sending it WM_GETTEXT, which would wait on the UI thread the guard is reporting on.</summary>
     private static string WindowText(IntPtr handle)
     {
         var text = new System.Text.StringBuilder(512);
-        GetWindowText(handle, text, text.Capacity);
+        InternalGetWindowText(handle, text, text.Capacity);
         return text.ToString();
     }
 
@@ -705,7 +721,10 @@ internal static class ScreenshotTour
     private static extern bool EnumChildWindows(IntPtr parent, ChildWindowProc callback, IntPtr parameter);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern int GetWindowText(IntPtr window, System.Text.StringBuilder text, int capacity);
+    private static extern int InternalGetWindowText(IntPtr window, System.Text.StringBuilder text, int capacity);
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetConsoleWindow();
 
     [StructLayout(LayoutKind.Sequential)]
     private struct NativeRect
