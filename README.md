@@ -43,7 +43,7 @@ To look around with fictional connections, run `dotnet run --project .\RDCM.cspr
 - [Screenshots](docs/screenshots/README.md): every main surface in the dark and light themes
 - [Install, upgrade and build](docs/INSTALL.md): the MSI, upgrades and removal, the planned ZIP, building, checking and releasing
 - [Coming from mstsc](docs/USER-GUIDE.md#coming-from-mstsc) · [Coming from RDCMan](docs/USER-GUIDE.md#coming-from-rdcman)
-- Release notes: [2.0.2](docs/releases/v2.0.2.md) is the current release ([all notes](docs/releases/)). The source tree also has work that isn't released yet.
+- Release notes: [2.1.0](docs/releases/v2.1.0.md) is the current release ([all notes](docs/releases/)).
 - Design: [architecture](docs/ARCHITECTURE.md) · [product vision](docs/PRODUCT-VISION.md) · [roadmap](docs/ROADMAP.md) · [feature backlog](docs/FEATURE-BACKLOG.md) · [UI and UX](docs/UI-UX-DESIGN.md) · [technical decisions](docs/TECHNICAL-DECISIONS.md) · [Definition of Done](docs/DEFINITION-OF-DONE.md)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 
