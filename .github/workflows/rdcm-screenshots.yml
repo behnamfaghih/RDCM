@@ -3,9 +3,8 @@ name: RDCM screenshots (manual)
 # Captures the README screenshots and docs/social-preview.png on a disposable GitHub-hosted runner
 # (.github/scripts/New-RdcmScreenshots.ps1, host: RDCM.Tests --screenshots): RDCM's real window with the fictional demo data
 # set (docs/screenshots/demo-profiles.json) in a temporary workspace, at 1280 x 800 on a 1920 x 1080 display at 100 %, in the
-# dark and light themes. Only RDCM's own windows are captured. With live_session the runner first becomes its own Remote
-# Desktop host for the two Lab connections (fictional names in its hosts file, throwaway accounts made in the job), so their
-# tabs show the runner's own desktop. Review the pictures, then copy the ones the gallery uses into docs/screenshots.
+# dark and light themes. Only RDCM's own windows are captured, and no remote desktop: every connection is fictional, so each
+# tab shows RDCM's honest connecting or failure state. Review the pictures, then copy them into docs/screenshots.
 on:
   # TEMPORARY while the gallery is built on this branch (workflow_dispatch works only once the file is on main).
   push:
@@ -16,11 +15,6 @@ on:
       - 'RDCM.Tests/ScreenshotTour.cs'
       - 'docs/screenshots/demo-profiles.json'
   workflow_dispatch:
-    inputs:
-      live_session:
-        description: 'Connect the two Lab connections to this disposable runner (accounts and Remote Desktop changes on the runner only)'
-        type: boolean
-        default: true
 
 permissions:
   contents: read
@@ -33,12 +27,10 @@ jobs:
   screenshots:
     name: Screenshots (windows-2022)
     runs-on: windows-2022
-    timeout-minutes: 40
+    timeout-minutes: 30
     defaults:
       run:
         shell: pwsh
-    env:
-      LIVE_SESSION: ${{ github.event_name == 'push' || inputs.live_session }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -54,11 +46,8 @@ jobs:
         run: ./.github/scripts/Set-RdcmDisplayScale.ps1 -Percent 100 -Width 1920 -Height 1080
 
       - name: Capture RDCM's windows
-        timeout-minutes: 25
-        run: |
-          $params = @{ OutDir = Join-Path $env:RUNNER_TEMP 'rdcm-screenshots' }
-          if ($env:LIVE_SESSION -eq 'true') { $params.LiveSession = $true; $params.ConfirmDisposableRunner = $true }
-          ./.github/scripts/New-RdcmScreenshots.ps1 @params
+        timeout-minutes: 15
+        run: ./.github/scripts/New-RdcmScreenshots.ps1 -OutDir (Join-Path $env:RUNNER_TEMP 'rdcm-screenshots')
 
       - name: Upload the pictures
         if: always()

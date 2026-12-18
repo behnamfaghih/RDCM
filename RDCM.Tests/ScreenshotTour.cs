@@ -22,10 +22,9 @@ using Point = System.Windows.Point;
 /// temporary workspace from docs/screenshots/demo-profiles.json through RDCM's own JSON import, opens the real
 /// <see cref="MainWindow"/> with a visible frame of exactly 1280 × 800 on a 100% display, and saves PNG captures of RDCM's own
 /// windows only: PrintWindow of each window, an owned dialog composed over its main window, never the screen around them.
-/// Tabs connect for real. The Lab connections show a connected desktop only on a hosted runner that
-/// New-RdcmScreenshots.ps1 -LiveSession prepared as its own Remote Desktop host (RDCM_SCREENSHOT_LAB=1); every other
-/// connection is fictional, so its tab shows what RDCM really shows for it (connecting, or the failure panel).
-/// It never reads or writes %LOCALAPPDATA%\RDCM.
+/// Tabs connect for real to fictional computers, so each shows what RDCM really shows for it: still connecting to a
+/// documentation address that never answers, or the failure panel for a name that doesn't resolve. No remote desktop is
+/// ever shown. It never reads or writes %LOCALAPPDATA%\RDCM.
 /// </summary>
 internal static class ScreenshotTour
 {
@@ -44,6 +43,8 @@ internal static class ScreenshotTour
             Directory.CreateDirectory(_output);
             var demoData = Path.Combine(RepositoryRoot(), "docs", "screenshots", "demo-profiles.json");
             SidebarLayoutChecks.RunOnDispatcher(() => Tour(demoData));
+            if (Volatile.Read(ref _stalls) > 0)
+                throw new InvalidOperationException("A window stalled the tour (see STALL above), so the pictures may not show what they should.");
             Console.WriteLine($"PASS screenshots: {Saved.Count} pictures in {_output}");
             return 0;
         }
@@ -112,17 +113,17 @@ internal static class ScreenshotTour
         new AppSettingsStore(Path.Combine(folder, "settings.json")).Save(new AppSettings
         {
             Appearance = "Dark",
-            FavoriteProfileIds = [Id("Lab desktop 01"), Id("SQL 01"), Id("Web 01"), Id("Payments API")],
+            FavoriteProfileIds = [Id("Perth branch server"), Id("SQL 01"), Id("Web 01"), Id("Payments API")],
             RecentConnections =
             [
-                new() { ProfileId = Id("Lab desktop 01"), LastConnected = now.AddMinutes(-12) },
+                new() { ProfileId = Id("Perth branch server"), LastConnected = now.AddMinutes(-12) },
                 new() { ProfileId = Id("SQL 01"), LastConnected = now.AddHours(-2) },
                 new() { ProfileId = Id("Web 01"), LastConnected = now.AddHours(-5) },
                 new() { ProfileId = Id("Build agent 01"), LastConnected = now.AddDays(-1) },
                 new() { ProfileId = Id("File server"), LastConnected = now.AddDays(-3) }
             ],
             PinnedViews = [.. views.Select(view => view.Id)],
-            CollapsedGroups = ["Branch offices", "Infrastructure", "Melbourne"]
+            CollapsedGroups = ["Development", "Infrastructure", "Lab", "Melbourne"]
         });
     }
 
@@ -182,6 +183,16 @@ internal static class ScreenshotTour
                     addSeveral.Finish("Add several connections");
                     addReview.Finish("The Add several review");
                 }
+
+                var search = (TextBox)window.FindName("SearchBox");
+                search.Text = "tag:web syd";
+                Pump(TimeSpan.FromSeconds(1));
+                Shot($"search-{suffix}", window);
+                search.Clear();
+                Pump(TimeSpan.FromSeconds(1));
+
+                Select(window, sql);
+                Palette(window, sessions: false, $"go-to-{suffix}");
             }
 
             // Last, because declining leaves "Didn't connect" in the status bar.
@@ -237,27 +248,17 @@ internal static class ScreenshotTour
 
     private static void WithTabs(MainWindow window)
     {
-        var lab = Environment.GetEnvironmentVariable("RDCM_SCREENSHOT_LAB") == "1";
+        // Branch computers whose addresses are documentation ones (RFC 5737): nothing answers, so Remote Desktop is honestly
+        // still connecting when the overview is taken, and no remote desktop is shown.
         SetTheme(window, "Dark");
-        Begin("opening the lab tabs", TimeSpan.FromSeconds(60));
-        var first = OpenTab(window, "Lab desktop 01");
-        var second = OpenTab(window, "Lab desktop 02");
-        Begin("waiting for the lab sessions", TimeSpan.FromSeconds(lab ? 170 : 80));
-        WaitForEnd(window, [first, second], TimeSpan.FromSeconds(lab ? 150 : 60));
-        if (lab && first.Session.Snapshot.State == RdpSessionState.Connected)
-        {
-            // A first sign-in prepares the new account's desktop.
-            Begin("waiting for the lab desktops to finish signing in", TimeSpan.FromSeconds(100));
-            Pump(TimeSpan.FromSeconds(75));
-        }
-        Begin("capturing the overview, search and Go to…", TimeSpan.FromMinutes(2));
-
-        // The overview: two Lab sessions and a branch server that is still connecting (its address is a documentation one).
-        var branch = OpenTab(window, "Perth branch server");
-        SelectTab(window, first);
-        Select(window, Profile(window, "Lab desktop 01"));
-        Pump(TimeSpan.FromSeconds(2));
+        Begin("opening the branch tabs", TimeSpan.FromMinutes(1));
+        var tabs = new[] { "Brisbane branch server", "Warehouse kiosk 01", "Perth front desk", "Perth branch server" }
+            .Select(name => OpenTab(window, name)).ToList();
+        SelectTab(window, tabs[^1]);
+        Select(window, Profile(window, "Perth branch server"));
         Console.WriteLine($"Overview tabs: {Describe(window)}");
+        if (tabs[^1].Session.Snapshot.State != RdpSessionState.Connecting)
+            throw new InvalidOperationException($"Perth branch server is {tabs[^1].Session.Snapshot.State}, not connecting.");
         foreach (var theme in Themes)
         {
             SetTheme(window, theme);
@@ -265,38 +266,18 @@ internal static class ScreenshotTour
         }
         SocialPreview(Path.Combine(_output, "overview-dark.png"));
 
-        var search = (TextBox)window.FindName("SearchBox");
-        search.Text = "tag:web syd";
-        Pump(TimeSpan.FromSeconds(1));
-        foreach (var theme in Themes)
-        {
-            SetTheme(window, theme);
-            Shot($"search-{theme.ToLowerInvariant()}", window);
-        }
-        search.Clear();
-        Pump(TimeSpan.FromSeconds(1));
-
-        Select(window, Profile(window, "SQL 01"));
-        foreach (var theme in Themes)
-        {
-            SetTheme(window, theme);
-            Palette(window, sessions: false, $"go-to-{theme.ToLowerInvariant()}");
-        }
-
         // A fictional computer: Remote Desktop can't find it, Check connection says why, and Reconnect when available waits.
         Begin("showing a failed tab's recovery", TimeSpan.FromMinutes(2.5));
         var failed = OpenTab(window, "Print server");
         WaitForEnd(window, [failed], TimeSpan.FromSeconds(90));
         Select(window, Profile(window, "Print server"));
-        if (failed.Session.Snapshot.State == RdpSessionState.Failed && failed.View is { } view)
-        {
-            Press(view.CheckConnectionButton);
-            LiveLabChecks.PumpUntil(() => failed.Recovery.Check is null, TimeSpan.FromSeconds(10));
-            Pump(TimeSpan.FromSeconds(1));
-            Press(view.WaitButton);
-            Pump(TimeSpan.FromSeconds(7));
-        }
-        Console.WriteLine($"Failure tab: {failed.Session.Snapshot.State} ({failed.Session.Snapshot.Message})");
+        if (failed.Session.Snapshot.State != RdpSessionState.Failed || failed.View is not { } view)
+            throw new InvalidOperationException($"Print server is {failed.Session.Snapshot.State}, not failed.");
+        Press(view.CheckConnectionButton);
+        LiveLabChecks.PumpUntil(() => failed.Recovery.Check is null, TimeSpan.FromSeconds(10));
+        Pump(TimeSpan.FromSeconds(1));
+        Press(view.WaitButton);
+        Pump(TimeSpan.FromSeconds(7));
         foreach (var theme in Themes)
         {
             SetTheme(window, theme);
@@ -304,13 +285,12 @@ internal static class ScreenshotTour
         }
 
         Begin("capturing Sessions", TimeSpan.FromMinutes(1));
-        SelectTab(window, first);
         foreach (var theme in Themes)
         {
             SetTheme(window, theme);
             Palette(window, sessions: true, $"sessions-{theme.ToLowerInvariant()}");
         }
-        Console.WriteLine($"Final tabs: {Describe(window)}; branch tab {branch.Session.Snapshot.State}");
+        Console.WriteLine($"Final tabs: {Describe(window)}");
     }
 
     private static void Palette(MainWindow window, bool sessions, string name)
@@ -635,6 +615,7 @@ internal static class ScreenshotTour
     private sealed record TourStep(string Text, DateTime DeadlineUtc);
 
     private static TourStep _step = new("starting", DateTime.MaxValue);
+    private static int _stalls;
     private const int MaxStalls = 4;
 
     private static void Begin(string text, TimeSpan budget)
@@ -652,7 +633,7 @@ internal static class ScreenshotTour
     {
         var thread = new Thread(() =>
         {
-            for (var stalls = 0; ;)
+            while (true)
             {
                 Thread.Sleep(1000);
                 var step = Volatile.Read(ref _step);
@@ -662,7 +643,7 @@ internal static class ScreenshotTour
                     (windows.Count == 0 ? "none" : string.Join("; ", windows.Select(DescribeWindow))) +
                     $". Sign-in windows of other processes: {LiveLabChecks.OtherProcessPrompts()}");
                 Console.Out.Flush();
-                if (++stalls >= MaxStalls) Environment.Exit(3);
+                if (Interlocked.Increment(ref _stalls) >= MaxStalls) Environment.Exit(3);
                 foreach (var handle in windows) PostMessage(handle, CloseMessage, IntPtr.Zero, IntPtr.Zero);
                 Interlocked.CompareExchange(ref _step, step with { DeadlineUtc = DateTime.UtcNow.AddSeconds(30) }, step);
             }
