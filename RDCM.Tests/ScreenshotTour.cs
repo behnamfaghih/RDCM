@@ -266,6 +266,13 @@ internal static class ScreenshotTour
         }
         SocialPreview(Path.Combine(_output, "overview-dark.png"));
 
+        // Five tabs would scroll the tab strip; the failure picture keeps three.
+        foreach (var tab in tabs.Where(tab => tab.Identity.Name is "Warehouse kiosk 01" or "Perth front desk"))
+        {
+            Invoke(window, "CloseTab", [typeof(WorkspaceTab), typeof(bool)], tab, false);
+        }
+        Pump(TimeSpan.FromSeconds(1));
+
         // A fictional computer: Remote Desktop can't find it, Check connection says why, and Reconnect when available waits.
         Begin("showing a failed tab's recovery", TimeSpan.FromMinutes(2.5));
         var failed = OpenTab(window, "Print server");
@@ -387,6 +394,20 @@ internal static class ScreenshotTour
         list.SelectedItem = profile;
         list.ScrollIntoView(profile);
         Pump(TimeSpan.FromSeconds(0.5));
+        // From the top, so no picture starts halfway through a row; the tour's selections are near it or in a dialog anyway.
+        Descendant<ScrollViewer>(list)?.ScrollToTop();
+        Pump(TimeSpan.FromSeconds(0.5));
+    }
+
+    private static T? Descendant<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is T match) return match;
+            if (Descendant<T>(child) is { } nested) return nested;
+        }
+        return null;
     }
 
     private static void SelectTab(MainWindow window, WorkspaceTab tab)
@@ -561,20 +582,21 @@ internal static class ScreenshotTour
                     new SolidColorBrush(colour), 1.0) { MaxTextWidth = maxWidth };
                 return formatted;
             }
-            var title = Text("RDCM", 76, FontWeights.Bold, Colors.White, 420);
-            context.DrawText(title, new Point(64, 92));
-            var subtitle = Text("Remote Connection Manager", 26, FontWeights.SemiBold, Color.FromRgb(0x9C, 0xC8, 0xFF), 420);
-            context.DrawText(subtitle, new Point(66, 92 + title.Height + 4));
-            var pitch = Text("Saved Remote Desktop connections and their sessions in one window, every session in a tab. " +
-                             "Windows signs you in; RDCM stores no passwords.", 23, FontWeights.Normal, Color.FromRgb(0xDD, 0xE3, 0xEC), 390);
-            context.DrawText(pitch, new Point(66, 92 + title.Height + subtitle.Height + 34));
-            var footer = Text("Free and open source · Windows 10 and 11", 18, FontWeights.Normal, Color.FromRgb(0x9A, 0xA5, 0xB5), 420);
-            context.DrawText(footer, new Point(66, height - 64 - footer.Height));
-
-            // The overview, scaled to 62% and shown with a soft shadow, as a window on the right.
-            var scale = 0.62;
-            var shown = new Rect(width - 64 - picture.PixelWidth * scale, (height - picture.PixelHeight * scale) / 2,
+            // The overview, scaled to 58% and shown with a soft shadow, as a window on the right; the text fills the left.
+            const double scale = 0.58, left = 64;
+            var shown = new Rect(width - 56 - picture.PixelWidth * scale, (height - picture.PixelHeight * scale) / 2,
                 picture.PixelWidth * scale, picture.PixelHeight * scale);
+            var column = shown.X - left - 40;
+            var title = Text("RDCM", 76, FontWeights.Bold, Colors.White, column);
+            context.DrawText(title, new Point(left - 2, 92));
+            var subtitle = Text("Remote Connection Manager", 26, FontWeights.SemiBold, Color.FromRgb(0x9C, 0xC8, 0xFF), column);
+            context.DrawText(subtitle, new Point(left, 92 + title.Height + 4));
+            var pitch = Text("Saved Remote Desktop connections and their sessions in one window, every session in a tab. " +
+                             "Windows signs you in; RDCM stores no passwords.", 21, FontWeights.Normal, Color.FromRgb(0xDD, 0xE3, 0xEC), column);
+            context.DrawText(pitch, new Point(left, 92 + title.Height + subtitle.Height + 30));
+            var footer = Text("Free and open source · Windows 10 and 11", 17, FontWeights.Normal, Color.FromRgb(0x9A, 0xA5, 0xB5), column);
+            context.DrawText(footer, new Point(left, height - 64 - footer.Height));
+
             for (var ring = 12; ring >= 1; ring--)
             {
                 var spread = new Rect(shown.X - ring, shown.Y - ring + 6, shown.Width + 2 * ring, shown.Height + 2 * ring);
