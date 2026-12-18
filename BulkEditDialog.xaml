@@ -24,7 +24,7 @@
                           AutomationProperties.Name="Change username" />
                 <TextBox x:Name="UsernameBox" IsEnabled="False" Margin="0,4,0,0"
                          AutomationProperties.Name="Username for the selected connections"
-                         AutomationProperties.HelpText="Leave empty to clear the username. Passwords are never stored." />
+                         AutomationProperties.HelpText="Leave empty to clear the username. RDCM never stores passwords." />
                 <TextBlock x:Name="UsernameCurrent" Style="{StaticResource CaptionText}" Margin="0,4,0,0" TextWrapping="Wrap" />
 
                 <Label x:Name="AddTagsLabel" Content="_Add tags" Target="{Binding ElementName=AddTagsBox}" Margin="0,12,0,0" />

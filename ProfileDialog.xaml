@@ -173,13 +173,13 @@
                                    AutomationProperties.HeadingLevel="Level2" Margin="0,0,0,12" />
                         <Label Content="_Username" Target="{Binding ElementName=UsernameBox}" />
                         <TextBox x:Name="UsernameBox" AutomationProperties.Name="Username (optional)"
-                                 AutomationProperties.HelpText="Optional. Passwords are never stored; Remote Desktop prompts when connecting."
+                                 AutomationProperties.HelpText="Optional. RDCM never stores passwords; Windows asks when connecting and can remember the sign-in."
                                  local:UiAssist.Placeholder="Optional, e.g. DOMAIN\user" />
                         <TextBlock x:Name="UsernameError" Style="{StaticResource FieldErrorText}" />
                         <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                             <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE72E;" FontSize="11"
                                        Foreground="{DynamicResource SecondaryText}" Margin="0,0,6,0" />
-                            <TextBlock Text="Passwords are never stored. You'll be prompted when connecting."
+                            <TextBlock Text="RDCM never stores passwords. Windows asks when you connect."
                                        Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
                         </StackPanel>
                         <!-- B7: as mstsc /admin, set before each connection. -->

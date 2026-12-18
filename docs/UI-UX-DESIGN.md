@@ -46,14 +46,14 @@ Text inputs and combo boxes therefore rely on a background difference of about 1
 | **Loading and failure panel** | Classified reason with a next step; **Try again**, **Close tab**, redacted **Copy details**; reconnect attempt counts | No evidence of what failed (name or port); no **Edit…**; no "reconnect when available"; an indeterminate bar with no elapsed time | B5, B6 |
 | **Go to… (command palette)** | A separate window, so it works above sessions; `>` for commands; Sessions mode with counts and state filter; live result count; footer hints | Subtitles truncate (the domain and user crowd out the group); no actions for the selected item; no match highlighting | C8, A19 |
 | **Quick Connect** | Minimal; says "Windows handles sign-in"; IPv6 example; inline error | No way to keep a useful private session as a profile | A22 |
-| **Connection editor** | Labels with access keys; "Passwords are never stored"; **Save** and **Save & connect**; group suggestions; Tags and Local resources expanders; unsaved-changes prompt | Template controls sit above Name; Notes accept one line; no duplicate warning; the form will grow with display, environment and sign-in options | C3, A14, A2 |
+| **Connection editor** | Labels with access keys; "RDCM never stores passwords"; **Save** and **Save & connect**; group suggestions; Tags and Local resources expanders; unsaved-changes prompt | Template controls sit above Name; Notes accept one line; no duplicate warning; the form will grow with display, environment and sign-in options | C3, A14, A2 |
 | **Settings** | — | There is no settings surface: appearance is in the command bar, density in the sidebar, and other choices are implicit | C5 |
 | **Import and export** | File picker, then a review dialog listing Action, Profile and Reason with a live summary; Apply disabled until there is something to apply | JSON only; no filter by action for a 1,000-row import; no comparison for duplicates | A1a, A2 |
 | **Backup and recovery** | Backup dialog states what's included and excluded, makes notes opt-in with a warning, and warns about plaintext; Restore uses the same review dialog with a recovery-point picker | Both live on the main bar; recovery is the only undo | C2, A20 |
 | **Confirmations** (`ChoiceDialog`) | Icon by kind, message, optional **Show details**, primary first, default focus | Heading uses Subtitle 16 while other dialogs use Title 20; button widths vary (72–137 px across dialogs) | C9 |
 | **Management dialogs** (saved views, tags, templates) | Lists with names and summaries; live status text | Up to five actions plus Done crowd the footer of the Saved views dialog | C9 |
 | **Context menus** | Separate HWNDs, so they appear above sessions; the tab menu shows icons and shortcuts | Order differs from the palette's categories | C9 |
-| **Status bar** | Session summary; the persistent "Passwords never saved" promise; background session failures announced | Messages vanish with no action attached; the session summary isn't clickable | C7, A20 |
+| **Status bar** | Session summary; the persistent "RDCM saves no passwords" promise; background session failures announced | Messages vanish with no action attached; the session summary isn't clickable | C7, A20 |
 
 ## Cross-cutting evaluation
 

@@ -12,7 +12,7 @@
 ## What sets it apart
 
 - **Every session in a tab.** RDCM hosts the Windows Remote Desktop control itself: no separate mstsc windows, and full screen on the monitor RDCM is on or across all of them.
-- **No passwords in RDCM.** Windows Security signs you in. RDCM never stores, shows or logs a password, and its saved files hold none.
+- **No passwords in RDCM.** Windows Security signs you in and can remember the sign-in for you. RDCM never stores, shows or logs a password, and its saved files hold none.
 - **Find any computer from the keyboard.** Search highlights what matched, `tag:` and `group:` filters narrow it, saved views pin to the sidebar, and **Go to…** (`Ctrl+Shift+P`) reaches every connection, session and command.
 - **Know where you're connecting.** Production, Staging, Test and Development labels on rows and tabs, and a question before RDCM connects to Production.
 - **Recover in the same tab.** A failed tab says what went wrong, **Check connection** tests the name and port, and **Reconnect when available** reconnects once the computer answers.

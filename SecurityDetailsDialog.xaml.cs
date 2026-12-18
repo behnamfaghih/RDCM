@@ -90,7 +90,10 @@ public static class SecurityDetails
             new("Credential delegation", $"Saved credentials: {DescribePolicy(settings?.Native.Policy.SavedDelegation)}. " +
                 $"Default credentials: {DescribePolicy(settings?.Native.Policy.DefaultDelegation)}. " +
                 "These are local policy observations. Target-specific permission could not be confirmed."),
-            new("Password saving policy", $"{DescribePolicy(settings?.Native.Policy.PasswordSaving)}. RDCM does not save passwords."),
+            new("Password saving policy", $"{DescribePolicy(settings?.Native.Policy.PasswordSaving)}. " + (settings is null ? "" :
+                EmbeddedRdpControl.CredentialSavingAllowed(settings.Native.Policy.PasswordSaving)
+                    ? "Windows may offer to remember the sign-in; remove it in Windows Credential Manager. "
+                    : "Windows won't offer to remember the sign-in. ") + "RDCM does not save passwords."),
             new("Future credential handoff", settings?.GetEligibility(snapshot) is { } eligibility
                 ? $"{eligibility.Status}. {eligibility.Reason}" : "Unknown. No native attempt has reported security settings.")
         };

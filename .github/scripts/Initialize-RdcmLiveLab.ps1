@@ -19,6 +19,8 @@ param(
     [string]$LabHost = $env:COMPUTERNAME,
     [string]$UserName = 'rdcmlab',
     [ValidateSet('Nla', 'None')][string]$Authentication = 'Nla',
+    # D2: Generic (cmdkey /generic) as before, or Domain (cmdkey /add), the kind Windows' "Remember me" saves.
+    [ValidateSet('Generic', 'Domain')][string]$CredentialKind = 'Generic',
     [Parameter(Mandatory)][string]$LogRoot,
     [switch]$ConfirmDisposableRunner
 )
@@ -64,7 +66,8 @@ while (-not $listening -and (Get-Date) -lt $deadline) {
 if (-not $listening) { throw "Remote Desktop isn't listening on ${LabHost}:3389 after 60 seconds." }
 
 # 4. Windows-owned sign-in for the lab host.
-& cmdkey.exe "/generic:TERMSRV/$LabHost" "/user:$qualifiedUser" "/pass:$password" | Out-Null
+$kind = if ($CredentialKind -eq 'Domain') { '/add' } else { '/generic' }
+& cmdkey.exe "${kind}:TERMSRV/$LabHost" "/user:$qualifiedUser" "/pass:$password" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "cmdkey couldn't store the lab sign-in (exit $LASTEXITCODE)." }
 
 # 5. Trust this runner's own listener certificate (disposable runner only).
@@ -86,6 +89,7 @@ if (-not $certificateTrusted) { throw "The listener's certificate couldn't be ad
     labHost          = $LabHost
     user             = $UserName
     authentication   = $Authentication
+    credentialKind   = $CredentialKind
     listening        = $listening
     certificateTrusted = $certificateTrusted
     osVersion        = [Environment]::OSVersion.VersionString
