@@ -30,7 +30,7 @@ internal static partial class LiveScenarioChecks
     {
         var expected = EmbeddedRdpControl.CredentialSavingAllowed(WindowsRdpPolicy.Read().PasswordSaving);
         using var lab = Lab.Open(host, user, name: "Saved sign-in");
-        var prompts = new PromptWatch();
+        using var prompts = new PromptWatch();
 
         var first = lab.OpenTab();
         if (first is null)
@@ -117,10 +117,10 @@ internal static partial class LiveScenarioChecks
         client.AdvancedSettings9.AuthenticationLevel = 2;
         RdpExtendedSettings.SetAllowCredentialSaving(control.GetOcx()!, true);
         using var observer = new RawObserver(control.GetOcx()!);
-        var prompts = new PromptWatch();
+        using var prompts = new PromptWatch();
         var clock = Stopwatch.StartNew();
         client.Connect();
-        LiveLabChecks.PumpUntil(() => observer.LoginEntries > 0 || observer.DisconnectedEntries > 0 || prompts.Poll(null), LoginTimeout);
+        LiveLabChecks.PumpUntil(() => observer.LoginEntries > 0 || observer.DisconnectedEntries > 0 || prompts.Seen, LoginTimeout);
         LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
         result.Note("raw events", string.Join(", ", observer.Events));
         result.Note("sign-in prompts", prompts.Describe());
@@ -138,7 +138,7 @@ internal static partial class LiveScenarioChecks
     {
         LiveLabChecks.Enter("d2: waiting for the sign-in", LoginTimeout);
         var clock = Stopwatch.StartNew();
-        LiveLabChecks.PumpUntil(() => prompts.Poll(tab) || lab.LoginCount(tab) >= logins ||
+        LiveLabChecks.PumpUntil(() => prompts.Seen || lab.LoginCount(tab) >= logins ||
                                       tab.Session.Snapshot.State == RdpSessionState.Failed ||
                                       (tab.Session.Snapshot.State == RdpSessionState.Disconnected && clock.Elapsed.TotalSeconds > 10), LoginTimeout);
         LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
@@ -204,12 +204,12 @@ internal static partial class LiveScenarioChecks
             {
                 return "no tab opened";
             }
-            var prompts = new PromptWatch();
-            LiveLabChecks.PumpUntil(() => prompts.Poll(tab, cancel: false) ||
+            using var prompts = new PromptWatch();
+            LiveLabChecks.PumpUntil(() => prompts.Seen ||
                                           tab.Session.Snapshot.State is RdpSessionState.Failed or RdpSessionState.Connected, PromptTimeout);
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
             var setting = Ocx(tab.Session) is { } control ? ReadSetting(() => RdpExtendedSettings.GetAllowCredentialSaving(control)) : "no control";
             var boxes = prompts.CheckBoxes();
-            prompts.CancelAll();
             LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State is not (RdpSessionState.Connecting or RdpSessionState.Connected), TimeSpan.FromSeconds(30));
             var remember = boxes.Any(name => name.StartsWith("Remember", StringComparison.OrdinalIgnoreCase));
             return $"AllowCredentialSaving {setting}; Remember me {(remember ? "offered" : "not offered")}; prompt {prompts.Describe()}; " +
@@ -250,51 +250,64 @@ internal static partial class LiveScenarioChecks
 
     /// <summary>
     /// Windows' credential prompt: in this process (class "Credential Dialog Xaml Host", as the control shows it) or in
-    /// CredentialUIBroker.exe. Its check boxes are read through UI Automation from a worker thread (the prompt runs a modal
-    /// loop on this thread); nothing is typed, titles aren't recorded, and a prompt is closed like its Cancel button.
+    /// CredentialUIBroker.exe. The control shows it in a modal loop inside its own call, so this watches from a background
+    /// thread: it reads the prompt's check boxes through UI Automation, then closes it like its Cancel button. Nothing is
+    /// typed and titles aren't recorded.
     /// </summary>
-    private sealed class PromptWatch
+    private sealed class PromptWatch : IDisposable
     {
         private const string PromptClass = "Credential Dialog Xaml Host";
-        private readonly Stopwatch _since = Stopwatch.StartNew();
+        private readonly CancellationTokenSource _stop = new();
+        private readonly Thread _thread;
+        private readonly object _lock = new();
         private readonly List<string> _seen = [];
+        private readonly List<string> _boxes = [];
 
-        public bool Seen => _seen.Count > 0;
-
-        public string Describe() => _seen.Count == 0 ? "none" : string.Join(", ", _seen.Distinct());
-
-        /// <summary>True once a prompt is open (checked twice a second). With <paramref name="cancel"/>, it is cancelled.</summary>
-        public bool Poll(WorkspaceTab? tab, bool cancel = true)
+        public PromptWatch()
         {
-            if (_since.ElapsedMilliseconds < 500) return false;
-            _since.Restart();
-            var windows = PromptWindows();
-            if (windows.Count == 0) return false;
-            _seen.Add("Windows' credential prompt");
-            if (cancel) CancelAll();
-            return true;
+            _thread = new Thread(Watch) { IsBackground = true, Name = "D2 prompt watch" };
+            _thread.SetApartmentState(ApartmentState.MTA);
+            _thread.Start();
         }
 
-        /// <summary>Each check box of the open prompts, as "name (on|off)".</summary>
-        public List<string> CheckBoxes()
-        {
-            var windows = PromptWindows();
-            var read = Task.Run(() => windows.SelectMany(window =>
-                AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants,
-                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.CheckBox)).Cast<AutomationElement>())
-                .Select(box => $"{box.Current.Name} ({(box.TryGetCurrentPattern(TogglePattern.Pattern, out var toggle) &&
-                    ((TogglePattern)toggle).Current.ToggleState == ToggleState.On ? "on" : "off")})").ToList());
-            LiveLabChecks.PumpUntil(() => read.IsCompleted, TimeSpan.FromSeconds(20));
-            return read.IsCompletedSuccessfully ? read.Result : [$"unreadable ({read.Exception?.InnerException?.GetType().Name ?? "timeout"})"];
-        }
+        public bool Seen { get { lock (_lock) return _seen.Count > 0; } }
 
-        public void CancelAll()
+        public string Describe() { lock (_lock) return _seen.Count == 0 ? "none" : string.Join(", ", _seen.Distinct()); }
+
+        /// <summary>Each check box of the prompts seen, as "name (on|off)".</summary>
+        public List<string> CheckBoxes() { lock (_lock) return [.. _boxes]; }
+
+        private void Watch()
         {
-            foreach (var window in PromptWindows())
+            while (!_stop.Token.WaitHandle.WaitOne(300))
             {
-                PostMessage(window, 0x0010, IntPtr.Zero, IntPtr.Zero);
+                foreach (var window in PromptWindows())
+                {
+                    var boxes = ReadCheckBoxes(window);
+                    lock (_lock)
+                    {
+                        _seen.Add("Windows' credential prompt");
+                        _boxes.AddRange(boxes);
+                    }
+                    PostMessage(window, 0x0010, IntPtr.Zero, IntPtr.Zero);
+                    Thread.Sleep(1000);
+                }
             }
-            LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
+        }
+
+        private static List<string> ReadCheckBoxes(IntPtr window)
+        {
+            try
+            {
+                return AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants,
+                        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.CheckBox)).Cast<AutomationElement>()
+                    .Select(box => $"{box.Current.Name} ({(box.TryGetCurrentPattern(TogglePattern.Pattern, out var toggle) &&
+                        ((TogglePattern)toggle).Current.ToggleState == ToggleState.On ? "on" : "off")})").ToList();
+            }
+            catch (Exception exception) when (exception is ElementNotAvailableException or InvalidOperationException or COMException)
+            {
+                return [$"unreadable ({exception.GetType().Name})"];
+            }
         }
 
         private static List<IntPtr> PromptWindows()
@@ -310,6 +323,13 @@ internal static partial class LiveScenarioChecks
                 }
             }
             return found;
+        }
+
+        public void Dispose()
+        {
+            _stop.Cancel();
+            _thread.Join(TimeSpan.FromSeconds(5));
+            _stop.Dispose();
         }
 
         [DllImport("user32.dll")]
