@@ -307,9 +307,10 @@ internal static partial class LiveScenarioChecks
         /// </summary>
         private static List<string> ReadAndCancel(IntPtr window)
         {
-            const string script =
+            // -Command takes no arguments after the script, so the handle (a number) is part of the text.
+            var script =
                 "Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes; " +
-                "$w = [Windows.Automation.AutomationElement]::FromHandle([IntPtr][long]$args[0]); " +
+                $"$w = [Windows.Automation.AutomationElement]::FromHandle([IntPtr][long]{window.ToInt64()}); " +
                 "$c = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::CheckBox); " +
                 "foreach ($b in $w.FindAll([Windows.Automation.TreeScope]::Descendants, $c)) { " +
                 "$t = $b.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Current.ToggleState; " +
@@ -321,7 +322,7 @@ internal static partial class LiveScenarioChecks
             {
                 UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true
             };
-            foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-Command", script, window.ToInt64().ToString() })
+            foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-Command", script })
             {
                 start.ArgumentList.Add(argument);
             }
