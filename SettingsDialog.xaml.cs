@@ -58,6 +58,15 @@ public partial class SettingsDialog : Window
         ConfirmProductionBox.IsEnabled = setConfirmProduction is not null;
         ReopenSessionsBox.IsChecked = reopenSessions;
         ReopenSessionsBox.IsEnabled = setReopenSessions is not null;
+        if (setReopenSessions is null)
+        {
+            // The demo keeps nothing between starts, so it says why the option can't be changed.
+            const string unavailable = "Not available in the demo, which never keeps sessions between starts.";
+            ReopenSessionsBox.ToolTip = unavailable;
+            ToolTipService.SetShowOnDisabled(ReopenSessionsBox, true);
+            System.Windows.Automation.AutomationProperties.SetHelpText(ReopenSessionsBox, unavailable);
+            ReopenSessionsHint.Text = unavailable;
+        }
         _ready = true;
         Loaded += (_, _) => ThemeBox.Focus();
     }

@@ -74,26 +74,33 @@ public partial class MainWindow
     }
 
     private bool _sessionsReopened;
-
-    /// <summary>B11: what the startup reopen said in the status bar, which the tabs' own status replaces soon after.</summary>
-    internal string? ReopenSummary { get; private set; }
+    // B11: connections a --connect request or the jump list asked for before the startup reopen ran.
+    private readonly HashSet<Guid> _requestedBeforeReopen = [];
+    // B11: set when RDCM closes after an unexpected error, so a session that keeps crashing it isn't reopened.
+    private bool _closingAfterFatalError;
 
     /// <summary>
     /// B11: once, after the startup notices, opens a tab for each saved connection that had one when RDCM last closed,
-    /// in the same order, as Connect does: a Production connection still asks first. Connections no longer saved are
-    /// skipped, and the status bar says what happened.
+    /// in the same order, as Connect does: a Production connection still asks first. Connections no longer saved, or
+    /// already asked for by a --connect request, are skipped; a tab that request opened stays selected. The status bar
+    /// says what happened, after the shown tab's own "Connecting to…".
     /// </summary>
     private void ReopenLastSessions()
     {
-        if (_sessionsReopened || IsDemo || !_profilesLoaded || !_settings.ReopenSessionsAtStartup ||
-            _settings.LastSessions is not { Count: > 0 } ids) return;
+        if (_sessionsReopened) return;
         _sessionsReopened = true;
+        if (IsDemo || !_profilesLoaded || !_settings.ReopenSessionsAtStartup || _settings.LastSessions is not { Count: > 0 } ids) return;
+        var shown = WorkspaceTabs.SelectedItem;
         var saved = ids.Select(id => Profiles.FirstOrDefault(profile => profile.Id == id)).OfType<ConnectionProfile>().ToList();
-        foreach (var profile in saved) OpenTab(profile);
+        var wanted = saved.Where(profile => !_requestedBeforeReopen.Contains(profile.Id) &&
+                                            !Tabs.Any(tab => tab.Identity.ProfileId == profile.Id)).ToList();
+        foreach (var profile in wanted) OpenTab(profile);
+        if (shown is not null && WorkspaceTabs.Items.Contains(shown)) WorkspaceTabs.SelectedItem = shown;
         var reopened = saved.Count(profile => Tabs.Any(tab => tab.Identity.ProfileId == profile.Id));
         var missing = ids.Count - saved.Count;
-        StatusText.Text = ReopenSummary = (reopened == ids.Count ? $"Reopened {reopened} session(s) from last time" : $"Reopened {reopened} of {ids.Count} session(s) from last time") +
-                          (missing > 0 ? $". {missing} {(missing == 1 ? "is" : "are")} no longer saved." : "");
+        var summary = (reopened == ids.Count ? $"Reopened {reopened} session(s) from last time" : $"Reopened {reopened} of {ids.Count} session(s) from last time") +
+                      (missing > 0 ? $". {missing} {(missing == 1 ? "is" : "are")} no longer saved." : "");
+        Dispatcher.BeginInvoke(() => StatusText.Text = summary, System.Windows.Threading.DispatcherPriority.ContextIdle);
     }
 
     /// <summary>Saves preferences immediately. Failures are reported in the status bar, not as dialogs.</summary>

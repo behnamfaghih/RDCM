@@ -1796,10 +1796,18 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             _settings.SidebarWidth = Math.Clamp(ProfileColumn.ActualWidth, SidebarMinWidth, SidebarMaxWidth);
         }
         _settings.MainWindow = WindowPlacementService.Capture(this) ?? _settings.MainWindow;
-        // B11: the saved connections with tabs, in tab order, for the next start; Quick Connect tabs aren't kept.
-        _settings.LastSessions = _settings.ReopenSessionsAtStartup && !IsDemo
-            ? AppSettings.NormalizeSessions(Tabs.Where(tab => !tab.PendingClose).Select(tab => tab.Identity.ProfileId).OfType<Guid>())
-            : null;
+        // B11: the saved connections with tabs, in tab order, for the next start; Quick Connect tabs aren't kept. After an
+        // unexpected error none are, so a session that crashes RDCM doesn't do it again at every start. When the
+        // connections couldn't be loaded, the list from the last good start is kept.
+        if (!_settings.ReopenSessionsAtStartup || IsDemo || _closingAfterFatalError)
+        {
+            _settings.LastSessions = null;
+        }
+        else if (_profilesLoaded)
+        {
+            _settings.LastSessions = AppSettings.NormalizeSessions(
+                Tabs.Where(tab => !tab.PendingClose).Select(tab => tab.Identity.ProfileId).OfType<Guid>());
+        }
         if (!TrySaveSettings(out var error) && error is not null)
         {
             AppLog.Warning("Saving preferences on close failed.", error);

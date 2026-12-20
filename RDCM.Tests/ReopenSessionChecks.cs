@@ -98,12 +98,42 @@ internal static class ReopenSessionChecks
             {
                 Require(window.Tabs.Select(tab => tab.Identity.ProfileId).SequenceEqual([charlie.Id, alpha.Id]) && asked.SequenceEqual(["Bravo"]),
                     $"Startup reopens Charlie and Alpha in order, and asks for Bravo, found {string.Join(", ", window.Tabs.Select(tab => tab.Identity.Name))}.");
-                var status = window.ReopenSummary;
+                var status = ((TextBlock)window.FindName("StatusText")).Text;
                 Require(status == "Reopened 2 of 4 session(s) from last time. 1 is no longer saved.",
-                    $"The status bar says what happened: {status}");
+                    $"The status bar says what happened, after the shown tab's own status: {status}");
             }, prompt: profile => { asked.Add(profile.Name); return false; });
             Require(new AppSettingsStore(settingsPath).Load().LastSessions!.SequenceEqual([charlie.Id, alpha.Id]),
                 "The next close records the tabs it then has.");
+
+            // "--connect <id>" at startup, queued as App queues it, runs after the reopen and selects its tab.
+            EditSettings(settings => settings.LastSessions = [charlie.Id, alpha.Id]);
+            Run(window =>
+            {
+                Require(window.Tabs.Select(tab => tab.Identity.ProfileId).SequenceEqual([charlie.Id, alpha.Id]) &&
+                        ReferenceEquals(((TabControl)window.FindName("WorkspaceTabs")).SelectedItem, window.Tabs[1].Container),
+                    $"A startup request selects its reopened tab, found {string.Join(", ", window.Tabs.Select(tab => tab.Identity.Name))}.");
+            }, requested: [alpha.Id]);
+
+            // A request handled before the reopen (such as an early jump list request) keeps its tab first and selected,
+            // and a Production connection it declined isn't asked about again.
+            EditSettings(settings => settings.LastSessions = [charlie.Id, alpha.Id, bravo.Id]);
+            asked.Clear();
+            Run(window =>
+            {
+                Require(window.Tabs.Select(tab => tab.Identity.ProfileId).SequenceEqual([alpha.Id, charlie.Id]) && asked.SequenceEqual(["Bravo"]) &&
+                        ReferenceEquals(((TabControl)window.FindName("WorkspaceTabs")).SelectedItem, window.Tabs[0].Container),
+                    $"The requested tab stays first and selected, and Bravo is asked about once, found {string.Join(", ", window.Tabs.Select(tab => tab.Identity.Name))}.");
+            }, prompt: profile => { asked.Add(profile.Name); return false; }, requested: [alpha.Id, bravo.Id], early: true);
+
+            // After an unexpected error nothing is recorded, so a session that crashes RDCM isn't reopened at every start.
+            Run(window =>
+            {
+                Require(window.Tabs.Count == 2, "With the option on, the tabs reopen.");
+                window.PrepareForFatalExit();
+            });
+            Require(new AppSettingsStore(settingsPath).Load() is { ReopenSessionsAtStartup: true, LastSessions: null },
+                "Closing after an unexpected error keeps the option and forgets the tabs.");
+            EditSettings(settings => settings.LastSessions = [charlie.Id, alpha.Id]);
 
             // Turned off in Settings: the list goes at once, and the next start opens nothing.
             Run(window =>
@@ -124,11 +154,15 @@ internal static class ReopenSessionChecks
             folder.Delete(recursive: true);
         }
 
-        void Run(Action<MainWindow> act, Func<ConnectionProfile, bool>? prompt = null, bool demo = false)
+        void Run(Action<MainWindow> act, Func<ConnectionProfile, bool>? prompt = null, bool demo = false, Guid[]? requested = null,
+            bool early = false)
         {
             var window = new MainWindow(new ProfileStore(profilesPath), new AppSettingsStore(settingsPath))
                 { ShowActivated = false, ShowInTaskbar = false, IsDemo = demo, ProductionPrompt = prompt };
             window.Show();
+            // As App queues "--connect <id>" after Show; early, ahead of the reopen Loaded queued.
+            foreach (var id in requested ?? [])
+                window.Dispatcher.BeginInvoke(early ? DispatcherPriority.Loaded : DispatcherPriority.ContextIdle, () => window.HandleConnectRequest(id));
             try
             {
                 // The reopen runs at ContextIdle after Loaded.
