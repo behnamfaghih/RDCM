@@ -12,7 +12,7 @@ Each record states its **status**: *Decided* (approved and binding), *Proposed* 
 | [TD-04](#td-04-windows-managed-sign-in-experimental) | Windows-managed sign-in (D2) | Adopted for 2.1 |
 | [TD-05](#td-05-full-screen-sessions) | Full-screen sessions (B1, B3) | Proposed |
 | [TD-06](#td-06-keyboard-focus-release) | Keyboard focus release (B4) | Proposed |
-| [TD-07](#td-07-installer-and-distribution) | Installer and distribution (F4, F6) | Proposed |
+| [TD-07](#td-07-installer-and-distribution) | Installer and distribution (F4, F6) | Proposed; the no-install ZIP (F4) adopted for 2.3 |
 | [TD-08](#td-08-dependency-compliance) | Dependency compliance and control capabilities | Confirmed inventory |
 | [TD-09](#td-09-visual-foundation-and-airspace) | Visual foundation and HWND airspace (C6–C10) | Decided |
 | [TD-10](#td-10-single-step-undo) | Single-step undo (A20) | Proposed |

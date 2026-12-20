@@ -73,9 +73,17 @@ jobs:
         run: |
           $admin = Join-Path $env:RUNNER_TEMP 'rdcm-msi-admin'
           $msi = (Resolve-Path -LiteralPath $env:RDCM_CANDIDATE_PATH).Path
-          $process = Start-Process msiexec.exe -ArgumentList @('/a', "`"$msi`"", '/qn', "TARGETDIR=`"$admin`"") -Wait -PassThru
-          if ($process.ExitCode -ne 0) { throw "Administrative extraction failed ($($process.ExitCode))." }
+          $log = Join-Path $env:RUNNER_TEMP 'rdcm-msi-admin.log'
+          $process = Start-Process msiexec.exe -ArgumentList @('/a', "`"$msi`"", '/qn', "TARGETDIR=`"$admin`"", '/L*v', "`"$log`"") -Wait -PassThru
+          if ($process.ExitCode -ne 0) {
+            if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 40 }
+            throw "Administrative extraction failed ($($process.ExitCode))."
+          }
           $manifest = Get-Content -LiteralPath 'zip-candidate/manifest.json' -Raw | ConvertFrom-Json
+          if (@($manifest.entries).Count -ne 4) { throw "The ZIP manifest lists $(@($manifest.entries).Count) files, not 4." }
+          foreach ($upload in @($manifest.zip, "$($manifest.zip).sha256")) {
+            if (-not (Test-Path -LiteralPath (Join-Path 'zip-candidate' $upload) -PathType Leaf)) { throw "zip-candidate/$upload is missing." }
+          }
           if ($manifest.version -ne $env:RDCM_CANDIDATE_VERSION -or $manifest.zip -ne "RDCM-$($env:RDCM_CANDIDATE_VERSION)-win-x64.zip") {
             throw "The ZIP is for $($manifest.version), not $env:RDCM_CANDIDATE_VERSION."
           }
@@ -86,7 +94,7 @@ jobs:
             if ($hash -ne $entry.sha256) { throw "ZIP entry $($entry.name) differs from the MSI's file." }
           }
           "ZIP $($manifest.zip) matches the MSI's $($manifest.entries.Count) program files."
-      - name: Stage MSI for manual installer and live RDP validation
+      - name: Stage the MSI and ZIP for manual installer and live RDP validation
         uses: actions/upload-artifact@v4
         with:
           name: RDCM-${{ steps.candidate.outputs.version }}-windows-release-candidate

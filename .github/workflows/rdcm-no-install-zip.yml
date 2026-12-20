@@ -3,9 +3,9 @@ name: RDCM no-install ZIP (opt-in)
 # PLAN L8, gate G9 (F4, S21). Builds the no-install ZIP from the MSI's own publish step
 # (.github/scripts/New-RdcmNoInstallZip.ps1), then starts it on a disposable hosted runner with the .NET 10 Desktop
 # Runtime present and hidden from the apphost, and keeps what the user sees (.github/scripts/Test-RdcmNoInstallZip.ps1).
-# first-source-release.yml builds the same ZIP for every candidate and each release publishes it (F4); this workflow adds
-# the start-up checks with and without the runtime. The runner's .NET folders are renamed
-# and restored during the run; the VM is discarded afterwards. Path-filtered, so don't make it a required check.
+# first-source-release.yml builds the same ZIP for every candidate, and each release from 2.3 publishes it (F4); this
+# workflow adds the start-up checks with and without the runtime. The runner's .NET folders are renamed and restored
+# during the run; the VM is discarded afterwards. Path-filtered, so don't make it a required check.
 on:
   pull_request:
     branches: [main]

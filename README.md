@@ -41,7 +41,7 @@ To look around with fictional connections, run `dotnet run --project .\RDCM.cspr
 
 - [User guide](docs/USER-GUIDE.md): every feature, from importing, tags and saved views to display settings, full screen and the diagnostic log
 - [Screenshots](docs/screenshots/README.md): every main surface in the dark and light themes
-- [Install, upgrade and build](docs/INSTALL.md): the MSI, upgrades and removal, the planned ZIP, building, checking and releasing
+- [Install, upgrade and build](docs/INSTALL.md): the MSI and the no-install ZIP, upgrades and removal, building, checking and releasing
 - [Coming from mstsc](docs/USER-GUIDE.md#coming-from-mstsc) · [Coming from RDCMan](docs/USER-GUIDE.md#coming-from-rdcman)
 - Release notes: [2.2.0](docs/releases/v2.2.0.md) is the current release ([all notes](docs/releases/)).
 - Design: [architecture](docs/ARCHITECTURE.md) · [product vision](docs/PRODUCT-VISION.md) · [roadmap](docs/ROADMAP.md) · [feature backlog](docs/FEATURE-BACKLOG.md) · [UI and UX](docs/UI-UX-DESIGN.md) · [technical decisions](docs/TECHNICAL-DECISIONS.md) · [Definition of Done](docs/DEFINITION-OF-DONE.md)
