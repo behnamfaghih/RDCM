@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fictional mRemoteNG connection file with one connection per protocol. Only the RDP one is imported. -->
+<mrng:Connections xmlns:mrng="http://mremoteng.org" Name="Connections" Export="false" EncryptionEngine="AES" BlockCipherMode="GCM" KdfIterations="1000" FullFileEncryption="false" Protected="FICTIONAL-PROTECTED-MARKER" ConfVersion="2.6">
+    <Node Name="Linux box" Type="Connection" Descr="" Id="9c000000-0000-4000-8000-000000000001" Username="root" Domain="" Password="" Hostname="linux01.example.test" Protocol="SSH2" Port="22" InheritProtocol="false" InheritPort="false" />
+    <Node Name="Old switch" Type="Connection" Descr="" Id="9c000000-0000-4000-8000-000000000002" Username="" Domain="" Password="" Hostname="192.0.2.10" Protocol="Telnet" Port="23" InheritProtocol="false" InheritPort="false" />
+    <Node Name="Kiosk screen" Type="Connection" Descr="" Id="9c000000-0000-4000-8000-000000000003" Username="" Domain="" Password="" Hostname="kiosk.example.test" Protocol="VNC" Port="5900" InheritProtocol="false" InheritPort="false" />
+    <Node Name="Printer page" Type="Connection" Descr="" Id="9c000000-0000-4000-8000-000000000004" Username="" Domain="" Password="" Hostname="printer.example.test" Protocol="HTTPS" Port="443" InheritProtocol="false" InheritPort="false" />
+    <Node Name="Mystery" Type="Connection" Descr="" Id="9c000000-0000-4000-8000-000000000005" Username="" Domain="" Password="" Hostname="mystery.example.test" Protocol="Gopher" Port="70" InheritProtocol="false" InheritPort="false" />
+    <Node Name="Windows box" Type="Connection" Descr="" Id="9c000000-0000-4000-8000-000000000006" Username="" Domain="" Password="" Hostname="win01.example.test" Protocol="RDP" Port="3389" RDGatewayUsageMethod="Never" InheritProtocol="false" InheritPort="false" InheritRDGatewayUsageMethod="false" />
+</mrng:Connections>

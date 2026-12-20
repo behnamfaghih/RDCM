@@ -176,9 +176,17 @@ public sealed class ProfileChangePlan
     /// a similar one (same computer and port, different username) defaults to Add and offers Skip (TD-02, A2).
     /// </summary>
     public static ProfileChangePlan ImportRdp(IReadOnlyList<ConnectionProfile> current, IReadOnlyList<RdpFileResult> files) =>
-        ImportRdp(current.ToArray(), JoinSavedGroups(current, files), new Dictionary<int, ImportChoice>(),
-            files.All(file => file.FromRdg) ? RdgImportNote
-            : files.Any(file => file.FromRdg) ? $"{RdpImportNote} {RdgImportNote}" : RdpImportNote);
+        ImportRdp(current.ToArray(), JoinSavedGroups(current, files), new Dictionary<int, ImportChoice>(), ImportNote(files));
+
+    // What each kind of file in the import never applies, in the order .rdp, .rdg, mRemoteNG.
+    private static string ImportNote(IReadOnlyList<RdpFileResult> files)
+    {
+        var notes = new List<string>();
+        if (files.Count == 0 || files.Any(file => !file.FromRdg && !file.FromMremoteng)) notes.Add(RdpImportNote);
+        if (files.Any(file => file.FromRdg)) notes.Add(RdgImportNote);
+        if (files.Any(file => file.FromMremoteng)) notes.Add(MremotengImportNote);
+        return string.Join(" ", notes);
+    }
 
     // An imported group that differs from a saved group or parent only by case or spacing joins it, as Move to group and
     // Add several do; the parsed results aren't changed.
@@ -201,6 +209,11 @@ public sealed class ProfileChangePlan
     public const string RdgImportNote =
         "From .rdg files only server names, display names, stored ports and groups are imported; passwords, user names, " +
         "gateways, smart groups and every other RDCMan setting are never applied.";
+
+    /// <summary>A12: what an mRemoteNG import takes, and what it never applies.</summary>
+    public const string MremotengImportNote =
+        "From mRemoteNG files only Remote Desktop connections are imported, with their names, computers, ports, user names, " +
+        "descriptions, folders and RD Gateway; passwords and every other mRemoteNG setting are never applied.";
 
     /// <summary>
     /// A11: reviews new connections from a pasted list exactly as .rdp files are reviewed: duplicates, saved or in the

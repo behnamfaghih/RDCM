@@ -482,6 +482,7 @@ CredentialSavingChecks.RunAll(Run);
 ProfileRecoveryChecks.RunAll(Run);
 RdpImportChecks.RunAll(Run);
 RdgImportChecks.RunAll(Run);
+MremotengImportChecks.RunAll(Run);
 MstscGatewayFixtureChecks.RunAll(Run);
 DuplicateChecks.RunAll(Run);
 FirstRunChecks.RunAll(Run);
