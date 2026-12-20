@@ -26,6 +26,8 @@ internal static class RdgImportChecks
             ConnectionLimitAcrossFiles);
         run("rdg import: the review applies with a recovery point first, mixes with .rdp files, keeps names unique and leaves the .rdg file byte-identical",
             AppliedThroughStore);
+        run("rdg import: line and paragraph separators never reach a name or group; a group path over 256 characters keeps the deepest group that fits and says so; a group that differs from a saved one only by case joins it",
+            NamesAndGroupPaths);
     }
 
     private static void NestedGroups()
@@ -280,6 +282,44 @@ internal static class RdgImportChecks
             $"The import is saved with its groups: {string.Join(" | ", saved.Select(profile => $"{profile.Name}|{profile.Host}|{profile.Port}|{profile.Group}"))}.");
         Check(File.ReadAllBytes(rdg).SequenceEqual(before) && File.GetLastWriteTimeUtc(rdg) == written, "The .rdg file is only read.");
     });
+
+    private static void NamesAndGroupPaths()
+    {
+        string Doc(string body) =>
+            $"<?xml version=\"1.0\" encoding=\"utf-8\"?><RDCMan schemaVersion=\"3\"><file><properties><name>Lab</name></properties>{body}</file></RDCMan>";
+        string Group(string name, string inner) => $"<group><properties><name>{name}</name></properties>{inner}</group>";
+        string Server(string host, string display) =>
+            $"<server><properties><name>{host}</name><displayName>{display}</displayName></properties></server>";
+
+        // U+2028 and U+2029 are separators, not control or format characters, so SafeText needs them named.
+        var separated = RdgFileImport.Parse("lab.rdg", Encoding.UTF8.GetBytes(Doc(Group("Sydney\u2028Prod", Server("s1.example.test", "Web\u2029One")))));
+        Check(separated[0].Profile is { Name: "WebOne", Group: "Lab/SydneyProd" },
+            $"Line and paragraph separators must be removed from names and groups, not '{separated[0].Profile?.Name}' in '{separated[0].Profile?.Group}'.");
+        Check(RdpFileImport.SafeText("a\u2028b\u2029c\u0085d") == "abcd", "SafeText removes every line and paragraph separator.");
+
+        // 16 groups of 100 characters under the file's own group: only the levels that fit in 256 characters are kept.
+        var names = Enumerable.Range(1, 16).Select(level => $"Level{level:00}" + new string('x', 93)).ToArray();
+        var deep = names.Reverse().Aggregate(Server("deep.example.test", "Deep"), (inner, name) => Group(name, inner));
+        var shortened = RdgFileImport.Parse("lab.rdg", Encoding.UTF8.GetBytes(Doc(deep)));
+        var kept = $"Lab/{names[0]}/{names[1]}";
+        Check(shortened[0].Profile?.Group == kept && kept.Length <= GroupPath.MaxImportedLength,
+            $"A group path over {GroupPath.MaxImportedLength} characters keeps the deepest group that fits, not '{shortened[0].Profile?.Group}'.");
+        Check(shortened[0].Note?.Contains(GroupPath.ShortenedNote, StringComparison.Ordinal) == true,
+            $"The row must say the group path was shortened: '{shortened[0].Note}'.");
+        Check(GroupPath.FitImported(["A", "B"], out var fitted) == "A/B" && !fitted, "A short path is kept whole.");
+
+        // A saved group that differs only by case is joined, level by level, as Move to group and Add several do.
+        var saved = new ConnectionProfile { Name = "Saved", Host = "saved.example.test", Group = "lab/Sydney" };
+        var incoming = RdgFileImport.Parse("lab.rdg", Encoding.UTF8.GetBytes(Doc(
+            Group("SYDNEY", Server("s2.example.test", "Two")) + Group("Perth", Server("s3.example.test", "Three")))));
+        var plan = ProfileChangePlan.ImportRdp([saved], incoming);
+        var groups = plan.After.Skip(1).Select(profile => profile.Group).ToArray();
+        Check(groups.SequenceEqual(["lab/Sydney", "lab/Perth"]),
+            $"Imported groups that differ from saved ones only by case must join them: {string.Join(", ", groups)}.");
+        Check(plan.Rows[0].Reason.Contains(" to lab/Sydney ", StringComparison.Ordinal),
+            $"The review shows the group the connection joins: {plan.Rows[0].Reason}");
+        Check(incoming[0].Profile?.Group == "Lab/SYDNEY", "Reviewing an import doesn't change what the file read.");
+    }
 
     private static void Expect(RdpFileResult result, string name, string host, int port, string group) =>
         Check(result is { FromRdg: true, SkipReason: null, Profile: { } profile } && profile.Name == name && profile.Host == host &&

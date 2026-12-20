@@ -282,7 +282,7 @@ public static class RdgFileImport
         if (IsVmConsole(properties[0])) return Skip(VmConsoleReason);
 
         var chain = Chain(server).ToList();
-        if (Groups(chain, rootGroup, out var renamed) is not { } groupPath) return Skip(ConflictReason);
+        if (Groups(chain, rootGroup, out var renamed, out var shortened) is not { } groupPath) return Skip(ConflictReason);
         Node? connection = null;
         var unclear = Effective(chain, "gatewaySettings", out var gateway);
         unclear ??= Effective(chain, "connectionSettings", out connection);
@@ -294,6 +294,7 @@ public static class RdgFileImport
         if (!portStored || gateway is null)
             notes.Add(portStored ? GatewayNotStoredNote : gateway is null ? DefaultsNotStoredNote : PortNotStoredNote);
         if (renamed || rootRenamed) notes.Add(GroupRenamedNote);
+        if (shortened) notes.Add(GroupPath.ShortenedNote);
         // Without a display name, the connection is named by the address it connects to, as an .rdp import names it.
         var profile = new ConnectionProfile { Name = displayName ?? Truncate(endpoint.Host), Host = endpoint.Host, Port = port, Group = groupPath };
         return new RdpFileResult(fileName, profile, null)
@@ -384,10 +385,12 @@ public static class RdgFileImport
         chain.Any(node => node.Settings.Any(child => child.Name is "logonCredentials" or "gatewaySettings" && child.Named("password").Any())) ||
         chain[^1].Named("credentialsProfiles").Any(profiles => profiles.Settings.Any(profile => profile.Named("password").Any()));
 
-    // "File/Group/Subgroup" from the file down to the server's group, or null when a group has conflicting names.
-    private static string? Groups(List<Node> chain, string rootGroup, out bool renamed)
+    // "File/Group/Subgroup" from the file down to the server's group, or null when a group has conflicting names. A path
+    // over 256 characters keeps the deepest group that fits.
+    private static string? Groups(List<Node> chain, string rootGroup, out bool renamed, out bool shortened)
     {
         renamed = false;
+        shortened = false;
         var parts = new List<string> { rootGroup };
         foreach (var group in chain.Where(node => node.Name == "group").Reverse())
         {
@@ -397,7 +400,7 @@ public static class RdgFileImport
             parts.Add(GroupName(names.SingleOrDefault(), out var changed) ?? "Unnamed group");
             renamed |= changed;
         }
-        return string.Join(GroupPath.Separator, parts);
+        return GroupPath.FitImported(parts, out shortened);
     }
 
     private static string? GroupName(Node? name, out bool renamed)

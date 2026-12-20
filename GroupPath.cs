@@ -107,25 +107,60 @@ public static class GroupPath
     /// "Prod" and "prod"); otherwise a case variant under the already resolved parent is used, the ordinal-first one
     /// when there are several.
     /// </summary>
-    public static string Canonical(string target, IEnumerable<string?> existing)
+    public static string Canonical(string target, IEnumerable<string?> existing) => Resolver(existing)(target);
+
+    /// <summary>
+    /// <see cref="Canonical(string, IEnumerable{string?})"/> for many targets against the same groups, such as every row
+    /// of an import: the groups are read once.
+    /// </summary>
+    public static Func<string, string> Resolver(IEnumerable<string?> existing)
     {
-        var known = Tree(existing).Select(node => node.Path).ToHashSet(StringComparer.Ordinal);
-        var parts = Segments(target);
-        var path = "";
-        for (var depth = 1; depth <= parts.Count; depth++)
+        var paths = Tree(existing).Select(node => node.Path).ToArray();
+        var known = paths.ToHashSet(StringComparer.Ordinal);
+        var variants = paths.GroupBy(path => path, StringComparer.OrdinalIgnoreCase).ToDictionary(
+            group => group.Key, group => group.Order(StringComparer.Ordinal).ToArray(), StringComparer.OrdinalIgnoreCase);
+        return target =>
         {
-            var parent = path;
-            var candidate = Normalize(depth == 1 ? parts[0] : $"{parent}{Separator}{parts[depth - 1]}");
-            if (known.Contains(candidate))
+            var parts = Segments(target);
+            var path = "";
+            for (var depth = 1; depth <= parts.Count; depth++)
             {
-                path = candidate;
-                continue;
+                var parent = path;
+                var candidate = Normalize(depth == 1 ? parts[0] : $"{parent}{Separator}{parts[depth - 1]}");
+                if (known.Contains(candidate))
+                {
+                    path = candidate;
+                    continue;
+                }
+                var prefix = $"{parent}{Separator}";
+                path = variants.TryGetValue(candidate, out var spellings)
+                    ? spellings.FirstOrDefault(item => depth == 1 || item.StartsWith(prefix, StringComparison.Ordinal)) ?? candidate
+                    : candidate;
             }
-            var prefix = $"{parent}{Separator}";
-            path = known.Where(item => string.Equals(item, candidate, StringComparison.OrdinalIgnoreCase) &&
-                                       (depth == 1 || item.StartsWith(prefix, StringComparison.Ordinal)))
-                .Order(StringComparer.Ordinal).FirstOrDefault() ?? candidate;
+            return path;
+        };
+    }
+
+    /// <summary>The longest group path an import writes; deeper levels go into the deepest group that fits.</summary>
+    public const int MaxImportedLength = 256;
+
+    public const string ShortenedNote =
+        "Its group path is longer than 256 characters, so it's added to the deepest group that fits.";
+
+    /// <summary>
+    /// The imported levels joined as "Parent/Child", keeping the first levels while the path stays within
+    /// <see cref="MaxImportedLength"/> characters. The first level is always kept: importers cut each name to 128 characters.
+    /// </summary>
+    public static string FitImported(IReadOnlyList<string> parts, out bool shortened)
+    {
+        var path = parts.Count == 0 ? "" : parts[0];
+        var count = 1;
+        while (count < parts.Count && path.Length + 1 + parts[count].Length <= MaxImportedLength)
+        {
+            path = $"{path}{Separator}{parts[count]}";
+            count++;
         }
+        shortened = count < parts.Count;
         return path;
     }
 
