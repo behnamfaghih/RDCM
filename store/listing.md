@@ -48,13 +48,13 @@ Changes you can review and undo
 Imports, bulk edits and workspace fixes show exactly what will change and save a recovery point first. Ctrl+Z undoes the last connection change. A file written by a newer version of RDCM is kept aside, never lost.
 
 Bring your connections with you
-Import Remote Desktop Connection Manager (.rdg) files, mRemoteNG connection files and .rdp files, up to 1,000 connections at once, with their groups and folders. You review every import before anything is saved, and RDCM never reads the passwords those files may hold. Add a list or a range such as web[01-12].example.com in one go, and export everything or just a group as RDCM JSON, a spreadsheet inventory or .rdp files.
+Import Remote Desktop Connection Manager (.rdg) and mRemoteNG files with their groups and folders, and .rdp files, up to 1,000 connections at once. You review every import before anything is saved, and RDCM never keeps or decrypts the passwords those files may hold. Add a list or a range such as web[01-12].example.com in one go, and export everything or just a group as RDCM JSON, a spreadsheet inventory or .rdp files.
 
 Built for everyday use
 RDCM is keyboard-first, follows Windows High Contrast, and stays sharp on monitors with different scaling. Press F1 to see every shortcut.
 
 Private by design
-No account, no cloud service, no telemetry and no ads. Your connections are kept in the .rdcm folder in your user profile, and RDCM never sends them anywhere. It connects only to the computers you open.
+No account, no cloud service, no telemetry and no ads. Your connections are kept in the .rdcm folder in your user profile, and RDCM never sends them anywhere. It connects only to the computers you open, and to their RD Gateway when you set one.
 
 Moving from the GitHub version
 The first time the Store version starts, it copies the connections, settings, recovery points and backups of the GitHub (MSI) version, checks every file, and leaves the original folder as it was. After that the two versions keep separate folders, so uninstall the GitHub version once you've moved.
@@ -70,7 +70,7 @@ RDCM is MIT licensed. The source code, release notes and issue tracker are on Gi
 Leave this blank for the first submission. For later updates, paste the matching section of the release notes, shortened to 1,500 characters at most and without links. The text for 2.4.0, the update after 2.2.0 (see [submitting 2.4.0](../docs/STORE-SUBMISSION.md#submitting-240-as-an-update)):
 
 ```text
-RDCM 2.4 connects through RD Gateways: give a connection a gateway, with bypass for local addresses and one shared sign-in if you want it. Import now brings your connections over from Remote Desktop Connection Manager (.rdg) and mRemoteNG files as well as .rdp files, keeping their groups and folders; you review everything before it's saved, and RDCM never reads the passwords those files may hold. RDCM can reopen your last set of sessions when it starts (Settings), set the maximum reconnect attempts per connection, and export connections as .rdp files for Remote Desktop Connection. Imported names and groups are tidier: long group paths fit, and a group that differs only by case joins the existing one.
+RDCM 2.4 connects through RD Gateways: give a connection a gateway, with bypass for local addresses and one shared sign-in if you want it. Import now brings your connections over from Remote Desktop Connection Manager (.rdg) and mRemoteNG files as well as .rdp files, keeping their groups and folders; you review everything before it's saved, and RDCM never reads the passwords those files may hold. RDCM can reopen your last set of sessions when it starts (Settings), set the maximum reconnect attempts per connection, and export connections as .rdp files for Remote Desktop Connection. Check connection now tests many selected connections at once. Imported names and groups are tidier: long group paths fit, and a group that differs only by case joins the existing one.
 ```
 
 The text for 2.2.0, should it be needed:
@@ -89,7 +89,7 @@ Up to 20, 200 characters each.
 4. Search that highlights matches, tag: and group: filters, and saved views pinned to the sidebar
 5. Production, Staging, Test and Development labels, and a question before connecting to Production
 6. A failed tab says what went wrong, checks the name and port, and reconnects when the computer answers
-7. Import RDCMan, mRemoteNG and .rdp files with their groups, add lists or ranges, and review before saving
+7. Import RDCMan and mRemoteNG files with their groups, and .rdp files, lists or ranges, and review before saving
 8. Recovery points before bulk changes, Ctrl+Z for the last change, and files from newer versions kept aside
 9. Full screen on one monitor or across all of them
 10. Reopen closed tabs, drag tabs into order, and connect to a whole group at once

@@ -51,7 +51,7 @@ In Partner Center, open the app and choose **Start your submission**. Work throu
 
 ## Submitting 2.4.0 as an update
 
-2.2.0 was the first submission. Submit 2.4.0 only after 2.2.0 has passed certification and is live in the Store; until then, leave the 2.2.0 submission as it is. If 2.2.0 fails certification, fix what the report names first.
+2.2.0 was the first submission. Submit 2.4.0 only after 2.2.0 has passed certification and is live in the Store; until then, leave the 2.2.0 submission as it is, and leave [automatic submissions](#automatic-submissions-optional) unset. If 2.2.0 fails certification, fix what the report names first.
 
 1. **Build the package from the release:** step 3 on the tag `v2.4.0`. The identity comes from the repository variables of step 2, so it matches the app in Partner Center, and only the version changes, to 2.4.0.0. Never change the identity to make an upload work.
 2. **Update the submission.** In Partner Center, open the app and choose **Update** on its submission. Partner Center copies 2.2.0's answers and listing.

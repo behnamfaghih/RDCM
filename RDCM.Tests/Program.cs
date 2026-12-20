@@ -90,6 +90,10 @@ if (args is ["--live-lab", ..])
 if (args is ["--live-scenarios", var scenarioOutput, .. var scenarioNames])
     return LiveScenarioChecks.Run(scenarioOutput, scenarioNames);
 
+// A10: the lab's connections exported as .rdp files for Remote Desktop Connection itself (rdcm-mstsc-files.yml). Opt-in.
+if (args is ["--mstsc-files", var mstscFolder])
+    return MstscFileLab.Write(mstscFolder);
+
 // The same scenarios against the owner's two test servers (D7), from the owner's PC only. Opt-in, never run by CI.
 if (args is ["--test-servers", var serverOutput, var serverChoice, .. var serverScenarios])
     return LiveTestServerChecks.Run(serverOutput, serverChoice, serverScenarios);

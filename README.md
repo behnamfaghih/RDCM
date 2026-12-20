@@ -12,11 +12,11 @@
 ## What sets it apart
 
 - **Every session in a tab.** RDCM hosts the Windows Remote Desktop control itself: no separate mstsc windows, full screen on one monitor or across all of them, and your last set of sessions back at startup if you ask.
-- **Bring your connections over.** Import RDCMan `.rdg` files, mRemoteNG connection files and `.rdp` files, with their groups. You review every import before it's saved, and RDCM never reads the passwords those files may hold.
+- **Bring your connections over.** Import RDCMan `.rdg` and mRemoteNG files with their groups, and `.rdp` files. You review every import before it's saved, and RDCM never keeps or decrypts the passwords those files may hold.
 - **RD Gateway per connection.** Reach computers behind a Remote Desktop Gateway, with bypass for local addresses and one shared sign-in when you want it.
 - **No passwords in RDCM.** Windows Security signs you in and can remember the sign-in. RDCM never stores, shows or logs a password, and its saved files hold none.
 - **Recover in the same tab.** A failed tab says what went wrong, **Check connection** tests the name and port (for many connections at once too), and **Reconnect when available** reconnects once the computer answers.
-- **Changes you can review and undo.** Imports and bulk edits show what will change and save a recovery point first, `Ctrl+Z` undoes the last change, and a file written by a newer RDCM is kept aside, never lost.
+- **Changes you can review and undo.** Imports and bulk edits show what will change and save a recovery point first, `Ctrl+Z` undoes the last connection change, and a file written by a newer RDCM is kept aside, never lost.
 
 RDCM is keyboard-first (**Go to…**, `Ctrl+Shift+P`, reaches every connection, session and command), labels Production connections and asks before connecting to them, follows Windows High Contrast and draws sharply on every monitor's scale ([accessibility](ACCESSIBILITY.md)). It's free, open source and has no cloud service, telemetry or third-party runtime dependency.
 
