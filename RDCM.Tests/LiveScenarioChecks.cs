@@ -1825,7 +1825,8 @@ internal static partial class LiveScenarioChecks
 
     // ------------------------------------------------------------------------------------------------------------
     // B10: the maximum reconnect attempts reach the control before it connects; Save & reconnect with 0 turns automatic
-    // reconnection off on the same control, and without a number the control's own setting (20, enabled) comes back.
+    // reconnection off on the same control, and without a number a fresh control connects with Remote Desktop's own
+    // setting (20, enabled): a control given a number can't report its own setting reliably, so it isn't reused.
     // ------------------------------------------------------------------------------------------------------------
 
     private static void ReconnectAttempts(string host, string user, ScenarioResult result)
@@ -1852,20 +1853,20 @@ internal static partial class LiveScenarioChecks
             result.Fail($"reconnect with {step} didn't reach Connected ({tab.Session.Snapshot.State})");
             return false;
         }
-        // The same control throughout, so the last reading is RDCM's restore and not a new control's defaults.
         var generation = tab.Session.ControlGeneration;
         var five = Read();
         result.Note("EnableAutoReconnect/MaxReconnectAttempts with 5", five);
         if (!Reconnect(0, "0")) return;
         var zero = Read();
         result.Note("EnableAutoReconnect/MaxReconnectAttempts with 0", zero);
+        var kept = tab.Session.ControlGeneration == generation;
         if (!Reconnect(null, "no number")) return;
         var own = Read();
         result.Note("EnableAutoReconnect/MaxReconnectAttempts without a number", own);
         result.Note("control generation", $"{generation} -> {tab.Session.ControlGeneration}");
-        if (five == "True/5" && zero == "False/0" && own == "True/20" && tab.Session.ControlGeneration == generation)
+        if (five == "True/5" && zero == "False/0" && kept && own == "True/20" && tab.Session.ControlGeneration > generation)
         {
-            result.Pass("5 and then 0 reached the control and the session connected each time; without a number the control's own setting came back");
+            result.Pass("5 and then 0 reached the same control and the session connected each time; without a number a fresh control connected with Remote Desktop's own setting");
         }
         else
         {

@@ -1046,36 +1046,16 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
 
     /// <summary>
     /// B10: sets how many times Remote Desktop tries to restore a dropped session; 0 turns automatic reconnection off.
-    /// Before RDCM first changes a control's setting it reads the control's own, and a later connection on that control
-    /// without a number gets exactly that back, so an edit back to Remote Desktop's setting applies in the same tab. The
-    /// setting doesn't protect anything: one the control refuses or doesn't report is logged and the connection goes
-    /// ahead, as for the other session settings.
+    /// Without a number nothing is written, so the control keeps its own setting: a control that already had a number
+    /// is replaced by a fresh one first (see the controller), because live it can't report its own setting reliably
+    /// before its first connection. The setting doesn't protect anything: one the control refuses is logged and the
+    /// connection goes ahead, as for the other session settings.
     /// </summary>
-    /// <param name="before">The control's own setting from before RDCM first changed it; null while it hasn't.</param>
-    internal static void ApplyReconnectAttempts(int? requested, ref ReconnectSettings? before,
-        Func<ReconnectSettings, bool> write, Func<ReconnectSettings?> read)
+    internal static void ApplyReconnectAttempts(int? requested, Func<ReconnectSettings, bool> write)
     {
-        if (requested is { } attempts)
+        if (requested is { } attempts && !write(new(attempts > 0, attempts)))
         {
-            before ??= read();
-            if (before is null)
-            {
-                AppLog.Warning("Remote Desktop didn't report its reconnection setting, so a later connection in this tab can't put it back.");
-            }
-            if (!write(new(attempts > 0, attempts)))
-            {
-                AppLog.Warning("Remote Desktop didn't accept this connection's maximum reconnect attempts.");
-            }
-            return;
-        }
-        if (before is { } original)
-        {
-            if (!write(original))
-            {
-                AppLog.Warning("Remote Desktop didn't take back its own reconnection setting.");
-                return;
-            }
-            before = null;
+            AppLog.Warning("Remote Desktop didn't accept this connection's maximum reconnect attempts.");
         }
     }
 
@@ -1176,8 +1156,6 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
 
         public int Generation { get; } = generation;
         internal RdpLocalResources ResourceOverrides = RdpLocalResources.Defaults;
-        // B10: this control's own reconnection setting, read before RDCM first changed it.
-        internal ReconnectSettings? ReconnectBeforeRdcm;
         internal IReadOnlyList<RdpResourceObservation>? InitialResources;
 
         /// <summary>The session may use it: its window exists and its start has been processed.</summary>
@@ -1524,17 +1502,8 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
                 values => TrySet(() => WriteGateway((object)client, values), "the RD Gateway"),
                 () => TryRead(() => ReadGateway((object)client)));
             // B10: on every connection too, so an edit applies in the same tab.
-            var reconnectBefore = instance.ReconnectBeforeRdcm;
-            try
-            {
-                ApplyReconnectAttempts(identity.ReconnectAttempts, ref reconnectBefore,
-                    values => TrySet(() => WriteReconnect((object)advanced, values), "the maximum reconnect attempts"),
-                    () => TryRead(() => ReadReconnect((object)advanced)));
-            }
-            finally
-            {
-                instance.ReconnectBeforeRdcm = reconnectBefore;
-            }
+            ApplyReconnectAttempts(identity.ReconnectAttempts,
+                values => TrySet(() => WriteReconnect((object)advanced, values), "the maximum reconnect attempts"));
             AppLog.Information($"Connecting with a {display.DesktopWidth} × {display.DesktopHeight} remote desktop; " +
                                $"desktop scale {display.DesktopScaleFactor}%, device scale {display.DeviceScaleFactor}%.");
             advanced.RDPPort = identity.Port;
@@ -1670,9 +1639,6 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             advanced.EnableAutoReconnect = values.Enabled;
             advanced.MaxReconnectAttempts = values.MaxAttempts;
         }
-
-        private static ReconnectSettings? ReadReconnect(dynamic advanced) =>
-            new ReconnectSettings((bool)advanced.EnableAutoReconnect, Convert.ToInt32((object)advanced.MaxReconnectAttempts));
 
         private static T? TryRead<T>(Func<T?> action) where T : struct
         {

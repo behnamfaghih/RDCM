@@ -126,35 +126,66 @@ internal static class ReconnectAttemptsChecks
         var state = own;
         var writes = 0;
         var accepts = true;
-        var readable = true;
         bool Write(EmbeddedRdpControl.ReconnectSettings values)
         {
             writes++;
             if (accepts) state = values;
             return accepts;
         }
-        EmbeddedRdpControl.ReconnectSettings? Read() => readable ? state : null;
-        EmbeddedRdpControl.ReconnectSettings? before = null;
-
-        EmbeddedRdpControl.ApplyReconnectAttempts(null, ref before, Write, Read);
-        Require(writes == 0 && before is null && state == own, "Without a number nothing is written, as before B10.");
-        EmbeddedRdpControl.ApplyReconnectAttempts(5, ref before, Write, Read);
-        Require(state == new EmbeddedRdpControl.ReconnectSettings(true, 5) && before == own, "A number is written after the control's own setting is read.");
-        EmbeddedRdpControl.ApplyReconnectAttempts(0, ref before, Write, Read);
-        Require(state == new EmbeddedRdpControl.ReconnectSettings(false, 0) && before == own, "0 turns automatic reconnection off.");
-        EmbeddedRdpControl.ApplyReconnectAttempts(null, ref before, Write, Read);
-        Require(state == own && before is null, "A later connection without a number gets the control's own setting back.");
-
+        EmbeddedRdpControl.ApplyReconnectAttempts(null, Write);
+        Require(writes == 0 && state == own, "Without a number nothing is written, as before B10.");
+        EmbeddedRdpControl.ApplyReconnectAttempts(5, Write);
+        Require(state == new EmbeddedRdpControl.ReconnectSettings(true, 5), "A number is written.");
+        EmbeddedRdpControl.ApplyReconnectAttempts(0, Write);
+        Require(state == new EmbeddedRdpControl.ReconnectSettings(false, 0), "0 turns automatic reconnection off.");
         accepts = false;
-        EmbeddedRdpControl.ApplyReconnectAttempts(7, ref before, Write, Read);
-        Require(state == own && before == own, "A refused number leaves the control as it was and the connection goes ahead.");
-        accepts = true;
-        EmbeddedRdpControl.ApplyReconnectAttempts(null, ref before, Write, Read);
-        Require(state == own && before is null, "Putting it back after a refusal changes nothing.");
-        readable = false;
-        EmbeddedRdpControl.ApplyReconnectAttempts(3, ref before, Write, Read);
-        Require(state == new EmbeddedRdpControl.ReconnectSettings(true, 3) && before is null,
-            "A control that can't report its setting still gets the number asked for.");
+        EmbeddedRdpControl.ApplyReconnectAttempts(7, Write);
+        Require(state == new EmbeddedRdpControl.ReconnectSettings(false, 0) && writes == 3,
+            "A refused number leaves the control as it was and the connection goes ahead.");
+
+        // Live, a control can't report its own setting before its first connection, so the controller gives an attempt
+        // without a number a fresh control once its control was given one; other attempts keep the control.
+        var client = new FakeRdpClient();
+        var limited = SessionIdentity.Capture(new ConnectionProfile { Name = "Limited", Host = "limited.example.test", ReconnectAttempts = 5 });
+        var controller = new RdpConnectionController(limited, client) { NativeEventsAvailable = true };
+        controller.Start();
+        var connects = 1;
+        void Connected()
+        {
+            controller.OnNativeConnecting();
+            client.State = RdpConnectionController.NativeConnected;
+            controller.OnNativeConnected();
+        }
+        void ReconnectWith(SessionIdentity identity)
+        {
+            controller.Reconnect(identity);
+            client.State = RdpConnectionController.NativeNotConnected;
+            controller.OnNativeDisconnected(1);
+            for (var i = 0; i < 3 && client.ConnectCalls == connects; i++) controller.Poll();
+        }
+        Connected();
+        ReconnectWith(limited with { ReconnectAttempts = 0 });
+        Require(client.ConnectCalls == 2 && client.ReplaceCalls == 0 && client.LastIdentity!.ReconnectAttempts == 0,
+            "Another number keeps the control.");
+        connects = 2;
+        Connected();
+        client.ReadyAfterReplace = false;
+        ReconnectWith(limited with { ReconnectAttempts = null });
+        Require(client.ConnectCalls == 2 && client.ReplaceCalls == 1 && controller.State == RdpSessionState.Connecting,
+            "Without a number the control is replaced, and the attempt waits for the fresh one.");
+        client.IsReady = true;
+        client.ReadyAfterReplace = true;
+        controller.Start();
+        Require(client.ConnectCalls == 3 && client.ReplaceCalls == 1 && client.LastIdentity!.ReconnectAttempts is null,
+            "The fresh control connects with Remote Desktop's own setting.");
+        connects = 3;
+        Connected();
+        ReconnectWith(limited with { ReconnectAttempts = null });
+        Require(client.ConnectCalls == 4 && client.ReplaceCalls == 1, "A control never given a number is kept.");
+        connects = 4;
+        Connected();
+        ReconnectWith(limited with { ReconnectAttempts = 9 });
+        Require(client.ConnectCalls == 5 && client.ReplaceCalls == 1, "Setting a number keeps the control.");
     }
 
     /// <summary>The editor's field: named, explained, reachable, validated, saved and duplicated; a new tab's session gets it.</summary>
