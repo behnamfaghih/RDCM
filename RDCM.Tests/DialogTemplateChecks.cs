@@ -253,6 +253,7 @@ internal static class DialogTemplateChecks
     [
         ("NameBox", 'N'), ("ProfileTemplateBox", 'M'), ("HostBox", 'C'), ("PortBox", 'P'), ("OpenDuplicateButton", 'O'),
         ("GroupBox", 'G'), ("TagBox", 'Y'), ("AddTagButton", 'A'), ("RemoveTagButton", 'R'), ("UsernameBox", 'U'), ("AdminSessionBox", 'S'),
+        ("ReconnectAttemptsBox", 'X'),
         ("GatewayBox", 'H'), ("GatewayBypassBox", 'B'), ("GatewayShareBox", 'I'),
         ("DisplayResolution", 'E'), ("DisplayScale", 'D'), ("DisplayStartFullScreen", 'F'), ("DisplayWindowsKeys", 'W'), ("DisplayMonitors", 'L'),
         ("NotesBox", 'T')

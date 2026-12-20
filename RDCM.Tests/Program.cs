@@ -113,7 +113,8 @@ if (onlyMatching is { Length: > 0 })
     Console.WriteLine($"NOTE RDCM_CHECKS_MATCHING is set: only checks whose name contains '{onlyMatching}' run; the count isn't the full suite's.");
 }
 // RDCM_CHECKS_SOFTWARE_RENDERING=1: WPF draws without the graphics card, as on GitHub-hosted runners, which have none. For a
-// PC whose graphics driver drops WPF's render thread (UCEERR_RENDERTHREADFAILURE) in long runs; CI never sets it.
+// PC that loses WPF's render thread (UCEERR_RENDERTHREADFAILURE) when windows are shown or moved while it's idle; CI never
+// sets it.
 if (Environment.GetEnvironmentVariable("RDCM_CHECKS_SOFTWARE_RENDERING") == "1")
 {
     System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
@@ -281,6 +282,10 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         GatewayChecks.Storage);
     Run("B13 RD Gateway UI: the editor's section is named, explained, validated, saved and duplicated, a new tab's session gets it, and Quick Connect never does",
         GatewayChecks.Desktop);
+    Run("B10 reconnect attempts: saved only when set, under the before-2.4.0 checkpoint, validated from 0 to 200, kept by copies, exports and backups, applied to the control and its own setting put back",
+        ReconnectAttemptsChecks.Storage);
+    Run("B10 reconnect attempts UI: the editor's field is named, explained, validated, saved and duplicated, and a new tab's session gets it",
+        ReconnectAttemptsChecks.Desktop);
     Run("A19 search highlight: the matched characters, as the search matches them, merged where they touch",
         SearchHighlightChecks.Ranges);
     Run("A19 search highlight UI: each visible row's name, address and user show the search's matches in bold on the match colours, with the same text and names, updated as the search changes",

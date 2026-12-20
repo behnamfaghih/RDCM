@@ -102,6 +102,22 @@ public sealed class ConnectionProfile : IJsonOnDeserialized
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ProfileGateway? Gateway { get; set; }
 
+    /// <summary>
+    /// B10: how many times Remote Desktop tries to restore the session when the connection drops, from 0 (never) to 200;
+    /// absent to leave Remote Desktop's own setting. Written first by the same release as <see cref="Gateway"/>, under
+    /// its before-2.4.0 checkpoint. Declared last.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? ReconnectAttempts { get; set; }
+
+    /// <summary>B10: the control's documented range for MaxReconnectAttempts.</summary>
+    internal const int MaxReconnectAttempts = 200;
+
+    internal const string ReconnectAttemptsLimits = "Maximum reconnect attempts must be a whole number from 0 to 200, or empty.";
+
+    [JsonIgnore]
+    internal bool HasValidReconnectAttempts => ReconnectAttempts is null or (>= 0 and <= MaxReconnectAttempts);
+
     void IJsonOnDeserialized.OnDeserialized()
     {
         if (_readMultilineNotes is { } lines && Notes is { } stored &&

@@ -240,7 +240,7 @@ public sealed partial class ProfileStore
 
     private static bool HasLaterDetails(ConnectionProfile profile) =>
         profile.Display is not null || profile.HasMultilineNotes || profile.Environment is not null || profile.AdminSession ||
-        profile.Gateway is not null;
+        profile.Gateway is not null || profile.ReconnectAttempts is not null;
 
     private void RememberPrimary(IEnumerable<ConnectionProfile> profiles)
     {

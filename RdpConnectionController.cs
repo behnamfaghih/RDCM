@@ -162,6 +162,8 @@ public sealed class RdpConnectionController
     // B13: whether the current control has been asked to connect, and through which RD Gateway (null: directly).
     private bool _controlConnected;
     private ProfileGateway? _controlGateway;
+    // B10: whether this control was given maximum reconnect attempts, which a fresh control doesn't carry.
+    private bool _controlSetReconnect;
 
     // The last replacement left the session without a usable control; the next explicit Reconnect tries to create one.
     private bool _controlLost;
@@ -744,6 +746,13 @@ public sealed class RdpConnectionController
             RequestHardStop("the connection's RD Gateway changed");
             return;
         }
+        // B10: a control that was given maximum reconnect attempts gets a fresh control for an attempt without them, which
+        // has Remote Desktop's own setting, so RDCM never reads or puts back a control's setting.
+        if (_controlConnected && _controlSetReconnect && Identity.ReconnectAttempts is null)
+        {
+            RequestHardStop("the connection no longer sets the maximum reconnect attempts");
+            return;
+        }
         if (!_client.IsReady)
         {
             _connectDeferred = true;
@@ -757,6 +766,7 @@ public sealed class RdpConnectionController
         _awaitingNativeStart = NativeEventsAvailable;
         _controlConnected = true;
         _controlGateway = Identity.Gateway;
+        _controlSetReconnect |= Identity.ReconnectAttempts is not null;
         try
         {
             _serverAuthentication = _client.BeginConnect(Identity);
@@ -916,6 +926,7 @@ public sealed class RdpConnectionController
         _security = null;
         _controlConnected = false;
         _controlGateway = null;
+        _controlSetReconnect = false;
         try
         {
             if (_client.ReplaceControl())

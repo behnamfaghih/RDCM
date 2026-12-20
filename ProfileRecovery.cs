@@ -275,8 +275,8 @@ public sealed partial class ProfileStore
         // B7: the same rule for the AdminSession member 2.1.0 adds, under before-2.1.0.
         PreserveMemberCheckpoint(inventory, AdminSessionCheckpointVersion, profile => !profile.AdminSession,
             ref _adminSessionCheckpointChecked);
-        // B13: the same rule for the Gateway member, under before-2.4.0.
-        PreserveMemberCheckpoint(inventory, GatewayCheckpointVersion, profile => profile.Gateway is null,
+        // B13: the same rule for the Gateway member, under before-2.4.0; B10's ReconnectAttempts is new in the same release.
+        PreserveMemberCheckpoint(inventory, GatewayCheckpointVersion, profile => profile.Gateway is null && profile.ReconnectAttempts is null,
             ref _gatewayCheckpointChecked);
     }
 
