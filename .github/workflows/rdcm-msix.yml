@@ -135,8 +135,9 @@ jobs:
         if: always()
         shell: powershell
         run: |
-          Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -eq $env:TEST_SUBJECT | Remove-Item -DeleteKey
-          Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object Subject -eq $env:TEST_SUBJECT | Remove-Item
+          # -DeleteKey is a dynamic parameter, so it needs the path itself, not pipeline input.
+          foreach ($cert in Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -eq $env:TEST_SUBJECT) { Remove-Item -Path $cert.PSPath -DeleteKey }
+          foreach ($cert in Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object Subject -eq $env:TEST_SUBJECT) { Remove-Item -Path $cert.PSPath }
           if (Get-ChildItem Cert:\CurrentUser\My, Cert:\LocalMachine\TrustedPeople | Where-Object Subject -eq $env:TEST_SUBJECT) { throw 'The test certificate is still installed.' }
 
       - name: Upload the Store upload package
