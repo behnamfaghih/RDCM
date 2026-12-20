@@ -26,7 +26,7 @@ internal static partial class LiveScenarioChecks
     private const string RdpClientClassId = "{8B918B82-7985-4C24-89DF-C33AD2BBFBCD}";
     private static readonly TimeSpan LoginTimeout = TimeSpan.FromSeconds(150);
 
-    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "b7", "b3", "b3-bare", "b3-bare-one", "b12", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare", "d2", "d2-bare", "d2-prompt", "b13"];
+    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "b7", "b10", "b3", "b3-bare", "b3-bare-one", "b12", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare", "d2", "d2-bare", "d2-prompt", "b13"];
 
     public static int Run(string outputDirectory, IReadOnlyList<string> names)
     {
@@ -111,6 +111,7 @@ internal static partial class LiveScenarioChecks
             case "s8": DisplayPreference(folder, host, user, result); break;
             case "b8": WindowsKeys(host, user, result); break;
             case "b7": AdminSession(host, user, result); break;
+            case "b10": ReconnectAttempts(host, user, result); break;
             case "b3": AllMonitors(host, user, result); break;
             case "b3-bare": AllMonitorsContainerFullScreen(host, user, result, multimon: true); break;
             case "b3-bare-one": AllMonitorsContainerFullScreen(host, user, result, multimon: false); break;
@@ -1823,6 +1824,53 @@ internal static partial class LiveScenarioChecks
     }
 
     // ------------------------------------------------------------------------------------------------------------
+    // B10: the maximum reconnect attempts reach the control before it connects; Save & reconnect with 0 turns automatic
+    // reconnection off on the same control, and without a number the control's own setting (20, enabled) comes back.
+    // ------------------------------------------------------------------------------------------------------------
+
+    private static void ReconnectAttempts(string host, string user, ScenarioResult result)
+    {
+        using var lab = Lab.Open(host, user, reconnectAttempts: 5);
+        var tab = lab.Connect(result);
+        if (tab is null)
+        {
+            return;
+        }
+        string Read()
+        {
+            dynamic client = Ocx(tab.Session)!;
+            return $"{ReadSetting(() => (object)client.AdvancedSettings9.EnableAutoReconnect)}/" +
+                   ReadSetting(() => (object)client.AdvancedSettings9.MaxReconnectAttempts);
+        }
+        bool Reconnect(int? attempts, string step)
+        {
+            LiveLabChecks.Enter($"b10: reconnecting with {step}", TimeSpan.FromSeconds(150));
+            tab.Session.DisconnectSession();
+            LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Disconnected or RdpSessionState.Failed, TimeSpan.FromSeconds(60));
+            tab.ReconnectTarget!.ReconnectWithIdentity(tab.Identity with { ReconnectAttempts = attempts });
+            if (LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State == RdpSessionState.Connected, TimeSpan.FromSeconds(90))) return true;
+            result.Fail($"reconnect with {step} didn't reach Connected ({tab.Session.Snapshot.State})");
+            return false;
+        }
+        var five = Read();
+        result.Note("EnableAutoReconnect/MaxReconnectAttempts with 5", five);
+        if (!Reconnect(0, "0")) return;
+        var zero = Read();
+        result.Note("EnableAutoReconnect/MaxReconnectAttempts with 0", zero);
+        if (!Reconnect(null, "no number")) return;
+        var own = Read();
+        result.Note("EnableAutoReconnect/MaxReconnectAttempts without a number", own);
+        if (five == "True/5" && zero == "False/0" && own == "True/20")
+        {
+            result.Pass("5 and then 0 reached the control and the session connected each time; without a number the control's own setting came back");
+        }
+        else
+        {
+            result.Fail($"{five}, then {zero}, then {own}");
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
     // B13: a connection with an RD Gateway connects through it, and Save & reconnect without it connects directly on the
     // same control. Only the gateway lab (rdcm-gateway-lab.yml) runs it: this runner is its own RD Gateway
     // (RDCM_GATEWAY_HOST), and the gateway's operational log is the evidence that the connection went through it.
@@ -2092,12 +2140,13 @@ internal static partial class LiveScenarioChecks
         /// <param name="settings">Preferences to start with (G10: appearance and favourites); RDCM's defaults otherwise.</param>
         public static Lab Open(string host, string user, ProfileDisplay? display = null, string? environment = null,
             RdpLocalResources? resources = null, string name = "Live lab", IReadOnlyList<ConnectionProfile>? others = null,
-            AppSettings? settings = null, bool adminSession = false, ProfileGateway? gateway = null)
+            AppSettings? settings = null, bool adminSession = false, ProfileGateway? gateway = null, int? reconnectAttempts = null)
         {
             LiveLabChecks.Enter("opening RDCM", TimeSpan.FromSeconds(30));
             var folder = Directory.CreateTempSubdirectory("rdcm-live-scenario-");
             var profile = new ConnectionProfile { Name = name, Host = host, Port = 3389, Username = user, Group = "Lab",
-                Display = display, Environment = environment, LocalResources = resources, AdminSession = adminSession, Gateway = gateway };
+                Display = display, Environment = environment, LocalResources = resources, AdminSession = adminSession, Gateway = gateway,
+                ReconnectAttempts = reconnectAttempts };
             var profiles = new List<ConnectionProfile>(others ?? []) { profile };
             new ProfileStore(Path.Combine(folder.FullName, "connections.json")).Save(profiles);
             if (settings is not null)

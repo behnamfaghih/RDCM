@@ -80,7 +80,7 @@ internal static class ReconnectAttemptsChecks
         var five = new ConnectionProfile { Name = "Five", Host = "five.example.invalid", ReconnectAttempts = 5 };
         var unset = five.Copy();
         unset.ReconnectAttempts = null;
-        Require(ProfileIdentity.Differences(unset, five).SingleOrDefault() == "Maximum reconnect attempts: saved Remote Desktop's setting, file 5",
+        Require(ProfileIdentity.Differences(unset, five).SingleOrDefault() == "Maximum reconnect attempts: saved \u201CRemote Desktop's setting\u201D, imported \u201C5\u201D",
             $"A duplicate that differs only here says so: {ProfileIdentity.Differences(unset, five).SingleOrDefault()}");
         Require(SessionIdentity.Capture(five).ReconnectAttempts == 5 &&
                 SessionIdentity.ForQuickConnect(new QuickConnectEndpoint("quick.example.invalid", 3389, "")).ReconnectAttempts is null,

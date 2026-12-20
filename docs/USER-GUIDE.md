@@ -84,7 +84,7 @@ To start every new tab for a connection with the same settings, expand **Display
 
 ### Reconnect attempts (not yet in a release)
 
-**Maximum reconnect attempts**, in the editor's **Sign-in** section, says how many times Remote Desktop tries to restore the session when the network drops, from 0 (never) to 200. Leave it empty to keep Remote Desktop's own setting. It applies from the next connection, in the same tab too. The number is saved as the connection's `ReconnectAttempts` field only when set, with the same **Before 2.4.0 profile changes** recovery point as an RD Gateway; older versions ignore it. Settings in `.rdp` files for automatic reconnection aren't imported.
+**Maximum reconnect attempts**, in the editor's **Sign-in** section, says how many times Remote Desktop tries to restore the session when the network drops, from 0 (never) to 200. Leave it empty to keep Remote Desktop's own setting. It applies from the next connection, in the same tab too. The number is saved as the connection's `ReconnectAttempts` field only when set, with the same **Before 2.4.0 profile changes** recovery point as an RD Gateway. RDCM 2.0 to 2.3.0 keep a copy of a connections file with this field aside as a newer file and drop the field when they save; 1.5.3 and older drop it when they save. Exports, copies and workspace backups (profiles schema 3) carry it. Templates, bulk edit and Quick Connect don't. Settings in `.rdp` files for automatic reconnection aren't imported.
 
 ### RD Gateway (not yet in a release)
 

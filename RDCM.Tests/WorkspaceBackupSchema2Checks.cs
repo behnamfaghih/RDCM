@@ -111,6 +111,8 @@ internal static partial class WorkspaceBackupChecks
         {
             ["Host"] = "gw.example.test", ["Port"] = 443, ["BypassForLocalAddresses"] = false, ["UseGatewaySignInForComputer"] = true
         }));
+        // B10: only profiles schema 3 carries reconnect attempts.
+        Reject("reconnect attempts in a schema 2 payload", Payload(rich => rich["ReconnectAttempts"] = 5));
         Reject("templates schema 2", Manifest(manifest => manifest["payloads"]!.AsArray()
             .Single(item => (string?)item!["name"] == "templates.json")!["schemaVersion"] = 2));
         Reject("multi-line Notes that don't match Notes", Payload(rich => rich["MultilineNotes"] = "Other\nlines"));
@@ -164,6 +166,9 @@ internal static partial class WorkspaceBackupChecks
         Reject("an invalid gateway host", Payload(rich => rich["Gateway"]!["Host"] = "bad host"));
         Reject("a gateway port out of range", Payload(rich => rich["Gateway"]!["Port"] = 0));
         Reject("an unknown gateway member", Payload(rich => rich["Gateway"]!["Password"] = "canary"));
+        Reject("reconnect attempts over 200", Payload(rich => rich["ReconnectAttempts"] = 201));
+        Reject("negative reconnect attempts", Payload(rich => rich["ReconnectAttempts"] = -1));
+        Reject("reconnect attempts as text", Payload(rich => rich["ReconnectAttempts"] = "5"));
 
         // A multi-line note over the Notes limit stops a backup with Notes and not one without them, as a single-line note does.
         var longNote = RichProfile();

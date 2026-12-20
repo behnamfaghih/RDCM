@@ -1734,7 +1734,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (_store.PreservedNewerDataPath is not { } kept) return;
         ChoiceDialog.ShowMessage(owner, "Previous connections file kept",
             _store.PreservedBackupHadDroppedDetails
-                ? "RDCM saved your change. The connections backup had multi-line notes, display preferences, environment labels, administrative session choices or RD Gateways that your connections no longer have; an older version of RDCM may have saved over them. RDCM kept that backup unchanged under a new name in the same folder and didn't merge it. Compare it with your connections and re-enter any details you need."
+                ? "RDCM saved your change. The connections backup had multi-line notes, display preferences, environment labels, administrative session choices, RD Gateways or maximum reconnect attempts that your connections no longer have; an older version of RDCM may have saved over them. RDCM kept that backup unchanged under a new name in the same folder and didn't merge it. Compare it with your connections and re-enter any details you need."
                 : "RDCM saved your change. The previous file had details from a newer version of RDCM, so RDCM kept it unchanged under a new name in the same folder.",
             ChoiceDialogKind.Information, $"Kept file: {kept}");
     }
