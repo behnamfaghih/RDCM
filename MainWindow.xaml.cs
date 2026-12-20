@@ -1763,6 +1763,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         target.Environment = source.Environment;
         target.AdminSession = source.AdminSession;
         target.Gateway = source.Gateway;
+        target.ReconnectAttempts = source.ReconnectAttempts;
     }
 
     private void Window_Closing(object? sender, CancelEventArgs e)

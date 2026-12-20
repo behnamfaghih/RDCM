@@ -801,6 +801,13 @@ public sealed class ProfileChangePlan
     private static string DescribeGateway(ProfileGateway? previous, ProfileGateway? saved) =>
         previous == saved ? "" : $" RD Gateway: {GatewayLabel(previous)} → {GatewayLabel(saved)}.";
 
+    // B10: likewise the maximum reconnect attempts, under the same checkpoint.
+    private static string DescribeReconnectAttempts(int? previous, int? saved) =>
+        previous == saved ? "" : $" Maximum reconnect attempts: {ReconnectLabel(previous)} → {ReconnectLabel(saved)}.";
+
+    internal static string ReconnectLabel(int? attempts) =>
+        attempts?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "Remote Desktop's setting";
+
     // B13: an added connection's gateway, so a JSON import or a restore never adds one unseen.
     private static string DescribeAddedGateway(ProfileGateway? gateway) =>
         gateway is null ? "" : $" Connects through RD Gateway {GatewayLabel(gateway)}.";
@@ -822,7 +829,7 @@ public sealed class ProfileChangePlan
         var metadataChanges = DescribeResources(saved.LocalResources, previous.LocalResources ?? RdpLocalResources.Defaults) +
             DescribeTags(saved.Tags, previous.Tags, compare: true) + DescribeDisplay(previous.Display, saved.Display) +
             DescribeEnvironment(previous.Environment, saved.Environment) + DescribeAdminSession(previous.AdminSession, saved.AdminSession) +
-            DescribeGateway(previous.Gateway, saved.Gateway);
+            DescribeGateway(previous.Gateway, saved.Gateway) + DescribeReconnectAttempts(previous.ReconnectAttempts, saved.ReconnectAttempts);
         var fields = new[]
         {
             previous.Name != saved.Name ? $"name (was {PreviewLabel(previous.Name)})" : null,

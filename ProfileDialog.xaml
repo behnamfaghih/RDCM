@@ -187,6 +187,15 @@
                         <CheckBox x:Name="AdminSessionBox" Content="Connect to the administrative _session" Margin="0,12,0,0"
                                   AutomationProperties.Name="Connect to the administrative session"
                                   AutomationProperties.HelpText="As mstsc /admin: a session for administering the remote computer, outside Remote Desktop Services licensing and load balancing. The remote computer decides who may use it." />
+                        <!-- B10: Remote Desktop's automatic reconnection, set before each connection. -->
+                        <Label Content="Ma_ximum reconnect attempts" Target="{Binding ElementName=ReconnectAttemptsBox}" Margin="0,12,0,0" />
+                        <TextBox x:Name="ReconnectAttemptsBox" Width="120" HorizontalAlignment="Left" MaxLength="3"
+                                 AutomationProperties.Name="Maximum reconnect attempts (optional)"
+                                 AutomationProperties.HelpText="If the network drops, Remote Desktop tries to restore the session up to this many times: 0 never, at most 200. Empty keeps Remote Desktop's own setting."
+                                 local:UiAssist.Placeholder="Default" />
+                        <TextBlock x:Name="ReconnectAttemptsError" Style="{StaticResource FieldErrorText}" />
+                        <TextBlock Text="If the network drops, Remote Desktop tries to restore the session up to this many times: 0 never, at most 200. Empty keeps Remote Desktop's own setting."
+                                   Style="{StaticResource FieldHintText}" />
                     </StackPanel>
 
                     <!-- B13: the RD Gateway, set on the control's transport settings before each connection. Like the

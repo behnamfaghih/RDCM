@@ -87,6 +87,9 @@ public static class ProfileIdentity
         // B13: a gateway changes where the connection goes, so a duplicate that differs only there says so.
         if (saved.Gateway != incoming.Gateway)
             rows.Add(Row("RD Gateway", Gateway(saved.Gateway), Gateway(incoming.Gateway)));
+        if (saved.ReconnectAttempts != incoming.ReconnectAttempts)
+            rows.Add(Row("Maximum reconnect attempts", ProfileChangePlan.ReconnectLabel(saved.ReconnectAttempts),
+                ProfileChangePlan.ReconnectLabel(incoming.ReconnectAttempts)));
         return rows;
     }
 
