@@ -12,7 +12,7 @@ Each record states its **status**: *Decided* (approved and binding), *Proposed* 
 | [TD-04](#td-04-windows-managed-sign-in-experimental) | Windows-managed sign-in (D2) | Adopted for 2.1 |
 | [TD-05](#td-05-full-screen-sessions) | Full-screen sessions (B1, B3) | Proposed |
 | [TD-06](#td-06-keyboard-focus-release) | Keyboard focus release (B4) | Proposed |
-| [TD-07](#td-07-installer-and-distribution) | Installer and distribution (F4, F6) | Proposed |
+| [TD-07](#td-07-installer-and-distribution) | Installer and distribution (F4, F6) | Proposed; the no-install ZIP (F4) adopted for 2.3 |
 | [TD-08](#td-08-dependency-compliance) | Dependency compliance and control capabilities | Confirmed inventory |
 | [TD-09](#td-09-visual-foundation-and-airspace) | Visual foundation and HWND airspace (C6–C10) | Decided |
 | [TD-10](#td-10-single-step-undo) | Single-step undo (A20) | Proposed |
@@ -277,7 +277,7 @@ G8: seven files saved by mstsc 10.0.20348 itself on a hosted windows-2022 runner
 
 ## TD-07 Installer and distribution
 
-**Status:** Proposed. **Backlog:** F4, F6, F12.
+**Status:** Proposed for F6 and F12; the no-install ZIP (F4) is adopted and published with each release from 2.3. **Backlog:** F4, F6, F12.
 
 ### Current setup (Confirmed in `installer/`)
 
@@ -295,7 +295,7 @@ G8: seven files saved by mstsc 10.0.20348 itself on a hosted windows-2022 runner
 | **Replace `CloseApplication` with Windows Installer's built-in Restart Manager support** | Removes the Util custom action | RDCM must close cleanly on `WM_QUERYENDSESSION`/`WM_ENDSESSION` with `ENDSESSION_CLOSEAPP`; the behaviour with no authored UI and with `/qn` must be proven | Spike done 18 Dec 2026: kept for 2.1 (F6, below) |
 | Replace the .NET check with the apphost's built-in "runtime missing" prompt | Removes the Netfx custom action | Installation succeeds without the runtime and the error appears at first start, which is a worse experience | Only if the owner prefers zero installer custom actions |
 | Native `RegistrySearch` for the runtime | No custom action | Version value names can't be matched by range, so it's unreliable | Rejected |
-| **No-install ZIP** from `dotnet publish` and in-box `Compress-Archive` | Try without installing; no new tool | Uses the same data folder as the MSI build; safe once D1 protects newer data | **Adopt in 2.0** (F4) |
+| **No-install ZIP** from `dotnet publish` and in-box `Compress-Archive` | Try without installing; no new tool | Uses the same data folder as the MSI build; safe once D1 protects newer data | **Adopted** (F4). Built in the main CI workflow for every candidate since 20 December 2026 and published with each release from 2.3, after a check that its files match the MSI's |
 | MSIX or Store | Modern packaging | Needs signing; switching technology breaks the MSI upgrade path | Superseded 20 Dec 2026: a Store package alongside the MSI, signed by the Store ([TD-12](#td-12-microsoft-store-package-and-where-it-keeps-data)) |
 | ClickOnce | Built-in updates | Publishing needs Visual Studio's MSBuild and a hosted update location; breaks the MSI upgrade path | Rejected |
 | Hand-built MSI through `msi.dll` | No WiX | Loses WiX authoring and validation; large maintenance | Rejected |
