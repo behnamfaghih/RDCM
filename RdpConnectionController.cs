@@ -746,8 +746,8 @@ public sealed class RdpConnectionController
             RequestHardStop("the connection's RD Gateway changed");
             return;
         }
-        // B10: live, a control can't report its own reconnection setting before its first connection, so one that was
-        // given a number gets a fresh control for an attempt without one, which then has Remote Desktop's own setting.
+        // B10: a control that was given maximum reconnect attempts gets a fresh control for an attempt without them, which
+        // has Remote Desktop's own setting, so RDCM never reads or puts back a control's setting.
         if (_controlConnected && _controlSetReconnect && Identity.ReconnectAttempts is null)
         {
             RequestHardStop("the connection no longer sets the maximum reconnect attempts");

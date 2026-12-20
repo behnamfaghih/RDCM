@@ -1046,10 +1046,10 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
 
     /// <summary>
     /// B10: sets how many times Remote Desktop tries to restore a dropped session; 0 turns automatic reconnection off.
-    /// Without a number nothing is written, so the control keeps its own setting: a control that already had a number
-    /// is replaced by a fresh one first (see the controller), because live it can't report its own setting reliably
-    /// before its first connection. The setting doesn't protect anything: one the control refuses is logged and the
-    /// connection goes ahead, as for the other session settings.
+    /// Without a number nothing is written, so the control keeps its own setting (5 attempts, on, on Windows 11 and
+    /// Windows Server 2022): a control that already had a number is replaced by a fresh one first (see the controller),
+    /// so RDCM never reads or puts back a control's setting. The setting doesn't protect anything: one the control
+    /// refuses is logged and the connection goes ahead, as for the other session settings.
     /// </summary>
     internal static void ApplyReconnectAttempts(int? requested, Func<ReconnectSettings, bool> write)
     {

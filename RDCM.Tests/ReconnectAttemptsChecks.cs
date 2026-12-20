@@ -122,7 +122,8 @@ internal static class ReconnectAttemptsChecks
     // put back for a later connection on it without one. A refusal is logged; the connection goes ahead.
     private static void ControlSetting()
     {
-        var own = new EmbeddedRdpControl.ReconnectSettings(true, 20);
+        // Remote Desktop's own setting on Windows 11 and Windows Server 2022.
+        var own = new EmbeddedRdpControl.ReconnectSettings(true, 5);
         var state = own;
         var writes = 0;
         var accepts = true;
@@ -134,8 +135,8 @@ internal static class ReconnectAttemptsChecks
         }
         EmbeddedRdpControl.ApplyReconnectAttempts(null, Write);
         Require(writes == 0 && state == own, "Without a number nothing is written, as before B10.");
-        EmbeddedRdpControl.ApplyReconnectAttempts(5, Write);
-        Require(state == new EmbeddedRdpControl.ReconnectSettings(true, 5), "A number is written.");
+        EmbeddedRdpControl.ApplyReconnectAttempts(12, Write);
+        Require(state == new EmbeddedRdpControl.ReconnectSettings(true, 12), "A number is written.");
         EmbeddedRdpControl.ApplyReconnectAttempts(0, Write);
         Require(state == new EmbeddedRdpControl.ReconnectSettings(false, 0), "0 turns automatic reconnection off.");
         accepts = false;
@@ -143,8 +144,8 @@ internal static class ReconnectAttemptsChecks
         Require(state == new EmbeddedRdpControl.ReconnectSettings(false, 0) && writes == 3,
             "A refused number leaves the control as it was and the connection goes ahead.");
 
-        // Live, a control can't report its own setting before its first connection, so the controller gives an attempt
-        // without a number a fresh control once its control was given one; other attempts keep the control.
+        // The controller gives an attempt without a number a fresh control once its control was given one, so the
+        // control's own setting comes back without being read; other attempts keep the control.
         var client = new FakeRdpClient();
         var limited = SessionIdentity.Capture(new ConnectionProfile { Name = "Limited", Host = "limited.example.test", ReconnectAttempts = 5 });
         var controller = new RdpConnectionController(limited, client) { NativeEventsAvailable = true };
