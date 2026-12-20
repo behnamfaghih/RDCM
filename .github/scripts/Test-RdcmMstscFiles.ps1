@@ -157,7 +157,7 @@ function Test-Edit([string]$Path, [string]$Name, [bool]$Gateway) {
         if (-not $window) { $result.error = 'mstsc /edit showed no window.'; return $result }
         $result.opened = $true
         $more = Find-Element $window 'Show Options' 'Button'
-        if ($more) { Click $more; Start-Sleep -Seconds 1 }
+        if ($more) { $null = Click $more; Start-Sleep -Seconds 1 }
         [void](Select-Tab $window 'General')
         $result.general = Get-Dump $window
         Save-Picture $window "edit-$Name-general"
@@ -165,20 +165,20 @@ function Test-Edit([string]$Path, [string]$Name, [bool]$Gateway) {
         if ($Gateway -and (Select-Tab $window 'Advanced')) {
             $settings = Find-Element $window 'Settings...' 'Button'
             if ($settings) {
-                Click $settings
+                $null = Click $settings
                 $dialog = Find-Window $process.Id 'RD Gateway' 10
                 if ($dialog) {
                     $result.gatewaySettings = Get-Dump $dialog
                     Save-Picture $dialog "edit-$Name-gateway"
                     $cancel = Find-Element $dialog 'Cancel' 'Button'
-                    if ($cancel) { Click $cancel; Start-Sleep -Seconds 1 }
+                    if ($cancel) { $null = Click $cancel; Start-Sleep -Seconds 1 }
                 } else { $result.gatewaySettings = 'The RD Gateway Server Settings dialog did not open.' }
             }
         }
         [void](Select-Tab $window 'General')
         $save = Find-Element $window 'Save' 'Button'
         if ($save) {
-            Click $save
+            $null = Click $save
             $deadline = (Get-Date).AddSeconds(10)
             while ((Get-Date) -lt $deadline -and (Get-Item -LiteralPath $copy).LastWriteTimeUtc -eq $written) { Start-Sleep -Milliseconds 300 }
             $result.saved = (Get-Item -LiteralPath $copy).LastWriteTimeUtc -ne $written
@@ -285,7 +285,11 @@ $report | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $LogRoot
 $failed = @()
 foreach ($edit in $report.edits) {
     if (-not $edit.opened) { $failed += "$($edit.file): mstsc /edit didn't open it" }
-    foreach ($line in $edit.lines) { Write-Host ("{0,-24} {1,-34} {2,-8} mstsc={3}" -f $edit.file, $line.setting, $line.state, $line.mstsc) }
+    if (-not $edit.saved) { $failed += "$($edit.file): mstsc /edit didn't save it" }
+    foreach ($line in $edit.lines) {
+        Write-Host ("{0,-24} {1,-34} {2,-8} mstsc={3}" -f $edit.file, $line.setting, $line.state, $line.mstsc)
+        if ($line.state -ne 'kept' -and $edit.file -ne 'control-unknown') { $failed += "$($edit.file): mstsc $($line.state) $($line.setting)" }
+    }
 }
 foreach ($connection in $report.connections) {
     $warning = if ($connection.publisherWarning) { 'publisher warning shown' } else { 'no publisher warning' }
