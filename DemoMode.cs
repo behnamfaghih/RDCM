@@ -135,11 +135,10 @@ public sealed class DemoWorkspace : IDisposable
     /// <summary>Creates a new, empty folder under %TEMP% and seeds it. Throws IOException or UnauthorizedAccessException.</summary>
     public static DemoWorkspace Create()
     {
-        var localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
-            Environment.SpecialFolderOption.DoNotVerify);
-        if (string.IsNullOrWhiteSpace(localData))
+        var ownData = DataLocation.Folder;
+        if (!Path.IsPathFullyQualified(ownData))
             throw new IOException("The application data location could not be determined.");
-        return Create(Path.Combine(localData, "RDCM"));
+        return Create(ownData);
     }
 
     // Only compare this path. Do not open or initialise the ordinary workspace.
