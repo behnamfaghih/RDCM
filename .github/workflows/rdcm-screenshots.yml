@@ -5,8 +5,16 @@ name: RDCM screenshots (manual)
 # set (docs/screenshots/demo-profiles.json) in a temporary workspace, at 1280 x 800 on a 1920 x 1080 display at 100 %, in the
 # dark and light themes. Only RDCM's own windows are captured, and no remote desktop: every connection is fictional, so each
 # tab shows RDCM's honest connecting or failure state. Review the pictures, then copy them into docs/screenshots.
+# With size "store" the same tour runs at 1600 x 900 for the Microsoft Store listing (store/screenshots), without the
+# social preview.
 on:
   workflow_dispatch:
+    inputs:
+      size:
+        description: 'readme (1280 x 800, docs/screenshots) or store (1600 x 900, store/screenshots)'
+        type: choice
+        options: [readme, store]
+        default: readme
 
 permissions:
   contents: read
@@ -39,7 +47,9 @@ jobs:
 
       - name: Capture RDCM's windows
         timeout-minutes: 15
-        run: ./.github/scripts/New-RdcmScreenshots.ps1 -OutDir (Join-Path $env:RUNNER_TEMP 'rdcm-screenshots')
+        env:
+          SIZE: ${{ inputs.size }}
+        run: ./.github/scripts/New-RdcmScreenshots.ps1 -OutDir (Join-Path $env:RUNNER_TEMP 'rdcm-screenshots') -Store:($env:SIZE -eq 'store')
 
       - name: Upload the pictures
         if: always()
