@@ -210,40 +210,66 @@ internal static class GatewayChecks
                 new EmbeddedRdpControl.GatewayTransport(GatewayHost, 1, 1, 4, 1) && EmbeddedRdpControl.GatewayTransportFor(null) is null,
             "A gateway is always used (or only when a direct connection can't be made), with explicit settings, Windows asking for the sign-in, and the sign-in shared as chosen.");
 
-        // A fresh control's own values (what an untouched control reports).
-        var own = new EmbeddedRdpControl.GatewayTransport("", 4, 0, 4, 0);
-        var control = new FakeTransport(own);
-        Require(EmbeddedRdpControl.ApplyGateway(null, null, control.Write, control.Read) is null && control.Writes == 0,
-            "A control RDCM never gave a gateway is left as it is.");
-        var before = EmbeddedRdpControl.ApplyGateway(gateway, null, control.Write, control.Read);
-        Require(before == own && control.State == wanted, "The control's own values are read before the gateway is written and confirmed.");
-        Require(EmbeddedRdpControl.ApplyGateway(gateway, before, control.Write, control.Read) == own && control.State == wanted,
-            "A second gateway connection keeps the values from before the first.");
-        Require(EmbeddedRdpControl.ApplyGateway(null, before, control.Write, control.Read) is null && control.State == own,
-            "A direct connection on the same control gets its own values back.");
+        // What a fresh control reports (the hosted lab's bare control, before any connection).
+        var fresh = new EmbeddedRdpControl.GatewayTransport("", 0, 0, 4, 0);
+        var direct = new FakeTransport(fresh);
+        EmbeddedRdpControl.ApplyGateway(null, direct.Write, direct.Read);
+        Require(direct.Writes == 0 && direct.State == fresh, "A connection without a gateway writes nothing, as before B13.");
+        var control = new FakeTransport(fresh);
+        EmbeddedRdpControl.ApplyGateway(gateway, control.Write, control.Read);
+        Require(control.Writes == 1 && control.State == wanted, "A gateway is written and confirmed.");
 
-        bool Stops(Action apply)
+        bool Stops(ProfileGateway? wantedGateway, FakeTransport fake)
         {
-            try { apply(); return false; }
+            try { EmbeddedRdpControl.ApplyGateway(wantedGateway, fake.Write, fake.Read); return false; }
             catch (RdpClientException) { return true; }
         }
-        var refusing = new FakeTransport(own) { Accepts = false };
-        var changing = new FakeTransport(own) { Changes = value => value with { UsageMethod = 0 } };
-        var moving = new FakeTransport(own) { Changes = value => value with { Hostname = "other.example.test" } };
-        var silent = new FakeTransport(own) { Readable = false };
-        Require(Stops(() => EmbeddedRdpControl.ApplyGateway(gateway, null, refusing.Write, refusing.Read)) &&
-                Stops(() => EmbeddedRdpControl.ApplyGateway(gateway, null, changing.Write, changing.Read)) &&
-                Stops(() => EmbeddedRdpControl.ApplyGateway(gateway, null, moving.Write, moving.Read)) &&
-                Stops(() => EmbeddedRdpControl.ApplyGateway(gateway, null, silent.Write, silent.Read)),
+        Require(Stops(gateway, new FakeTransport(fresh) { Accepts = false }) &&
+                Stops(gateway, new FakeTransport(fresh) { Changes = value => value with { UsageMethod = 0 } }) &&
+                Stops(gateway, new FakeTransport(fresh) { Changes = value => value with { Hostname = "other.example.test" } }) &&
+                Stops(gateway, new FakeTransport(fresh) { Readable = false }),
             "A refused, changed or unconfirmed gateway stops the connection, so it never goes around the gateway.");
-        var upper = new FakeTransport(own) { Changes = value => value with { Hostname = value.Hostname.ToUpperInvariant() } };
-        Require(!Stops(() => EmbeddedRdpControl.ApplyGateway(gateway, null, upper.Write, upper.Read)), "The host name's case doesn't matter.");
-        var stuck = new FakeTransport(wanted) { Accepts = false };
-        Require(Stops(() => EmbeddedRdpControl.ApplyGateway(null, own, stuck.Write, stuck.Read)),
-            "A control that keeps an earlier connection's gateway stops a connection without one.");
-        var invalid = new FakeTransport(own);
-        Require(Stops(() => EmbeddedRdpControl.ApplyGateway(new ProfileGateway { Host = "bad host" }, null, invalid.Write, invalid.Read)) &&
-                invalid.Writes == 0 && invalid.Reads == 0, "An invalid saved gateway stops the connection before anything is read or written.");
+        Require(!Stops(gateway, new FakeTransport(fresh) { Changes = value => value with { Hostname = value.Hostname.ToUpperInvariant() } }),
+            "The host name's case doesn't matter.");
+        Require(Stops(null, new FakeTransport(wanted)) && !Stops(null, new FakeTransport(fresh) { Readable = false }),
+            "A control that reports an earlier gateway stops a connection without one; one that can't report connects, as before.");
+        var invalid = new FakeTransport(fresh);
+        Require(Stops(new ProfileGateway { Host = "bad host" }, invalid) && invalid.Writes == 0 && invalid.Reads == 0,
+            "An invalid saved gateway stops the connection before anything is read or written.");
+
+        // Live, a control that connected through a gateway stays in Connecting when it's reused to connect directly, so
+        // the controller gives an attempt whose gateway changed a fresh control, and one whose gateway didn't the same.
+        var client = new FakeRdpClient();
+        var through = SessionIdentity.Capture(new ConnectionProfile { Name = "Routed", Host = "inner.example.test", Gateway = gateway });
+        var controller = new RdpConnectionController(through, client) { NativeEventsAvailable = true };
+        controller.Start();
+        var connects = 1;
+        void Connected()
+        {
+            controller.OnNativeConnecting();
+            client.State = RdpConnectionController.NativeConnected;
+            controller.OnNativeConnected();
+        }
+        void ReconnectWith(SessionIdentity identity)
+        {
+            controller.Reconnect(identity);
+            client.State = RdpConnectionController.NativeNotConnected;
+            controller.OnNativeDisconnected(1);
+            for (var i = 0; i < 3 && client.ConnectCalls == connects; i++) controller.Poll();
+        }
+        Connected();
+        ReconnectWith(through);
+        Require(client.ConnectCalls == 2 && client.ReplaceCalls == 0 && client.LastIdentity!.Gateway == gateway,
+            "Reconnecting through the same gateway keeps the control.");
+        connects = 2;
+        Connected();
+        ReconnectWith(through with { Gateway = null });
+        Require(client.ConnectCalls == 3 && client.ReplaceCalls == 1 && client.LastIdentity!.Gateway is null &&
+                controller.State == RdpSessionState.Connecting, "Reconnecting directly starts on a fresh control.");
+        connects = 3;
+        Connected();
+        ReconnectWith(through with { Gateway = gateway with { Port = 443 } });
+        Require(client.ConnectCalls == 4 && client.ReplaceCalls == 2, "Reconnecting through a gateway again, or another one, also gets a fresh control.");
     }
 
     private sealed class FakeTransport(EmbeddedRdpControl.GatewayTransport state)
@@ -275,6 +301,8 @@ internal static class GatewayChecks
         RdpFileResult Parse(string text) => RdpFileImport.Parse("server.rdp", Encoding.UTF8.GetBytes(text));
         const string Explicit = "full address:s:app.example.test\r\ngatewayhostname:s:gw.example.test:8443\r\ngatewayusagemethod:i:1\r\ngatewayprofileusagemethod:i:1\r\n";
         var imported = Parse(Explicit);
+        Require(Parse(Explicit.Replace("gatewayusagemethod:i:1", "gatewayusagemethod:I:1")).Profile?.Gateway is not null,
+            "A type's case doesn't matter, as for the other lines.");
         Require(imported.Profile?.Gateway == new ProfileGateway { Host = GatewayHost, Port = 8443 } &&
                 imported.Note == $"Connects through RD Gateway {GatewayHost}:8443." && !imported.NotApplied.Contains(RdpFileImport.GatewaySignInCategory),
             "A gateway with a port and no sign-in setting is imported, named in the review, and not shared without promptcredentialonce.");
@@ -291,7 +319,9 @@ internal static class GatewayChecks
             (Explicit + "loadbalanceinfo:s:tsv://MS Terminal Services Plugin.1.Pool\r\n", RdpFileImport.RoutingReason, "load balancing beside it"),
             (Explicit + "gatewayaccesstoken:s:synthetic-token\r\n", RdpFileImport.RoutingReason, "a gateway access token"),
             (Explicit + "kdcproxyname:s:kdc.example.test\r\n", RdpFileImport.RoutingReason, "a KDC proxy beside it"),
-            (Explicit.Replace("gw.example.test:8443", ""), RdpFileImport.RoutingReason, "no gateway name")
+            (Explicit.Replace("gw.example.test:8443", ""), RdpFileImport.RoutingReason, "no gateway name"),
+            (Explicit.Replace("gatewayusagemethod:i:1", "gatewayusagemethod:s:1"), RdpFileImport.RoutingReason, "a usage method typed as text"),
+            (Explicit.Replace("gatewayhostname:s:", "gatewayhostname:i:"), RdpFileImport.InvalidGatewayReason, "a gateway name typed as a number")
         })
         {
             var result = Parse(text);

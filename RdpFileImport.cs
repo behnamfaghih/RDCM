@@ -231,7 +231,8 @@ public static class RdpFileImport
                     return new(fileName, null, $"The file has conflicting values for {key}.");
                 values[key] = value;
             }
-            else if (Routing.Contains(name)) routing.Add((name, value));
+            // B13: a gateway line RDCM applies, of an unexpected type, is still set, but not to anything RDCM can honour.
+            else if (Routing.Contains(name)) routing.Add((name, GatewayTypeMatches(name, type) ? value : WrongType));
             else if (IsExecution(name)) execution.Add((name, value));
             else if (name.Equals("signature", StringComparison.OrdinalIgnoreCase) ||
                      name.Equals("signscope", StringComparison.OrdinalIgnoreCase)) signed = true;
@@ -310,6 +311,16 @@ public static class RdpFileImport
     // method 1, or 2 to bypass it for local addresses, and profile usage method 1), is imported. Every other gateway
     // combination skips the file: a server name that isn't used, a usage method that leaves the choice to defaults or
     // detection, conflicting values, or cookie-based sign-in (credential source 5 and above), which needs RD Web.
+    // Stands for the value of a gateway line whose type isn't the documented one: never empty, "0" or a valid value.
+    private const string WrongType = "\u0000wrong type";
+
+    private static bool GatewayTypeMatches(string name, string type) => name.ToLowerInvariant() switch
+    {
+        "gatewayhostname" => type.Equals("s", StringComparison.OrdinalIgnoreCase),
+        "gatewayusagemethod" or "gatewayprofileusagemethod" or "gatewaycredentialssource" => type.Equals("i", StringComparison.OrdinalIgnoreCase),
+        _ => true
+    };
+
     private static string? ReadGateway(List<(string Name, string Value)> settings, string? promptCredentialOnce,
         out ProfileGateway? gateway, out bool signInNotApplied)
     {

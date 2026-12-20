@@ -1857,6 +1857,8 @@ internal static partial class LiveScenarioChecks
         LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Disconnected or RdpSessionState.Failed, TimeSpan.FromSeconds(60));
         LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
         var reconnected = DateTime.UtcNow;
+        // Live, a control reused after a gateway connection stays in Connecting, so RDCM connects directly on a fresh one.
+        var generation = tab.Session.ControlGeneration;
         tab.ReconnectTarget!.ReconnectWithIdentity(tab.Identity with { Gateway = null });
         if (!LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State == RdpSessionState.Connected, TimeSpan.FromSeconds(90)))
         {
@@ -1868,18 +1870,19 @@ internal static partial class LiveScenarioChecks
             $"usage {client.TransportSettings.GatewayUsageMethod}, profile {client.TransportSettings.GatewayProfileUsageMethod}, " +
             $"host set {((string)client.TransportSettings.GatewayHostname).Length > 0}");
         result.Note("transport settings after reconnect", cleared);
+        result.Note("control generation", $"{generation} -> {tab.Session.ControlGeneration}");
         LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
         var direct = GatewayEvents(reconnected);
         result.Note("gateway events after reconnect", string.Join(", ", direct));
         // 302: the gateway connected the user to the resource.
-        // The reconnect gets the control's own values back, so the gateway records no new connection.
-        if (through.Contains("302") && !direct.Contains("302"))
+        // The reconnect goes directly, so the gateway records no new connection.
+        if (through.Contains("302") && !direct.Contains("302") && tab.Session.ControlGeneration > generation)
         {
-            result.Pass("the session connected through the RD Gateway; a reconnect without it restored the control's own values and connected directly");
+            result.Pass("the session connected through the RD Gateway; a reconnect without it connected directly on a fresh control");
         }
         else
         {
-            result.Fail($"through the gateway: [{string.Join(", ", through)}]; settings after the reconnect {cleared}; after: [{string.Join(", ", direct)}]");
+            result.Fail($"through the gateway: [{string.Join(", ", through)}]; settings after the reconnect {cleared}; control generation {generation} -> {tab.Session.ControlGeneration}; after: [{string.Join(", ", direct)}]");
         }
     }
 

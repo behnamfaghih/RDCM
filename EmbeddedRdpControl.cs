@@ -1061,14 +1061,12 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
     /// <summary>
     /// B13: sets the RD Gateway before a connection and reads it back. A connection with a gateway connects only when the
     /// control reports every value as written (the host name in any case), so it never goes around the gateway because a
-    /// value was refused, changed or can't be confirmed. Before RDCM first sets a gateway on a control it reads the
-    /// control's own values, and a later connection without a gateway on that control gets exactly those back; a control
-    /// RDCM never gave a gateway is left as it is, as before B13. Either problem stops the connection with a message.
+    /// value was refused, changed or can't be confirmed. A connection without one writes nothing, as before B13: the
+    /// controller gives a fresh control to any attempt whose gateway changed (live, a reused control stays in
+    /// Connecting), so this control never had one. If it reports one anyway, the connection stops. Either problem stops
+    /// the connection with a message.
     /// </summary>
-    /// <param name="before">The control's own values from before RDCM first set a gateway on it; null while it hasn't.</param>
-    /// <returns>What to keep as <paramref name="before"/> for the control's next connection.</returns>
-    internal static GatewayTransport? ApplyGateway(ProfileGateway? gateway, GatewayTransport? before,
-        Func<GatewayTransport, bool> write, Func<GatewayTransport?> read)
+    internal static void ApplyGateway(ProfileGateway? gateway, Func<GatewayTransport, bool> write, Func<GatewayTransport?> read)
     {
         if (gateway is { IsValid: false })
         {
@@ -1076,22 +1074,16 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         }
         if (GatewayTransportFor(gateway) is { } requested)
         {
-            var own = before ?? read();
-            if (own is null || !write(requested) || read() is not { } readBack || !SameGateway(readBack, requested))
+            if (!write(requested) || read() is not { } readBack || !SameGateway(readBack, requested))
             {
                 throw new RdpClientException("Remote Desktop didn't accept the RD Gateway for this connection. The connection was stopped, so it doesn't go around the gateway.");
             }
-            return own;
+            return;
         }
-        if (before is not { } original)
-        {
-            return null;
-        }
-        if (!write(original) || read() is { } restored && !SameGateway(restored, original))
+        if (read() is { ProfileUsageMethod: GatewayExplicitSettings, Hostname.Length: > 0 })
         {
             throw new RdpClientException("Remote Desktop kept the RD Gateway of an earlier connection. Close the tab and connect again.");
         }
-        return null;
     }
 
     private static bool SameGateway(GatewayTransport read, GatewayTransport written) =>
@@ -1146,8 +1138,6 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
 
         public int Generation { get; } = generation;
         internal RdpLocalResources ResourceOverrides = RdpLocalResources.Defaults;
-        // B13: this control's own RD Gateway values, read before RDCM first set a gateway on it.
-        internal GatewayTransport? GatewayBeforeRdcm;
         internal IReadOnlyList<RdpResourceObservation>? InitialResources;
 
         /// <summary>The session may use it: its window exists and its start has been processed.</summary>
@@ -1489,8 +1479,8 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             ApplyAdminSession(identity.AdminSession,
                 value => TrySet(() => advanced.ConnectToAdministerServer = value, "the administrative session"),
                 () => TryRead(() => (bool?)advanced.ConnectToAdministerServer));
-            // B13: on every connection too, so a reused control neither keeps nor loses a gateway.
-            instance.GatewayBeforeRdcm = ApplyGateway(identity.Gateway, instance.GatewayBeforeRdcm,
+            // B13: on every connection too; a control only ever connects through one gateway, or none (see the controller).
+            ApplyGateway(identity.Gateway,
                 values => TrySet(() => WriteGateway((object)client, values), "the RD Gateway"),
                 () => TryRead(() => ReadGateway((object)client)));
             AppLog.Information($"Connecting with a {display.DesktopWidth} × {display.DesktopHeight} remote desktop; " +
@@ -1603,7 +1593,7 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         private static GatewayTransport? ReadGateway(dynamic client)
         {
             dynamic transport = client.TransportSettings;
-            return new GatewayTransport((string)transport.GatewayHostname, Convert.ToUInt32((object)transport.GatewayUsageMethod),
+            return new GatewayTransport((string?)transport.GatewayHostname ?? "", Convert.ToUInt32((object)transport.GatewayUsageMethod),
                 Convert.ToUInt32((object)transport.GatewayProfileUsageMethod), Convert.ToUInt32((object)transport.GatewayCredsSource),
                 Convert.ToUInt32((object)client.TransportSettings2.GatewayCredSharing));
         }

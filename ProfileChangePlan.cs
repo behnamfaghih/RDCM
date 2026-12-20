@@ -261,7 +261,7 @@ public sealed class ProfileChangePlan
                 DuplicateKind.Exact =>
                 [
                     new(ImportChoice.Skip, $"Skip — already {where} as {Quoted(existing!.Name)}"),
-                    new(ImportChoice.AddAsCopy, "Add as copy with a unique name")
+                    new(ImportChoice.AddAsCopy, gateway is null ? "Add as copy with a unique name" : "Add as copy with its RD Gateway")
                 ],
                 DuplicateKind.Similar =>
                 [
@@ -295,8 +295,8 @@ public sealed class ProfileChangePlan
             {
                 var next = kind switch
                 {
-                    DuplicateKind.Exact => " Choose Add as copy to keep both.",
-                    DuplicateKind.Similar => " Choose Add to keep both.",
+                    DuplicateKind.Exact => gateway is null ? " Choose Add as copy to keep both." : " Choose Add as copy with its RD Gateway to keep both.",
+                    DuplicateKind.Similar => gateway is null ? " Choose Add to keep both." : " Choose Add with its RD Gateway to keep both.",
                     _ => ""
                 };
                 var warning = gateway is null ? "" : $" {GatewayImportWarning(gateway)}";
