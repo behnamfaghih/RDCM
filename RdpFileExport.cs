@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Text;
 
@@ -26,12 +27,13 @@ public static class RdpFileExport
     {
         "CON", "PRN", "AUX", "NUL",
         "COM0", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-        "LPT0", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+        "LPT0", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+        "COM\u00B9", "COM\u00B2", "COM\u00B3", "LPT\u00B9", "LPT\u00B2", "LPT\u00B3"
     };
 
     /// <summary>
     /// The file's settings, one per CRLF-ended line, in the form Remote Desktop Connection saves them. A value with a line
-    /// break or other control character can't be written as one line, and throws <see cref="InvalidDataException"/>.
+    /// break, tab or other character RDCM's own import refuses throws <see cref="InvalidDataException"/>.
     /// </summary>
     public static string Content(ConnectionProfile profile)
     {
@@ -53,24 +55,30 @@ public static class RdpFileExport
             lines.Add("gatewayusagemethod:i:0");
             lines.Add("gatewayprofileusagemethod:i:1");
         }
-        if (lines.Any(line => line.Any(char.IsControl)))
-            throw new InvalidDataException("The connection has a value with a line break, which an .rdp file can't hold.");
+        if (lines.Any(line => line.Any(Unwritable)))
+            throw new InvalidDataException("The connection has a line break, tab or invisible character an .rdp file can't hold.");
         return string.Concat(lines.Select(line => line + "\r\n"));
     }
 
+    // As RDCM's import and Quick Connect refuse: control, format, line separator and paragraph separator characters.
+    private static bool Unwritable(char character) =>
+        char.IsControl(character) || char.GetUnicodeCategory(character) is UnicodeCategory.Format or
+            UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
+
     /// <summary>
     /// The file name for a connection's name, without the folder or " (2)": characters Windows doesn't allow in a file
-    /// name become "_", trailing dots and spaces go, a device name such as CON gets "_" added, and long names are cut.
+    /// name become "_", trailing dots and spaces go, a device name such as CON gets "_" after it, and long names are cut.
     /// </summary>
     public static string BaseName(string name)
     {
         var invalid = Path.GetInvalidFileNameChars();
         var text = new string(RdpFileImport.SafeText(name).Select(character => invalid.Contains(character) ? '_' : character).ToArray());
-        if (text.Length > MaxNameLength) text = text[..MaxNameLength];
+        if (text.Length > MaxNameLength) text = text[..(char.IsHighSurrogate(text[MaxNameLength - 1]) ? MaxNameLength - 1 : MaxNameLength)];
         text = text.Trim().TrimEnd('.', ' ');
         if (text.Length == 0) return "Connection";
+        // Windows reads CON.backup and "CON .x" as the device CON too, so the "_" goes right after the name's first part.
         var stem = text.Split('.')[0].TrimEnd();
-        return ReservedNames.Contains(stem) ? $"{text}_" : text;
+        return ReservedNames.Contains(stem) ? text.Insert(stem.Length, "_") : text;
     }
 
     /// <summary>

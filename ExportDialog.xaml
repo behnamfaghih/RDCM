@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Export connections" Width="520" Height="540" MinWidth="420" MinHeight="420"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Style="{StaticResource AppWindowStyle}">
-    <!-- D3: which connections to export and in which format. The file is chosen after this, in the Save dialog. -->
+    <!-- D3: which connections to export and in which format. The file (A10: the folder for .rdp files) is chosen after this. -->
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
         <StackPanel Margin="24,24,24,12">

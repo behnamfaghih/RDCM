@@ -40,11 +40,14 @@ internal static class RdpExportChecks
         Require(new[] { Web, Gated, Six, Again }.All(profile =>
                     !RdpFileExport.Content(profile).Contains("password", StringComparison.OrdinalIgnoreCase)),
             "No file has a password line.");
-        Require(Throws(() => RdpFileExport.Content(new ConnectionProfile { Name = "Bad", Host = "bad.example.test", Username = "a\r\nb" })),
-            "A value with a line break can't add a setting of its own.");
+        Require(new[] { "a\r\nb", "a\tb", "a\u2028b", "a\u202Eb" }.All(user =>
+                    Throws(() => RdpFileExport.Content(new ConnectionProfile { Name = "Bad", Host = "bad.example.test", Username = user }))),
+            "A value with a line break, tab or invisible character isn't written, so no file adds a setting or fails RDCM's own import.");
 
         Require(RdpFileExport.BaseName("Gate: east/1") == "Gate_ east_1" && RdpFileExport.BaseName("CON") == "CON_" &&
-                RdpFileExport.BaseName("con.backup") == "con.backup_" && RdpFileExport.BaseName("lpt1 .x") == "lpt1 .x_" &&
+                RdpFileExport.BaseName("con.backup") == "con_.backup" && RdpFileExport.BaseName("lpt1 .x") == "lpt1_ .x" &&
+                RdpFileExport.BaseName("COM\u00B9") == "COM\u00B9_" && RdpFileExport.BaseName("aux.old.rdp") == "aux_.old.rdp" &&
+                RdpFileExport.BaseName(new string('x', 99) + "\U0001F600") == new string('x', 99) &&
                 RdpFileExport.BaseName("  name. . ") == "name" && RdpFileExport.BaseName(" ") == "Connection" &&
                 RdpFileExport.BaseName("a\u202Eb") == "ab" && RdpFileExport.BaseName(new string('x', 150)).Length == 100,
             "File names drop characters Windows doesn't allow, device names and invisible characters, and are cut to 100.");
@@ -92,7 +95,7 @@ internal static class RdpExportChecks
     {
         var folder = Directory.CreateTempSubdirectory("rdcm-a10-desktop-");
         var profiles = new ProfileStore(Path.Combine(folder.FullName, "connections.json"));
-        profiles.Save([Web.Copy(), Gated.Copy(), Again.Copy()]);
+        profiles.Save([Web.Copy(), Gated.Copy(), Again.Copy(), new ConnectionProfile { Name = "Tabbed", Host = "tab.example.test", Username = "a\tb" }]);
         var window = new MainWindow(profiles, new AppSettingsStore(Path.Combine(folder.FullName, "settings.json")))
             { ShowInTaskbar = false };
         window.Show();
@@ -123,12 +126,20 @@ internal static class RdpExportChecks
                 option.IsChecked = true;
                 Require(AccessibilityAuditChecks.Audit(export) is { Length: 0 }, "The dialog passes the audit with the new format.");
                 GroupTreeChecks.Click(export, "ExportButton");
+            }, dialog =>
+            {
+                // A user name with a tab is allowed in a connection, but not in an .rdp file: that connection is named.
+                var message = GroupTreeChecks.Expect<ChoiceDialog>(dialog);
+                var text = string.Join(" ", Texts(message));
+                Require(message.Title == "Some files weren't written" && text.Contains("Tabbed: ", StringComparison.Ordinal),
+                    $"A partial export names each connection without a file ({message.Title}: {text}).");
+                message.Close();
             });
             var files = Directory.GetFiles(target).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToArray();
             Require(asked.SequenceEqual([ExportFormat.Rdp]) &&
                     files.SequenceEqual(["Gate_ east_1.rdp", "Web 1 (2).rdp", "Web 1.rdp"]) &&
-                    status.Text == $"Exported 3 connections as .rdp files to {target}",
-                $"All connections become .rdp files in the chosen folder ({string.Join(", ", files)}; {status.Text}).");
+                    status.Text == $"Exported 3 of 4 connections as .rdp files to {target}",
+                $"The other connections become .rdp files in the chosen folder ({string.Join(", ", files)}; {status.Text}).");
 
             // RDCM's recovery points are its own data: no export goes there.
             next = Path.Combine(profiles.RecoveryFolder, "export");
@@ -153,6 +164,13 @@ internal static class RdpExportChecks
             window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, () => { });
             folder.Delete(recursive: true);
         }
+    }
+
+    private static IEnumerable<string> Texts(DependencyObject root)
+    {
+        if (root is TextBlock block) yield return block.Text;
+        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+            foreach (var text in Texts(child)) yield return text;
     }
 
     private static bool Throws(Action action)
