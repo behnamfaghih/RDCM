@@ -122,6 +122,9 @@ public static class MremotengFileImport
     [
         ("UseCredSsp", "sign-in and authentication", ["True"]),
         ("RDPAuthenticationLevel", "sign-in and authentication", ["NoAuth", "WarnOnFailedAuth"]),
+        // mRemoteNG 1.77 and later can take the sign-in from a password vault.
+        ("ExternalCredentialProvider", "sign-in and authentication", ["None"]),
+        ("UserViaAPI", "sign-in and authentication", []),
         ("RedirectDiskDrives", "local resources", ["False", "None"]),
         ("RedirectPorts", "local resources", ["False"]),
         ("RedirectPrinters", "local resources", ["False"]),

@@ -107,17 +107,17 @@ public static class RdpFileImport
         })
     ];
 
-    /// <summary>
-    /// Reads the selected files in order; an .rdg file adds one result per server (A1b) and an mRemoteNG .xml file one per
-    /// connection (A12). Existing names are used only
-    /// to propose unique names. At most 1,000 connections are read in one import.
-    /// </summary>
     /// <summary>The review's sentence for an imported RD Gateway, shared by every kind of file that can bring one.</summary>
     internal static string GatewayRouteNote(ProfileGateway gateway) =>
         $"Connects through RD Gateway {gateway.Address}" +
         (gateway.BypassForLocalAddresses ? ", directly when it can reach the computer" : "") +
         (gateway.UseGatewaySignInForComputer ? ", with the gateway sign-in used for the computer too." : ".");
 
+    /// <summary>
+    /// Reads the selected files in order; an .rdg file adds one result per server (A1b) and an mRemoteNG .xml file one per
+    /// connection (A12). Existing names are used only
+    /// to propose unique names. At most 1,000 connections are read in one import.
+    /// </summary>
     public static IReadOnlyList<RdpFileResult> ReadAll(IReadOnlyList<string> paths, IEnumerable<string> existingNames)
     {
         var taken = existingNames.Select(name => name?.Trim()).OfType<string>()

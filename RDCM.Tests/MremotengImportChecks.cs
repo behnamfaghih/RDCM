@@ -247,9 +247,9 @@ internal static class MremotengImportChecks
 
         // Settings RDCM leaves to its own defaults are listed by category when they differ from mRemoteNG's defaults.
         var settings = MremotengFileImport.Parse("one.xml", Encoding.UTF8.GetBytes(Doc(
-            Rdp.Replace("Port=\"3389\"", "Port=\"3389\" UseCredSsp=\"False\" RedirectDiskDrives=\"True\" Colors=\"Colors24Bit\" RDPMinutesToIdleTimeout=\"30\"") +
+            Rdp.Replace("Port=\"3389\"", "Port=\"3389\" ExternalCredentialProvider=\"DelineaSecretServer\" UserViaAPI=\"1234\" RedirectDiskDrives=\"True\" Colors=\"Colors24Bit\" RDPMinutesToIdleTimeout=\"30\"") +
             Rdp.Replace("s.example.test", "d.example.test").Replace("Port=\"3389\"",
-                "Port=\"3389\" UseCredSsp=\"True\" RDPAuthenticationLevel=\"NoAuth\" RedirectDiskDrives=\"None\" RedirectSound=\"DoNotPlay\" Colors=\"Colors32Bit\" Resolution=\"SmartSize\" AutomaticResize=\"True\" RdpVersion=\"Highest\""))));
+                "Port=\"3389\" UseCredSsp=\"True\" ExternalCredentialProvider=\"None\" UserViaAPI=\"\" RDPAuthenticationLevel=\"NoAuth\" RedirectDiskDrives=\"None\" RedirectSound=\"DoNotPlay\" Colors=\"Colors32Bit\" Resolution=\"SmartSize\" AutomaticResize=\"True\" RdpVersion=\"Highest\""))));
         Check(settings is [{ Profile: not null } changed, { Profile: not null } defaults] &&
               changed.NotApplied.SequenceEqual(["sign-in and authentication", "local resources", "display", "idle timeout"]) && defaults.NotApplied.Count == 0,
             $"Changed sign-in, local resource, display and idle settings are listed; mRemoteNG's defaults aren't: {string.Join(" / ", settings.Select(Describe))}.");
