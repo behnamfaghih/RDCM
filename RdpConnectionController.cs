@@ -159,6 +159,9 @@ public sealed class RdpConnectionController
     private bool _replacedAfterNativeError;
     // E6: the current control raised a native error too and was kept (see ReplaceAfterNativeError); Reconnect replaces it.
     private bool _keptFaultedControl;
+    // B13: whether the current control has been asked to connect, and through which RD Gateway (null: directly).
+    private bool _controlConnected;
+    private ProfileGateway? _controlGateway;
 
     // The last replacement left the session without a usable control; the next explicit Reconnect tries to create one.
     private bool _controlLost;
@@ -733,6 +736,14 @@ public sealed class RdpConnectionController
         _autoReconnect = null;
         _signInPromptShownThisAttempt = false;
         _nativeAutoReconnecting = false;
+        // B13: live, a control that connected through an RD Gateway stays in Connecting when it connects again by another
+        // route, while a fresh control connects either way. So an attempt whose gateway changed gets a fresh control,
+        // replaced from Poll outside native callbacks like any other replacement, and starts on it.
+        if (_controlConnected && !Equals(_controlGateway, Identity.Gateway))
+        {
+            RequestHardStop("the connection's RD Gateway changed");
+            return;
+        }
         if (!_client.IsReady)
         {
             _connectDeferred = true;
@@ -744,6 +755,8 @@ public sealed class RdpConnectionController
     private void InvokeNativeConnect()
     {
         _awaitingNativeStart = NativeEventsAvailable;
+        _controlConnected = true;
+        _controlGateway = Identity.Gateway;
         try
         {
             _serverAuthentication = _client.BeginConnect(Identity);
@@ -901,6 +914,8 @@ public sealed class RdpConnectionController
     {
         _serverAuthentication = null;
         _security = null;
+        _controlConnected = false;
+        _controlGateway = null;
         try
         {
             if (_client.ReplaceControl())

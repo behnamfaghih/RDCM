@@ -26,7 +26,7 @@ internal static partial class LiveScenarioChecks
     private const string RdpClientClassId = "{8B918B82-7985-4C24-89DF-C33AD2BBFBCD}";
     private static readonly TimeSpan LoginTimeout = TimeSpan.FromSeconds(150);
 
-    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "b7", "b3", "b3-bare", "b3-bare-one", "b12", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare", "d2", "d2-bare", "d2-prompt"];
+    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "b7", "b3", "b3-bare", "b3-bare-one", "b12", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare", "d2", "d2-bare", "d2-prompt", "b13"];
 
     public static int Run(string outputDirectory, IReadOnlyList<string> names)
     {
@@ -126,6 +126,7 @@ internal static partial class LiveScenarioChecks
             case "d2": ReuseSavedSignIn(folder, host, user, result); break;
             case "d2-bare": ReuseSavedSignInBareControl(host, user, result); break;
             case "d2-prompt": SignInPrompt(host, user, result); break;
+            case "b13": Gateway(host, user, result); break;
         }
     }
 
@@ -1822,6 +1823,92 @@ internal static partial class LiveScenarioChecks
     }
 
     // ------------------------------------------------------------------------------------------------------------
+    // B13: a connection with an RD Gateway connects through it, and Save & reconnect without it connects directly on the
+    // same control. Only the gateway lab (rdcm-gateway-lab.yml) runs it: this runner is its own RD Gateway
+    // (RDCM_GATEWAY_HOST), and the gateway's operational log is the evidence that the connection went through it.
+    // ------------------------------------------------------------------------------------------------------------
+
+    private static void Gateway(string host, string user, ScenarioResult result)
+    {
+        var name = Environment.GetEnvironmentVariable("RDCM_GATEWAY_HOST")?.Trim();
+        if (!ProfileGateway.TryParse(name, bypassForLocalAddresses: false, useGatewaySignInForComputer: false, out var gateway) || gateway is null)
+        {
+            result.Fail("RDCM_GATEWAY_HOST must name this runner's RD Gateway (Initialize-RdcmGatewayLab.ps1)");
+            return;
+        }
+        var started = DateTime.UtcNow;
+        using var lab = Lab.Open(host, user, gateway: gateway);
+        var tab = lab.Connect(result);
+        if (tab is null)
+        {
+            result.Note("gateway events", string.Join(", ", GatewayEvents(started)));
+            return;
+        }
+        dynamic client = Ocx(tab.Session)!;
+        result.Note("transport settings", ReadSetting(() =>
+            $"usage {client.TransportSettings.GatewayUsageMethod}, profile {client.TransportSettings.GatewayProfileUsageMethod}, " +
+            $"sign-in {client.TransportSettings.GatewayCredsSource}, host set {((string)client.TransportSettings.GatewayHostname).Length > 0}"));
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
+        var through = GatewayEvents(started);
+        result.Note("gateway events", string.Join(", ", through));
+
+        LiveLabChecks.Enter("b13: reconnecting without it", TimeSpan.FromSeconds(150));
+        tab.Session.DisconnectSession();
+        LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Disconnected or RdpSessionState.Failed, TimeSpan.FromSeconds(60));
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
+        var reconnected = DateTime.UtcNow;
+        // Live, a control reused after a gateway connection stays in Connecting, so RDCM connects directly on a fresh one.
+        var generation = tab.Session.ControlGeneration;
+        tab.ReconnectTarget!.ReconnectWithIdentity(tab.Identity with { Gateway = null });
+        if (!LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State == RdpSessionState.Connected, TimeSpan.FromSeconds(90)))
+        {
+            result.Fail($"reconnect without it didn't reach Connected ({tab.Session.Snapshot.State})");
+            return;
+        }
+        client = Ocx(tab.Session)!;
+        var cleared = ReadSetting(() =>
+            $"usage {client.TransportSettings.GatewayUsageMethod}, profile {client.TransportSettings.GatewayProfileUsageMethod}, " +
+            $"host set {((string)client.TransportSettings.GatewayHostname).Length > 0}");
+        result.Note("transport settings after reconnect", cleared);
+        result.Note("control generation", $"{generation} -> {tab.Session.ControlGeneration}");
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
+        var direct = GatewayEvents(reconnected);
+        result.Note("gateway events after reconnect", string.Join(", ", direct));
+        // 302: the gateway connected the user to the resource.
+        // The reconnect goes directly, so the gateway records no new connection.
+        if (through.Contains("302") && !direct.Contains("302") && tab.Session.ControlGeneration > generation)
+        {
+            result.Pass("the session connected through the RD Gateway; a reconnect without it connected directly on a fresh control");
+        }
+        else
+        {
+            result.Fail($"through the gateway: [{string.Join(", ", through)}]; settings after the reconnect {cleared}; control generation {generation} -> {tab.Session.ControlGeneration}; after: [{string.Join(", ", direct)}]");
+        }
+    }
+
+    // The ids of the gateway's own events since a moment. Only ids are kept: the messages name the lab account.
+    private static string[] GatewayEvents(DateTime sinceUtc)
+    {
+        try
+        {
+            var query = new System.Diagnostics.Eventing.Reader.EventLogQuery("Microsoft-Windows-TerminalServices-Gateway/Operational",
+                System.Diagnostics.Eventing.Reader.PathType.LogName,
+                $"*[System[TimeCreated[@SystemTime>='{sinceUtc.AddSeconds(-2):yyyy-MM-ddTHH:mm:ss.fffZ}']]]");
+            using var reader = new System.Diagnostics.Eventing.Reader.EventLogReader(query);
+            var ids = new List<string>();
+            for (var record = reader.ReadEvent(); record is not null; record = reader.ReadEvent())
+            {
+                using (record) ids.Add(record.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+            return [.. ids];
+        }
+        catch (Exception exception) when (exception is System.Diagnostics.Eventing.Reader.EventLogException or UnauthorizedAccessException)
+        {
+            return [$"unavailable ({exception.GetType().Name})"];
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
     // B12: moving a connected tab in the strip, selected or not, leaves its session alone: no state change, no new
     // connection, the same control and windows. The other tab aims at a reserved loopback port that never answers, so
     // the lab account never has a second session.
@@ -2005,12 +2092,12 @@ internal static partial class LiveScenarioChecks
         /// <param name="settings">Preferences to start with (G10: appearance and favourites); RDCM's defaults otherwise.</param>
         public static Lab Open(string host, string user, ProfileDisplay? display = null, string? environment = null,
             RdpLocalResources? resources = null, string name = "Live lab", IReadOnlyList<ConnectionProfile>? others = null,
-            AppSettings? settings = null, bool adminSession = false)
+            AppSettings? settings = null, bool adminSession = false, ProfileGateway? gateway = null)
         {
             LiveLabChecks.Enter("opening RDCM", TimeSpan.FromSeconds(30));
             var folder = Directory.CreateTempSubdirectory("rdcm-live-scenario-");
             var profile = new ConnectionProfile { Name = name, Host = host, Port = 3389, Username = user, Group = "Lab",
-                Display = display, Environment = environment, LocalResources = resources, AdminSession = adminSession };
+                Display = display, Environment = environment, LocalResources = resources, AdminSession = adminSession, Gateway = gateway };
             var profiles = new List<ConnectionProfile>(others ?? []) { profile };
             new ProfileStore(Path.Combine(folder.FullName, "connections.json")).Save(profiles);
             if (settings is not null)

@@ -270,6 +270,10 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         AdminSessionChecks.Storage);
     Run("B7 admin session UI: the editor's choice is named, explained, saved and duplicated, a new tab's session gets it, and Quick Connect never does",
         AdminSessionChecks.Desktop);
+    Run("B13 RD Gateway: saved only when set, a before-2.4.0 checkpoint first, kept by copies and exports, set and confirmed on the control's transport settings, imported from explicit .rdp gateway settings",
+        GatewayChecks.Storage);
+    Run("B13 RD Gateway UI: the editor's section is named, explained, validated, saved and duplicated, a new tab's session gets it, and Quick Connect never does",
+        GatewayChecks.Desktop);
     Run("A19 search highlight: the matched characters, as the search matches them, merged where they touch",
         SearchHighlightChecks.Ranges);
     Run("A19 search highlight UI: each visible row's name, address and user show the search's matches in bold on the match colours, with the same text and names, updated as the search changes",
@@ -310,6 +314,8 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         ConnectionRecoveryChecks.EditingAndTeardown);
     Run("failure recovery UI: the production check shows an open and a refused loopback port in the panel within 5 s, and focus returns to Check connection",
         ConnectionRecoveryChecks.LoopbackPanel);
+    Run("B13 RD Gateway recovery: a failed tab through a gateway never probes the computer directly for Check connection or Reconnect when available, and says why",
+        ConnectionRecoveryChecks.ThroughGateway);
     Run("B6 check selected UI: the command and list menu check the selected rows in the list's order, name each result, swap Cancel check and Check again with focus, cancel on Close and save nothing",
         ConnectionCheckChecks.Desktop);
     Run("E6 native window error: a native exception from a session's own window ends only that tab, with its message and a fresh control, while RDCM and the other tab stay open",
@@ -2951,6 +2957,8 @@ sealed class FakeRdpClient : IRdpNativeClient
     public int ReplaceCalls { get; private set; }
     public int Generation { get; private set; } = 1;
     public bool FailReplacement { get; set; }
+    // False: like a live control, the fresh one isn't ready until its host reports it started.
+    public bool ReadyAfterReplace { get; set; } = true;
 
     public bool ReplaceControl()
     {
@@ -2961,6 +2969,7 @@ sealed class FakeRdpClient : IRdpNativeClient
             IsReady = false;
             return false;
         }
+        if (!ReadyAfterReplace) IsReady = false;
         Generation++;
         return true;
     }

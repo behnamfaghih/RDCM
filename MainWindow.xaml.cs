@@ -1738,7 +1738,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (_store.PreservedNewerDataPath is not { } kept) return;
         ChoiceDialog.ShowMessage(owner, "Previous connections file kept",
             _store.PreservedBackupHadDroppedDetails
-                ? "RDCM saved your change. The connections backup had multi-line notes, display preferences, environment labels or administrative session choices that your connections no longer have; an older version of RDCM may have saved over them. RDCM kept that backup unchanged under a new name in the same folder and didn't merge it. Compare it with your connections and re-enter any details you need."
+                ? "RDCM saved your change. The connections backup had multi-line notes, display preferences, environment labels, administrative session choices or RD Gateways that your connections no longer have; an older version of RDCM may have saved over them. RDCM kept that backup unchanged under a new name in the same folder and didn't merge it. Compare it with your connections and re-enter any details you need."
                 : "RDCM saved your change. The previous file had details from a newer version of RDCM, so RDCM kept it unchanged under a new name in the same folder.",
             ChoiceDialogKind.Information, $"Kept file: {kept}");
     }
@@ -1766,6 +1766,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         target.Display = source.Display;
         target.Environment = source.Environment;
         target.AdminSession = source.AdminSession;
+        target.Gateway = source.Gateway;
     }
 
     private void Window_Closing(object? sender, CancelEventArgs e)
@@ -1914,7 +1915,8 @@ public sealed class WorkspaceTab(SessionIdentity identity, EmbeddedRdpControl se
     private void UpdateAutomationName() => AutomationProperties.SetName(Container, AutomationName(_identity, _status));
 
     public static string Describe(SessionIdentity identity) =>
-        string.Join(" · ", new[] { identity.Address, identity.Username, identity.Group, identity.AdminSession ? "administrative session" : null }
+        string.Join(" · ", new[] { identity.Address, identity.Username, identity.Group, identity.AdminSession ? "administrative session" : null,
+            identity.Gateway is { } gateway ? $"through RD Gateway {gateway.Address}" : null }
             .Where(part => !string.IsNullOrWhiteSpace(part)));
 
     public void UpdateIdentity(SessionIdentity identity) => Identity = identity;

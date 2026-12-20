@@ -21,6 +21,9 @@ param(
     [ValidateSet('Nla', 'None')][string]$Authentication = 'Nla',
     # D2: Generic (cmdkey /generic) as before, or Domain (cmdkey /add), the kind Windows' "Remember me" saves.
     [ValidateSet('Generic', 'Domain')][string]$CredentialKind = 'Generic',
+    # B13 gateway lab: also store the same sign-in, as a Windows domain credential, for these names (the gateway's own
+    # name, for its HTTPS sign-in). Windows owns it, as for the lab host.
+    [string[]]$AlsoStoreFor = @(),
     [Parameter(Mandatory)][string]$LogRoot,
     [switch]$ConfirmDisposableRunner
 )
@@ -69,6 +72,11 @@ if (-not $listening) { throw "Remote Desktop isn't listening on ${LabHost}:3389 
 $kind = if ($CredentialKind -eq 'Domain') { '/add' } else { '/generic' }
 & cmdkey.exe "${kind}:TERMSRV/$LabHost" "/user:$qualifiedUser" "/pass:$password" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "cmdkey couldn't store the lab sign-in (exit $LASTEXITCODE)." }
+foreach ($target in $AlsoStoreFor) {
+    if ($target -notmatch '^[A-Za-z0-9.-]{1,253}$') { throw 'AlsoStoreFor takes host names only.' }
+    & cmdkey.exe "/add:$target" "/user:$qualifiedUser" "/pass:$password" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "cmdkey couldn't store the sign-in for an extra name (exit $LASTEXITCODE)." }
+}
 
 # 5. Trust this runner's own listener certificate (disposable runner only).
 $setting = Get-CimInstance -Namespace 'root\cimv2\TerminalServices' -ClassName Win32_TSGeneralSetting -Filter "TerminalName='RDP-Tcp'"

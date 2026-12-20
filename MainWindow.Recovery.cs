@@ -98,6 +98,10 @@ public partial class MainWindow
     private (string Host, int Port) RecoveryEndpoint(WorkspaceTab tab) =>
         SavedProfile(tab) is { } saved ? (saved.Host, saved.Port) : (tab.Identity.Host, tab.Identity.Port);
 
+    // B13: the gateway Try again would use: the saved profile's, or the tab's own without one.
+    private bool RecoversThroughGateway(WorkspaceTab tab) =>
+        (SavedProfile(tab) is { } saved ? saved.Gateway : tab.Identity.Gateway) is not null;
+
     private bool CanRecover(WorkspaceTab tab) =>
         Tabs.Contains(tab) && !tab.PendingClose && tab.Snapshot?.State == RdpSessionState.Failed;
 
@@ -110,6 +114,12 @@ public partial class MainWindow
     {
         if (!CanRecover(tab) || tab.Recovery.Check is not null || tab.Recovery.Wait is not null)
         {
+            return;
+        }
+        if (RecoversThroughGateway(tab))
+        {
+            tab.Recovery.Results = ConnectionRecovery.ThroughGateway;
+            ShowRecovery(tab, announce: true);
             return;
         }
         var (host, port) = RecoveryEndpoint(tab);
@@ -147,6 +157,12 @@ public partial class MainWindow
             return;
         }
         CancelCheck(tab);
+        if (RecoversThroughGateway(tab))
+        {
+            tab.Recovery.Results = ConnectionRecovery.ThroughGateway;
+            ShowRecovery(tab, announce: true);
+            return;
+        }
         var endpoint = RecoveryEndpoint(tab);
         var wait = new AvailabilityWait(endpoint.Host, endpoint.Port, ReachabilityProbe, RecoveryClock);
         tab.Recovery.Wait = wait;

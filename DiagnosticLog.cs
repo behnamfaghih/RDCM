@@ -36,8 +36,8 @@ public sealed class DiagnosticRedactor
     public DiagnosticRedactor Including(IEnumerable<ConnectionProfile> profiles, IEnumerable<SessionIdentity> sessions)
     {
         var added = new List<(string, string)>();
-        foreach (var profile in profiles) AddIdentity(added, profile.Name, profile.Host, profile.Address, profile.Username);
-        foreach (var session in sessions) AddIdentity(added, session.Name, session.Host, session.Address, session.Username);
+        foreach (var profile in profiles) AddIdentity(added, profile.Name, profile.Host, profile.Address, profile.Username, profile.Gateway);
+        foreach (var session in sessions) AddIdentity(added, session.Name, session.Host, session.Address, session.Username, session.Gateway);
         return added.Count == 0 ? this : new DiagnosticRedactor(_tokens.Concat(added));
     }
 
@@ -45,8 +45,8 @@ public sealed class DiagnosticRedactor
     public static DiagnosticRedactor ForWorkspace(IEnumerable<ConnectionProfile> profiles, IEnumerable<SessionIdentity> sessions)
     {
         var tokens = EnvironmentTokens().ToList();
-        foreach (var profile in profiles) AddIdentity(tokens, profile.Name, profile.Host, profile.Address, profile.Username);
-        foreach (var session in sessions) AddIdentity(tokens, session.Name, session.Host, session.Address, session.Username);
+        foreach (var profile in profiles) AddIdentity(tokens, profile.Name, profile.Host, profile.Address, profile.Username, profile.Gateway);
+        foreach (var session in sessions) AddIdentity(tokens, session.Name, session.Host, session.Address, session.Username, session.Gateway);
         return new DiagnosticRedactor(tokens);
     }
 
@@ -70,8 +70,15 @@ public sealed class DiagnosticRedactor
         }
     }
 
-    private static void AddIdentity(List<(string, string)> tokens, string? name, string? host, string? address, string? username)
+    private static void AddIdentity(List<(string, string)> tokens, string? name, string? host, string? address, string? username,
+        ProfileGateway? gateway)
     {
+        // B13: a gateway's name is a host name too.
+        if (gateway is not null)
+        {
+            tokens.Add((gateway.Address, "<host>"));
+            tokens.Add((gateway.Host, "<host>"));
+        }
         tokens.Add((name ?? "", "<connection>"));
         tokens.Add((address ?? "", "<host>"));
         tokens.Add((host ?? "", "<host>"));
