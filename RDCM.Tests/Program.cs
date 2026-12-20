@@ -323,7 +323,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         ProfileRecoveryChecks.VerifyRestoreEntryPoint);
     Run("rdp import UI: dropping files on the window opens the same review; Cancel writes nothing and Apply saves a recovery point first",
         RdpImportChecks.DropOnWindow);
-    Run("rdp import UI: a lone .rdg, other or ambiguous file opens the review with its reason; only a lone .json export takes the JSON route",
+    Run("rdp import UI: a lone .rdg file opens the review with its servers; another or ambiguous file opens it with its reason; only a lone .json export takes the JSON route",
         RdpImportChecks.LoneFilesOnWindow);
     Run("duplicates UI: the review's action picker is labelled, named after the row, keyboard reachable, and keeps the row and focus when a choice changes",
         DuplicateChecks.ReviewChoices);
@@ -455,6 +455,7 @@ SecurityChecks.RunAll(Run);
 CredentialSavingChecks.RunAll(Run);
 ProfileRecoveryChecks.RunAll(Run);
 RdpImportChecks.RunAll(Run);
+RdgImportChecks.RunAll(Run);
 MstscGatewayFixtureChecks.RunAll(Run);
 DuplicateChecks.RunAll(Run);
 FirstRunChecks.RunAll(Run);

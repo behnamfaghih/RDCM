@@ -48,8 +48,8 @@ public partial class MainWindow
         var picker = new Microsoft.Win32.OpenFileDialog
         {
             Title = "Import connections",
-            Filter = "Connection files (*.rdp;*.json)|*.rdp;*.json|Remote Desktop files (*.rdp)|*.rdp|" +
-                "RDCM profile JSON (*.json)|*.json|All files (*.*)|*.*",
+            Filter = "Connection files (*.rdp;*.rdg;*.json)|*.rdp;*.rdg;*.json|Remote Desktop files (*.rdp)|*.rdp|" +
+                "RDCMan files (*.rdg)|*.rdg|RDCM profile JSON (*.json)|*.json|All files (*.*)|*.*",
             CheckFileExists = true,
             Multiselect = true
         };
@@ -99,7 +99,7 @@ public partial class MainWindow
         });
     }
 
-    /// <summary>One RDCM JSON export, or any number of .rdp files, goes through the review and a recovery point.</summary>
+    /// <summary>One RDCM JSON export, or any number of .rdp and .rdg files, goes through the review and a recovery point.</summary>
     internal void ImportFiles(IReadOnlyList<string> paths)
     {
         if (DemoFilesUnavailable() || paths.Count == 0) return;
