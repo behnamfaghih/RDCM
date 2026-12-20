@@ -24,11 +24,45 @@ internal sealed record BackupProfile(Guid Id, string Name, string Host, int Port
         init => _notes = value ?? throw new JsonException("Notes must be text when present.");
     }
 
+    /// <summary>
+    /// D12: the exact notes, with "\n" line breaks, only for notes of several lines and only when Notes are included.
+    /// Notes keeps the single-line form, as connections.json stores both (A14). Profiles schema 2.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? MultilineNotes { get; init; }
+
+    /// <summary>D11: the B2 display preferences, as connections.json stores them; absent when every value is the default. Profiles schema 2.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ProfileDisplay? Display { get; init; }
+
+    /// <summary>D11: the A15 environment label; absent when there is none. Profiles schema 2.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Environment { get; init; }
+
+    /// <summary>D11: the B7 administrative-session choice; written only when on. Profiles schema 2.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AdminSession { get; init; }
+
+    /// <summary>True when the payload, with or without Notes, has a member that only profiles schema 2 has.</summary>
+    internal bool UsesSchema2(bool notesIncluded) =>
+        notesIncluded && MultilineNotes is not null || Display is not null || Environment is not null || AdminSession;
+
     public static BackupProfile Capture(ConnectionProfile source) =>
         new(source.Id, source.Name, source.Host, source.Port, source.Username, source.Group,
             source.Tags?.ToImmutableArray() ?? [], BackupLocalResources.From(source.LocalResources))
-        // A14: the backup schema is unchanged, so its Notes keep the single-line form every version restores (D12).
-        { Notes = source.Notes is null ? null : ConnectionProfile.SingleLineNotes(source.Notes) };
+        {
+            Notes = source.Notes is null ? null : ConnectionProfile.SingleLineNotes(source.Notes),
+            MultilineNotes = source.HasMultilineNotes ? ConnectionProfile.NormalizeLineBreaks(source.Notes!) : null,
+            Display = source.Display, Environment = source.Environment, AdminSession = source.AdminSession
+        };
+
+    /// <summary>The profile as RDCM loads it from connections.json, so a recovered payload means the same.</summary>
+    internal ConnectionProfile ToNative() => new()
+    {
+        Id = Id, Name = Name, Host = Host, Port = Port, Username = Username, Group = Group, Tags = Tags,
+        Notes = MultilineNotes ?? Notes ?? "", LocalResources = LocalResources?.ToNative(), Display = Display,
+        Environment = Environment, AdminSession = AdminSession
+    };
 }
 
 internal sealed record BackupLocalResources(RedirectionPreference Clipboard, RedirectionPreference Drives,
@@ -55,6 +89,15 @@ internal sealed record WorkspaceBackupSnapshot(ImmutableArray<BackupProfile> Pro
 {
     public const int MaxProfiles = 50_000;
     public const int MaxNotesBytes = 256 * 1024;
+
+    /// <summary>
+    /// D11/D12: profiles schema 2 adds MultilineNotes, Display, Environment and AdminSession. A backup whose profiles
+    /// payload has none of them is still written as schema 1, so RDCM 2.2 and older verify it as before.
+    /// </summary>
+    public const int ProfilesSchemaVersion = 2;
+
+    public int ProfilesSchema(bool notesIncluded) =>
+        Profiles.Any(profile => profile.UsesSchema2(notesIncluded)) ? ProfilesSchemaVersion : 1;
     // The native profile editor does not cap these free-text fields. Bound their portable UTF-8 representation.
     public const int MaxTextBytes = 64 * 1024;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
@@ -89,15 +132,24 @@ internal sealed record WorkspaceBackupSnapshot(ImmutableArray<BackupProfile> Pro
             CheckText(profile.Username);
             CheckText(profile.Group);
             if (notesIncluded) CheckText(profile.Notes, MaxNotesBytes);
+            if (profile.MultilineNotes is { } lines)
+            {
+                // Only with Notes in a backup file, only for several lines, and always matching the single-line Notes beside it.
+                if (readingArchive && !notesIncluded) throw Invalid("The profile Notes do not match the backup’s Notes setting.");
+                CheckText(lines, MaxNotesBytes);
+                if (!lines.Contains('\n') || lines.Contains('\r') ||
+                    !string.Equals(ConnectionProfile.SingleLineNotes(lines), profile.Notes, StringComparison.Ordinal))
+                    throw Invalid($"Connection profile {i + 1} has multi-line Notes that don't match its Notes.");
+            }
+            if (profile.Environment is not null) CheckText(profile.Environment);
             foreach (var tag in profile.Tags)
                 CheckText(tag, ProfileTags.MaxLength * 4);
-            var native = new ConnectionProfile
-            {
-                Id = profile.Id, Name = profile.Name, Host = profile.Host, Port = profile.Port, Username = profile.Username,
-                Group = profile.Group, Tags = profile.Tags, Notes = profile.Notes ?? "", LocalResources = profile.LocalResources?.ToNative()
-            };
+            var native = profile.ToNative();
             if (ProfileValidation.Validate(native, []) is not null ||
-                !profile.Tags.SequenceEqual(native.Tags ?? [], StringComparer.Ordinal))
+                !profile.Tags.SequenceEqual(native.Tags ?? [], StringComparer.Ordinal) ||
+                !Equals(native.Display, profile.Display) ||
+                !string.Equals(native.Environment, profile.Environment, StringComparison.Ordinal) ||
+                profile.Display is { } display && (display.Width < 0 || display.Height < 0 || (display.Width == 0) != (display.Height == 0)))
                 throw Invalid($"Connection profile {i + 1} is invalid. Check your connections before backing up.");
         }
 
