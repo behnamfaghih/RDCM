@@ -190,7 +190,7 @@ function Test-Edit([string]$Path, [string]$Name, [bool]$Gateway) {
     if ($result.saved) {
         $after = Read-Settings $copy
         $result.lines = @(foreach ($key in $before.Keys) {
-            $state = if (-not $after.Contains($key)) { 'dropped' } elseif ($after[$key] -eq $before[$key]) { 'kept' } else { 'changed' }
+            $state = if (-not $after.Contains($key)) { 'dropped' } elseif ($after[$key] -ceq $before[$key]) { 'kept' } else { 'changed' }
             [ordered]@{ setting = $key; rdcm = $before[$key]; mstsc = $(if ($after.Contains($key)) { $after[$key] } else { $null }); state = $state }
         })
         $result.mstscWrote = $after.Count
@@ -199,7 +199,8 @@ function Test-Edit([string]$Path, [string]$Name, [bool]$Gateway) {
 }
 
 function Get-SessionIds {
-    @(quser.exe 2>$null | Select-Object -Skip 1 | ForEach-Object {
+    $lines = try { @(quser.exe 2>$null) } catch { @() }
+    @($lines | Select-Object -Skip 1 | ForEach-Object {
         if ($_ -match "^\s*>?$([regex]::Escape($bareUser))\s+(\S+\s+)?(?<id>\d+)\s") { [int]$Matches.id }
     })
 }
@@ -259,7 +260,8 @@ function Test-Connect([string]$Path, [string]$Name, [bool]$Gateway) {
         }
     } finally {
         Stop-Mstsc
-        foreach ($id in Get-SessionIds) { logoff.exe $id 2>$null }
+        # Windows PowerShell turns a native command's error output into an error, so a session already gone can't stop the run.
+        foreach ($id in Get-SessionIds) { try { $null = logoff.exe $id 2>$null } catch { } }
         Start-Sleep -Seconds 4
     }
     $result
@@ -295,6 +297,8 @@ foreach ($connection in $report.connections) {
     $warning = if ($connection.publisherWarning) { 'publisher warning shown' } else { 'no publisher warning' }
     Write-Host ("{0,-24} signed in={1} {2} gateway events={3} clicks={4}" -f $connection.file, $connection.signedIn, $warning, ($connection.gatewayEvents -join ','), ($connection.clicks -join '; '))
     if (-not $connection.signedIn) { $failed += "$($connection.file): no sign-in within $ConnectSeconds s" }
+    # A gateway file must reach the computer through the gateway (event 302: the gateway connected the user to the resource).
+    if ($connection.file -like 'gateway*' -and @($connection.gatewayEvents) -notcontains 302) { $failed += "$($connection.file): not through the RD Gateway" }
 }
 if ($failed.Count -gt 0) { $failed | ForEach-Object { Write-Host "FAIL $_" }; exit 1 }
 Write-Host "PASS mstsc opened and connected every file RDCM exported."
