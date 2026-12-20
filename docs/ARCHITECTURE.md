@@ -73,7 +73,7 @@ flowchart TD
 
 Sharing retries repeat the revision checks. Another program can still replace a name between the final identity check and the Windows operation. On a conflict, review the other changes before trying again. This is a per-file operation. A workspace restore has separate checks for its set of files.
 
-An ordinary backup, a retained original and a recovery point serve different purposes. The backup normally holds the previous primary. RDCM keeps unrecognised data separately when replacing it would lose details. Recovery points preserve a profile inventory before selected operations such as an import. A workspace backup currently omits profile display settings and flattens multi-line notes. See [workspace backup](USER-GUIDE.md#workspace-backup) before relying on a round trip.
+An ordinary backup, a retained original and a recovery point serve different purposes. The backup normally holds the previous primary. RDCM keeps unrecognised data separately when replacing it would lose details. Recovery points preserve a profile inventory before selected operations such as an import. From 2.3, a workspace backup keeps profile display settings, environment labels, the administrative-session choice and multi-line notes (profiles schema 2). See [workspace backup](USER-GUIDE.md#workspace-backup) before relying on a round trip.
 
 ## Local release checks, 14 December 2026
 
