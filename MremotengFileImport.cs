@@ -53,11 +53,21 @@ public static class MremotengFileImport
     public const string VmConsoleReason =
         "mRemoteNG connects to this virtual machine's console through its Hyper-V host, which RDCM can't honour. Connecting directly would reach the host instead.";
     public const string ProgramReason = "mRemoteNG starts a program on this computer instead of the desktop, which RDCM doesn't run.";
+    public const string TunnelReason =
+        "mRemoteNG connects to this computer through an SSH tunnel, which RDCM doesn't. Connecting directly could bypass the intended route.";
+    public const string AddressProviderReason =
+        "mRemoteNG looks up this computer's address through an external provider, such as Amazon Web Services, which RDCM doesn't. The stored name may not be the computer mRemoteNG connects to.";
+    public const string RedirectionReason =
+        "mRemoteNG connects to this computer with connection-broker redirection, which RDCM can't honour. Connecting directly could reach a different computer.";
+    public const string ProtectedSignInReason =
+        "mRemoteNG connects to this computer with Restricted Admin mode or Remote Credential Guard, which RDCM doesn't offer. A normal connection would hand your sign-in to the computer.";
     public const string ProtocolNotStoredNote =
         "The file doesn't store the protocol, so RDCM treats this as a Remote Desktop connection; mRemoteNG used its own default on the PC that saved the file.";
     public const string GatewayNotStoredNote =
         "The file doesn't store RD Gateway settings, so RDCM connects directly; mRemoteNG used its own default on the PC that saved the file, which may name a gateway.";
     public const string DescriptionCutNote = "The description is cut to 4,096 characters.";
+    public const string GatewaySignInNotStoredNote =
+        "The file doesn't store which sign-in the RD Gateway uses, so Windows asks for the gateway sign-in separately; mRemoteNG used its own default on the PC that saved the file, usually the connection's own sign-in.";
     public const string GatewaySignInCategory = "RD Gateway sign-in";
 
     public static string SchemaReason(string version) => version == "unknown"
@@ -72,12 +82,14 @@ public static class MremotengFileImport
     {
         "Name", "Type", "Descr", "Hostname", "Protocol", "Port", "Username", "Domain", "ConnectToConsole",
         "RDGatewayUsageMethod", "RDGatewayHostname", "RDGatewayUseConnectionCredentials", "LoadBalanceInfo", "UseVmId",
-        "RDPStartProgram", "PreExtApp", "PostExtApp", "MacAddress", "UserField",
+        "StartProgram", "PreExtApp", "PostExtApp", "MacAddress", "UserField", "SSHTunnelConnectionName", "ExternalAddressProvider",
+        "UseRedirectionServerName", "UseRestrictedAdmin", "UseRCG",
         "InheritDescription", "InheritProtocol", "InheritPort", "InheritUsername", "InheritDomain", "InheritPassword",
         "InheritUseConsoleSession", "InheritRDGatewayUsageMethod", "InheritRDGatewayHostname",
         "InheritRDGatewayUseConnectionCredentials", "InheritRDGatewayUsername", "InheritRDGatewayPassword",
         "InheritRDGatewayDomain", "InheritRDGatewayAccessToken", "InheritLoadBalanceInfo", "InheritUseVmId",
-        "InheritRDPStartProgram", "InheritPreExtApp", "InheritPostExtApp", "InheritMacAddress", "InheritUserField"
+        "InheritPreExtApp", "InheritPostExtApp", "InheritMacAddress", "InheritUserField", "InheritSSHTunnelConnectionName",
+        "InheritUseRedirectionServerName", "InheritUseRestrictedAdmin", "InheritUseRCG"
     };
 
     // Credentials: only whether the file holds a value is kept, never the value.
@@ -104,6 +116,40 @@ public static class MremotengFileImport
         ("UserField", "user field")
     ];
 
+    // Settings RDCM leaves to its own sign-in, local resource and display settings, by the category the review names,
+    // with mRemoteNG's defaults (1.76 and 1.78 differ for some): a value other than a default is listed for the row.
+    private static readonly (string Attribute, string Category, string[] Defaults)[] Compared =
+    [
+        ("UseCredSsp", "sign-in and authentication", ["True"]),
+        ("RDPAuthenticationLevel", "sign-in and authentication", ["NoAuth", "WarnOnFailedAuth"]),
+        ("RedirectDiskDrives", "local resources", ["False", "None"]),
+        ("RedirectPorts", "local resources", ["False"]),
+        ("RedirectPrinters", "local resources", ["False"]),
+        ("RedirectClipboard", "local resources", ["False"]),
+        ("RedirectSmartCards", "local resources", ["False"]),
+        ("RedirectSound", "local resources", ["DoNotPlay"]),
+        ("SoundQuality", "local resources", ["Dynamic"]),
+        ("RedirectAudioCapture", "local resources", ["False"]),
+        ("RedirectKeys", "local resources", ["False"]),
+        ("Colors", "display", ["Colors16Bit", "Colors32Bit"]),
+        ("Resolution", "display", ["FitToWindow", "SmartSize"]),
+        ("AutomaticResize", "display", ["True"]),
+        ("DisplayWallpaper", "display", ["False"]),
+        ("DisplayThemes", "display", ["False"]),
+        ("EnableDesktopComposition", "display", ["False"]),
+        ("DisableFullWindowDrag", "display", ["False"]),
+        ("DisableMenuAnimations", "display", ["False"]),
+        ("DisableCursorShadow", "display", ["False"]),
+        ("DisableCursorBlinking", "display", ["False"]),
+        ("CacheBitmaps", "display", ["False"]),
+        ("RDPMinutesToIdleTimeout", "idle timeout", ["0"]),
+        ("RDPAlertIdleTimeout", "idle timeout", ["False"]),
+        ("RdpVersion", "Remote Desktop version", ["Highest"])
+    ];
+
+    private static readonly HashSet<string> ComparedNames =
+        new(Compared.SelectMany(item => new[] { item.Attribute, "Inherit" + item.Attribute }), StringComparer.Ordinal);
+
     private enum Kind { Root, Container, Connection, Unknown }
 
     private sealed class Node(Kind kind, Node? parent)
@@ -113,6 +159,7 @@ public static class MremotengFileImport
         public List<Node> Children { get; } = [];
         public Dictionary<string, string> Values { get; } = new(StringComparer.Ordinal);
         public HashSet<string> SecretsPresent { get; } = new(StringComparer.Ordinal);
+        public bool DescriptionCut { get; set; }
         public int Depth { get; init; }
 
         public string? this[string name] => Values.GetValueOrDefault(name);
@@ -250,11 +297,18 @@ public static class MremotengFileImport
                 // The value is only tested for emptiness here and never kept.
                 if (reader.Value.Length > 0) node.SecretsPresent.Add(name);
             }
-            else if (Kept.Contains(name))
+            else if (Kept.Contains(name) || ComparedNames.Contains(name))
             {
-                // A value over the limit is never trusted as a name, host or port; a description is cut instead.
+                // A value over the limit is never trusted as a name, host or port. A description is cut here, at a whole
+                // character, so a long one shared by many connections is cleaned once per connection at most this long.
                 var value = reader.Value;
-                node.Values[name] = value.Length > MaxValueLength && name != "Descr" ? "\0" : value;
+                if (value.Length <= MaxValueLength) node.Values[name] = value;
+                else if (name != "Descr") node.Values[name] = "\0";
+                else
+                {
+                    node.Values[name] = value[..(char.IsHighSurrogate(value[MaxValueLength - 1]) ? MaxValueLength - 1 : MaxValueLength)];
+                    node.DescriptionCut = true;
+                }
             }
         } while (reader.MoveToNextAttribute());
         reader.MoveToElement();
@@ -263,8 +317,8 @@ public static class MremotengFileImport
     private static bool IsSupportedVersion(string? text, out string version)
     {
         var trimmed = text?.Trim() ?? "";
-        version = trimmed.Length == 0 ? "unknown" : RdpFileImport.SafeText(trimmed.Length > 16 ? trimmed[..16] : trimmed);
-        if (version.Length == 0) version = "unknown";
+        // Only a plain version number is repeated in the review; any other text is reported as unknown.
+        version = trimmed.Length is > 0 and <= 8 && trimmed.All(character => character is (>= '0' and <= '9') or '.' or ',') ? trimmed : "unknown";
         // 2.6 is written by mRemoteNG 1.75 and 1.76, 2.7 to 2.9 by later versions with the same node layout. mRemoteNG
         // itself reads a comma as the decimal point.
         return decimal.TryParse(trimmed.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number) &&
@@ -311,8 +365,19 @@ public static class MremotengFileImport
         if (Bool(vm) == true) return Skip(VmConsoleReason);
         if (Resolve(connection, "LoadBalanceInfo", out var balance) is not { }) return Skip(InheritReason);
         if (!string.IsNullOrWhiteSpace(balance)) return Skip(LoadBalanceReason);
-        if (Resolve(connection, "RDPStartProgram", out var program) is not { }) return Skip(InheritReason);
-        if (!string.IsNullOrWhiteSpace(program)) return Skip(ProgramReason);
+        // mRemoteNG writes the start program as StartProgram, without an inheritance flag.
+        if (!string.IsNullOrWhiteSpace(connection["StartProgram"])) return Skip(ProgramReason);
+        if (Resolve(connection, "SSHTunnelConnectionName", out var tunnel) is not { }) return Skip(InheritReason);
+        if (!string.IsNullOrWhiteSpace(tunnel)) return Skip(TunnelReason);
+        if (connection["ExternalAddressProvider"]?.Trim() is { Length: > 0 } provider && provider != "0" &&
+            !string.Equals(provider, "None", StringComparison.OrdinalIgnoreCase))
+            return Skip(AddressProviderReason);
+        if (Resolve(connection, "UseRedirectionServerName", out var redirection) is not { }) return Skip(InheritReason);
+        if (Bool(redirection) == true) return Skip(RedirectionReason);
+        if (Resolve(connection, "UseRestrictedAdmin", out var restricted) is not { } ||
+            Resolve(connection, "UseRCG", out var guard) is not { })
+            return Skip(InheritReason);
+        if (Bool(restricted) == true || Bool(guard) == true) return Skip(ProtectedSignInReason);
 
         // mRemoteNG reads a missing port as 0 and connects to the protocol's own port, 3389 for Remote Desktop.
         if (Resolve(connection, "Port", out var portText) is not { } portStored) return Skip(InheritReason);
@@ -321,12 +386,14 @@ public static class MremotengFileImport
 
         var notApplied = new List<string>();
         if (Gateway(connection, rowNotes, notApplied, out var gateway) is { } gatewayProblem) return Skip(gatewayProblem);
-        if (UserName(connection, out var username) is { } userProblem) return Skip(userProblem);
-        if (Resolve(connection, "Descr", out var description) is not { }) return Skip(InheritReason);
-        var profileNotes = Clean(description) ?? "";
-        if (profileNotes.Length > MaxValueLength)
+        if (UserName(connection, hostText, out var username) is { } userProblem) return Skip(userProblem);
+        if (Resolve(connection, "Descr", out var description, out var describedBy) is not { }) return Skip(InheritReason);
+        // Line breaks are kept (notes hold several lines); each line is cleaned as a name is.
+        var profileNotes = description is null ? ""
+            : string.Join("\r\n", description.ReplaceLineEndings("\n").Split('\n').Select(RdpFileImport.SafeText)).Trim();
+        if (describedBy?.DescriptionCut == true)
         {
-            profileNotes = profileNotes[..(char.IsHighSurrogate(profileNotes[MaxValueLength - 1]) ? MaxValueLength - 1 : MaxValueLength)].TrimEnd();
+            profileNotes = profileNotes.TrimEnd();
             rowNotes.Add(DescriptionCutNote);
         }
 
@@ -338,6 +405,15 @@ public static class MremotengFileImport
             if (Resolve(connection, attribute, out var value) is not { }) return Skip(InheritReason);
             if (!string.IsNullOrWhiteSpace(value) && Bool(value) != false) notApplied.Add(category);
         }
+        foreach (var (attribute, category, defaults) in Compared)
+        {
+            if (Resolve(connection, attribute, out var value) is not { } stored) return Skip(InheritReason);
+            var setting = value?.Trim() ?? "";
+            if (stored && setting.Length > 0 && !notApplied.Contains(category) &&
+                !defaults.Any(standard => string.Equals(standard, setting, StringComparison.OrdinalIgnoreCase)))
+                notApplied.Add(category);
+        }
+        if (gateway is not null) rowNotes.Insert(0, RdpFileImport.GatewayRouteNote(gateway));
 
         var profile = new ConnectionProfile
         {
@@ -372,22 +448,24 @@ public static class MremotengFileImport
         if (method is null) return GatewayReason;
         var bypass = method == 2;
         if (Resolve(connection, "RDGatewayHostname", out var host) is not { } hostStored || !hostStored) return GatewayReason;
-        if (Resolve(connection, "RDGatewayUseConnectionCredentials", out var credentials) is not { }) return InheritReason;
+        if (Resolve(connection, "RDGatewayUseConnectionCredentials", out var credentials) is not { } credentialsStored) return InheritReason;
+        if (!credentialsStored) rowNotes.Add(GatewaySignInNotStoredNote);
         // No (0): a separate gateway sign-in; Yes (1): the connection's own; smart card, an external credential provider or
         // an access token (2 to 4) are listed, and Windows asks which sign-in to use.
         var sign = Enum(credentials, ["No", "Yes", "SmartCard", "ExternalCredentialProvider", "AccessToken"]);
         var share = sign == 1;
-        if (sign is not (0 or 1) && credentials is not null) notApplied.Add(RdpFileImport.GatewaySignInCategory);
-        if (!ProfileGateway.TryParse(Clean(host), bypass, share, out var parsed) || parsed is null) return InvalidGatewayReason;
+        if (sign is not (0 or 1) && credentials is not null) notApplied.Add(GatewaySignInCategory);
+        // Validated as written, as the computer name is: a hidden or control character refuses it rather than being removed.
+        if (!ProfileGateway.TryParse(host?.Trim(), bypass, share, out var parsed) || parsed is null) return InvalidGatewayReason;
         if (HasSecret(connection, "RDGatewayUsername") || HasSecret(connection, "RDGatewayPassword") ||
             HasSecret(connection, "RDGatewayDomain") || HasSecret(connection, "RDGatewayAccessToken"))
-            notApplied.Add(GatewaySignInCategory);
+            if (!notApplied.Contains(GatewaySignInCategory)) notApplied.Add(GatewaySignInCategory);
         gateway = parsed;
         return null;
     }
 
     // The user name as RDCM saves it: "DOMAIN\user" when mRemoteNG keeps the domain apart, as an .rdp import does.
-    private static string? UserName(Node connection, out string username)
+    private static string? UserName(Node connection, string host, out string username)
     {
         username = "";
         if (Resolve(connection, "Username", out var user) is not { } || Resolve(connection, "Domain", out var domain) is not { })
@@ -396,6 +474,9 @@ public static class MremotengFileImport
         var realm = domain?.Trim() ?? "";
         if (name.Any(Unsafe) || realm.Any(Unsafe) || realm.Contains('\\') || realm.Contains('@')) return RdpFileImport.InvalidUserReason;
         username = name.Length == 0 ? "" : realm.Length == 0 || name.Contains('\\') || name.Contains('@') ? name : $"{realm}\\{name}";
+        // The same limits as a user name in an .rdp file or Quick Connect.
+        if (!QuickConnectEndpoint.TryParse(host, "", username, out var withUser, out _)) return RdpFileImport.InvalidUserReason;
+        username = withUser.Username;
         return null;
     }
 
@@ -409,16 +490,24 @@ public static class MremotengFileImport
     /// that node's own value. True with the value when one is stored; false when the node the chain ends at doesn't store
     /// it (mRemoteNG then uses its own defaults); null when an "Inherit…" flag is neither true nor false.
     /// </summary>
-    private static bool? Resolve(Node connection, string name, out string? value)
+    private static bool? Resolve(Node connection, string name, out string? value) => Resolve(connection, name, out value, out _);
+
+    // The same, with the node the value comes from.
+    private static bool? Resolve(Node connection, string name, out string? value, out Node? source)
     {
         value = null;
+        source = null;
         for (var node = connection; node is { Kind: not Kind.Root }; node = node.Parent)
         {
-            if (node.Parent is not { Kind: not Kind.Root }) return (value = node[name]) is not null;
-            var flag = node[InheritName(name)];
-            var inherit = Bool(flag);
-            if (flag is not null && inherit is null) return null;
-            if (inherit == true) continue;
+            var top = node.Parent is not { Kind: not Kind.Root };
+            if (!top)
+            {
+                var flag = node[InheritName(name)];
+                var inherit = Bool(flag);
+                if (flag is not null && inherit is null) return null;
+                if (inherit == true) continue;
+            }
+            source = node;
             value = node[name];
             return value is not null;
         }

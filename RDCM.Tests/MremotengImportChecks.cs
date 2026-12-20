@@ -39,12 +39,15 @@ internal static class MremotengImportChecks
         Expect(results[1], "Web 01", "web01.syd.example.com", 3390, @"CONTOSO\syd.ops", "nested-folders/Sydney/Production");
         Check(results[1].Profile?.Gateway is { Host: "gw.contoso.example.com", Port: 443, BypassForLocalAddresses: false, UseGatewaySignInForComputer: true },
             "Port, user name, domain, protocol and the gateway (Always, sharing the connection's sign-in) are inherited through the folders.");
+        Check(results[1].Note == "Connects through RD Gateway gw.contoso.example.com, with the gateway sign-in used for the computer too.",
+            $"A gateway row says its route and shared sign-in, as an .rdp file's does: '{results[1].Note}'.");
         Check(results[1].NotApplied.SequenceEqual(["connect to console", "Wake-on-LAN MAC address"]) && results[1].Profile?.Notes == "IIS front end",
             $"Connect to console and the MAC address are listed, not applied: {string.Join(", ", results[1].NotApplied)}.");
 
         Expect(results[2], "SQL 01", "sql01.syd.example.com", 3391, @"CONTOSO\dba", "nested-folders/Sydney/Production");
         Check(results[2].Profile?.Gateway is { Host: "gw2.contoso.example.com", Port: 8443, BypassForLocalAddresses: true, UseGatewaySignInForComputer: false } &&
-              results[2].NotApplied.SequenceEqual([RdpFileImport.GatewaySignInCategory]),
+              results[2].NotApplied.SequenceEqual([MremotengFileImport.GatewaySignInCategory]) &&
+              results[2].Note == "Connects through RD Gateway gw2.contoso.example.com:8443, directly when it can reach the computer.",
             "Detect bypasses the gateway for local addresses; a smart-card gateway sign-in is listed.");
 
         Expect(results[3], "198.51.100.21", "198.51.100.21", 3390, "tester@contoso.example.com", "nested-folders/Sydney/Test-Staging");
@@ -157,8 +160,8 @@ internal static class MremotengImportChecks
             "<Node Name=\"v\" Type=\"Connection\" Hostname=\"v.example.test\" Protocol=\"3\" />" +
             "<Node Name=\"t\" Type=\"Connection\" Hostname=\"t.example.test\" Protocol=\"RDP\" RDGatewayUsageMethod=\"Always\" RDGatewayHostname=\"gw.example.test\" RDGatewayUseConnectionCredentials=\"AccessToken\" RDGatewayAccessToken=\"FICTIONAL-MRNG-SECRET-0004\" />")));
         Check(numbers is [{ Profile: { Port: 3389, Gateway: { BypassForLocalAddresses: true, UseGatewaySignInForComputer: true } } }, { Profile: null }, { Profile.Gateway.UseGatewaySignInForComputer: false } token] &&
-              numbers[1].SkipReason == MremotengFileImport.ProtocolReason("SSH version 2") && numbers[0].Note is null &&
-              token.NotApplied.SequenceEqual([RdpFileImport.GatewaySignInCategory, MremotengFileImport.GatewaySignInCategory]) &&
+              numbers[1].SkipReason == MremotengFileImport.ProtocolReason("SSH version 2") && numbers[0].Note == "Connects through RD Gateway gw.example.test, directly when it can reach the computer, with the gateway sign-in used for the computer too." &&
+              token.NotApplied.SequenceEqual([MremotengFileImport.GatewaySignInCategory]) &&
               !string.Join("\n", numbers.Select(Describe)).Contains("SECRET", StringComparison.Ordinal),
             $"A node without a type is a connection, enum numbers read as names, a missing port is 3389 and an access token is listed, never kept: {string.Join(" / ", numbers.Select(Describe))}.");
         Refuse("mRemoteNG connections", MremotengFileImport.MalformedReason, "Text that isn't XML");
@@ -186,6 +189,7 @@ internal static class MremotengImportChecks
         Refuse("<x:Connections xmlns:x=\"urn:example\" ConfVersion=\"2.6\">" + Rdp + "</x:Connections>", MremotengFileImport.NotMremotengReason, "Another namespace");
         Refuse(Doc(Rdp, "2.5"), MremotengFileImport.SchemaReason("2.5"), "mRemoteNG's older format 2.5");
         Refuse(Doc(Rdp, "3.0"), MremotengFileImport.SchemaReason("3.0"), "A future major format");
+        Refuse(Doc(Rdp, "Call 555 0100"), MremotengFileImport.SchemaReason("unknown"), "A version that isn't a number is never repeated");
         Refuse(Doc(Rdp).Replace(" ConfVersion=\"2.6\"", ""), MremotengFileImport.SchemaReason("unknown"), "A file without a format version");
         Refuse(Doc(""), MremotengFileImport.NoConnectionsReason, "A file without connections");
         Refuse(Doc("<Node Name=\"Empty\" Type=\"Container\" />"), MremotengFileImport.NoConnectionsReason, "A file with only an empty folder");
@@ -225,14 +229,53 @@ internal static class MremotengImportChecks
         SkipOne(Rdp.Replace("Port=\"3389\"", "Port=\"3389\" LoadBalanceInfo=\"tsv://MS Terminal Services Plugin.1.Pool\""),
             MremotengFileImport.LoadBalanceReason, "Load-balancing information");
         SkipOne(Rdp.Replace("Port=\"3389\"", "Port=\"3389\" UseVmId=\"true\""), MremotengFileImport.VmConsoleReason, "A Hyper-V console connection");
-        SkipOne(Rdp.Replace("Port=\"3389\"", "Port=\"3389\" RDPStartProgram=\"notepad.exe\""), MremotengFileImport.ProgramReason, "A start program");
+        SkipOne(Rdp.Replace("Port=\"3389\"", "Port=\"3389\" StartProgram=\"notepad.exe\""), MremotengFileImport.ProgramReason, "A start program");
+        SkipOne(Rdp.Replace("Port=\"3389\"", "Port=\"3389\" SSHTunnelConnectionName=\"Jump box\""), MremotengFileImport.TunnelReason, "An SSH tunnel");
+        SkipOne(Rdp.Replace("Port=\"3389\"", "Port=\"3389\" ExternalAddressProvider=\"AmazonWebServices\" EC2InstanceId=\"i-0123\""),
+            MremotengFileImport.AddressProviderReason, "An external address provider");
+        SkipOne(Rdp.Replace("Port=\"3389\"", "Port=\"3389\" UseRedirectionServerName=\"true\""), MremotengFileImport.RedirectionReason, "Broker redirection");
+        SkipOne(Rdp.Replace("Port=\"3389\"", "Port=\"3389\" UseRestrictedAdmin=\"true\""), MremotengFileImport.ProtectedSignInReason, "Restricted Admin mode");
+        SkipOne(Rdp.Replace("Port=\"3389\"", "Port=\"3389\" UseRCG=\"True\""), MremotengFileImport.ProtectedSignInReason, "Remote Credential Guard");
+        Check(MremotengFileImport.Parse("ok.xml", Encoding.UTF8.GetBytes(Doc(Rdp.Replace("Port=\"3389\"",
+              "Port=\"3389\" SSHTunnelConnectionName=\"\" ExternalAddressProvider=\"None\" UseRedirectionServerName=\"false\" UseRestrictedAdmin=\"false\" UseRCG=\"false\" StartProgram=\"\""))))
+              is [{ Profile: not null }], "The same settings left at mRemoteNG's defaults import.");
+        SkipOne(Rdp.Replace("RDGatewayUsageMethod=\"Never\"", "RDGatewayUsageMethod=\"Always\" RDGatewayHostname=\"gw\u200B.example.test\""),
+            MremotengFileImport.InvalidGatewayReason, "A gateway host with a hidden character");
+        SkipOne(Rdp.Replace("RDGatewayUsageMethod=\"Never\"", "RDGatewayUsageMethod=\"Always\" RDGatewayHostname=\"gw\u202E.example.test\""),
+            MremotengFileImport.InvalidGatewayReason, "A gateway host with a bidi override");
         SkipOne(Rdp.Replace("Port=\"3389\"", "Port=\"3389\" Username=\"ops\" Domain=\"A\u2028B\""), RdpFileImport.InvalidUserReason, "A domain with a separator");
+
+        // Settings RDCM leaves to its own defaults are listed by category when they differ from mRemoteNG's defaults.
+        var settings = MremotengFileImport.Parse("one.xml", Encoding.UTF8.GetBytes(Doc(
+            Rdp.Replace("Port=\"3389\"", "Port=\"3389\" UseCredSsp=\"False\" RedirectDiskDrives=\"True\" Colors=\"Colors24Bit\" RDPMinutesToIdleTimeout=\"30\"") +
+            Rdp.Replace("s.example.test", "d.example.test").Replace("Port=\"3389\"",
+                "Port=\"3389\" UseCredSsp=\"True\" RDPAuthenticationLevel=\"NoAuth\" RedirectDiskDrives=\"None\" RedirectSound=\"DoNotPlay\" Colors=\"Colors32Bit\" Resolution=\"SmartSize\" AutomaticResize=\"True\" RdpVersion=\"Highest\""))));
+        Check(settings is [{ Profile: not null } changed, { Profile: not null } defaults] &&
+              changed.NotApplied.SequenceEqual(["sign-in and authentication", "local resources", "display", "idle timeout"]) && defaults.NotApplied.Count == 0,
+            $"Changed sign-in, local resource, display and idle settings are listed; mRemoteNG's defaults aren't: {string.Join(" / ", settings.Select(Describe))}.");
+        var signIn = MremotengFileImport.Parse("one.xml", Encoding.UTF8.GetBytes(Doc(Rdp.Replace("RDGatewayUsageMethod=\"Never\"",
+            "RDGatewayUsageMethod=\"Always\" RDGatewayHostname=\"gw.example.test\""))));
+        Check(signIn is [{ Profile.Gateway.UseGatewaySignInForComputer: false } unstated] && unstated.Note?.Contains(MremotengFileImport.GatewaySignInNotStoredNote) == true,
+            "A gateway whose sign-in method isn't stored keeps the sign-ins separate and says so.");
+        SkipOne(Rdp.Replace("Port=\"3389\"", $"Port=\"3389\" Username=\"{new string('u', 300)}\""), RdpFileImport.InvalidUserReason, "A user name over 256 characters");
+        var lines = MremotengFileImport.Parse("one.xml", Encoding.UTF8.GetBytes(Doc(Rdp.Replace("Port=\"3389\"", "Port=\"3389\" Descr=\"First&#xD;&#xA;Second&#xA;\u200BThird\"")))) ;
+        Check(lines is [{ Profile.Notes: "First\r\nSecond\r\nThird" }], $"A description keeps its lines: {string.Join(" / ", lines.Select(Describe))}.");
+        Refuse(Doc(Rdp + "<!--" + new string('x', MremotengFileImport.MaxFileBytes) + "-->"), MremotengFileImport.TooLargeReason, "A file over 16 MiB");
 
         // A long description is cut at a whole character and the row says so; a node inside a connection is passed over.
         var description = new string('d', 4095) + "\U0001F600" + "tail";
         var cut = MremotengFileImport.Parse("one.xml", Encoding.UTF8.GetBytes(Doc(Rdp.Replace("Port=\"3389\"", $"Port=\"3389\" Descr=\"{description}\""))));
         Check(cut is [{ Profile.Notes.Length: 4095 } row] && row.Note == MremotengFileImport.DescriptionCutNote,
             "A description is cut without splitting a character.");
+        // A long description shared by 1,000 connections is cut once at the attribute, so reading stays quick.
+        var shared = new string('x', 4 * 1024 * 1024);
+        var timer = Stopwatch.StartNew();
+        var many = MremotengFileImport.Parse("many.xml", Encoding.UTF8.GetBytes(Doc($"<Node Name=\"F\" Type=\"Container\" Descr=\"{shared}\">" +
+            string.Concat(Enumerable.Repeat(Rdp.Replace("Port=\"3389\"", "Port=\"3389\" InheritDescription=\"true\""), 1000)) + "</Node>")));
+        timer.Stop();
+        Check(many.Count == 1000 && many.All(result => result.Profile?.Notes.Length == 4096 && result.Note == MremotengFileImport.DescriptionCutNote) &&
+              timer.Elapsed < TimeSpan.FromSeconds(10),
+            $"1,000 connections sharing a 4 MiB description read in {timer.Elapsed.TotalSeconds:0.0} s, each with the description cut and noted.");
         var nested = MremotengFileImport.Parse("one.xml", Encoding.UTF8.GetBytes(Doc(Rdp.Replace(" />", $">{Rdp.Replace("s.example.test", "inner.example.test")}</Node>"))));
         Check(nested is [{ Profile.Host: "s.example.test" }], "A node inside a connection is never imported.");
     }
@@ -260,6 +303,19 @@ internal static class MremotengImportChecks
               saved.Any(profile => profile is { Name: "Jump host (copy)", Notes: "Start here" }) && saved.All(profile => profile.Name != "SQL 01"),
             $"The import is saved with its groups, joined to the saved spelling: {string.Join(" | ", saved.Select(profile => $"{profile.Name}|{profile.Host}|{profile.Port}|{profile.Group}"))}.");
         Check(File.ReadAllBytes(xml).SequenceEqual(before) && File.GetLastWriteTimeUtc(xml) == written, "The mRemoteNG file is only read.");
+
+        // One import holds up to 1,000 connections across its files: a second mRemoteNG file that would pass it is refused whole.
+        var node = "<Node Name=\"s{0}\" Type=\"Connection\" Hostname=\"s{0}.example.test\" Protocol=\"RDP\" />";
+        string Many(int from) => "<?xml version=\"1.0\"?><Connections ConfVersion=\"2.6\">" +
+            string.Concat(Enumerable.Range(from, 600).Select(index => string.Format(node, index))) + "</Connections>";
+        var first = Path.Combine(directory, "first.xml");
+        var second = Path.Combine(directory, "second.xml");
+        File.WriteAllText(first, Many(0));
+        File.WriteAllText(second, Many(600));
+        var capped = RdpFileImport.ReadAll([first, second], []);
+        Check(capped.Count == 601 && capped[600] is { Profile: null, FromMremoteng: true, FileName: "second.xml" } &&
+              capped[600].SkipReason == RdgFileImport.TooManyForImportReason,
+            $"The second file is refused whole when the import would pass 1,000 connections: {capped.Count} rows.");
     });
 
     private static void Expect(RdpFileResult result, string name, string host, int port, string username, string group) =>

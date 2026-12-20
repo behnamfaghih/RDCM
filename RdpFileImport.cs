@@ -112,6 +112,12 @@ public static class RdpFileImport
     /// connection (A12). Existing names are used only
     /// to propose unique names. At most 1,000 connections are read in one import.
     /// </summary>
+    /// <summary>The review's sentence for an imported RD Gateway, shared by every kind of file that can bring one.</summary>
+    internal static string GatewayRouteNote(ProfileGateway gateway) =>
+        $"Connects through RD Gateway {gateway.Address}" +
+        (gateway.BypassForLocalAddresses ? ", directly when it can reach the computer" : "") +
+        (gateway.UseGatewaySignInForComputer ? ", with the gateway sign-in used for the computer too." : ".");
+
     public static IReadOnlyList<RdpFileResult> ReadAll(IReadOnlyList<string> paths, IEnumerable<string> existingNames)
     {
         var taken = existingNames.Select(name => name?.Trim()).OfType<string>()
@@ -306,9 +312,7 @@ public static class RdpFileImport
         {
             NotApplied = NotAppliedCategories.Select(item => item.Category).Where(categories.Contains)
                 .Concat(gatewaySignInNotApplied ? [GatewaySignInCategory] : []).ToArray(),
-            Note = gateway is null ? null : $"Connects through RD Gateway {gateway.Address}" +
-                (gateway.BypassForLocalAddresses ? ", directly when it can reach the computer" : "") +
-                (gateway.UseGatewaySignInForComputer ? ", with the gateway sign-in used for the computer too." : "."),
+            Note = gateway is null ? null : GatewayRouteNote(gateway),
             PasswordDiscarded = passwordDiscarded,
             Signed = signed,
             IgnoredCount = ignored
