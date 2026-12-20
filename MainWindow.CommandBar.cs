@@ -147,7 +147,9 @@ public partial class MainWindow
             owner => new ShortcutReferenceDialog(_commands.Commands) { Owner = owner }.ShowDialog(),
             _settings.DiagnosticLogEnabled, SetDiagnosticLog, OpenDiagnosticsFolder,
             _settings.ConfirmProductionConnections,
-            SetConfirmProductionConnections)
+            SetConfirmProductionConnections,
+            _settings.ReopenSessionsAtStartup,
+            IsDemo ? null : SetReopenSessions)
         {
             Owner = this
         };
@@ -163,6 +165,19 @@ public partial class MainWindow
         }
         _settings.ConfirmProductionConnections = confirm;
         SavePreferences(confirm ? "RDCM will ask before connecting to Production" : "RDCM won't ask before connecting to Production");
+    }
+
+    /// <summary>B11: turns reopening the last sessions at startup on or off and saves preferences at once.</summary>
+    private void SetReopenSessions(bool reopen)
+    {
+        if (_settings.ReopenSessionsAtStartup == reopen)
+        {
+            return;
+        }
+        _settings.ReopenSessionsAtStartup = reopen;
+        // Turned off, nothing about open tabs is kept; turned on, the tabs open when RDCM closes are recorded then.
+        if (!reopen) _settings.LastSessions = null;
+        SavePreferences(reopen ? "RDCM will reopen your sessions when it next starts" : "RDCM won't reopen sessions when it starts");
     }
 
     private void SetAppearance(string appearance)

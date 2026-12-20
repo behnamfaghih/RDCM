@@ -83,6 +83,29 @@ public sealed class AppSettings
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<Guid>? PinnedViews { get; set; }
 
+    /// <summary>The most saved connections B11 reopens at startup.</summary>
+    public const int MaxReopenedSessions = 20;
+
+    /// <summary>
+    /// B11: when RDCM starts, reopen the saved connections that had tabs when it last closed. Off by default and omitted
+    /// while off, so a default file keeps its shape; 2.0 to 2.3.0 keep a file with it as a newer copy, and 1.5.3 ignores
+    /// it and drops it on save. Not part of workspace backups.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ReopenSessionsAtStartup { get; set; }
+
+    /// <summary>
+    /// B11: the saved connections that had tabs when RDCM last closed with <see cref="ReopenSessionsAtStartup"/> on, by
+    /// profile id in tab order, at most <see cref="MaxReopenedSessions"/>. Profile ids only: never an address or a Quick
+    /// Connect session. Omitted when none, and always while the option is off.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<Guid>? LastSessions { get; set; }
+
+    /// <summary>B11: ids in tab order, without empty or repeated ids, at most the limit; none is null.</summary>
+    public static List<Guid>? NormalizeSessions(IEnumerable<Guid>? ids) =>
+        (ids ?? []).Where(id => id != Guid.Empty).Distinct().Take(MaxReopenedSessions).ToList() is { Count: > 0 } kept ? kept : null;
+
     /// <summary>A16: pins in order, without empty or repeated ids, at most the limit; none is null.</summary>
     public static List<Guid>? NormalizePins(IEnumerable<Guid>? ids) =>
         (ids ?? []).Where(id => id != Guid.Empty).Distinct().Take(MaxPinnedViews).ToList() is { Count: > 0 } pins ? pins : null;
@@ -153,6 +176,7 @@ public sealed class AppSettings
         KeepConnectionDates(ConnectionDates ?? []);
         LastAttempts = NormalizeAttempts(LastAttempts);
         PinnedViews = NormalizePins(PinnedViews);
+        LastSessions = ReopenSessionsAtStartup ? NormalizeSessions(LastSessions) : null;
         MainWindow = MainWindow is { } placement && placement.HasPlausibleSize ? placement : null;
     }
 
