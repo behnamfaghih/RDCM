@@ -65,6 +65,7 @@ internal static class ReopenSessionChecks
         var bravo = new ConnectionProfile { Name = "Bravo", Host = "127.0.0.1", Port = port, Environment = ProfileEnvironment.Production };
         var charlie = new ConnectionProfile { Name = "Charlie", Host = "127.0.0.1", Port = port };
         new ProfileStore(profilesPath).Save([alpha, bravo, charlie]);
+        MainWindow? current = null;
         try
         {
             SettingsOption();
@@ -125,6 +126,25 @@ internal static class ReopenSessionChecks
                     $"The requested tab stays first and selected, and Bravo is asked about once, found {string.Join(", ", window.Tabs.Select(tab => tab.Identity.Name))}.");
             }, prompt: profile => { asked.Add(profile.Name); return false; }, requested: [alpha.Id, bravo.Id], early: true);
 
+            // A request that arrives while the reopen's Production question is open (its dialog runs the queue) isn't lost:
+            // it runs after the reopen and its tab is the one shown.
+            EditSettings(settings => settings.LastSessions = [charlie.Id, bravo.Id]);
+            asked.Clear();
+            var outcomes = new List<ConnectOutcome>();
+            Run(window =>
+            {
+                Require(window.Tabs.Select(tab => tab.Identity.ProfileId).SequenceEqual([charlie.Id, alpha.Id]) && asked.SequenceEqual(["Bravo"]) &&
+                        outcomes.SequenceEqual([ConnectOutcome.Busy]) &&
+                        ReferenceEquals(((TabControl)window.FindName("WorkspaceTabs")).SelectedItem, window.Tabs[1].Container),
+                    $"The request waits for the reopen and its tab is shown, found {string.Join(", ", window.Tabs.Select(tab => tab.Identity.Name))}.");
+            }, prompt: profile =>
+            {
+                outcomes.Add(current!.HandleConnectRequest(alpha.Id));
+                asked.Add(profile.Name);
+                return false;
+            });
+            EditSettings(settings => settings.LastSessions = [charlie.Id, alpha.Id]);
+
             // After an unexpected error nothing is recorded, so a session that crashes RDCM isn't reopened at every start.
             Run(window =>
             {
@@ -159,6 +179,7 @@ internal static class ReopenSessionChecks
         {
             var window = new MainWindow(new ProfileStore(profilesPath), new AppSettingsStore(settingsPath))
                 { ShowActivated = false, ShowInTaskbar = false, IsDemo = demo, ProductionPrompt = prompt };
+            current = window;
             window.Show();
             // As App queues "--connect <id>" after Show; early, ahead of the reopen Loaded queued.
             foreach (var id in requested ?? [])

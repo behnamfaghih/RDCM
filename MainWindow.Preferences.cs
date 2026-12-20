@@ -76,6 +76,9 @@ public partial class MainWindow
     private bool _sessionsReopened;
     // B11: connections a --connect request or the jump list asked for before the startup reopen ran.
     private readonly HashSet<Guid> _requestedBeforeReopen = [];
+    // B11: requests that arrive while the reopen asks about a Production connection; they run after it.
+    private bool _reopening;
+    private readonly List<Guid> _requestsDuringReopen = [];
     // B11: set when RDCM closes after an unexpected error, so a session that keeps crashing it isn't reopened.
     private bool _closingAfterFatalError;
 
@@ -94,13 +97,25 @@ public partial class MainWindow
         var saved = ids.Select(id => Profiles.FirstOrDefault(profile => profile.Id == id)).OfType<ConnectionProfile>().ToList();
         var wanted = saved.Where(profile => !_requestedBeforeReopen.Contains(profile.Id) &&
                                             !Tabs.Any(tab => tab.Identity.ProfileId == profile.Id)).ToList();
-        foreach (var profile in wanted) OpenTab(profile);
+        _reopening = true;
+        try
+        {
+            foreach (var profile in wanted) OpenTab(profile);
+        }
+        finally
+        {
+            _reopening = false;
+        }
         if (shown is not null && WorkspaceTabs.Items.Contains(shown)) WorkspaceTabs.SelectedItem = shown;
         var reopened = saved.Count(profile => Tabs.Any(tab => tab.Identity.ProfileId == profile.Id));
         var missing = ids.Count - saved.Count;
         var summary = (reopened == ids.Count ? $"Reopened {reopened} session(s) from last time" : $"Reopened {reopened} of {ids.Count} session(s) from last time") +
                       (missing > 0 ? $". {missing} {(missing == 1 ? "is" : "are")} no longer saved." : "");
         Dispatcher.BeginInvoke(() => StatusText.Text = summary, System.Windows.Threading.DispatcherPriority.ContextIdle);
+        // After the summary, so the connection asked for is the one shown and its status is the last word.
+        foreach (var id in _requestsDuringReopen)
+            Dispatcher.BeginInvoke(() => HandleConnectRequest(id), System.Windows.Threading.DispatcherPriority.ContextIdle);
+        _requestsDuringReopen.Clear();
     }
 
     /// <summary>Saves preferences immediately. Failures are reported in the status bar, not as dialogs.</summary>
