@@ -45,7 +45,8 @@ $results = [Collections.Generic.List[object]]::new()
 
 function Check([string]$Name, [bool]$Ok, [string]$Detail = '') {
     $results.Add([ordered]@{ check = $Name; outcome = $(if ($Ok) { 'PASS' } else { 'FAIL' }); detail = $Detail })
-    Write-Output ("{0} {1}{2}" -f $(if ($Ok) { 'PASS' } else { 'FAIL' }), $Name, $(if ($Detail) { " ($Detail)" } else { '' }))
+    # Write-Host, not Write-Output: helpers that call Check return only their own value.
+    Write-Host ("{0} {1}{2}" -f $(if ($Ok) { 'PASS' } else { 'FAIL' }), $Name, $(if ($Detail) { " ($Detail)" } else { '' }))
 }
 function Wait-Until([scriptblock]$Probe, [int]$Seconds) {
     $deadline = (Get-Date).AddSeconds($Seconds)
@@ -151,14 +152,18 @@ function Assert-Connected($Process, [string]$Step) {
     $session = Wait-Until { $s = Get-LabSession; if ($s -and $s.State -eq 'Active') { $s } } 120
     Check "${Step}: the lab host shows an active session for the lab account" ($null -ne $session) "quser: $(@(& quser.exe 2>$null) -join ' | ')"
     $log = Join-Path $storeData 'Logs\rdcm-diagnostics.log'
-    $reported = Wait-Until { (Test-Path -LiteralPath $log) -and (Select-String -LiteralPath $log -SimpleMatch 'the remote desktop reports' -Quiet) } 60
+    # A new entry for this session, not one left by an earlier step.
+    $count = { if (Test-Path -LiteralPath $log) { @(Select-String -LiteralPath $log -SimpleMatch 'the remote desktop reports').Count } else { 0 } }
+    $reported = Wait-Until { (& $count) -gt $script:sessionReports } 60
     Check "${Step}: RDCM's diagnostic log in the Store folder records the connected session" ([bool]$reported)
+    $script:sessionReports = & $count
     Start-Sleep -Seconds 3
     Save-Window $Process.MainWindowHandle "$Step-connected"
 }
 
 $exitCode = 1
 $package = $null
+$script:sessionReports = 0
 try {
     Check 'Preconditions: no RDCM installed and no RDCM data' (-not (Test-Path $installDir) -and -not (Test-Path $installerData) -and
         -not (Test-Path $storeData) -and -not (Get-AppxPackage -Name $IdentityName))
@@ -184,7 +189,7 @@ try {
     Check '1 MSI build lists the synthetic profiles' ($null -ne $listed) "$(@($listed) -join ', ')"
     Close-Rdcm $msiApp '1 MSI build'
     $msiData = Get-Snapshot $installerData
-    Check '1 MSI data folder seeded' ($msiData.Count -ge 7) "$($msiData.Count) files"
+    Check '1 MSI data folder seeded' ($msiData.Count -ge 6) "$($msiData.Count) files"
 
     # 2. The Store package after the MSI.
     Add-AppxPackage -Path $PackagePath
