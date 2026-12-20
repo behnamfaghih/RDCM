@@ -518,6 +518,7 @@ internal static class ScreenshotTour
             var handle = new WindowInteropHelper(window).Handle;
             return (Bitmap: Capture(handle), Bounds(handle).Frame);
         }).ToList();
+        CaptionProbe(name, windows[0], captures[0].Bitmap);
         try
         {
             var left = captures.Min(capture => capture.Frame.Left);
@@ -574,6 +575,54 @@ internal static class ScreenshotTour
     }
 
     private static void MoveCursorAway() => SetCursorPos(0, 0);
+
+    // C14 diagnostic (throwaway branch): the caption's brightness as PrintWindow drew it and as the screen shows it,
+    // then again after the title bar theme is applied once more. Only a number is logged; no screen pixels are saved.
+    private static void CaptionProbe(string name, Window window, Drawing.Bitmap printed)
+    {
+        var handle = new WindowInteropHelper(window).Handle;
+        var strip = new Drawing.Rectangle(80, 6, 500, 18);
+        double Mean(Drawing.Bitmap bitmap, int left, int top)
+        {
+            double sum = 0;
+            for (var y = 0; y < strip.Height; y++)
+                for (var x = 0; x < strip.Width; x++)
+                {
+                    var pixel = bitmap.GetPixel(left + x, top + y);
+                    sum += (pixel.R + pixel.G + pixel.B) / 3.0;
+                }
+            return sum / (strip.Width * strip.Height);
+        }
+        double Screen()
+        {
+            var frame = Bounds(handle).Frame;
+            using var screen = new Drawing.Bitmap(strip.Width, strip.Height, Drawing.Imaging.PixelFormat.Format32bppArgb);
+            using (var graphics = Drawing.Graphics.FromImage(screen))
+                graphics.CopyFromScreen(frame.Left + strip.Left, frame.Top + strip.Top, 0, 0, strip.Size);
+            return Mean(screen, 0, 0);
+        }
+        var dark = DwmGetIntAttribute(handle, 20, out int value, sizeof(int)) == 0 ? value : -1;
+        var before = Screen();
+        ThemeManager.ApplyWindowChrome(window);
+        Pump(TimeSpan.FromSeconds(0.5));
+        using var again = Capture(handle);
+        Console.WriteLine($"CAPTION {name} dwmDark={dark} printed={Mean(printed, strip.Left, strip.Top):F0} screen={before:F0} " +
+                          $"reapplied: printed={Mean(again, strip.Left, strip.Top):F0} screen={Screen():F0} " +
+                          $"foreground={GetForegroundWindow() == handle} hwndChildren={CountChildren(handle)}");
+    }
+
+    private static int CountChildren(IntPtr handle)
+    {
+        var count = 0;
+        EnumChildWindows(handle, (_, _) => { count++; return true; }, IntPtr.Zero);
+        return count;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")]
+    private static extern int DwmGetIntAttribute(IntPtr window, int attribute, out int value, int size);
 
     // ------------------------------------------------------------------------------------------------------------
     // docs/social-preview.png: 1280 × 640, the name, one line and the dark overview.
