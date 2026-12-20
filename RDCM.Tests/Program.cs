@@ -278,6 +278,10 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         PinnedViewChecks.Settings);
     Run("A16 pinned views UI: the Saved views dialog pins and unpins, the sidebar shows each pin as a named one-click button with Unpin, and pins are saved",
         PinnedViewChecks.Desktop);
+    Run("B11 reopen sessions: the option and the last sessions are saved in settings only when on, in tab order, without empty or repeated ids, at most the limit",
+        ReopenSessionChecks.Settings);
+    Run("B11 reopen sessions UI: Settings turns it on and off at once, closing records the saved connections' tabs, and the next start reopens them in order, still asking for Production, never in the demo",
+        ReopenSessionChecks.Desktop);
     Run("B12 tab order UI: Ctrl+Shift+Page Up/Page Down, the tab menu and a drop move a session tab, keep it selected with its session's windows where they were, follow Ctrl+1…9 and announce the position",
         TabOrderChecks.Desktop);
     Run("C8 context Go to: with nothing typed the current item's actions come first; Actions mode lists only them, unavailable ones too, and typing filters them",

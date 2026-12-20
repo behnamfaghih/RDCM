@@ -73,6 +73,29 @@ public partial class MainWindow
         SourceInitialized += (_, _) => WindowPlacementService.Apply(this, placement);
     }
 
+    private bool _sessionsReopened;
+
+    /// <summary>B11: what the startup reopen said in the status bar, which the tabs' own status replaces soon after.</summary>
+    internal string? ReopenSummary { get; private set; }
+
+    /// <summary>
+    /// B11: once, after the startup notices, opens a tab for each saved connection that had one when RDCM last closed,
+    /// in the same order, as Connect does: a Production connection still asks first. Connections no longer saved are
+    /// skipped, and the status bar says what happened.
+    /// </summary>
+    private void ReopenLastSessions()
+    {
+        if (_sessionsReopened || IsDemo || !_profilesLoaded || !_settings.ReopenSessionsAtStartup ||
+            _settings.LastSessions is not { Count: > 0 } ids) return;
+        _sessionsReopened = true;
+        var saved = ids.Select(id => Profiles.FirstOrDefault(profile => profile.Id == id)).OfType<ConnectionProfile>().ToList();
+        foreach (var profile in saved) OpenTab(profile);
+        var reopened = saved.Count(profile => Tabs.Any(tab => tab.Identity.ProfileId == profile.Id));
+        var missing = ids.Count - saved.Count;
+        StatusText.Text = ReopenSummary = (reopened == ids.Count ? $"Reopened {reopened} session(s) from last time" : $"Reopened {reopened} of {ids.Count} session(s) from last time") +
+                          (missing > 0 ? $". {missing} {(missing == 1 ? "is" : "are")} no longer saved." : "");
+    }
+
     /// <summary>Saves preferences immediately. Failures are reported in the status bar, not as dialogs.</summary>
     private bool SavePreferences(string? success = null)
     {

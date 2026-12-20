@@ -85,7 +85,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         PreviewKeyDown += MainWindow_PreviewKeyDown;
         PreviewGotKeyboardFocus += TrackSessionAreaFocus;
         WorkspaceTabs.GotKeyboardFocus += WorkspaceTabs_GotKeyboardFocus;
-        Loaded += (_, _) => Dispatcher.BeginInvoke(ShowStartupNotices, System.Windows.Threading.DispatcherPriority.ContextIdle);
+        Loaded += (_, _) => Dispatcher.BeginInvoke(() =>
+        {
+            ShowStartupNotices();
+            ReopenLastSessions();
+        }, System.Windows.Threading.DispatcherPriority.ContextIdle);
         // WPF does not raise live-region events by itself; announce status changes explicitly.
         System.ComponentModel.DependencyPropertyDescriptor
             .FromProperty(TextBlock.TextProperty, typeof(TextBlock))
@@ -1791,6 +1795,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             _settings.SidebarWidth = Math.Clamp(ProfileColumn.ActualWidth, SidebarMinWidth, SidebarMaxWidth);
         }
         _settings.MainWindow = WindowPlacementService.Capture(this) ?? _settings.MainWindow;
+        // B11: the saved connections with tabs, in tab order, for the next start; Quick Connect tabs aren't kept.
+        _settings.LastSessions = _settings.ReopenSessionsAtStartup && !IsDemo
+            ? AppSettings.NormalizeSessions(Tabs.Where(tab => !tab.PendingClose).Select(tab => tab.Identity.ProfileId).OfType<Guid>())
+            : null;
         if (!TrySaveSettings(out var error) && error is not null)
         {
             AppLog.Warning("Saving preferences on close failed.", error);
