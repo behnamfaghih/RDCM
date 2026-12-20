@@ -112,6 +112,13 @@ if (onlyMatching is { Length: > 0 })
 {
     Console.WriteLine($"NOTE RDCM_CHECKS_MATCHING is set: only checks whose name contains '{onlyMatching}' run; the count isn't the full suite's.");
 }
+// RDCM_CHECKS_SOFTWARE_RENDERING=1: WPF draws without the graphics card, as on GitHub-hosted runners, which have none. For a
+// PC whose graphics driver drops WPF's render thread (UCEERR_RENDERTHREADFAILURE) in long runs; CI never sets it.
+if (Environment.GetEnvironmentVariable("RDCM_CHECKS_SOFTWARE_RENDERING") == "1")
+{
+    System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+    Console.WriteLine("NOTE RDCM_CHECKS_SOFTWARE_RENDERING is set: WPF renders in software, as on hosted runners.");
+}
 // A check that never returns (for example behind a dialog nobody closes) fails with a report instead of hanging CI.
 using var watchdog = new CheckWatchdog(CheckWatchdog.DefaultStallLimit, CheckWatchdog.DefaultExitGrace,
     line => Console.WriteLine(Redact(line)), ExitAfterStall);
