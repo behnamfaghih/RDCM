@@ -1,0 +1,60 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- Fictional RDCMan file with gateway, load-balancing and program settings. -->
+<RDCMan programVersion="2.93" schemaVersion="3">
+  <file>
+    <properties>
+      <name>Routing</name>
+    </properties>
+    <gatewaySettings inherit="None">
+      <enabled>True</enabled>
+      <hostName>gw.example.test</hostName>
+    </gatewaySettings>
+    <group>
+      <properties>
+        <name>Through gateway</name>
+      </properties>
+      <server>
+        <properties>
+          <name>gw-app.example.test</name>
+        </properties>
+      </server>
+    </group>
+    <group>
+      <properties>
+        <name>Direct</name>
+      </properties>
+      <gatewaySettings inherit="None">
+        <enabled>False</enabled>
+      </gatewaySettings>
+      <server>
+        <properties>
+          <name>direct.example.test</name>
+        </properties>
+      </server>
+      <server>
+        <properties>
+          <name>farm.example.test</name>
+        </properties>
+        <connectionSettings inherit="None">
+          <loadBalanceInfo>tsv://MS Terminal Services Plugin.1.Farm</loadBalanceInfo>
+        </connectionSettings>
+      </server>
+      <server>
+        <properties>
+          <name>app.example.test</name>
+        </properties>
+        <connectionSettings inherit="None">
+          <startProgram>C:\Tools\app.exe</startProgram>
+        </connectionSettings>
+      </server>
+      <server>
+        <properties>
+          <name>gw-own.example.test</name>
+        </properties>
+        <gatewaySettings inherit="None">
+          <enabled>yes</enabled>
+        </gatewaySettings>
+      </server>
+    </group>
+  </file>
+</RDCMan>

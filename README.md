@@ -31,7 +31,7 @@ The installer is **unsigned**, so Windows may show an Unknown Publisher or Smart
 ## Quick start
 
 1. Start **RDCM - Remote Connection Manager** from the Start menu.
-2. Add your computers: **Import connections…** reads `.rdp` files (up to 1,000 at once) or an RDCM export, **New connection…** (`Ctrl+N`) adds one, and **Add several connections…** takes a list or a range such as `web[01-12].example.com`. You review every import before anything is saved.
+2. Add your computers: **Import connections…** reads `.rdp` files, RDCMan `.rdg` files (up to 1,000 connections at once) or an RDCM export, **New connection…** (`Ctrl+N`) adds one, and **Add several connections…** takes a list or a range such as `web[01-12].example.com`. You review every import before anything is saved.
 3. Double-click a connection, or select it and press `Enter`. Windows asks you to sign in, and the desktop opens in a tab.
 4. Press `Ctrl+Shift+P` for **Go to…** and `F1` for every keyboard shortcut.
 

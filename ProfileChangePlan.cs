@@ -176,10 +176,17 @@ public sealed class ProfileChangePlan
     /// a similar one (same computer and port, different username) defaults to Add and offers Skip (TD-02, A2).
     /// </summary>
     public static ProfileChangePlan ImportRdp(IReadOnlyList<ConnectionProfile> current, IReadOnlyList<RdpFileResult> files) =>
-        ImportRdp(current.ToArray(), files.ToArray(), new Dictionary<int, ImportChoice>(), RdpImportNote);
+        ImportRdp(current.ToArray(), files.ToArray(), new Dictionary<int, ImportChoice>(),
+            files.All(file => file.FromRdg) ? RdgImportNote
+            : files.Any(file => file.FromRdg) ? $"{RdpImportNote} {RdgImportNote}" : RdpImportNote);
 
     private const string RdpImportNote =
         "Passwords, sign-in, display and local resource settings in .rdp files are never applied.";
+
+    /// <summary>A1b: what an .rdg import takes, and what it never applies.</summary>
+    public const string RdgImportNote =
+        "From .rdg files only server names, display names, stored ports and groups are imported; passwords, user names, " +
+        "gateways, smart groups and every other RDCMan setting are never applied.";
 
     /// <summary>
     /// A11: reviews new connections from a pasted list exactly as .rdp files are reviewed: duplicates, saved or in the
@@ -229,7 +236,7 @@ public sealed class ProfileChangePlan
                 (ids.Contains(profile!.Id) ? "A profile with this identifier is already present." : null);
             if (issue is not null)
             {
-                rows.Add(new(PreviewLabel(file.FileName), "Skip", issue));
+                rows.Add(new(PreviewLabel(file.RowLabel ?? file.FileName), "Skip", issue));
                 continue;
             }
 
@@ -277,7 +284,7 @@ public sealed class ProfileChangePlan
             if (choice == ImportChoice.Skip)
             {
                 var next = kind == DuplicateKind.Exact ? " Choose Add as copy to keep both." : " Choose Add to keep both.";
-                rows.Add(new(PreviewLabel(file.FileName), "Skip", $"{flag}{next}{rdcmOnly}")
+                rows.Add(new(PreviewLabel(file.RowLabel ?? file.FileName), "Skip", $"{flag}{next}{rdcmOnly}")
                     { Options = options, Choice = choice, Comparison = comparison });
                 continue;
             }
@@ -366,6 +373,7 @@ public sealed class ProfileChangePlan
         if (file.NotApplied.Count > 0) text.Append($" Not applied, RDCM keeps its own settings: {string.Join(", ", file.NotApplied)}.");
         if (file.Signed) text.Append(" The file's signature isn't checked, because only the address and username are imported.");
         if (file.IgnoredCount > 0) text.Append($" {file.IgnoredCount} other setting(s) ignored.");
+        if (file.Note is { } note) text.Append($" {note}");
         return text.ToString();
     }
 

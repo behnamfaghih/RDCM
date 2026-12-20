@@ -13,6 +13,11 @@ public sealed record RdpFileResult(string FileName, ConnectionProfile? Profile, 
     public bool Signed { get; init; }
     public int IgnoredCount { get; init; }
     public string? RenamedFrom { get; init; }
+    /// <summary>The review's label for a skipped row; an .rdg file has one row per server.</summary>
+    public string? RowLabel { get; init; }
+    /// <summary>A sentence the review adds to the row, such as a port the .rdg file doesn't store.</summary>
+    public string? Note { get; init; }
+    public bool FromRdg { get; init; }
 }
 
 /// <summary>
@@ -27,7 +32,7 @@ public static class RdpFileImport
     private const int MaxNameLength = 128;
 
     public const string TooManyReason = "RDCM imports up to 1,000 files at a time. Import the rest separately.";
-    public const string NotRdpReason = "Not an .rdp file. Import an RDCM .json export on its own.";
+    public const string NotRdpReason = "Not an .rdp or .rdg file. Import an RDCM .json export on its own.";
     public const string LineBreakReason =
         "The file has a stray line break or control character, so its settings could be read more than one way.";
     public const string FolderReason = "Folders aren't imported. Choose or drop the .rdp files themselves.";
@@ -67,7 +72,7 @@ public static class RdpFileImport
 
     /// <summary>
     /// Only a single selected .json file takes the RDCM JSON export route (as in 1.5.3, whose exports are .json).
-    /// Anything else, including a lone .rdg or other file, goes to the .rdp review, which names why it is skipped.
+    /// Anything else, including .rdg files, goes to the .rdp review, which reads .rdg files and names why others are skipped.
     /// </summary>
     public static bool IsJsonExportSelection(IReadOnlyList<string> paths) =>
         paths.Count == 1 && !Directory.Exists(paths[0]) &&
@@ -96,32 +101,49 @@ public static class RdpFileImport
         })
     ];
 
-    /// <summary>Reads the selected files in order. Existing names are used only to propose unique names.</summary>
+    /// <summary>
+    /// Reads the selected files in order; an .rdg file adds one result per server (A1b). Existing names are used only
+    /// to propose unique names. At most 1,000 connections are read in one import.
+    /// </summary>
     public static IReadOnlyList<RdpFileResult> ReadAll(IReadOnlyList<string> paths, IEnumerable<string> existingNames)
     {
         var taken = existingNames.Select(name => name?.Trim()).OfType<string>()
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var results = new List<RdpFileResult>(paths.Count);
+        var connections = 0;
         for (var index = 0; index < paths.Count; index++)
         {
             var path = paths[index];
             var fileName = SafeText(Path.GetFileName(path.TrimEnd('\\', '/')));
             if (fileName.Length == 0) fileName = $"File {index + 1}";
-            var result = index >= MaxFiles ? new RdpFileResult(fileName, null, TooManyReason) : Read(path, fileName);
-            if (result.Profile is { } profile)
+            IReadOnlyList<RdpFileResult> read = index >= MaxFiles ? [new RdpFileResult(fileName, null, TooManyReason)]
+                : IsRdg(path) ? RdgFileImport.Read(path, fileName)
+                : [Read(path, fileName)];
+            var found = read.Count(result => result.Profile is not null);
+            if (found > 0 && connections + found > MaxFiles)
+                read = [new RdpFileResult(fileName, null, RdgFileImport.TooManyForImportReason) { RowLabel = fileName, FromRdg = true }];
+            foreach (var item in read)
             {
-                var proposed = profile.Name;
-                if (taken.Contains(proposed))
+                var result = item;
+                if (result.Profile is { } profile)
                 {
-                    profile.Name = ProfileValidation.CopyName(proposed, taken);
-                    result = result with { RenamedFrom = proposed };
+                    var proposed = profile.Name;
+                    if (taken.Contains(proposed))
+                    {
+                        profile.Name = ProfileValidation.CopyName(proposed, taken);
+                        result = result with { RenamedFrom = proposed };
+                    }
+                    taken.Add(profile.Name);
+                    connections++;
                 }
-                taken.Add(profile.Name);
+                results.Add(result);
             }
-            results.Add(result);
         }
         return results;
     }
+
+    private static bool IsRdg(string path) =>
+        !Directory.Exists(path) && string.Equals(Path.GetExtension(path), ".rdg", StringComparison.OrdinalIgnoreCase);
 
     private static RdpFileResult Read(string path, string fileName)
     {
