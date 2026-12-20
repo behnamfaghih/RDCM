@@ -606,10 +606,88 @@ internal static class ScreenshotTour
         ThemeManager.ApplyWindowChrome(window);
         Pump(TimeSpan.FromSeconds(0.5));
         using var again = Capture(handle);
+        var colorMode = typeof(System.Windows.Forms.Application).GetProperty("ColorMode")?.GetValue(null);
+        var systemMode = typeof(System.Windows.Forms.Application).GetProperty("SystemColorMode")?.GetValue(null);
         Console.WriteLine($"CAPTION {name} dwmDark={dark} printed={Mean(printed, strip.Left, strip.Top):F0} screen={before:F0} " +
                           $"reapplied: printed={Mean(again, strip.Left, strip.Top):F0} screen={Screen():F0} " +
-                          $"foreground={GetForegroundWindow() == handle} hwndChildren={CountChildren(handle)}");
+                          $"foreground={GetForegroundWindow() == handle} hwndChildren={CountChildren(handle)} " +
+                          $"winformsColorMode={colorMode} winformsSystemColorMode={systemMode} " +
+                          $"visualStyles={System.Windows.Forms.Application.RenderWithVisualStyles} uxthemeAppMode={ProbeAppMode()}");
+        if (dark != 1 || CountChildren(handle) == 0 || GetForegroundWindow() != handle || Screen() < 128) return;
+
+        var zero = 0;
+        var one = 1;
+        DwmSetIntAttribute(handle, 20, ref zero, sizeof(int));
+        DwmSetIntAttribute(handle, 20, ref one, sizeof(int));
+        SetWindowPos(handle, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
+        Pump(TimeSpan.FromSeconds(0.5));
+        Console.WriteLine($"CAPTION-FIX {name} toggle+framechanged screen={Screen():F0}");
+
+        SendMessage(handle, 0x0086, IntPtr.Zero, IntPtr.Zero);
+        SendMessage(handle, 0x0086, new IntPtr(1), IntPtr.Zero);
+        Pump(TimeSpan.FromSeconds(0.5));
+        Console.WriteLine($"CAPTION-FIX {name} ncactivate screen={Screen():F0}");
+
+        var focused = System.Windows.Input.Keyboard.FocusedElement;
+        var hwndFocus = GetFocus();
+        Console.WriteLine($"CAPTION-FOCUS {name} wpfFocus={focused?.GetType().Name} win32FocusIsMain={hwndFocus == handle} win32FocusIsChild={IsChild(handle, hwndFocus)}");
+        window.Focus();
+        System.Windows.Input.Keyboard.Focus((IInputElement)window.FindName("SearchBox"));
+        SetFocus(handle);
+        Pump(TimeSpan.FromSeconds(0.5));
+        Console.WriteLine($"CAPTION-FIX {name} focus-main win32FocusIsChild={IsChild(handle, GetFocus())} screen={Screen():F0}");
+
+        foreach (var child in Children(handle))
+        {
+            if (!IsWindowVisible(child)) continue;
+            var buffer = new System.Text.StringBuilder(256);
+            GetClassName(child, buffer, buffer.Capacity);
+            Console.WriteLine($"CAPTION-CHILD {name} class={buffer} parentIsMain={GetParent(child) == handle}");
+        }
     }
+
+    private static string ProbeAppMode()
+    {
+        try { return ShouldAppsUseDarkMode() ? "apps-dark" : "apps-light"; }
+        catch (Exception exception) { return exception.GetType().Name; }
+    }
+
+    private static List<IntPtr> Children(IntPtr handle)
+    {
+        var list = new List<IntPtr>();
+        EnumChildWindows(handle, (child, _) => { list.Add(child); return true; }, IntPtr.Zero);
+        return list;
+    }
+
+    [DllImport("uxtheme.dll", EntryPoint = "#132")]
+    private static extern bool ShouldAppsUseDarkMode();
+
+    [DllImport("dwmapi.dll", EntryPoint = "DwmSetWindowAttribute")]
+    private static extern int DwmSetIntAttribute(IntPtr window, int attribute, ref int value, int size);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int cx, int cy, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetFocus();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetFocus(IntPtr window);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsChild(IntPtr parent, IntPtr window);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr window);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetParent(IntPtr window);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr window, System.Text.StringBuilder name, int capacity);
 
     private static int CountChildren(IntPtr handle)
     {
