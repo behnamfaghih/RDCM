@@ -142,5 +142,9 @@ public partial class MainWindow
     }
 
     /// <summary>E3: an unexpected error is closing RDCM, so closing doesn't ask about active sessions.</summary>
-    internal void PrepareForFatalExit() => _allowClose = true;
+    internal void PrepareForFatalExit()
+    {
+        _allowClose = true;
+        _closingAfterFatalError = true;
+    }
 }
