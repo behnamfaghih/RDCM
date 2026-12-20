@@ -61,8 +61,9 @@ internal static class WorkspaceBackupArchive
                 type =>
                 {
                     if (type.Type == typeof(BackupProfile))
-                        type.Properties.Single(property => property.Name == nameof(BackupProfile.Notes))
-                            .ShouldSerialize = static (_, _) => false;
+                        foreach (var property in type.Properties.Where(property =>
+                                     property.Name is nameof(BackupProfile.Notes) or nameof(BackupProfile.MultilineNotes)))
+                            property.ShouldSerialize = static (_, _) => false;
                 }
             }
         }
@@ -93,7 +94,8 @@ internal static class WorkspaceBackupArchive
             progress?.Report(BackupProgress.Writing);
             var payloads = new[]
             {
-                Encode(Profiles, snapshot.Profiles, snapshot.Profiles.Length, includeNotes ? PayloadJson : WithoutNotesJson),
+                Encode(Profiles, snapshot.Profiles, snapshot.Profiles.Length, includeNotes ? PayloadJson : WithoutNotesJson,
+                    snapshot.ProfilesSchema(includeNotes)),
                 Encode(Templates, snapshot.Templates, snapshot.Templates.Templates.Length, PayloadJson),
                 Encode(Views, snapshot.SavedViews, snapshot.SavedViews.Views.Length, PayloadJson),
                 Encode(Preferences, snapshot.Preferences, 1, PayloadJson)
@@ -177,11 +179,11 @@ internal static class WorkspaceBackupArchive
         }
 
         (PayloadSpec Spec, BackupPayload Descriptor, ReadOnlyMemory<byte> Bytes) Encode<T>(
-            PayloadSpec spec, T value, int count, JsonSerializerOptions options)
+            PayloadSpec spec, T value, int count, JsonSerializerOptions options, int schemaVersion = 1)
         {
             Reach(spec.Serialize);
             var data = Serialize(value, options, spec.Limit, cancellation);
-            var descriptor = new BackupPayload(spec.Name, spec.Schema, 1, data.Length, count, Sha(data.Span));
+            var descriptor = new BackupPayload(spec.Name, spec.Schema, schemaVersion, data.Length, count, Sha(data.Span));
             return (spec, descriptor, data);
         }
 
@@ -247,7 +249,8 @@ internal static class WorkspaceBackupArchive
         foreach (var spec in Specs)
         {
             if (!byName.TryGetValue(spec.Name, out var payload) ||
-                payload.Schema != spec.Schema || payload.SchemaVersion != 1 || payload.Bytes != zip.Length(spec.Name) ||
+                payload.Schema != spec.Schema || payload.Bytes != zip.Length(spec.Name) ||
+                payload.SchemaVersion != 1 && !(ReferenceEquals(spec, Profiles) && payload.SchemaVersion == WorkspaceBackupSnapshot.ProfilesSchemaVersion) ||
                 payload.Count < 0 || payload.Count > spec.MaxCount || payload.Sha256?.Length != 64)
                 throw VerificationError();
         }
@@ -258,6 +261,8 @@ internal static class WorkspaceBackupArchive
             ReadPayload<BackupSavedViews>(Views),
             ReadPayload<BackupPreferences>(Preferences));
         snapshot.Validate(manifest.NotesIncluded, readingArchive: true, cancellation);
+        // D11/D12: schema 1 profiles never carry the schema 2 members, and a schema 2 descriptor needs at least one.
+        if (snapshot.ProfilesSchema(manifest.NotesIncluded) != byName[Profiles.Name].SchemaVersion) throw VerificationError();
         if (snapshot.Profiles.Length != byName[Profiles.Name].Count ||
             snapshot.Templates.Templates.Length != byName[Templates.Name].Count ||
             snapshot.SavedViews.Views.Length != byName[Views.Name].Count || byName[Preferences.Name].Count != 1)

@@ -460,6 +460,7 @@ FirstRunChecks.RunAll(Run);
 ProductivityChecks.RunAll(Run);
 DiscoveryChecks.RunAll(Run);
 WorkspaceBackupChecks.RunAll(Run);
+WorkspaceBackupChecks.RunSchema2(Run);
 ForwardCompatibilityChecks.RunAll(Run);
 NoInstallZipChecks.RunAll(Run);
 FullScreenChecks.RunAll(Run);
