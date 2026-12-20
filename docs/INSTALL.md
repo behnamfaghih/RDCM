@@ -6,7 +6,7 @@ The installer, upgrades and removal, the no-install ZIP, building and checking R
 
 Download `RDCM-<version>-win-x64.msi` and its matching SHA-256 checksum from the [latest GitHub release](https://github.com/behnamfaghih/RDCM/releases/latest). The release page includes validation details for the published MSI. The current installer is **unsigned**.
 
-See the [RDCM 2.2.0 notes](releases/v2.2.0.md) for the current release, the [2.1.0 notes](releases/v2.1.0.md) for working with many sessions, the [2.0.2 notes](releases/v2.0.2.md) and [2.0.1 notes](releases/v2.0.1.md) for their fixes and the [2.0.0 notes](releases/v2.0.0.md) for everything new since 1.5.3.
+See the [RDCM 2.3.0 notes](releases/v2.3.0.md) for the current release, the [2.2.0 notes](releases/v2.2.0.md) for the Microsoft Store package, the [2.1.0 notes](releases/v2.1.0.md) for working with many sessions, the [2.0.2 notes](releases/v2.0.2.md) and [2.0.1 notes](releases/v2.0.1.md) for their fixes and the [2.0.0 notes](releases/v2.0.0.md) for everything new since 1.5.3.
 
 RDCM installs for your Windows account only, without administrator rights, into `%LOCALAPPDATA%\Programs\RDCM`, and adds **RDCM - Remote Connection Manager** to the Start menu (no desktop shortcut) and to **Settings > Apps > Installed apps**. Nothing else on the computer changes: no services, firewall rules, saved credentials, or policies.
 
