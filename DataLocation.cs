@@ -62,7 +62,8 @@ public static class DataLocation
         @"RDCM couldn't copy your connections and settings from %LOCALAPPDATA%\RDCM, the folder the installer version of RDCM uses, " +
         @"into %USERPROFILE%\.rdcm, the folder this version uses. Nothing was changed in either folder. " +
         "Close any other RDCM window, then start RDCM again to retry. If it keeps failing, the details name the file " +
-        @"that couldn't be copied: move that file out of %LOCALAPPDATA%\RDCM and start RDCM again.";
+        "that couldn't be copied: close any program that has it open, or, unless it is connections.json or settings.json, " +
+        @"move it out of %LOCALAPPDATA%\RDCM.";
 
     /// <summary>
     /// The Store package's first start: copies the installer build's folder, complete and unchanged, into the Store folder.
@@ -81,12 +82,7 @@ public static class DataLocation
             // The SearchOption overloads include hidden and system files, which recovery files may carry.
             if (!Directory.Exists(source) || !Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories).Any())
                 return new(DataMigrationOutcome.NothingToCopy, 0, null);
-            // That RDCM could save while the copy runs; its single-instance name is derived from the folder it uses.
-            if (Mutex.TryOpenExisting(SingleInstanceGuard.NameFor(source), out var running))
-            {
-                running.Dispose();
-                return new(DataMigrationOutcome.Failed, 0, "The installer or ZIP version of RDCM is running.");
-            }
+            if (InstallerBuildRunning(source)) return new(DataMigrationOutcome.Failed, 0, InstallerRunningError);
             if (Directory.Exists(staging)) DeleteFolder(staging);
             Directory.CreateDirectory(staging);
             foreach (var folder in Directory.EnumerateDirectories(source, "*", SearchOption.AllDirectories))
@@ -108,6 +104,11 @@ public static class DataLocation
             current = "";
             var listed = Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(source, file));
             if (!copied.SetEquals(listed)) throw new IOException("Files were added to or removed from the folder during the copy.");
+            if (InstallerBuildRunning(source))
+            {
+                TryDeleteFolder(staging);
+                return new(DataMigrationOutcome.Failed, 0, InstallerRunningError);
+            }
             var count = copied.Count;
             File.WriteAllText(Path.Combine(staging, MigrationNoteName),
                 $"RDCM {version} copied these files on {now.UtcDateTime:yyyy-MM-dd HH:mm} UTC from %LOCALAPPDATA%\\RDCM, the folder the " +
@@ -127,18 +128,35 @@ public static class DataLocation
         }
     }
 
-    // As File.Copy keeps them (the content, the attributes and the time it was last written), but flushed to the disk
-    // before the folder is renamed, so a crash can't leave a complete-looking Store folder with torn files.
+    private const string InstallerRunningError = "The installer or ZIP version of RDCM is running.";
+
+    // That RDCM could save while the copy runs; its single-instance name is derived from the folder it uses. An elevated
+    // one refuses access to its mutex, which still means it runs.
+    private static bool InstallerBuildRunning(string source)
+    {
+        try
+        {
+            if (!Mutex.TryOpenExisting(SingleInstanceGuard.NameFor(source), out var running)) return false;
+            running.Dispose();
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
+    // File.Copy keeps the content, attributes, encryption and last-write time; the copy is then flushed to the disk
+    // before the folder is renamed, so a crash can't leave a complete-looking Store folder with torn files. Opening it
+    // to flush writes nothing, so the last-write time stays the original's.
     private static void CopyThrough(string file, string copy)
     {
-        using (var input = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
-        using (var output = new FileStream(copy, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-        {
-            input.CopyTo(output);
-            output.Flush(flushToDisk: true);
-        }
-        File.SetLastWriteTimeUtc(copy, File.GetLastWriteTimeUtc(file));
-        File.SetAttributes(copy, File.GetAttributes(file));
+        File.Copy(file, copy);
+        var attributes = File.GetAttributes(copy);
+        var readOnly = attributes.HasFlag(FileAttributes.ReadOnly);
+        if (readOnly) File.SetAttributes(copy, attributes & ~FileAttributes.ReadOnly);
+        using (var output = new FileStream(copy, FileMode.Open, FileAccess.Write, FileShare.None)) output.Flush(flushToDisk: true);
+        if (readOnly) File.SetAttributes(copy, attributes);
     }
 
     private static bool SameContent(string first, string second)

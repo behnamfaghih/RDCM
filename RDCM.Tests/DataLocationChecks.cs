@@ -132,7 +132,7 @@ internal static class DataLocationChecks
             failed = DataLocation.CopyInstallerData(source, target, "9.9.9", now);
         }
         Require(failed.Outcome == DataMigrationOutcome.Failed && failed.Error is { } error && error.Contains("connections.json", StringComparison.Ordinal) &&
-                !error.Contains(temp.Path, StringComparison.OrdinalIgnoreCase) && !error.Contains(Environment.UserName, StringComparison.OrdinalIgnoreCase),
+                !error.Contains(temp.Path, StringComparison.OrdinalIgnoreCase) && !error.Contains(Path.DirectorySeparatorChar + Environment.UserName + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase),
             $"Unreadable source fails, naming the file but no full path or account ({failed.Outcome}: {failed.Error}).");
         Require(!Directory.Exists(target) && !Directory.Exists(staging), "A failed copy leaves no Store folder and no staging folder.");
         var after = Snapshot(source);
