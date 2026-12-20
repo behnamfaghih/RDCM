@@ -265,7 +265,8 @@ public static class RdgFileImport
         var properties = server.Named("properties").ToList();
         var names = properties.Count == 1 ? properties[0].Named("name").ToList() : [];
         var displays = properties.Count == 1 ? properties[0].Named("displayName").ToList() : [];
-        var shownName = Clean(displays is [var display] ? Value(display) : null) is { Length: > 0 } shown ? Truncate(shown)
+        var displayName = Clean(displays is [var display] ? Value(display) : null) is { Length: > 0 } shown ? Truncate(shown) : null;
+        var shownName = displayName is not null ? displayName
             : Clean(names is [var named] ? Value(named) : null) is { Length: > 0 } host ? Truncate(host)
             : $"Server {index + 1}";
         var label = $"{shownName} ({fileName})";
@@ -293,7 +294,8 @@ public static class RdgFileImport
         if (!portStored || gateway is null)
             notes.Add(portStored ? GatewayNotStoredNote : gateway is null ? DefaultsNotStoredNote : PortNotStoredNote);
         if (renamed || rootRenamed) notes.Add(GroupRenamedNote);
-        var profile = new ConnectionProfile { Name = shownName, Host = endpoint.Host, Port = port, Group = groupPath };
+        // Without a display name, the connection is named by the address it connects to, as an .rdp import names it.
+        var profile = new ConnectionProfile { Name = displayName ?? Truncate(endpoint.Host), Host = endpoint.Host, Port = port, Group = groupPath };
         return new RdpFileResult(fileName, profile, null)
         {
             RowLabel = label,

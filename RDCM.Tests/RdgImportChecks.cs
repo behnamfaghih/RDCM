@@ -193,7 +193,8 @@ internal static class RdgImportChecks
         // Hosts are parsed as for an .rdp file; names are never cut inside a character.
         Check(QuickConnectEndpoint.TryParse("198.51.100.010", "", "", out var normalized, out _) &&
               RdgFileImport.Parse("ip.rdg", Encoding.UTF8.GetBytes(Doc("<server><properties><name>198.51.100.010</name></properties></server>")))
-                  is [{ Profile: { } ip }] && ip.Host == normalized.Host, "An address is saved in the form an .rdp import saves it.");
+                  is [{ Profile: { } ip }] && ip.Host == normalized.Host && ip.Name == normalized.Host,
+            "An address is saved, and names the connection, in the form an .rdp import saves it.");
         var longName = new string('a', 127) + "\U0001F600";
         Check(RdgFileImport.Parse("long.rdg", Encoding.UTF8.GetBytes(Doc($"<server><properties><displayName>{longName}</displayName><name>long.example.test</name></properties></server>")))
                 is [{ Profile: { } named }] && named.Name.Length == 127 && !char.IsSurrogate(named.Name[^1]), "A long name is never cut inside a character.");
