@@ -14,7 +14,10 @@ param(
     [string]$LabHost = $env:RDCM_LAB_HOST,
     [string]$LabUser = $env:RDCM_LAB_USER,
     [string]$GatewayHost = $env:RDCM_GATEWAY_HOST,
-    [ValidateRange(10, 300)][int]$TimeoutSeconds = 120,
+    [ValidateRange(10, 300)][int]$TimeoutSeconds = 100,
+    # TSC_PROXY_CREDS_MODE: 0 a password (ask), 1 a smart card, 4 any method the gateway offers.
+    [ValidateSet(0, 1, 4)][int]$GatewayCredsSource = 0,
+    [string]$Name = $Route,
     [switch]$ConfirmDisposableRunner
 )
 
@@ -27,8 +30,8 @@ if ($Route -eq 'Gateway' -and -not $GatewayHost) { throw 'RDCM_GATEWAY_HOST is m
 if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') { throw 'Run this with Windows PowerShell in a single-threaded apartment.' }
 New-Item -ItemType Directory -Force -Path $LogRoot | Out-Null
 
-Add-Type -AssemblyName System.Windows.Forms
-Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @'
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition @'
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
@@ -79,6 +82,53 @@ public static class RdcmLabWindows
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd, StringBuilder text, int count);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int count);
+    [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
+
+    // If the connection hasn't signed in or ended after the given time (a modal prompt blocks the script's own loop),
+    // records the visible windows with their titles and a picture of this disposable runner's screen, then closes this
+    // process's dialogs so the control reports why it stopped.
+    public static void Watch(RdcmLabSink sink, IntPtr form, string folder, string name, int seconds)
+    {
+        var thread = new System.Threading.Thread(() =>
+        {
+            System.Threading.Thread.Sleep(seconds * 1000);
+            if (sink.LoggedIn || sink.DisconnectReason.HasValue) return;
+            var own = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
+            var lines = new List<string>();
+            var dialogs = new List<IntPtr>();
+            EnumWindows((hwnd, data) =>
+            {
+                if (!IsWindowVisible(hwnd)) return true;
+                var cls = new StringBuilder(256);
+                GetClassName(hwnd, cls, cls.Capacity);
+                var title = new StringBuilder(256);
+                GetWindowText(hwnd, title, title.Capacity);
+                uint pid;
+                GetWindowThreadProcessId(hwnd, out pid);
+                string process;
+                try { process = System.Diagnostics.Process.GetProcessById((int)pid).ProcessName; } catch { process = "?"; }
+                lines.Add(process + "|" + cls + "|" + title);
+                if (pid == own && hwnd != form) dialogs.Add(hwnd);
+                return true;
+            }, IntPtr.Zero);
+            System.IO.File.WriteAllLines(System.IO.Path.Combine(folder, "windows-" + name + ".txt"), lines);
+            try
+            {
+                var bounds = Screen.PrimaryScreen.Bounds;
+                using (var picture = new System.Drawing.Bitmap(bounds.Width, bounds.Height))
+                {
+                    using (var graphics = System.Drawing.Graphics.FromImage(picture)) graphics.CopyFromScreen(bounds.Location, System.Drawing.Point.Empty, bounds.Size);
+                    picture.Save(System.IO.Path.Combine(folder, "screen-" + name + ".png"), System.Drawing.Imaging.ImageFormat.Png);
+                }
+            }
+            catch (Exception exception) { System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "screen-" + name + ".txt"), exception.GetType().Name); }
+            sink.Events.Add("watchdog closed " + dialogs.Count + " window(s)");
+            foreach (var dialog in dialogs) PostMessage(dialog, 0x0010, IntPtr.Zero, IntPtr.Zero);
+        });
+        thread.IsBackground = true;
+        thread.Start();
+    }
 
     // Visible top-level windows as "process|class": no titles, so nothing typed or shown by Windows reaches the log.
     public static List<string> Visible()
@@ -101,7 +151,7 @@ public static class RdcmLabWindows
 }
 '@
 
-$result = [ordered]@{ route = $Route; labHost = $LabHost; gatewayHost = $(if ($Route -eq 'Gateway') { $GatewayHost } else { $null }) }
+$result = [ordered]@{ name = $Name; route = $Route; labHost = $LabHost; gatewayHost = $(if ($Route -eq 'Gateway') { $GatewayHost } else { $null }); gatewayCredsSource = $GatewayCredsSource }
 $form = New-Object System.Windows.Forms.Form
 $form.Text = "RDCM gateway lab ($Route)"
 $form.Width = 1100
@@ -127,7 +177,7 @@ if ($Route -eq 'Gateway') {
     $transport.GatewayHostname = $GatewayHost
     $transport.GatewayUsageMethod = 1         # TSC_PROXY_MODE_DIRECT: always use this gateway
     $transport.GatewayProfileUsageMethod = 1  # TSC_PROXY_PROFILE_MODE_EXPLICIT: these settings, not the defaults
-    $transport.GatewayCredsSource = 0         # TSC_PROXY_CREDS_MODE_USERPASS
+    $transport.GatewayCredsSource = $GatewayCredsSource
     $transport2 = $client.TransportSettings2
     $transport2.GatewayCredSharing = 1        # use the Remote Desktop sign-in for the gateway too
 } else {
@@ -142,6 +192,7 @@ $result.readBack = [ordered]@{
 
 $started = Get-Date
 $gatewayLog = 'Microsoft-Windows-TerminalServices-Gateway/Operational'
+[RdcmLabWindows]::Watch($rdp.Sink, $form.Handle, $LogRoot, $Name, [math]::Max(10, $TimeoutSeconds - 30))
 $client.Connect()
 $deadline = $started.AddSeconds($TimeoutSeconds)
 while (-not $rdp.Sink.LoggedIn -and $null -eq $rdp.Sink.DisconnectReason -and (Get-Date) -lt $deadline) {
@@ -166,11 +217,13 @@ if ($null -ne $rdp.Sink.DisconnectReason) {
 }
 $result.events = @($rdp.Sink.Events)
 try {
+    # The throwaway account and this runner's name are the only names in these messages.
     $result.gatewayEvents = @(Get-WinEvent -LogName $gatewayLog -ErrorAction Stop |
-        Where-Object { $_.TimeCreated -ge $started.AddSeconds(-2) } | Sort-Object TimeCreated | ForEach-Object { $_.Id })
+        Where-Object { $_.TimeCreated -ge $started.AddSeconds(-2) } | Sort-Object TimeCreated |
+        ForEach-Object { "$($_.Id): $((($_.Message -split "`n")[0]).Trim())" })
 } catch { $result.gatewayEvents = @("unavailable: $($_.Exception.GetType().Name)") }
 $form.Close()
 
-$result | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $LogRoot "route-$Route.json") -Encoding UTF8
+$result | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $LogRoot "route-$Name.json") -Encoding UTF8
 Write-Output ($result | ConvertTo-Json -Depth 4)
-if (-not $result.loggedIn) { throw "The $Route connection didn't sign in." }
+if (-not $result.loggedIn) { throw "The $Name connection didn't sign in." }
