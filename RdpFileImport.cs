@@ -18,6 +18,8 @@ public sealed record RdpFileResult(string FileName, ConnectionProfile? Profile, 
     /// <summary>A sentence the review adds to the row, such as a port the .rdg file doesn't store.</summary>
     public string? Note { get; init; }
     public bool FromRdg { get; init; }
+    /// <summary>A row that only says what a file holds that isn't imported; it isn't counted as a skipped connection.</summary>
+    public bool IsInformation { get; init; }
 }
 
 /// <summary>
@@ -121,7 +123,7 @@ public static class RdpFileImport
                 : [Read(path, fileName)];
             var found = read.Count(result => result.Profile is not null);
             if (found > 0 && connections + found > MaxFiles)
-                read = [new RdpFileResult(fileName, null, RdgFileImport.TooManyForImportReason) { RowLabel = fileName, FromRdg = true }];
+                read = [new RdpFileResult(fileName, null, RdgFileImport.TooManyForImportReason) { RowLabel = fileName, FromRdg = IsRdg(path) }];
             foreach (var item in read)
             {
                 var result = item;
@@ -330,7 +332,7 @@ public static class RdpFileImport
         return false;
     }
 
-    private static bool HasInlinePort(string address)
+    internal static bool HasInlinePort(string address)
     {
         var trimmed = address.Trim();
         if (trimmed.StartsWith('[')) return trimmed.Contains("]:", StringComparison.Ordinal);

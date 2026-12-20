@@ -17,6 +17,11 @@ public static class RdgFileImport
     public const int MaxServers = 1000;
     public const int MaxGroupDepth = 16;
     private const int MaxElementDepth = 64;
+    // Bounds on what one file can make RDCM hold and scan: every element, the attributes of one element, and the setting
+    // elements under one element (servers, groups and smart groups aren't counted there; the server limit covers them).
+    private const int MaxElements = 200_000;
+    private const int MaxAttributes = 64;
+    private const int MaxSettingsPerElement = 256;
     private const int MaxTextLength = 1024;
     private const int MaxNameLength = 128;
     private const int DefaultPort = 3389;
@@ -26,6 +31,9 @@ public static class RdgFileImport
         "This file isn't well-formed RDCMan XML, or it declares a document type (DTD), so nothing in it is imported.";
     public const string NotRdcmanReason = "This file isn't a Remote Desktop Connection Manager (.rdg) file.";
     public const string TooDeepReason = "The file nests its groups more than 16 levels deep, which RDCM doesn't read.";
+    public const string ElementsTooDeepReason = "The file nests its elements more than 64 levels deep, which RDCM doesn't read.";
+    public const string TooComplexReason =
+        "The file has more elements or attributes than an RDCMan file holds, so RDCM doesn't read it.";
     public const string TooManyReason = "The file has more than 1,000 servers. RDCM imports up to 1,000 connections at a time.";
     public const string TooManyForImportReason =
         "Importing this file would bring this import above 1,000 connections. Import it on its own.";
@@ -35,6 +43,10 @@ public static class RdgFileImport
     public const string InvalidPortReason = "The server's port isn't a number between 1 and 65535.";
     public const string ConflictReason =
         "The server or one of its groups has more than one value for the same setting, so it could be read more than one way.";
+    public const string InheritReason =
+        "The server or one of its groups has settings that aren't marked as its own or as inherited, so they could be read more than one way.";
+    public const string VmConsoleReason =
+        "RDCMan connects to this virtual machine's console through its Hyper-V host, which RDCM can't honour. Connecting directly would reach the host instead.";
     public const string GatewayReason =
         "RDCMan connects to this server through a Remote Desktop gateway, which RDCM can't honour. Connecting directly could bypass the intended route.";
     public const string LoadBalanceReason =
@@ -42,10 +54,15 @@ public static class RdgFileImport
     public const string ProgramReason = "RDCMan starts a program on this server instead of the desktop, which RDCM doesn't run.";
     public const string PortNotStoredNote =
         "The file doesn't store a port, so RDCM uses 3389; RDCMan used its own default on the PC that saved the file.";
+    public const string GatewayNotStoredNote =
+        "The file doesn't store gateway settings, so RDCM connects directly; RDCMan used its own default on the PC that saved the file, which may name a gateway.";
+    public const string DefaultsNotStoredNote =
+        "The file doesn't store a port or gateway settings, so RDCM uses 3389 and connects directly; RDCMan used its own defaults on the PC that saved the file, which may name a gateway.";
     public const string GroupRenamedNote = "A group name with “/” is shown with “-”, because RDCM uses “/” between group levels.";
 
-    public static string SchemaReason(string version) =>
-        $"This file was saved in RDCMan's format {version}, which RDCM doesn't read. Open and save it in RDCMan 2.7 or later, then import it again.";
+    public static string SchemaReason(string version) => version == "unknown"
+        ? "This file doesn't say which RDCMan format it was saved in, so RDCM doesn't read it. Open and save it in RDCMan 2.7 or later, then import it again."
+        : $"This file was saved in RDCMan's format {version}, which RDCM doesn't read. Open and save it in RDCMan 2.7 or later, then import it again.";
 
     // The categories a row can list, in the order they're listed, and the settings elements that put them there.
     private static readonly (string Category, string[] Elements)[] Categories =
@@ -61,19 +78,29 @@ public static class RdgFileImport
     // Children of connectionSettings that RDCM reads; any other child is a connection option it doesn't apply.
     private static readonly HashSet<string> ReadConnectionSettings = new(StringComparer.Ordinal) { "port", "loadBalanceInfo", "startProgram" };
 
+    // Children of a server's properties that RDCM reads or lists; any other child is a server option it doesn't apply.
+    private static readonly HashSet<string> KnownServerProperties =
+        new(StringComparer.Ordinal) { "name", "displayName", "comment", "connectionType", "vmId" };
+
     private sealed class Node(string name, string? inherit, Node? parent)
     {
         public string Name { get; } = name;
         public string? Inherit { get; } = inherit;
         public Node? Parent { get; } = parent;
         public List<Node> Children { get; } = [];
+        // The children that aren't servers, groups or smart groups, capped per element, so a scan of an element's
+        // settings is bounded however many servers sit beside them.
+        public List<Node> Settings { get; } = [];
         public System.Text.StringBuilder? Text { get; set; }
         public bool TextTooLong { get; set; }
 
-        public IEnumerable<Node> Named(string name) => Children.Where(child => child.Name == name);
+        public IEnumerable<Node> Named(string name) =>
+            (name is "server" or "group" or "smartGroup" ? Children : Settings).Where(child => child.Name == name);
 
-        // RDCMan writes inherit="FromParent" for settings taken from the parent; such an element holds nothing.
-        public bool IsExplicit => !string.Equals(Inherit, "FromParent", StringComparison.OrdinalIgnoreCase);
+        // RDCMan writes inherit="None" for settings an element holds itself and inherit="FromParent" for settings taken
+        // from its parent. Any other value, or none, is neither: a server under such an element is skipped.
+        public bool IsExplicit => string.Equals(Inherit, "None", StringComparison.OrdinalIgnoreCase);
+        public bool IsInherited => string.Equals(Inherit, "FromParent", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Reads one selected .rdg file without changing it.</summary>
@@ -103,10 +130,11 @@ public static class RdgFileImport
         Node root;
         try
         {
-            if (Load(data) is not { } loaded) return [Refused(fileName, TooDeepReason)];
-            root = loaded;
+            var (loaded, refusal) = Load(data);
+            if (refusal is not null) return [Refused(fileName, refusal)];
+            root = loaded!;
         }
-        catch (XmlException)
+        catch (Exception exception) when (exception is XmlException or ArgumentException or InvalidOperationException)
         {
             return [Refused(fileName, MalformedReason)];
         }
@@ -126,13 +154,14 @@ public static class RdgFileImport
 
         var rootGroup = GroupName(OnlyChild(Properties(file), "name"), out var rootRenamed) ?? FileStem(fileName);
         var results = servers.Select((server, index) => Server(server, index, fileName, rootGroup, rootRenamed)).ToList();
-        if (FileRow(root, file, smartGroups, emptyGroups) is { } notImported) results.Add(Refused(fileName, notImported));
+        if (FileRow(root, file, smartGroups, emptyGroups) is { } notImported) results.Add(Information(fileName, notImported));
         return results;
     }
 
-    // Streams the XML into a tree of element names, keeping text only for the values RDCM reads. Returns null when the
-    // file nests too deeply. A DTD, an entity reference or malformed XML throws XmlException.
-    private static Node? Load(byte[] data)
+    // Streams the XML into a tree of element names, keeping text only for the values RDCM reads. Returns a refusal when
+    // the file nests too deeply or holds too much. A DTD, an entity reference or malformed XML throws XmlException.
+    // A namespaced element never matches an RDCMan name: RDCMan files have no namespaces.
+    private static (Node? Root, string? Refusal) Load(byte[] data)
     {
         var settings = new XmlReaderSettings
         {
@@ -147,13 +176,16 @@ public static class RdgFileImport
         using var reader = XmlReader.Create(new MemoryStream(data, writable: false), settings);
         Node? root = null;
         Node? current = null;
+        var elements = 0;
         while (reader.Read())
         {
             switch (reader.NodeType)
             {
                 case XmlNodeType.Element:
-                    if (reader.Depth > MaxElementDepth) return null;
-                    var node = new Node(reader.LocalName, reader.GetAttribute("inherit"), current);
+                    if (reader.Depth > MaxElementDepth) return (null, ElementsTooDeepReason);
+                    if (++elements > MaxElements || reader.AttributeCount > MaxAttributes) return (null, TooComplexReason);
+                    var name = reader.NamespaceURI.Length == 0 ? reader.LocalName : ":" + reader.LocalName;
+                    var node = new Node(name, reader.GetAttribute("inherit"), current);
                     if (current is null)
                     {
                         root = node;
@@ -162,6 +194,11 @@ public static class RdgFileImport
                     else
                     {
                         current.Children.Add(node);
+                        if (name is not ("server" or "group" or "smartGroup"))
+                        {
+                            current.Settings.Add(node);
+                            if (current.Settings.Count > MaxSettingsPerElement) return (null, TooComplexReason);
+                        }
                         if (KeepsText(node)) node.Text = new();
                     }
                     if (!reader.IsEmptyElement) current = node;
@@ -180,12 +217,12 @@ public static class RdgFileImport
                     break;
             }
         }
-        return root ?? throw new XmlException("No root element.");
+        return (root ?? throw new XmlException("No root element."), null);
     }
 
     private static bool KeepsText(Node node) => (node.Parent?.Name, node.Name) switch
     {
-        ("properties", "name" or "displayName") => true,
+        ("properties", "name" or "displayName" or "connectionType" or "vmId") => true,
         ("connectionSettings", "port" or "loadBalanceInfo" or "startProgram") => true,
         ("gatewaySettings", "enabled") => true,
         _ => false
@@ -237,49 +274,69 @@ public static class RdgFileImport
         if (properties.Count > 1 || names.Count > 1 || displays.Count > 1) return Skip(ConflictReason);
         var hostText = names is [var nameNode] ? Value(nameNode)?.Trim() : null;
         if (string.IsNullOrEmpty(hostText)) return Skip(NoNameReason);
-        if (!ConnectionProfile.IsValidHost(hostText)) return Skip(InvalidNameReason);
+        // As for an .rdp file: the same parser, so the saved host is the normalized one; a port belongs in the settings.
+        if (!QuickConnectEndpoint.TryParse(hostText, "", "", out var endpoint, out _) || RdpFileImport.HasInlinePort(hostText) ||
+            !ConnectionProfile.IsValidHost(endpoint.Host))
+            return Skip(InvalidNameReason);
+        if (IsVmConsole(properties[0])) return Skip(VmConsoleReason);
 
         var chain = Chain(server).ToList();
         if (Groups(chain, rootGroup, out var renamed) is not { } groupPath) return Skip(ConflictReason);
-        if (!Effective(chain, "gatewaySettings", out var gateway) || !Effective(chain, "connectionSettings", out var connection))
-            return Skip(ConflictReason);
+        Node? connection = null;
+        var unclear = Effective(chain, "gatewaySettings", out var gateway);
+        unclear ??= Effective(chain, "connectionSettings", out connection);
+        if (unclear is not null) return Skip(unclear);
         if (gateway is not null && UsesGateway(gateway)) return Skip(GatewayReason);
-
-        var port = DefaultPort;
-        var portStored = false;
-        if (connection is not null)
-        {
-            if (ReadConnectionSettings.Any(setting => connection.Named(setting).Count() > 1)) return Skip(ConflictReason);
-            if (connection.Named("loadBalanceInfo").Any(node => !string.IsNullOrWhiteSpace(Value(node)))) return Skip(LoadBalanceReason);
-            if (connection.Named("startProgram").Any(node => !string.IsNullOrWhiteSpace(Value(node)))) return Skip(ProgramReason);
-            if (connection.Named("port").SingleOrDefault() is { } portNode)
-            {
-                if (!TryPort(Value(portNode), out port)) return Skip(InvalidPortReason);
-                portStored = true;
-            }
-        }
-
-        var listed = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var (category, elements) in Categories)
-        {
-            if (chain.Any(node => node.Children.Any(child => elements.Contains(child.Name) && child.IsExplicit && child.Children.Count > 0)))
-                listed.Add(category);
-        }
-        if (connection is not null && connection.Children.Any(child => !ReadConnectionSettings.Contains(child.Name))) listed.Add("connection options");
-        if (properties[0].Named("comment").Any()) listed.Add("comment");
+        if (ReadPort(connection, out var port, out var portStored) is { } portProblem) return Skip(portProblem);
 
         var notes = new List<string>();
-        if (!portStored) notes.Add(PortNotStoredNote);
+        if (!portStored || gateway is null)
+            notes.Add(portStored ? GatewayNotStoredNote : gateway is null ? DefaultsNotStoredNote : PortNotStoredNote);
         if (renamed || rootRenamed) notes.Add(GroupRenamedNote);
-        var profile = new ConnectionProfile { Name = shownName, Host = hostText, Port = port, Group = groupPath };
+        var profile = new ConnectionProfile { Name = shownName, Host = endpoint.Host, Port = port, Group = groupPath };
         return new RdpFileResult(fileName, profile, null)
         {
             RowLabel = label,
             FromRdg = true,
-            NotApplied = Categories.Select(category => category.Category).Where(listed.Contains).ToArray(),
+            NotApplied = NotApplied(chain, properties[0], connection),
             PasswordDiscarded = HasPassword(chain),
             Note = notes.Count == 0 ? null : string.Join(" ", notes)
         };
+    }
+
+    // RDCMan 2.7 and later connect to a Hyper-V virtual machine's console through its host: the name is the host's.
+    private static bool IsVmConsole(Node properties) =>
+        properties.Named("connectionType").Any(node => !string.Equals(Value(node)?.Trim(), "Normal", StringComparison.OrdinalIgnoreCase)) ||
+        properties.Named("vmId").Any(node => !string.IsNullOrWhiteSpace(Value(node)));
+
+    // Load balancing and a start program skip the server; a port must be stored once, as a number from 1 to 65535.
+    private static string? ReadPort(Node? connection, out int port, out bool stored)
+    {
+        port = DefaultPort;
+        stored = false;
+        if (connection is null) return null;
+        if (ReadConnectionSettings.Any(setting => connection.Named(setting).Count() > 1)) return ConflictReason;
+        if (connection.Named("loadBalanceInfo").Any(node => !string.IsNullOrWhiteSpace(Value(node)))) return LoadBalanceReason;
+        if (connection.Named("startProgram").Any(node => !string.IsNullOrWhiteSpace(Value(node)))) return ProgramReason;
+        if (connection.Named("port").SingleOrDefault() is not { } portNode) return null;
+        if (!TryPort(Value(portNode), out port)) return InvalidPortReason;
+        stored = true;
+        return null;
+    }
+
+    // The categories of settings stored for the server, its groups or the file that RDCM doesn't apply, in list order.
+    private static string[] NotApplied(List<Node> chain, Node properties, Node? connection)
+    {
+        var listed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (category, elements) in Categories)
+        {
+            if (chain.Any(node => node.Settings.Any(child => elements.Contains(child.Name) && !child.IsInherited && child.Children.Count > 0)))
+                listed.Add(category);
+        }
+        if (connection is not null && connection.Children.Any(child => !ReadConnectionSettings.Contains(child.Name))) listed.Add("connection options");
+        if (properties.Settings.Any(child => !KnownServerProperties.Contains(child.Name))) listed.Add("connection options");
+        if (properties.Named("comment").Any()) listed.Add("comment");
+        return Categories.Select(category => category.Category).Where(listed.Contains).ToArray();
     }
 
     // The server, then each group above it, then the file.
@@ -288,21 +345,24 @@ public static class RdgFileImport
         for (var node = server; node is not null && node.Name != "RDCMan"; node = node.Parent) yield return node;
     }
 
-    // The nearest explicit settings element of this kind, or null when the file stores none. False when one level holds two.
-    private static bool Effective(List<Node> chain, string kind, out Node? effective)
+    // The nearest explicit settings element of this kind, or null when the file stores none. Returns a reason to skip the
+    // server when one level holds two, or one that is neither explicit nor inherited.
+    private static string? Effective(List<Node> chain, string kind, out Node? effective)
     {
         effective = null;
         foreach (var node in chain)
         {
-            var explicitOnes = node.Named(kind).Where(child => child.IsExplicit).ToList();
-            if (explicitOnes.Count > 1) return false;
+            var stored = node.Named(kind).ToList();
+            if (stored.Any(child => !child.IsExplicit && !child.IsInherited)) return InheritReason;
+            var explicitOnes = stored.Where(child => child.IsExplicit).ToList();
+            if (explicitOnes.Count > 1) return ConflictReason;
             if (explicitOnes.Count == 1)
             {
                 effective = explicitOnes[0];
-                return true;
+                return null;
             }
         }
-        return true;
+        return null;
     }
 
     // Only one stored "False" turns the gateway off; any other stored value, or more than one, counts as using it.
@@ -319,8 +379,8 @@ public static class RdgFileImport
 
     // Matched by element name only; the password's value is never read.
     private static bool HasPassword(List<Node> chain) =>
-        chain.Any(node => node.Children.Any(child => child.Name is "logonCredentials" or "gatewaySettings" && child.Named("password").Any())) ||
-        chain[^1].Named("credentialsProfiles").Any(profiles => profiles.Children.Any(profile => profile.Named("password").Any()));
+        chain.Any(node => node.Settings.Any(child => child.Name is "logonCredentials" or "gatewaySettings" && child.Named("password").Any())) ||
+        chain[^1].Named("credentialsProfiles").Any(profiles => profiles.Settings.Any(profile => profile.Named("password").Any()));
 
     // "File/Group/Subgroup" from the file down to the server's group, or null when a group has conflicting names.
     private static string? Groups(List<Node> chain, string rootGroup, out bool renamed)
@@ -384,7 +444,9 @@ public static class RdgFileImport
 
     private static string? Clean(string? value) => value is null ? null : RdpFileImport.SafeText(value);
 
-    private static string Truncate(string value) => value.Length > MaxNameLength ? value[..MaxNameLength].TrimEnd() : value;
+    // Never splits a surrogate pair.
+    private static string Truncate(string value) => value.Length <= MaxNameLength ? value
+        : value[..(char.IsHighSurrogate(value[MaxNameLength - 1]) ? MaxNameLength - 1 : MaxNameLength)].TrimEnd();
 
     private static string FileStem(string fileName)
     {
@@ -395,4 +457,6 @@ public static class RdgFileImport
 
     private static RdpFileResult Refused(string fileName, string reason) =>
         new(fileName, null, reason) { RowLabel = fileName, FromRdg = true };
+
+    private static RdpFileResult Information(string fileName, string text) => Refused(fileName, text) with { IsInformation = true };
 }

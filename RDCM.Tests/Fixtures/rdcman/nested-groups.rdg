@@ -20,6 +20,15 @@
       <connectionSettings inherit="None">
         <port>3390</port>
       </connectionSettings>
+      <server>
+        <properties>
+          <displayName>Print 01</displayName>
+          <name>print01.syd.example.com</name>
+        </properties>
+        <connectionSettings inherit="None">
+          <connectToConsole>False</connectToConsole>
+        </connectionSettings>
+      </server>
       <group>
         <properties>
           <expanded>False</expanded>

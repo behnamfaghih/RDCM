@@ -55,6 +55,22 @@
           <enabled>yes</enabled>
         </gatewaySettings>
       </server>
+      <server>
+        <properties>
+          <connectionType>VirtualMachineConsoleConnect</connectionType>
+          <vmId>6f0c7c8e-1b2a-4c3d-8e9f-000000000001</vmId>
+          <displayName>VM 01</displayName>
+          <name>hyperv01.example.test</name>
+        </properties>
+      </server>
+      <server>
+        <properties>
+          <connectionType>Normal</connectionType>
+          <vmId />
+          <name>plain.example.test</name>
+          <sessionColour>Blue</sessionColour>
+        </properties>
+      </server>
     </group>
   </file>
 </RDCMan>

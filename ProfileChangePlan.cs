@@ -311,7 +311,7 @@ public sealed class ProfileChangePlan
         var duplicates = exactCount + similarCount == 0 ? ""
             : $" · {exactCount} exact duplicate{(exactCount == 1 ? "" : "s")}, {similarCount} similar";
         var plan = new ProfileChangePlan(current, result, rows,
-            $"{addedCount} to add · {files.Length - addedCount} to skip{duplicates} · {note}",
+            $"{addedCount} to add · {files.Length - addedCount - files.Count(file => file.IsInformation)} to skip{duplicates} · {note}",
             addedCount > 0, isRestore: false);
         if (exactCount + similarCount > 0)
         {
