@@ -16,7 +16,7 @@ If the reserved name differs from the first, the display name in `installer/msix
 Up to 1,000 characters; keep it under 270, because some Store layouts show only the start.
 
 ```text
-Keep your saved Windows Remote Desktop connections in one window and open every session in a tab. Search, labels and keyboard shortcuts get you to the right computer fast. RDCM never stores a password: Windows signs you in.
+Keep your Windows Remote Desktop connections in one window and open every session in a tab. Bring them over from RDCMan, mRemoteNG or .rdp files, connect through RD Gateways, and never store a password: Windows signs you in.
 ```
 
 ## Description
@@ -27,7 +27,10 @@ Up to 10,000 characters. No links.
 RDCM (Remote Connection Manager) is a free, open-source manager for Windows Remote Desktop connections. It keeps your saved connections in one window and opens each session in a tab, so a day spent across dozens of servers and desktops stays in one place.
 
 Every session in a tab
-RDCM hosts the Windows Remote Desktop control itself, so there are no separate Remote Desktop Connection windows to juggle. Drag tabs into the order you want, reopen a closed tab with Ctrl+Shift+T, and go full screen on the monitor RDCM is on or across all of them.
+RDCM hosts the Windows Remote Desktop control itself, so there are no separate Remote Desktop Connection windows to juggle. Drag tabs into the order you want, reopen a closed tab with Ctrl+Shift+T, go full screen on the monitor RDCM is on or across all of them, and, if you like, get yesterday's sessions back when RDCM starts.
+
+Through an RD Gateway when you need one
+Give a connection an RD Gateway, with bypass for local addresses and one shared sign-in when you want it. Windows does the gateway sign-in too, and RDCM's own connection checks never contact a computer behind a gateway directly.
 
 No passwords in RDCM
 Windows Security signs you in and can remember the sign-in in Credential Manager, as Remote Desktop Connection does. RDCM never stores, shows or logs a password, and its saved files hold none.
@@ -45,26 +48,32 @@ Changes you can review and undo
 Imports, bulk edits and workspace fixes show exactly what will change and save a recovery point first. Ctrl+Z undoes the last connection change. A file written by a newer version of RDCM is kept aside, never lost.
 
 Bring your connections with you
-Import .rdp files (up to 1,000 at once) or an RDCM export, add a list or a range such as web[01-12].example.com in one go, and review every import before anything is saved. Export everything or just a group, as RDCM JSON or a spreadsheet inventory.
+Import Remote Desktop Connection Manager (.rdg) and mRemoteNG files with their groups and folders, and .rdp files, up to 1,000 connections at once. You review every import before anything is saved, and RDCM never keeps or decrypts the passwords those files may hold. Add a list or a range such as web[01-12].example.com in one go, and export everything or just a group as RDCM JSON, a spreadsheet inventory or .rdp files.
 
 Built for everyday use
 RDCM is keyboard-first, follows Windows High Contrast, and stays sharp on monitors with different scaling. Press F1 to see every shortcut.
 
 Private by design
-No account, no cloud service, no telemetry and no ads. Your connections are kept in the .rdcm folder in your user profile, and RDCM never sends them anywhere. It connects only to the computers you open.
+No account, no cloud service, no telemetry and no ads. Your connections are kept in the .rdcm folder in your user profile, and RDCM never sends them anywhere. It connects only to the computers you open, and to their RD Gateway when you set one.
 
 Moving from the GitHub version
 The first time the Store version starts, it copies the connections, settings, recovery points and backups of the GitHub (MSI) version, checks every file, and leaves the original folder as it was. After that the two versions keep separate folders, so uninstall the GitHub version once you've moved.
 
 Good to know
-RDCM is for Windows Remote Desktop (RDP) only: it doesn't do SSH, VNC or other protocols, and connections through a Remote Desktop Gateway aren't supported yet. It runs on 64-bit Windows 10 (version 2004 or later) and Windows 11, and the interface is in English. Importing Remote Desktop Connection Manager (.rdg) files isn't available yet; .rdp files and lists are.
+RDCM is for Windows Remote Desktop (RDP) only: it doesn't do SSH, VNC or other protocols, and imports only the Remote Desktop connections from mRemoteNG. It runs on 64-bit Windows 10 (version 2004 or later) and Windows 11, and the interface is in English.
 
 RDCM is MIT licensed. The source code, release notes and issue tracker are on GitHub; the support link below goes there.
 ```
 
 ## What's new in this version (release notes)
 
-Leave this blank for the first submission. For later updates, paste the matching section of the release notes, shortened to 1,500 characters at most and without links. The text for 2.2.0, should it be needed:
+Leave this blank for the first submission. For later updates, paste the matching section of the release notes, shortened to 1,500 characters at most and without links. The text for 2.4.0, the update after 2.2.0 (see [submitting 2.4.0](../docs/STORE-SUBMISSION.md#submitting-240-as-an-update)):
+
+```text
+RDCM 2.4 connects through RD Gateways: give a connection a gateway, with bypass for local addresses and one shared sign-in if you want it. Import now brings your connections over from Remote Desktop Connection Manager (.rdg) and mRemoteNG files as well as .rdp files, keeping their groups and folders; you review everything before it's saved, and RDCM never reads the passwords those files may hold. RDCM can reopen your last set of sessions when it starts (Settings), set the maximum reconnect attempts per connection, and export connections as .rdp files for Remote Desktop Connection. Check connection now tests many selected connections at once. Imported names and groups are tidier: long group paths fit, and a group that differs only by case joins the existing one.
+```
+
+The text for 2.2.0, should it be needed:
 
 ```text
 RDCM 2.2 is the first version in the Microsoft Store. It keeps its connections in the .rdcm folder in your user profile, which stays when the app is removed, and on its first start copies the GitHub version's connections and settings there. The Store version needs no separate .NET runtime. Point to the storage note in the status bar to see which folder RDCM is using.
@@ -80,16 +89,19 @@ Up to 20, 200 characters each.
 4. Search that highlights matches, tag: and group: filters, and saved views pinned to the sidebar
 5. Production, Staging, Test and Development labels, and a question before connecting to Production
 6. A failed tab says what went wrong, checks the name and port, and reconnects when the computer answers
-7. Import .rdp files, add lists or ranges such as web[01-12].example.com, and review before saving
+7. Import RDCMan and mRemoteNG files with their groups, and .rdp files, lists or ranges, and review before saving
 8. Recovery points before bulk changes, Ctrl+Z for the last change, and files from newer versions kept aside
 9. Full screen on one monitor or across all of them
 10. Reopen closed tabs, drag tabs into order, and connect to a whole group at once
 11. Groups, tags, favourites and notes for every connection
-12. Export all connections or a group, as RDCM JSON or a spreadsheet inventory
+12. Export all connections or a group, as RDCM JSON, a spreadsheet inventory or .rdp files
 13. Keyboard-first, with Windows High Contrast and mixed monitor scaling supported
 14. Dark and light themes
 15. No account, no cloud service, no telemetry, no ads
 16. Free and open source (MIT licence)
+17. RD Gateway per connection, with bypass for local addresses and one shared sign-in
+18. Reopen your last set of sessions when RDCM starts (optional)
+19. Maximum reconnect attempts per connection
 
 ## Search terms (keywords)
 
@@ -116,9 +128,9 @@ Desktop, PNG, from `store/screenshots/` (made by the screenshot script at 1600 Ã
 | `search-light.png` | Search highlights what matched; tag: and group: filters narrow the list |
 | `production-confirmation-light.png` | RDCM asks before it connects to a Production computer |
 | `failure-recovery-dark.png` | A failed tab says what went wrong and reconnects when the computer answers |
-| `import-review-light.png` | Every import is reviewed before anything is saved |
+| `import-review-light.png` | Every import, from RDCMan, mRemoteNG or .rdp files, is reviewed before anything is saved |
 | `add-several-review-dark.png` | Add a list or a range of computers in one go |
-| `connection-editor-light.png` | Each connection's display, devices and security settings in one editor |
+| `connection-editor-light.png` | Each connection's sign-in, RD Gateway, display and device settings in one editor |
 | `sessions-dark.png` | Switch between open sessions from Go toâ€¦ |
 | `overview-dark.png` | Dark theme |
 

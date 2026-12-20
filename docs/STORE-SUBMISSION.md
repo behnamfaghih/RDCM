@@ -49,6 +49,16 @@ In Partner Center, open the app and choose **Start your submission**. Work throu
 - **Store link:** `https://apps.microsoft.com/detail/<Store ID>`.
 - Add `STORE_PRODUCT_ID` (the Store ID) as a repository variable too, if you want automatic submissions (below).
 
+## Submitting 2.4.0 as an update
+
+2.2.0 was the first submission. Submit 2.4.0 only after 2.2.0 has passed certification and is live in the Store; until then, leave the 2.2.0 submission as it is, and leave [automatic submissions](#automatic-submissions-optional) unset. If 2.2.0 fails certification, fix what the report names first.
+
+1. **Build the package from the release:** step 3 on the tag `v2.4.0`. The identity comes from the repository variables of step 2, so it matches the app in Partner Center, and only the version changes, to 2.4.0.0. Never change the identity to make an upload work.
+2. **Update the submission.** In Partner Center, open the app and choose **Update** on its submission. Partner Center copies 2.2.0's answers and listing.
+3. **Packages:** upload the 2.4.0 `.msix`. Partner Center checks that its identity matches and its version is higher than 2.2.0's.
+4. **Store listings (English (Australia)):** paste the new **Short description**, **Description** and **Product features** from [store/listing.md](../store/listing.md), and the 2.4.0 text into **What's new in this version**. Replace the screenshots with the current `store/screenshots/` set and its captions.
+5. **Submit to the Store.** Store users get 2.4.0 as an ordinary update, and their `.rdcm` folder stays as it is.
+
 ## Each release after that
 
 1. Release as usual (the D1 gates and the GitHub release).
