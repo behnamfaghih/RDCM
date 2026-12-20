@@ -176,9 +176,23 @@ public sealed class ProfileChangePlan
     /// a similar one (same computer and port, different username) defaults to Add and offers Skip (TD-02, A2).
     /// </summary>
     public static ProfileChangePlan ImportRdp(IReadOnlyList<ConnectionProfile> current, IReadOnlyList<RdpFileResult> files) =>
-        ImportRdp(current.ToArray(), files.ToArray(), new Dictionary<int, ImportChoice>(),
+        ImportRdp(current.ToArray(), JoinSavedGroups(current, files), new Dictionary<int, ImportChoice>(),
             files.All(file => file.FromRdg) ? RdgImportNote
             : files.Any(file => file.FromRdg) ? $"{RdpImportNote} {RdgImportNote}" : RdpImportNote);
+
+    // An imported group that differs from a saved group or parent only by case or spacing joins it, as Move to group and
+    // Add several do; the parsed results aren't changed.
+    private static RdpFileResult[] JoinSavedGroups(IReadOnlyList<ConnectionProfile> current, IReadOnlyList<RdpFileResult> files)
+    {
+        var resolve = GroupPath.Resolver(current.Select(profile => profile.Group));
+        return files.Select(file =>
+        {
+            if (file.Profile is not { } profile || resolve(profile.Group) is var group && group == profile.Group) return file;
+            var joined = profile.Copy();
+            joined.Group = group;
+            return file with { Profile = joined };
+        }).ToArray();
+    }
 
     private const string RdpImportNote =
         "Passwords, sign-in, display and local resource settings in .rdp files are never applied.";
