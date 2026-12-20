@@ -15,7 +15,9 @@
 #>
 param(
     [Parameter(Mandatory)][string]$OutDir,
-    [ValidateSet('Debug', 'Release')][string]$Configuration = 'Release'
+    [ValidateSet('Debug', 'Release')][string]$Configuration = 'Release',
+    # Microsoft Store size (1600 x 900, RDCM.Tests --store-screenshots) for store/screenshots; no social preview.
+    [switch]$Store
 )
 
 $ErrorActionPreference = 'Stop'
@@ -25,7 +27,8 @@ if (-not (Test-Path -LiteralPath $runner)) { throw "Build RDCM.Tests ($Configura
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 $log = Join-Path $OutDir 'screenshots.log'
-& $runner --screenshots $OutDir 2>&1 | Tee-Object -FilePath $log
+$mode = if ($Store) { '--store-screenshots' } else { '--screenshots' }
+& $runner $mode $OutDir 2>&1 | Tee-Object -FilePath $log
 $exit = $LASTEXITCODE
 $pictures = @(Get-ChildItem -LiteralPath $OutDir -Filter '*.png')
 Write-Output "$($pictures.Count) pictures in $OutDir (exit $exit)."

@@ -20,7 +20,7 @@ using Point = System.Windows.Point;
 /// The README screenshots (opt-in: <c>RDCM.Tests.exe --screenshots &lt;folder&gt;</c>, run by
 /// .github/scripts/New-RdcmScreenshots.ps1 on the rdcm-screenshots workflow; never part of the ordinary suite). Seeds a new
 /// temporary workspace from docs/screenshots/demo-profiles.json through RDCM's own JSON import, opens the real
-/// <see cref="MainWindow"/> with a visible frame of exactly 1280 × 800 on a 100% display, and saves PNG captures of RDCM's own
+/// <see cref="MainWindow"/> with a visible frame of exactly 1280 × 800 (1600 × 900 for the Store) on a 100% display, and saves PNG captures of RDCM's own
 /// windows only: PrintWindow of each window, an owned dialog composed over its main window, never the screen around them.
 /// Tabs connect for real to fictional computers, so each shows what RDCM really shows for it: still connecting to a
 /// documentation address that never answers, or the failure panel for a name that doesn't resolve. No remote desktop is
@@ -29,16 +29,21 @@ using Point = System.Windows.Point;
 internal static class ScreenshotTour
 {
     private const BindingFlags NonPublicInstance = BindingFlags.Instance | BindingFlags.NonPublic;
-    private const int FrameWidth = 1280;
-    private const int FrameHeight = 800;
+    // README pictures: 1280 × 800. Microsoft Store pictures (--store-screenshots): 1600 × 900, above the Store's
+    // 1366 × 768 minimum for desktop screenshots and still inside a 1920 × 1080 display.
+    private static int _frameWidth = 1280;
+    private static int _frameHeight = 800;
+    private static bool _store;
     private static readonly string[] Themes = ["Dark", "Light"];
     private static string _output = "";
     private static readonly List<string> Saved = [];
 
-    public static int Run(string outputFolder)
+    public static int Run(string outputFolder, bool store = false)
     {
         try
         {
+            _store = store;
+            (_frameWidth, _frameHeight) = store ? (1600, 900) : (1280, 800);
             _output = Path.GetFullPath(outputFolder);
             Directory.CreateDirectory(_output);
             var demoData = Path.Combine(RepositoryRoot(), "docs", "screenshots", "demo-profiles.json");
@@ -66,7 +71,7 @@ internal static class ScreenshotTour
             window = new MainWindow(new ProfileStore(Path.Combine(workspace.FullName, "connections.json")),
                 new AppSettingsStore(Path.Combine(workspace.FullName, "settings.json")))
             {
-                Width = FrameWidth, Height = FrameHeight, WindowStartupLocation = WindowStartupLocation.CenterScreen
+                Width = _frameWidth, Height = _frameHeight, WindowStartupLocation = WindowStartupLocation.CenterScreen
             };
             // Tabs open without the Production question; the question itself has its own picture.
             window.ProductionPrompt = _ => true;
@@ -271,7 +276,7 @@ internal static class ScreenshotTour
             // A tab here only goes from connecting to failed, so connecting after the capture means connecting during it.
             RequireConnecting();
         }
-        SocialPreview(Path.Combine(_output, "overview-dark.png"));
+        if (!_store) SocialPreview(Path.Combine(_output, "overview-dark.png"));
 
         // Five tabs would scroll the tab strip; the failure picture keeps three.
         foreach (var tab in tabs.Where(tab => tab.Identity.Name is "Warehouse kiosk 01" or "Perth front desk"))
@@ -381,17 +386,17 @@ internal static class ScreenshotTour
                 $"RDCM's window is on a monitor at {dpi.PixelsPerInchX:0} DPI; screenshots are taken at 100% (96 DPI) only.");
     }
 
-    /// <summary>Sizes the window so its visible frame (without the invisible resize borders) is exactly 1280 × 800.</summary>
+    /// <summary>Sizes the window so its visible frame (without the invisible resize borders) is exactly the tour's frame size.</summary>
     private static void FitFrame(Window window)
     {
         var handle = new WindowInteropHelper(window).Handle;
         var (outer, frame) = Bounds(handle);
-        window.Width = FrameWidth + (outer.Width - frame.Width);
-        window.Height = FrameHeight + (outer.Height - frame.Height);
+        window.Width = _frameWidth + (outer.Width - frame.Width);
+        window.Height = _frameHeight + (outer.Height - frame.Height);
         Pump(TimeSpan.FromSeconds(1));
         (_, frame) = Bounds(handle);
-        if (frame.Width != FrameWidth || frame.Height != FrameHeight)
-            throw new InvalidOperationException($"RDCM's window is {frame.Width} × {frame.Height}, not {FrameWidth} × {FrameHeight}.");
+        if (frame.Width != _frameWidth || frame.Height != _frameHeight)
+            throw new InvalidOperationException($"RDCM's window is {frame.Width} × {frame.Height}, not {_frameWidth} × {_frameHeight}.");
     }
 
     private static void SetTheme(MainWindow window, string appearance)
