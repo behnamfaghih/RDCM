@@ -26,7 +26,7 @@ RDCM is keyboard-first, follows Windows High Contrast and draws sharply on every
 2. Download `RDCM-<version>-win-x64.msi` and its SHA-256 checksum from the [latest release](https://github.com/behnamfaghih/RDCM/releases/latest), and compare the checksum.
 3. Open the MSI. It installs for your Windows account only, without administrator rights, and adds RDCM to the Start menu.
 
-The installer is **unsigned**, so Windows may show an Unknown Publisher or SmartScreen warning. Upgrading, uninstalling, the planned no-install ZIP and building from source are in [Install, upgrade and build](docs/INSTALL.md).
+The installer is **unsigned**, so Windows may show an Unknown Publisher or SmartScreen warning. From RDCM 2.3, each release also has a no-install ZIP for trying RDCM without installing. Upgrading, uninstalling, the ZIP and building from source are in [Install, upgrade and build](docs/INSTALL.md).
 
 ## Quick start
 

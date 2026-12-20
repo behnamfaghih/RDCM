@@ -57,6 +57,35 @@ jobs:
         run: |
           $hash = (Get-FileHash -LiteralPath $env:RDCM_CANDIDATE_PATH -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $env:RDCM_CANDIDATE_NAME" | Set-Content -LiteralPath "$env:RDCM_CANDIDATE_NAME.sha256" -Encoding ascii
+      - name: Build the no-install ZIP
+        # F4 (TD-07): each release publishes the ZIP beside the MSI. The script reruns the MSI's own PublishRdcm target and
+        # checks that the ZIP holds exactly the four shipped files, byte-identical to that publish, with a SHA-256 line.
+        shell: pwsh
+        env:
+          RDCM_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: ./.github/scripts/New-RdcmNoInstallZip.ps1 -RepoRoot . -OutDir zip-candidate
+      - name: Check the ZIP against the MSI's own files
+        # An administrative extraction unpacks the MSI without installing it; each ZIP entry must match the MSI's file.
+        shell: pwsh
+        env:
+          RDCM_CANDIDATE_PATH: ${{ steps.candidate.outputs.path }}
+          RDCM_CANDIDATE_VERSION: ${{ steps.candidate.outputs.version }}
+        run: |
+          $admin = Join-Path $env:RUNNER_TEMP 'rdcm-msi-admin'
+          $msi = (Resolve-Path -LiteralPath $env:RDCM_CANDIDATE_PATH).Path
+          $process = Start-Process msiexec.exe -ArgumentList @('/a', "`"$msi`"", '/qn', "TARGETDIR=`"$admin`"") -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Administrative extraction failed ($($process.ExitCode))." }
+          $manifest = Get-Content -LiteralPath 'zip-candidate/manifest.json' -Raw | ConvertFrom-Json
+          if ($manifest.version -ne $env:RDCM_CANDIDATE_VERSION -or $manifest.zip -ne "RDCM-$($env:RDCM_CANDIDATE_VERSION)-win-x64.zip") {
+            throw "The ZIP is for $($manifest.version), not $env:RDCM_CANDIDATE_VERSION."
+          }
+          foreach ($entry in $manifest.entries) {
+            $files = @(Get-ChildItem -LiteralPath $admin -Recurse -File -Filter $entry.name)
+            if ($files.Count -ne 1) { throw "The MSI holds $($files.Count) copies of $($entry.name)." }
+            $hash = (Get-FileHash -LiteralPath $files[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($hash -ne $entry.sha256) { throw "ZIP entry $($entry.name) differs from the MSI's file." }
+          }
+          "ZIP $($manifest.zip) matches the MSI's $($manifest.entries.Count) program files."
       - name: Stage MSI for manual installer and live RDP validation
         uses: actions/upload-artifact@v4
         with:
@@ -64,4 +93,6 @@ jobs:
           path: |
             ${{ steps.candidate.outputs.path }}
             ${{ steps.candidate.outputs.name }}.sha256
+            zip-candidate/RDCM-${{ steps.candidate.outputs.version }}-win-x64.zip
+            zip-candidate/RDCM-${{ steps.candidate.outputs.version }}-win-x64.zip.sha256
           if-no-files-found: error
