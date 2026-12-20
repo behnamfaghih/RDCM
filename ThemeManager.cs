@@ -76,9 +76,9 @@ public static class ThemeManager
         {
             DwmSetWindowAttribute(handle, DwmUseImmersiveDarkModeLegacy, ref dark, sizeof(int));
         }
-        // C14: Windows 10 and Server 2022 repaint an active window's caption only when its activation changes, so a
-        // theme chosen while the window is active kept the old caption until it lost focus. Inactive windows repaint
-        // when they're activated. Measured on a hosted Server 2022 runner (screen and PrintWindow agreed).
+        // C14: on a hosted Windows Server 2022 runner an active main window with session tabs kept its old caption after
+        // a theme change (the screen and PrintWindow agreed). Setting the attribute again and SWP_FRAMECHANGED didn't
+        // repaint it; an inactive and an active WM_NCACTIVATE did. An inactive window repaints when it's activated.
         if (changed && window.IsActive)
         {
             SendMessage(handle, WmNcActivate, IntPtr.Zero, IntPtr.Zero);

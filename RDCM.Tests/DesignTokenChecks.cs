@@ -142,9 +142,9 @@ internal static class DesignTokenChecks
     }
 
     /// <summary>
-    /// C14: Windows 10 and Server 2022 repaint an active window's caption only on an activation change, so a theme change
-    /// sends the window one inactive and one active WM_NCACTIVATE, and only when the dark mode value changes and the
-    /// window is active. The pixels were measured on a hosted Server 2022 runner; the screenshot tour checks them there.
+    /// C14: a theme change sends an active window one inactive and one active WM_NCACTIVATE, which repaints a caption
+    /// Windows left in the old theme, and only when the dark mode value changes. The pixels were measured on a hosted
+    /// Server 2022 runner; the screenshot tour checks them there.
     /// </summary>
     public static void CaptionRepaint()
     {
