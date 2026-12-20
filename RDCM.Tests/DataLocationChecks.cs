@@ -14,8 +14,10 @@ internal static class DataLocationChecks
             Location);
         run("TD-12 Store first start: the installer folder is copied whole and byte-identical (recovery points, kept-aside files, logs, hidden files, empty folders), the source is unchanged and a note says where it came from",
             CopiesEverything);
-        run("TD-12 Store first start: an existing Store folder is never merged or replaced, a missing or empty installer folder copies nothing, a stale staging folder is replaced, and a failed copy leaves neither a Store nor a staging folder",
+        run("TD-12 Store first start: an existing Store folder is never merged or replaced, a missing or empty installer folder copies nothing, a stale staging folder is replaced, and a failed copy (an unreadable file, a running installer RDCM, a folder link) leaves neither a Store nor a staging folder and names no full path",
             CopyEdges);
+        run("TD-12 Store first start: recovery points made by the installer build are listed and read back in the copy, and copies keep their last-write times",
+            RecoveryPointsInCopy);
     }
 
     private static void Location()
@@ -24,7 +26,13 @@ internal static class DataLocationChecks
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         Require(DataLocation.FolderFor(packaged: false) == Path.Combine(localData, "RDCM"), "Installer folder.");
         Require(DataLocation.FolderFor(packaged: true) == Path.Combine(profile, ".rdcm"), "Store folder.");
-        Require(!DataLocation.IsPackaged, "RDCM.Tests runs without package identity.");
+        Require(!DataLocation.IsPackaged, "RDCM.Tests runs without package identity, outside a package layout.");
+        using (var layout = new TempFolder())
+        {
+            Require(!DataLocation.IsPackageLayout(layout.Path), "A folder without a package manifest isn't a package layout.");
+            File.WriteAllText(Path.Combine(layout.Path, DataLocation.PackageManifestName), "<Package/>");
+            Require(DataLocation.IsPackageLayout(layout.Path), "The package manifest beside the executable marks the Store build.");
+        }
         Require(DataLocation.Folder == DataLocation.FolderFor(packaged: false) && DataLocation.InstallerFolder == DataLocation.Folder,
             "This process uses the installer folder.");
         Require(DataLocation.DisplayFolder == @"%LOCALAPPDATA%\RDCM", "Display form.");
@@ -123,12 +131,63 @@ internal static class DataLocationChecks
         {
             failed = DataLocation.CopyInstallerData(source, target, "9.9.9", now);
         }
-        Require(failed.Outcome == DataMigrationOutcome.Failed && !string.IsNullOrWhiteSpace(failed.Error), $"Unreadable source fails ({failed.Outcome}).");
+        Require(failed.Outcome == DataMigrationOutcome.Failed && failed.Error is { } error && error.Contains("connections.json", StringComparison.Ordinal) &&
+                !error.Contains(temp.Path, StringComparison.OrdinalIgnoreCase) && !error.Contains(Environment.UserName, StringComparison.OrdinalIgnoreCase),
+            $"Unreadable source fails, naming the file but no full path or account ({failed.Outcome}: {failed.Error}).");
         Require(!Directory.Exists(target) && !Directory.Exists(staging), "A failed copy leaves no Store folder and no staging folder.");
         var after = Snapshot(source);
         Require(after.Count == before.Count && after.All(entry => before[entry.Key] == entry.Value), "The source is unchanged after a failure.");
+        using (new SingleInstanceGuard(SingleInstanceGuard.NameFor(source)))
+        {
+            var running = DataLocation.CopyInstallerData(source, target, "9.9.9", now);
+            Require(running.Outcome == DataMigrationOutcome.Failed && !Directory.Exists(target) && !Directory.Exists(staging),
+                $"Nothing is copied while an installer RDCM uses the folder ({running.Outcome}).");
+        }
+        // A link back to the folder above. Creating one needs Developer Mode or administrator rights (the hosted runner).
+        var link = Path.Combine(source, "link");
+        var linkCreated = false;
+        try
+        {
+            Directory.CreateSymbolicLink(link, temp.Path);
+            linkCreated = true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+        if (linkCreated)
+        {
+            var linked = DataLocation.CopyInstallerData(source, target, "9.9.9", now);
+            Directory.Delete(link);
+            Require(linked.Outcome == DataMigrationOutcome.Failed && !Directory.Exists(target) && !Directory.Exists(staging),
+                $"A folder link stops the copy ({linked.Outcome}).");
+        }
         var retried = DataLocation.CopyInstallerData(source, target, "9.9.9", now);
         Require(retried.Outcome == DataMigrationOutcome.Copied, "The next start copies it.");
+    }
+
+    private static void RecoveryPointsInCopy()
+    {
+        using var temp = new TempFolder();
+        var source = Path.Combine(temp.Path, "RDCM");
+        var target = Path.Combine(temp.Path, ".rdcm");
+        Directory.CreateDirectory(source);
+        File.WriteAllText(Path.Combine(source, "connections.json"),
+            """[{"Id":"5d2a9c3e-61f0-4b7a-8c1d-0e6f4a7b0201","Name":"Before","Host":"before.example.test","Port":3389}]""");
+        var import = Path.Combine(temp.Path, "import.json");
+        File.WriteAllText(import, """[{"Name":"Added","Host":"added.example.test"}]""");
+        var installer = new ProfileStore(Path.Combine(source, "connections.json"));
+        installer.Apply(installer.PreviewImport(installer.Load(), import));
+        var points = installer.GetRecoveryPoints();
+        Require(points.Count >= 1, "The installer build made a recovery point.");
+        var written = File.GetLastWriteTimeUtc(Path.Combine(source, "connections.json"));
+
+        var result = DataLocation.CopyInstallerData(source, target, "9.9.9", DateTimeOffset.UtcNow);
+
+        Require(result.Outcome == DataMigrationOutcome.Copied, $"Copied ({result.Outcome}, {result.Error}).");
+        var store = new ProfileStore(Path.Combine(target, "connections.json"));
+        Require(store.Load().Select(profile => profile.Name).Order().SequenceEqual(["Added", "Before"]), "The copied profiles load.");
+        var copiedPoints = store.GetRecoveryPoints();
+        Require(copiedPoints.Count == points.Count && store.ReadRecoveryPoint(copiedPoints[0]).Single().Name == "Before",
+            "The Store build lists the copied recovery points and reads them back, integrity check included.");
+        Require(File.GetLastWriteTimeUtc(Path.Combine(target, "connections.json")) == written, "The copy keeps the last-write time.");
     }
 
     private static Dictionary<string, string> Snapshot(string folder) =>

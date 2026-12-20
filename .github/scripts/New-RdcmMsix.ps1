@@ -90,16 +90,16 @@ Set-Content -LiteralPath $manifestPath -Value $manifest -Encoding utf8NoBOM
 $work = New-Item -ItemType Directory -Force -Path "$PackagePath.work"
 try {
     $priConfig = Join-Path $work.FullName 'priconfig.xml'
-    & $makePri createconfig /cf $priConfig /dq en-AU /pv 10.0.0 /o | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "makepri createconfig failed (exit $LASTEXITCODE)." }
-    & $makePri new /pr $LayoutDir /cf $priConfig /mn $manifestPath /of (Join-Path $LayoutDir 'resources.pri') /o | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "makepri new failed (exit $LASTEXITCODE)." }
+    $output = & $makePri createconfig /cf $priConfig /dq en-AU /pv 10.0.0 /o 2>&1
+    if ($LASTEXITCODE -ne 0) { throw "makepri createconfig failed (exit $LASTEXITCODE):`n$($output -join "`n")" }
+    $output = & $makePri new /pr $LayoutDir /cf $priConfig /mn $manifestPath /of (Join-Path $LayoutDir 'resources.pri') /o 2>&1
+    if ($LASTEXITCODE -ne 0) { throw "makepri new failed (exit $LASTEXITCODE):`n$($output -join "`n")" }
 }
 finally { Remove-Item -LiteralPath $work.FullName -Recurse -Force -ErrorAction SilentlyContinue }
 
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $PackagePath) | Out-Null
-& $makeAppx pack /d $LayoutDir /p $PackagePath /o /h SHA256 | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "makeappx pack failed (exit $LASTEXITCODE)." }
+$output = & $makeAppx pack /d $LayoutDir /p $PackagePath /o /h SHA256 2>&1
+if ($LASTEXITCODE -ne 0) { throw "makeappx pack failed (exit $LASTEXITCODE):`n$($output -join "`n")" }
 
 $summary = [ordered]@{
     package              = Split-Path -Leaf $PackagePath

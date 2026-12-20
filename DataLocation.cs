@@ -30,12 +30,19 @@ public static class DataLocation
     internal const string StagingSuffix = ".copying";
     private const string InstallerFolderName = "RDCM";
     private const string PackagedFolderName = ".rdcm";
-    private const int AppModelErrorNoPackage = 15700;
+    private const int ErrorInsufficientBuffer = 122;
+    internal const string PackageManifestName = "AppxManifest.xml";
 
-    private static readonly Lazy<bool> Packaged = new(DetectPackage);
+    private static readonly Lazy<bool> Packaged = new(() => HasPackageIdentity() || IsPackageLayout(AppContext.BaseDirectory));
 
-    /// <summary>True when this process runs with package identity, that is, from the Microsoft Store package.</summary>
+    /// <summary>
+    /// True for the Microsoft Store build: this process has package identity, or runs from a package layout (an
+    /// AppxManifest.xml beside the executable, which the installer and ZIP never ship), so a start that somehow lacks
+    /// identity still finds the Store folder.
+    /// </summary>
     public static bool IsPackaged => Packaged.Value;
+
+    internal static bool IsPackageLayout(string baseDirectory) => File.Exists(Path.Combine(baseDirectory, PackageManifestName));
 
     /// <summary>This process's workspace folder.</summary>
     public static string Folder => FolderFor(IsPackaged);
@@ -54,36 +61,54 @@ public static class DataLocation
     public static string CopyFailedMessage =>
         @"RDCM couldn't copy your connections and settings from %LOCALAPPDATA%\RDCM, the folder the installer version of RDCM uses, " +
         @"into %USERPROFILE%\.rdcm, the folder this version uses. Nothing was changed in either folder. " +
-        "Close any other RDCM window, then start RDCM again to retry.";
+        "Close any other RDCM window, then start RDCM again to retry. If it keeps failing, the details name the file " +
+        @"that couldn't be copied: move that file out of %LOCALAPPDATA%\RDCM and start RDCM again.";
 
     /// <summary>
     /// The Store package's first start: copies the installer build's folder, complete and unchanged, into the Store folder.
-    /// The copy is staged beside the target and every file is compared with its source. Only then is the staged folder
-    /// renamed into place, so the Store folder either holds the whole copy or doesn't exist. The source is only read.
-    /// Nothing is copied when the Store folder exists already or the source holds no files.
+    /// The copy is staged beside the target, every file is written through to the disk and compared with its source, and
+    /// the source is listed again. Only then is the staged folder renamed into place, so the Store folder either holds the
+    /// whole copy or doesn't exist. The source is only read. Nothing is copied when the Store folder exists already or the
+    /// source holds no files, and nothing while an installer or ZIP RDCM has the source open.
     /// </summary>
     public static DataMigrationResult CopyInstallerData(string source, string target, string version, DateTimeOffset now)
     {
         if (Directory.Exists(target) || File.Exists(target)) return new(DataMigrationOutcome.AlreadyPresent, 0, null);
         var staging = target + StagingSuffix;
+        var current = "";
         try
         {
             // The SearchOption overloads include hidden and system files, which recovery files may carry.
             if (!Directory.Exists(source) || !Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories).Any())
                 return new(DataMigrationOutcome.NothingToCopy, 0, null);
+            // That RDCM could save while the copy runs; its single-instance name is derived from the folder it uses.
+            if (Mutex.TryOpenExisting(SingleInstanceGuard.NameFor(source), out var running))
+            {
+                running.Dispose();
+                return new(DataMigrationOutcome.Failed, 0, "The installer or ZIP version of RDCM is running.");
+            }
             if (Directory.Exists(staging)) DeleteFolder(staging);
             Directory.CreateDirectory(staging);
             foreach (var folder in Directory.EnumerateDirectories(source, "*", SearchOption.AllDirectories))
-                Directory.CreateDirectory(Path.Combine(staging, Path.GetRelativePath(source, folder)));
-            var count = 0;
+            {
+                current = Path.GetRelativePath(source, folder);
+                // A link could lead outside the folder or back into it; RDCM never creates one.
+                if (File.GetAttributes(folder).HasFlag(FileAttributes.ReparsePoint)) throw new IOException("The folder is a link.");
+                Directory.CreateDirectory(Path.Combine(staging, current));
+            }
+            var copied = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
             {
-                var relative = Path.GetRelativePath(source, file);
-                var copy = Path.Combine(staging, relative);
-                File.Copy(file, copy);
-                if (!SameContent(file, copy)) throw new IOException($"The copy of {relative} doesn't match the original.");
-                count++;
+                current = Path.GetRelativePath(source, file);
+                var copy = Path.Combine(staging, current);
+                CopyThrough(file, copy);
+                if (!SameContent(file, copy)) throw new IOException("The copy doesn't match the original.");
+                copied.Add(current);
             }
+            current = "";
+            var listed = Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(source, file));
+            if (!copied.SetEquals(listed)) throw new IOException("Files were added to or removed from the folder during the copy.");
+            var count = copied.Count;
             File.WriteAllText(Path.Combine(staging, MigrationNoteName),
                 $"RDCM {version} copied these files on {now.UtcDateTime:yyyy-MM-dd HH:mm} UTC from %LOCALAPPDATA%\\RDCM, the folder the " +
                 "installer (MSI) and ZIP versions of RDCM use. That folder was only read and is unchanged. From now on the Microsoft " +
@@ -96,8 +121,24 @@ public static class DataLocation
         {
             AppLog.Warning("The installer version's data folder couldn't be copied; nothing was changed.", exception);
             TryDeleteFolder(staging);
-            return new(DataMigrationOutcome.Failed, 0, $"{exception.GetType().Name}: {exception.Message}");
+            // Not the exception's message, which quotes full paths with the account name (as FatalErrorHandler avoids).
+            var where = current.Length > 0 ? $" ({current})" : "";
+            return new(DataMigrationOutcome.Failed, 0, $"{exception.GetType().Name} 0x{exception.HResult:X8}{where}");
         }
+    }
+
+    // As File.Copy keeps them (the content, the attributes and the time it was last written), but flushed to the disk
+    // before the folder is renamed, so a crash can't leave a complete-looking Store folder with torn files.
+    private static void CopyThrough(string file, string copy)
+    {
+        using (var input = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (var output = new FileStream(copy, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        {
+            input.CopyTo(output);
+            output.Flush(flushToDisk: true);
+        }
+        File.SetLastWriteTimeUtc(copy, File.GetLastWriteTimeUtc(file));
+        File.SetAttributes(copy, File.GetAttributes(file));
     }
 
     private static bool SameContent(string first, string second)
@@ -126,10 +167,11 @@ public static class DataLocation
         }
     }
 
-    private static bool DetectPackage()
+    // With no buffer, a packaged process gets ERROR_INSUFFICIENT_BUFFER and any other gets APPMODEL_ERROR_NO_PACKAGE.
+    private static bool HasPackageIdentity()
     {
         uint length = 0;
-        return GetCurrentPackageFullName(ref length, IntPtr.Zero) != AppModelErrorNoPackage;
+        return GetCurrentPackageFullName(ref length, IntPtr.Zero) == ErrorInsufficientBuffer;
     }
 
     [DllImport("kernel32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]

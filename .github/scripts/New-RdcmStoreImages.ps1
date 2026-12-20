@@ -142,6 +142,8 @@ function Get-IconFrames {
         $length = [BitConverter]::ToInt32($bytes, $entry + 8)
         $offset = [BitConverter]::ToInt32($bytes, $entry + 12)
         $frames[$size] = [byte[]]$bytes[$offset..($offset + $length - 1)]
+        # Package images must be PNG; an icon frame can also be a bitmap, which would make a broken .png.
+        if ([BitConverter]::ToString($frames[$size], 0, 8) -ne '89-50-4E-47-0D-0A-1A-0A') { throw "The $size x $size frame of Assets\RDCM.ico isn't PNG." }
     }
     return $frames
 }

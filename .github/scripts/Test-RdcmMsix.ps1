@@ -143,6 +143,8 @@ function Start-Packaged($Package, [string]$Step) {
     $appId = "$($Package.PackageFamilyName)!RDCM"
     $processId = [RdcmMsixTest.Native]::Activate($appId, "--connect $labId")
     $process = Get-Process -Id $processId
+    # Reading the handle now keeps it open, so ExitCode can still be read after the process ends.
+    $null = $process.Handle
     $path = $process.Path
     Check "${Step}: started through the package ($appId)" ($path -and $path.StartsWith($Package.InstallLocation, [StringComparison]::OrdinalIgnoreCase)) $path
     Wait-Window $process $Step
@@ -184,6 +186,7 @@ try {
     '[]' | Set-Content -LiteralPath (Join-Path $installerData 'checkpoints\synthetic\connections.json') -Encoding utf8NoBOM
     'Synthetic earlier log.' | Set-Content -LiteralPath (Join-Path $installerData 'Logs\rdcm-diagnostics.1.log') -Encoding utf8NoBOM
     $msiApp = Start-Process -FilePath (Join-Path $installDir 'RDCM.exe') -PassThru
+    $null = $msiApp.Handle
     Wait-Window $msiApp '1 MSI build'
     $listed = Wait-Until { Get-ListedProfiles $msiApp } 30
     Check '1 MSI build lists the synthetic profiles' ($null -ne $listed) "$(@($listed) -join ', ')"

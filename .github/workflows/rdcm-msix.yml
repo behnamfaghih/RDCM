@@ -134,7 +134,7 @@ jobs:
         if: always()
         run: |
           Get-ChildItem Cert:\LocalMachine\TrustedPeople, Cert:\CurrentUser\My |
-            Where-Object Subject -eq $env:TEST_SUBJECT | Remove-Item -ErrorAction SilentlyContinue
+            Where-Object Subject -eq $env:TEST_SUBJECT | Remove-Item -DeleteKey -ErrorAction SilentlyContinue
 
       - name: Upload the Store upload package
         if: always() && steps.store.outcome == 'success'
