@@ -1,0 +1,67 @@
+name: RDCM RD Gateway lab (opt-in)
+
+# B13: a disposable GitHub-hosted Windows Server runner becomes its own Remote Desktop host
+# (.github/scripts/Initialize-RdcmLiveLab.ps1: a throwaway account, its sign-in in Windows Credential Manager) and its own
+# RD Gateway (.github/scripts/Initialize-RdcmGatewayLab.ps1: the RDS-Gateway role, a self-signed certificate trusted on
+# this runner only, policies limited to the local Remote Desktop Users group). Test-RdcmGatewayRoute.ps1 then connects
+# the Remote Desktop control directly (the positive control) and through the gateway. No owner credential, secret or host
+# is used; nothing is captured from the session. Never point this at a self-hosted runner.
+on:
+  push:
+    branches: ['lab/**']
+    paths:
+      - '.github/workflows/rdcm-gateway-lab.yml'
+      - '.github/scripts/Initialize-RdcmGatewayLab.ps1'
+      - '.github/scripts/Test-RdcmGatewayRoute.ps1'
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type disposable-runner: this installs the RD Gateway role and creates a Windows account on the runner'
+        required: true
+        default: ''
+permissions:
+  contents: read
+jobs:
+  gateway-lab:
+    name: RD Gateway lab (windows-2022)
+    if: github.event_name == 'push' || inputs.confirm == 'disposable-runner'
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Prepare the runner as its own Remote Desktop host
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP "rdcm-gateway-lab-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          "LAB_LOG=$log" >> $env:GITHUB_ENV
+          ./.github/scripts/Initialize-RdcmLiveLab.ps1 -LogRoot $log -ConfirmDisposableRunner
+
+      - name: Make the runner its own RD Gateway
+        id: gateway
+        timeout-minutes: 15
+        shell: powershell
+        run: ./.github/scripts/Initialize-RdcmGatewayLab.ps1 -LogRoot $env:LAB_LOG -ConfirmDisposableRunner
+
+      - name: Connect directly (positive control)
+        id: direct
+        if: always() && steps.gateway.outcome != 'skipped'
+        timeout-minutes: 5
+        shell: powershell
+        run: ./.github/scripts/Test-RdcmGatewayRoute.ps1 -LogRoot $env:LAB_LOG -Route Direct -ConfirmDisposableRunner
+
+      - name: Connect through the gateway
+        if: always() && steps.gateway.outcome == 'success'
+        timeout-minutes: 5
+        shell: powershell
+        run: ./.github/scripts/Test-RdcmGatewayRoute.ps1 -LogRoot $env:LAB_LOG -Route Gateway -ConfirmDisposableRunner
+
+      - name: Upload gateway lab evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rdcm-gateway-lab-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.LAB_LOG }}
+          if-no-files-found: warn
