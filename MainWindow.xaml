@@ -294,6 +294,9 @@
                                     <MenuItem Header="Copy address" Tag="selection" Click="CopyAddress_Click"
                                               local:UiAssist.Icon="&#xE8C8;" InputGestureText="Ctrl+C"
                                               AutomationProperties.Name="Copy the selected connections' addresses" />
+                                    <MenuItem x:Name="CheckConnectionMenuItem" Header="Check connection" Tag="selection"
+                                              Click="CheckSelected_Click" local:UiAssist.Icon="&#xE9D9;"
+                                              AutomationProperties.Name="Check the selected connections' names and ports" />
                                     <MenuItem Header="Duplicate…" Tag="single" Click="Duplicate_Click"
                                               local:UiAssist.Icon="&#xE8C8;"
                                               AutomationProperties.Name="Duplicate selected profile" />

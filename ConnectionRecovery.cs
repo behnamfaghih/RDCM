@@ -329,7 +329,8 @@ public static class ConnectionRecovery
 
     public static string Checking(int port) => $"Checking the computer name and port {port}…";
 
-    public static string Describe(ReachabilityResult result, int port)
+    /// <summary>Two sentences: the name, then the port. <paramref name="onFailedTab"/> adds the panel's Try again advice.</summary>
+    public static string Describe(ReachabilityResult result, int port, bool onFailedTab = true)
     {
         var name = result.Name switch
         {
@@ -344,7 +345,7 @@ public static class ConnectionRecovery
         {
             PortCheck.NotChecked when result.Name == NameCheck.Missing => null,
             PortCheck.NotChecked => $"Port {port} wasn't checked.",
-            PortCheck.Open => $"Port {port} answered. Select Try again to connect.",
+            PortCheck.Open => onFailedTab ? $"Port {port} answered. Select Try again to connect." : $"Port {port} answered.",
             PortCheck.Refused => $"Port {port} refused the connection. Remote Desktop may be off, or the computer may still be starting.",
             PortCheck.TimedOut => $"Port {port} didn't answer in time. The computer may be off or restarting, or a firewall may be blocking it.",
             PortCheck.Unreachable => $"Port {port} couldn't be reached: there's no network route to the computer. Check your network or VPN connection.",
@@ -352,6 +353,20 @@ public static class ConnectionRecovery
         };
         return portText is null ? name : $"{name}\n{portText}";
     }
+
+    /// <summary>A few words for one row of Check connection (B6 on request); <see cref="Describe"/> has the details.</summary>
+    public static string Summarize(ReachabilityResult result, int port) => result switch
+    {
+        { Port: PortCheck.Open } => $"Port {port} answered",
+        { Name: NameCheck.Missing } => "No computer name",
+        { Name: NameCheck.NotFound } => "Name not found",
+        { Name: NameCheck.TimedOut } => "Name lookup took too long",
+        { Name: NameCheck.Failed } => "Couldn't be checked",
+        { Port: PortCheck.Refused } => $"Port {port} refused",
+        { Port: PortCheck.TimedOut } => $"Port {port} didn't answer in time",
+        { Port: PortCheck.Unreachable } => "No network route",
+        _ => $"Port {port} couldn't be checked"
+    };
 
     public static string Waiting(string label, int attempts, TimeSpan elapsed) =>
         $"Waiting for {label} · checked {attempts} {(attempts == 1 ? "time" : "times")} · {(int)elapsed.TotalMinutes}:{elapsed.Seconds:00}";

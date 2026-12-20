@@ -425,6 +425,11 @@ internal static class DialogTemplateChecks
                 new ConnectionProfile { Name = "Synthetic db", Host = "synthetic-db.example.invalid", Group = "Synthetic other" }
             ], ["Synthetic", "Synthetic other"])),
             ("Move to group", () => new MoveToGroupDialog([profile], GroupPath.Tree(["Synthetic", "Synthetic/Child"]))),
+            ("Check connections", () => new ConnectionCheckDialog(
+            [
+                profile,
+                new ConnectionProfile { Name = "Synthetic db", Host = "synthetic-db.example.invalid", Port = 3390, Group = "Synthetic" }
+            ], new SilentProbe())),
             ("Add several connections", () => new AddSeveralDialog(GroupPath.Tree(["Synthetic", "Synthetic/Child"]))),
             ("Export connections", () => new ExportDialog([profile], [profile])),
             ("Review import", () => new ProfileReviewDialog(ProfileChangePlan.Import([], [profile]))),
@@ -440,6 +445,16 @@ internal static class DialogTemplateChecks
             ("Templates", () => new TemplateManagerDialog(new TemplateStore(Path.Combine(folder, "templates.json")), [template])),
             ("Workspace backup", () => new WorkspaceBackupDialog(_ => throw new OperationCanceledException()))
         ];
+    }
+
+    /// <summary>Never answers: the Check connections dialog stays in its checking state, and closing it cancels the wait.</summary>
+    private sealed class SilentProbe : IReachabilityProbe
+    {
+        public async Task<ReachabilityResult> CheckAsync(string host, int port, TimeSpan timeout, CancellationToken cancellation)
+        {
+            await Task.Delay(Timeout.Infinite, cancellation);
+            throw new OperationCanceledException(cancellation);
+        }
     }
 
     private static void RequireTemplate(Window window, string name, MonitorDescription monitor)
