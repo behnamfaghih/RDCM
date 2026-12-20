@@ -144,6 +144,7 @@ public static class GroupPath
     /// <summary>The longest group path an import writes; deeper levels go into the deepest group that fits.</summary>
     public const int MaxImportedLength = 256;
 
+    // Names MaxImportedLength's value.
     public const string ShortenedNote =
         "Its group path is longer than 256 characters, so it's added to the deepest group that fits.";
 

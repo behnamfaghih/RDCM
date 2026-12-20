@@ -386,7 +386,7 @@ public static class RdgFileImport
         chain[^1].Named("credentialsProfiles").Any(profiles => profiles.Settings.Any(profile => profile.Named("password").Any()));
 
     // "File/Group/Subgroup" from the file down to the server's group, or null when a group has conflicting names. A path
-    // over 256 characters keeps the deepest group that fits.
+    // over GroupPath.MaxImportedLength characters keeps the deepest group that fits.
     private static string? Groups(List<Node> chain, string rootGroup, out bool renamed, out bool shortened)
     {
         renamed = false;

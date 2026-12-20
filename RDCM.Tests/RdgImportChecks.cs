@@ -319,6 +319,13 @@ internal static class RdgImportChecks
         Check(plan.Rows[0].Reason.Contains(" to lab/Sydney ", StringComparison.Ordinal),
             $"The review shows the group the connection joins: {plan.Rows[0].Reason}");
         Check(incoming[0].Profile?.Group == "Lab/SYDNEY", "Reviewing an import doesn't change what the file read.");
+
+        // .rdp files go to General, or to a saved group spelled differently.
+        var rdp = RdpFileImport.Parse("web.rdp", Encoding.UTF8.GetBytes("full address:s:web.example.test\r\n"));
+        var savedGeneral = new ConnectionProfile { Name = "Saved", Host = "saved.example.test", Group = "general" };
+        Check(rdp.Profile?.Group == "General" &&
+              ProfileChangePlan.ImportRdp([savedGeneral], [rdp]).After.Last().Group == "general",
+            "An .rdp import joins a saved group that differs from General only by case.");
     }
 
     private static void Expect(RdpFileResult result, string name, string host, int port, string group) =>
