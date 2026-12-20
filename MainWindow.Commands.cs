@@ -117,6 +117,16 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
+            Id = "connection.check", Title = "Check connection to selected connections", Category = ConnectionsCategory,
+            Icon = "\uE9D9", Keywords = "reachable reachability online offline ping port name lookup resolve test diagnose",
+            MultiSelection = MultiSelectionBehaviour.AllSelected,
+            CanExecute = () => SelectedProfiles.Count is > 0 and <= ConnectionCheckBatch.MaxConnections,
+            UnavailableReason = () => SelectedProfiles.Count > ConnectionCheckBatch.MaxConnections
+                ? ConnectionCheckBatch.TooMany(SelectedProfiles.Count) : null,
+            Execute = CheckSelectedConnections
+        });
+        _commands.Add(new AppCommand
+        {
             Id = "connection.favorite", Title = "Add or remove selected connection from favourites",
             Category = ConnectionsCategory, Icon = "\uE734", Shortcut = new(Key.D, ModifierKeys.Control),
             Keywords = "star pin favorite", CanExecute = () => SelectedProfile is not null,

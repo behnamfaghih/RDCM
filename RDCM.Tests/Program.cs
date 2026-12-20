@@ -306,6 +306,8 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         ConnectionRecoveryChecks.EditingAndTeardown);
     Run("failure recovery UI: the production check shows an open and a refused loopback port in the panel within 5 s, and focus returns to Check connection",
         ConnectionRecoveryChecks.LoopbackPanel);
+    Run("B6 check selected UI: the command and list menu check the selected rows in the list's order, name each result, swap Cancel check and Check again with focus, cancel on Close and save nothing",
+        ConnectionCheckChecks.Desktop);
     Run("E6 native window error: a native exception from a session's own window ends only that tab, with its message and a fresh control, while RDCM and the other tab stay open",
         NativeWindowErrorChecks.OnlyThatTabEnds);
     Run("E6 native window error: a native exception in the window procedure of the control's host window or its panel stays out of Windows Forms' error handling and ends only that tab",
@@ -464,6 +466,7 @@ DisplayPreferenceChecks.RunAll(Run);
 FocusReleaseChecks.RunAll(Run);
 LiveTestServerChecks.RunAll(Run);
 ConnectionRecoveryChecks.RunAll(Run);
+Run("B6 check selected: at most four checks at once, each row once with its saved port, short results without the host, Check again, and Cancel that ignores late answers", ConnectionCheckChecks.Pure);
 BulkEditChecks.RunAll(Run);
 GroupTreeChecks.RunAll(Run);
 JumpListUndoChecks.RunAll(Run);
