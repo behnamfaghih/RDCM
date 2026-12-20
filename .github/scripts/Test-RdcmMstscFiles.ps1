@@ -29,13 +29,14 @@ New-Item -ItemType Directory -Force -Path $LogRoot | Out-Null
 $pictures = Join-Path $LogRoot 'mstsc-pictures'
 New-Item -ItemType Directory -Force -Path $pictures | Out-Null
 
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 public static class RdcmMstscNative
 {
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 }
 '@
 $A = [System.Windows.Automation.AutomationElement]
@@ -55,10 +56,22 @@ function Find-Window([int]$ProcessId, [string]$Pattern, [int]$Seconds = 20) {
     $null
 }
 
+# Remote Desktop Connection's dialogs show most controls to UI Automation as plain panes, so a control is found by its
+# name, preferring the given type, then a Win32 control of the given class.
 function Find-Element($Parent, [string]$Name, [string]$Type) {
+    $named = @(foreach ($element in $Parent.FindAll($Scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
+        if ($element.Current.Name -eq $Name) { $element }
+    })
+    foreach ($element in $named) { if ($element.Current.ControlType.ProgrammaticName -eq "ControlType.$Type") { return $element } }
+    foreach ($element in $named) { if ($element.Current.ClassName -eq $Type) { return $element } }
+    foreach ($element in $named) { if ($element.Current.NativeWindowHandle -ne 0) { return $element } }
+    if ($named.Count -gt 0) { return $named[0] }
+    $null
+}
+
+function Find-Class($Parent, [string]$ClassName) {
     foreach ($element in $Parent.FindAll($Scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
-        $current = $element.Current
-        if ($current.Name -eq $Name -and $current.ControlType.ProgrammaticName -eq "ControlType.$Type") { return $element }
+        if ($element.Current.ClassName -eq $ClassName) { return $element }
     }
     $null
 }
@@ -81,18 +94,30 @@ function Get-Dump($Element) {
     , $rows.ToArray()
 }
 
-# Buttons are clicked with a posted BM_CLICK, so a button that opens a modal dialog doesn't block the script.
+# A Win32 button is clicked with a posted BM_CLICK, so a button that opens a modal dialog doesn't block the script. A
+# control drawn without its own window (the newer Windows notices) is focused and pressed with the space bar.
 function Click($Element) {
     $handle = [IntPtr]$Element.Current.NativeWindowHandle
-    if ($handle -eq [IntPtr]::Zero) { throw "The control '$($Element.Current.Name)' has no window to click." }
-    [void][RdcmMstscNative]::PostMessage($handle, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero)
+    if ($handle -ne [IntPtr]::Zero -and $Element.Current.ClassName -eq 'Button') {
+        [void][RdcmMstscNative]::PostMessage($handle, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero)
+        return 'BM_CLICK'
+    }
+    try {
+        $Element.SetFocus()
+        Start-Sleep -Milliseconds 300
+        [System.Windows.Forms.SendKeys]::SendWait(' ')
+        return 'focus and space'
+    } catch { return "not clicked: $($_.Exception.Message)" }
 }
 
+# The tabs of Remote Desktop Connection's options, in order; a tab is chosen through its Win32 tab control.
+$TabIndex = @{ General = 0; Display = 1; 'Local Resources' = 2; Experience = 3; Advanced = 4 }
 function Select-Tab($Window, [string]$Name) {
-    $tab = Find-Element $Window $Name 'TabItem'
-    if (-not $tab) { return $false }
-    $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    Start-Sleep -Milliseconds 500
+    $tabs = Find-Class $Window 'SysTabControl32'
+    if (-not $tabs -or -not $TabIndex.ContainsKey($Name)) { return $false }
+    # TCM_SETCURFOCUS selects the tab and tells the dialog, as a click does.
+    [void][RdcmMstscNative]::SendMessage([IntPtr]$tabs.Current.NativeWindowHandle, 0x1330, [IntPtr]$TabIndex[$Name], [IntPtr]::Zero)
+    Start-Sleep -Milliseconds 700
     $true
 }
 
@@ -181,7 +206,7 @@ function Get-SessionIds {
 
 function Test-Connect([string]$Path, [string]$Name, [bool]$Gateway) {
     $start = Get-Date
-    $result = [ordered]@{ file = $Name; publisherWarning = $null; windows = @(); signedIn = $false; gatewayEvents = @(); seconds = $null }
+    $result = [ordered]@{ file = $Name; rdpFileNotice = $null; publisherWarning = $null; windows = @(); clicks = @(); signedIn = $false; gatewayEvents = @(); seconds = $null }
     $process = Start-Process -FilePath "$env:WINDIR\System32\mstsc.exe" -ArgumentList "`"$Path`"" -PassThru
     $seen = @{}
     try {
@@ -197,10 +222,24 @@ function Test-Connect([string]$Path, [string]$Name, [bool]$Gateway) {
                     $result.windows += [ordered]@{ title = $title; controls = $dump; afterSeconds = [math]::Round(((Get-Date) - $start).TotalSeconds, 1) }
                     Save-Picture $window ("connect-$Name-" + $seen.Count)
                 }
-                if ($text -match 'publisher' -and -not $result.publisherWarning) {
+                # Windows' one-time notice before an account's first .rdp file: tick "I understand and allow RDP files" and
+                # choose OK (the lab account is throwaway).
+                $allow = $dump | Where-Object { $_.type -eq 'CheckBox' -and $_.name -match 'allow RDP files' } | Select-Object -First 1
+                if ($allow -and -not $result.rdpFileNotice) {
+                    $result.rdpFileNotice = [ordered]@{ title = $title; controls = $dump }
+                    $box = Find-Element $window $allow.name 'CheckBox'
+                    $toggle = $null
+                    if ($box -and $box.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$toggle) -and
+                        [string]$toggle.Current.ToggleState -ne 'On') { $toggle.Toggle() }
+                    $ok = Find-Element $window 'OK' 'Button'
+                    if ($ok) { $result.clicks += "notice OK: $(Click $ok)" }
+                    Start-Sleep -Seconds 1
+                    continue
+                }
+                if ($text -match 'publisher|unknown remote connection' -and -not $result.publisherWarning) {
                     $result.publisherWarning = [ordered]@{ title = $title; controls = $dump }
                     $connect = Find-Element $window 'Connect' 'Button'
-                    if ($connect) { Click $connect }
+                    if ($connect) { $result.clicks += "warning Connect: $(Click $connect)" }
                 }
             }
             $events = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-TerminalServices-LocalSessionManager/Operational'; Id = 21, 25; StartTime = $start } -ErrorAction SilentlyContinue |
@@ -250,7 +289,7 @@ foreach ($edit in $report.edits) {
 }
 foreach ($connection in $report.connections) {
     $warning = if ($connection.publisherWarning) { 'publisher warning shown' } else { 'no publisher warning' }
-    Write-Host ("{0,-24} signed in={1} {2} gateway events={3}" -f $connection.file, $connection.signedIn, $warning, ($connection.gatewayEvents -join ','))
+    Write-Host ("{0,-24} signed in={1} {2} gateway events={3} clicks={4}" -f $connection.file, $connection.signedIn, $warning, ($connection.gatewayEvents -join ','), ($connection.clicks -join '; '))
     if (-not $connection.signedIn) { $failed += "$($connection.file): no sign-in within $ConnectSeconds s" }
 }
 if ($failed.Count -gt 0) { $failed | ForEach-Object { Write-Host "FAIL $_" }; exit 1 }
