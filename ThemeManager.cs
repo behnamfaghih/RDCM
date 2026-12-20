@@ -12,6 +12,7 @@ public static class ThemeManager
 {
     private const int DwmUseImmersiveDarkModeLegacy = 19;
     private const int DwmUseImmersiveDarkMode = 20;
+    private const uint WmNcActivate = 0x0086;
     private const int DwmCaptionColor = 35;
     private const int DwmTextColor = 36;
     private const int DwmColorDefault = unchecked((int)0xFFFFFFFF);
@@ -70,9 +71,18 @@ public static class ThemeManager
         }
 
         var dark = _isDark ? 1 : 0;
+        var changed = DwmGetWindowAttribute(handle, DwmUseImmersiveDarkMode, out var current, sizeof(int)) != 0 || current != dark;
         if (DwmSetWindowAttribute(handle, DwmUseImmersiveDarkMode, ref dark, sizeof(int)) != 0)
         {
             DwmSetWindowAttribute(handle, DwmUseImmersiveDarkModeLegacy, ref dark, sizeof(int));
+        }
+        // C14: Windows 10 and Server 2022 repaint an active window's caption only when its activation changes, so a
+        // theme chosen while the window is active kept the old caption until it lost focus. Inactive windows repaint
+        // when they're activated. Measured on a hosted Server 2022 runner (screen and PrintWindow agreed).
+        if (changed && window.IsActive)
+        {
+            SendMessage(handle, WmNcActivate, IntPtr.Zero, IntPtr.Zero);
+            SendMessage(handle, WmNcActivate, new IntPtr(1), IntPtr.Zero);
         }
 
         var caption = DwmColorDefault;
@@ -258,4 +268,10 @@ public static class ThemeManager
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int value, int size);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
 }

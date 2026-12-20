@@ -141,6 +141,51 @@ internal static class DesignTokenChecks
         }
     }
 
+    /// <summary>
+    /// C14: Windows 10 and Server 2022 repaint an active window's caption only on an activation change, so a theme change
+    /// sends the window one inactive and one active WM_NCACTIVATE, and only when the dark mode value changes and the
+    /// window is active. The pixels were measured on a hosted Server 2022 runner; the screenshot tour checks them there.
+    /// </summary>
+    public static void CaptionRepaint()
+    {
+        const int WmNcActivate = 0x0086;
+        var window = new Window { Width = 320, Height = 200, Title = "C14 caption", ShowInTaskbar = false };
+        var messages = new List<IntPtr>();
+        try
+        {
+            ThemeManager.Apply("Light");
+            window.Show();
+            var source = (System.Windows.Interop.HwndSource)PresentationSource.FromVisual(window)!;
+            source.AddHook((IntPtr _, int message, IntPtr wParam, IntPtr _, ref bool _) =>
+            {
+                if (message == WmNcActivate) messages.Add(wParam);
+                return IntPtr.Zero;
+            });
+            window.Activate();
+            window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            var active = window.IsActive;
+            Require(active || Environment.GetEnvironmentVariable("CI") != "true", "On a hosted runner the check window should be active.");
+
+            messages.Clear();
+            ThemeManager.Apply("Light");
+            Require(messages.Count == 0, "An unchanged theme must not touch the caption.");
+            ThemeManager.Apply("Dark");
+            Require(active ? messages.SequenceEqual([IntPtr.Zero, new IntPtr(1)]) && window.IsActive : messages.Count == 0,
+                $"Light to Dark should {(active ? "repaint the active caption once and keep the window active" : "leave an inactive window alone")}, " +
+                $"not send [{string.Join(", ", messages)}].");
+            messages.Clear();
+            ThemeManager.Apply("Dark");
+            Require(messages.Count == 0, "Applying Dark again must not touch the caption.");
+            ThemeManager.Apply("Light");
+            Require(active ? messages.SequenceEqual([IntPtr.Zero, new IntPtr(1)]) : messages.Count == 0, "Dark to Light repaints an active caption too.");
+        }
+        finally
+        {
+            window.Close();
+            ThemeManager.Apply("System");
+        }
+    }
+
     public static void Contrast()
     {
         foreach (var theme in new[] { "Light", "Dark" })
