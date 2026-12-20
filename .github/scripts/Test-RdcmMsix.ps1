@@ -31,6 +31,8 @@ if (-not $ConfirmDisposableRunner -or $env:GITHUB_ACTIONS -ne 'true' -or $env:RU
 }
 foreach ($name in 'RDCM_LAB_HOST', 'RDCM_LAB_USER') { if (-not [Environment]::GetEnvironmentVariable($name)) { throw "$name isn't set; run Initialize-RdcmLiveLab.ps1 first." } }
 New-Item -ItemType Directory -Force -Path $LogRoot | Out-Null
+# PowerShell 7 can't load the Appx module in-process on Windows Server ("Operation is not supported on this platform").
+Import-Module Appx -UseWindowsPowerShell -WarningAction SilentlyContinue
 $shots = New-Item -ItemType Directory -Force -Path (Join-Path $LogRoot 'screenshots')
 
 $installerData = Join-Path $env:LOCALAPPDATA 'RDCM'
