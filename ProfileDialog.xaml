@@ -42,6 +42,7 @@
                      PreviewMouseLeftButtonUp="SectionList_PreviewMouseLeftButtonUp">
                 <ListBoxItem Content="General" />
                 <ListBoxItem Content="Sign-in" />
+                <ListBoxItem Content="RD Gateway" />
                 <ListBoxItem Content="Display" />
                 <ListBoxItem Content="Local resources" />
                 <ListBoxItem Content="Notes" />

@@ -47,7 +47,7 @@ public static class RdpFileImport
     public const string PortConflictReason = "The port in full address differs from server port.";
     public const string InvalidUserReason = "The username or domain isn't valid.";
     public const string RoutingReason =
-        "The file routes the connection through a Remote Desktop gateway, load balancer or KDC proxy, which RDCM can't honour. Connecting directly could bypass the intended route or reach a different server.";
+        "The file routes the connection in a way RDCM can't honour: through a Remote Desktop gateway with settings RDCM doesn't apply, a load balancer or a KDC proxy. Connecting directly could bypass the intended route or reach a different server.";
     public const string ExecutionReason = "The file starts a RemoteApp program or a custom shell, which RDCM doesn't run.";
     public const string InvalidGatewayReason = "The RD Gateway server (gatewayhostname) isn't a valid computer name or IP address.";
     public const string GatewaySignInCategory = "RD Gateway sign-in method";

@@ -57,7 +57,7 @@ public partial class ProfileDialog : Window
         ];
         _sections =
         [
-            (GeneralSection, NameBox), (SignInSection, UsernameBox), (DisplayExpander, DisplayResolution),
+            (GeneralSection, NameBox), (SignInSection, UsernameBox), (GatewayExpander, GatewayBox), (DisplayExpander, DisplayResolution),
             (LocalResourcesExpander, ClipboardPreference), (NotesSection, NotesBox)
         ];
         SectionList.SelectedIndex = 0;
