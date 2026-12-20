@@ -147,9 +147,19 @@ public sealed class ConnectionCheckBatch(IReadOnlyList<ConnectionProfile> profil
                 Changed?.Invoke();
             }
         }
-        await Task.WhenAll(Enumerable.Range(0, Math.Min(MaxParallel, Rows.Count)).Select(_ => Worker()));
-        if (!ReferenceEquals(_run, run)) return;
-        _run = null;
-        Changed?.Invoke();
+        try
+        {
+            await Task.WhenAll(Enumerable.Range(0, Math.Min(MaxParallel, Rows.Count)).Select(_ => Worker()));
+        }
+        finally
+        {
+            // Also after an unexpected error, so the round never stays "Checking…".
+            if (ReferenceEquals(_run, run))
+            {
+                _run = null;
+                foreach (var row in Rows.Where(row => row.State != RowCheckState.Done)) row.Set(RowCheckState.NotChecked);
+                Changed?.Invoke();
+            }
+        }
     }
 }

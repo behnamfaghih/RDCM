@@ -21,7 +21,8 @@ public partial class ConnectionCheckDialog : Window
         _batch = new ConnectionCheckBatch(profiles, probe);
         Title = Heading.Text = profiles.Count == 1 ? "Check connection" : $"Check {profiles.Count} connections";
         ResultsList.ItemsSource = _batch.Rows;
-        _batch.Changed += () => ShowState(announce: !_batch.IsRunning);
+        void OnChanged() => ShowState(announce: !_batch.IsRunning);
+        _batch.Changed += OnChanged;
         Loaded += (_, _) =>
         {
             Start();
@@ -29,7 +30,12 @@ public partial class ConnectionCheckDialog : Window
             ResultsList.UpdateLayout();
             (ResultsList.ItemContainerGenerator.ContainerFromIndex(0) as ListBoxItem ?? (UIElement)ResultsList).Focus();
         };
-        Closed += (_, _) => _batch.Cancel();
+        Closed += (_, _) =>
+        {
+            // Nothing is shown or announced from a closed window.
+            _batch.Changed -= OnChanged;
+            _batch.Cancel();
+        };
     }
 
     private void Start()

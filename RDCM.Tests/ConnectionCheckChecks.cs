@@ -129,6 +129,12 @@ internal static class ConnectionCheckChecks
             Select(window.Profiles.Where(profile => profile.Group == "Bulk").Select(profile => profile.Name).Append("Rows web").ToArray());
             Require(!command.CanExecute() && command.UnavailableReason?.Invoke() == ConnectionCheckBatch.TooMany(101),
                 "101 selected: unavailable, with the reason.");
+            var listMenuItem = list.ContextMenu!.Items.OfType<MenuItem>().Single(item => item.Name == "CheckConnectionMenuItem");
+            ((IInvokeProvider)new MenuItemAutomationPeer(listMenuItem).GetPattern(PatternInterface.Invoke)).Invoke();
+            Idle(window);
+            Require(((TextBlock)window.FindName("StatusText")).Text == ConnectionCheckBatch.TooMany(101) && probe.Calls.Count == 0 &&
+                    !Application.Current.Windows.OfType<ConnectionCheckDialog>().Any(),
+                "101 selected: the list menu says why in the status bar and opens nothing.");
             Select("Rows web", "Rows db");
             var menuItem = list.ContextMenu!.Items.OfType<MenuItem>().Single(item => item.Name == "CheckConnectionMenuItem");
             Require(command.CanExecute() && command.Title == "Check connection to selected connections" && menuItem.IsEnabled &&
