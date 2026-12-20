@@ -40,7 +40,8 @@ public static class RdpFileExport
         var lines = new List<string> { $"full address:s:{profile.Address}" };
         if (profile.Username.Trim() is { Length: > 0 } user) lines.Add($"username:s:{user}");
         if (profile.AdminSession) lines.Add("administrative session:i:1");
-        // B10: as Remote Desktop Connection saves them; without a number its own setting applies.
+        // B10: "autoreconnection enabled" as Remote Desktop Connection saves it, and "autoreconnect max retries", a documented
+        // .rdp setting it has no field for; without a number its own setting applies.
         if (profile.ReconnectAttempts is { } attempts)
         {
             lines.Add($"autoreconnection enabled:i:{(attempts > 0 ? 1 : 0)}");
