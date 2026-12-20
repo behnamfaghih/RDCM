@@ -47,12 +47,16 @@ internal sealed record BackupProfile(Guid Id, string Name, string Host, int Port
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ProfileGateway? Gateway { get; init; }
 
+    /// <summary>B10: the maximum reconnect attempts; absent to leave Remote Desktop's own setting. Profiles schema 3.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? ReconnectAttempts { get; init; }
+
     /// <summary>True when the payload, with or without Notes, has a member that only profiles schema 2 has.</summary>
     internal bool UsesSchema2(bool notesIncluded) =>
         notesIncluded && MultilineNotes is not null || Display is not null || Environment is not null || AdminSession;
 
-    /// <summary>B13: true when the payload has the member that only profiles schema 3 has.</summary>
-    internal bool UsesSchema3 => Gateway is not null;
+    /// <summary>B13, B10: true when the payload has a member that only profiles schema 3 has.</summary>
+    internal bool UsesSchema3 => Gateway is not null || ReconnectAttempts is not null;
 
     public static BackupProfile Capture(ConnectionProfile source) =>
         new(source.Id, source.Name, source.Host, source.Port, source.Username, source.Group,
@@ -60,7 +64,8 @@ internal sealed record BackupProfile(Guid Id, string Name, string Host, int Port
         {
             Notes = source.Notes is null ? null : ConnectionProfile.SingleLineNotes(source.Notes),
             MultilineNotes = source.HasMultilineNotes ? ConnectionProfile.NormalizeLineBreaks(source.Notes!) : null,
-            Display = source.Display, Environment = source.Environment, AdminSession = source.AdminSession, Gateway = source.Gateway
+            Display = source.Display, Environment = source.Environment, AdminSession = source.AdminSession, Gateway = source.Gateway,
+            ReconnectAttempts = source.ReconnectAttempts
         };
 
     /// <summary>The profile as RDCM loads it from connections.json, so a recovered payload means the same.</summary>
@@ -68,7 +73,7 @@ internal sealed record BackupProfile(Guid Id, string Name, string Host, int Port
     {
         Id = Id, Name = Name, Host = Host, Port = Port, Username = Username, Group = Group, Tags = Tags,
         Notes = MultilineNotes ?? Notes ?? "", LocalResources = LocalResources?.ToNative(), Display = Display,
-        Environment = Environment, AdminSession = AdminSession, Gateway = Gateway
+        Environment = Environment, AdminSession = AdminSession, Gateway = Gateway, ReconnectAttempts = ReconnectAttempts
     };
 }
 
@@ -100,7 +105,7 @@ internal sealed record WorkspaceBackupSnapshot(ImmutableArray<BackupProfile> Pro
     /// <summary>
     /// D11/D12: profiles schema 2 adds MultilineNotes, Display, Environment and AdminSession. A backup whose profiles
     /// payload has none of them is still written as schema 1, so RDCM 2.2 and older verify it as before. B13: schema 3
-    /// adds Gateway; a backup without one is written as schema 2 or 1, so RDCM 2.3 (and older) verify it, and they refuse
+    /// adds Gateway (and B10 ReconnectAttempts); a backup without them is written as schema 2 or 1, so RDCM 2.3 (and older) verify it, and they refuse
     /// a schema 3 backup rather than restore its connections without their gateway.
     /// </summary>
     public const int ProfilesSchemaVersion = 3;
@@ -164,7 +169,7 @@ internal sealed record WorkspaceBackupSnapshot(ImmutableArray<BackupProfile> Pro
                 !profile.Tags.SequenceEqual(native.Tags ?? [], StringComparer.Ordinal) ||
                 !Equals(native.Display, profile.Display) ||
                 !string.Equals(native.Environment, profile.Environment, StringComparison.Ordinal) ||
-                !Equals(native.Gateway, profile.Gateway))
+                native.Gateway != profile.Gateway || native.ReconnectAttempts != profile.ReconnectAttempts)
                 throw Invalid($"Connection profile {i + 1} is invalid. Check your connections before backing up.");
         }
 

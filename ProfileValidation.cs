@@ -53,6 +53,10 @@ public static class ProfileValidation
         {
             return new("gateway", ProfileGateway.Limits);
         }
+        if (!profile.HasValidReconnectAttempts)
+        {
+            return new("reconnect", ConnectionProfile.ReconnectAttemptsLimits);
+        }
         if (existingProfiles.Any(existing => existing.Id != profile.Id &&
                 string.Equals(existing.Name?.Trim(), profile.Name.Trim(), StringComparison.OrdinalIgnoreCase)))
         {
