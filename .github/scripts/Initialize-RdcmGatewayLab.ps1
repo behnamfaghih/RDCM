@@ -6,8 +6,10 @@
   2. Installs the RD Gateway role (RDS-Gateway) and stops if Windows asks for a restart.
   3. Creates a self-signed certificate for the runner's own name, trusts it on this runner only (LocalMachine\Root)
      and binds it to the gateway.
-  4. Adds one connection authorization policy and one resource authorization policy, both limited to the local
-     Remote Desktop Users group (S-1-5-32-555), where the lab's throwaway account is, and to password sign-in.
+  4. Adds one connection authorization policy and one resource authorization policy, limited to the local Remote
+     Desktop Users group (S-1-5-32-555), where the lab's throwaway account is, and the local Administrators group
+     (S-1-5-32-544), where the job's own account is: with single sign-on, the control signs in to the gateway as the
+     Windows user running it (hosted run 50630656103: NTLM as that user, refused while only Remote Desktop Users was allowed).
   5. Restarts the gateway, waits for HTTPS on port 443 and exports RDCM_GATEWAY_HOST.
   Writes gateway-setup.json (no secrets) to -LogRoot. Run it with Windows PowerShell: the RemoteDesktopServices
   module and its RDS: drive are Windows PowerShell modules.
@@ -46,11 +48,13 @@ Set-Item -Path 'RDS:\GatewayServer\SSLCertificate\Thumbprint' -Value $certificat
 $setup.certificateTrusted = Test-Path -LiteralPath "Cert:\LocalMachine\Root\$($certificate.Thumbprint)"
 
 # 3. Policies: local Remote Desktop Users, password sign-in, any computer this gateway can reach on 3389.
-$group = (New-Object System.Security.Principal.SecurityIdentifier 'S-1-5-32-555').Translate([System.Security.Principal.NTAccount]).Value
-$groupForPolicy = ($group -split '\\')[1] + '@' + ($group -split '\\')[0]
-New-Item -Path 'RDS:\GatewayServer\CAP' -Name 'RDCM-Lab-CAP' -UserGroups $groupForPolicy -AuthMethod 1 | Out-Null
-New-Item -Path 'RDS:\GatewayServer\RAP' -Name 'RDCM-Lab-RAP' -UserGroups $groupForPolicy -ComputerGroupType 2 | Out-Null
-$setup.policyGroup = $groupForPolicy
+$groupsForPolicy = @('S-1-5-32-555', 'S-1-5-32-544') | ForEach-Object {
+    $group = (New-Object System.Security.Principal.SecurityIdentifier $_).Translate([System.Security.Principal.NTAccount]).Value
+    ($group -split '\\')[1] + '@' + ($group -split '\\')[0]
+}
+New-Item -Path 'RDS:\GatewayServer\CAP' -Name 'RDCM-Lab-CAP' -UserGroups $groupsForPolicy -AuthMethod 1 | Out-Null
+New-Item -Path 'RDS:\GatewayServer\RAP' -Name 'RDCM-Lab-RAP' -UserGroups $groupsForPolicy -ComputerGroupType 2 | Out-Null
+$setup.policyGroups = @($groupsForPolicy)
 $setup.caps = @(Get-ChildItem 'RDS:\GatewayServer\CAP' | ForEach-Object { $_.Name })
 $setup.raps = @(Get-ChildItem 'RDS:\GatewayServer\RAP' | ForEach-Object { $_.Name })
 

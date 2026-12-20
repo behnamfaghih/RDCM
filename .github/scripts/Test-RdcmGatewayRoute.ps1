@@ -17,6 +17,8 @@ param(
     [ValidateRange(10, 300)][int]$TimeoutSeconds = 100,
     # TSC_PROXY_CREDS_MODE: 0 a password (ask), 1 a smart card, 4 any method the gateway offers.
     [ValidateSet(0, 1, 4)][int]$GatewayCredsSource = 0,
+    # 1: the control uses the gateway sign-in for the remote computer too; 0: each has its own.
+    [ValidateSet(0, 1)][int]$GatewayCredSharing = 0,
     [string]$Name = $Route,
     [switch]$ConfirmDisposableRunner
 )
@@ -151,7 +153,7 @@ public static class RdcmLabWindows
 }
 '@
 
-$result = [ordered]@{ name = $Name; route = $Route; labHost = $LabHost; gatewayHost = $(if ($Route -eq 'Gateway') { $GatewayHost } else { $null }); gatewayCredsSource = $GatewayCredsSource }
+$result = [ordered]@{ name = $Name; route = $Route; labHost = $LabHost; gatewayHost = $(if ($Route -eq 'Gateway') { $GatewayHost } else { $null }); gatewayCredsSource = $GatewayCredsSource; gatewayCredSharing = $GatewayCredSharing }
 $form = New-Object System.Windows.Forms.Form
 $form.Text = "RDCM gateway lab ($Route)"
 $form.Width = 1100
@@ -179,7 +181,7 @@ if ($Route -eq 'Gateway') {
     $transport.GatewayProfileUsageMethod = 1  # TSC_PROXY_PROFILE_MODE_EXPLICIT: these settings, not the defaults
     $transport.GatewayCredsSource = $GatewayCredsSource
     $transport2 = $client.TransportSettings2
-    $transport2.GatewayCredSharing = 1        # use the Remote Desktop sign-in for the gateway too
+    $transport2.GatewayCredSharing = $GatewayCredSharing
 } else {
     $transport.GatewayUsageMethod = 0         # TSC_PROXY_MODE_NONE_DIRECT
 }

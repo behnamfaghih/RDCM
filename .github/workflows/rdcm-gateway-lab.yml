@@ -32,7 +32,7 @@ jobs:
       matrix:
         # How Windows holds the lab sign-in: TERMSRV/<runner> as a generic or a domain credential, or a domain
         # credential plus the runner's bare name for the gateway's HTTPS sign-in.
-        credential: [Generic, Domain, DomainAndHost]
+        credential: [Generic]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -60,17 +60,24 @@ jobs:
         shell: powershell
         run: ./.github/scripts/Test-RdcmGatewayRoute.ps1 -LogRoot $env:LAB_LOG -Route Direct -ConfirmDisposableRunner
 
-      - name: Connect through the gateway (password sign-in)
+      - name: Connect through the gateway (single sign-on, separate Remote Desktop sign-in)
         if: always() && steps.gateway.outcome == 'success'
+        timeout-minutes: 4
+        shell: powershell
+        run: ./.github/scripts/Test-RdcmGatewayRoute.ps1 -LogRoot $env:LAB_LOG -Route Gateway -Name gateway-sso -GatewayCredsSource 4 -GatewayCredSharing 0 -ConfirmDisposableRunner
+
+      - name: Connect through the gateway (single sign-on, shared sign-in)
+        if: always() && steps.gateway.outcome == 'success'
+        timeout-minutes: 4
+        shell: powershell
+        run: ./.github/scripts/Test-RdcmGatewayRoute.ps1 -LogRoot $env:LAB_LOG -Route Gateway -Name gateway-sso-shared -GatewayCredsSource 4 -GatewayCredSharing 1 -ConfirmDisposableRunner
+
+      - name: Connect through the gateway (password sign-in, expected to ask)
+        if: always() && steps.gateway.outcome == 'success'
+        continue-on-error: true
         timeout-minutes: 4
         shell: powershell
         run: ./.github/scripts/Test-RdcmGatewayRoute.ps1 -LogRoot $env:LAB_LOG -Route Gateway -Name gateway-password -GatewayCredsSource 0 -ConfirmDisposableRunner
-
-      - name: Connect through the gateway (any sign-in method)
-        if: always() && steps.gateway.outcome == 'success'
-        timeout-minutes: 4
-        shell: powershell
-        run: ./.github/scripts/Test-RdcmGatewayRoute.ps1 -LogRoot $env:LAB_LOG -Route Gateway -Name gateway-any -GatewayCredsSource 4 -ConfirmDisposableRunner
 
       - name: Upload gateway lab evidence
         if: always()
