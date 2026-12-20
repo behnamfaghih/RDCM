@@ -2953,6 +2953,8 @@ sealed class FakeRdpClient : IRdpNativeClient
     public int ReplaceCalls { get; private set; }
     public int Generation { get; private set; } = 1;
     public bool FailReplacement { get; set; }
+    // False: like a live control, the fresh one isn't ready until its host reports it started.
+    public bool ReadyAfterReplace { get; set; } = true;
 
     public bool ReplaceControl()
     {
@@ -2963,6 +2965,7 @@ sealed class FakeRdpClient : IRdpNativeClient
             IsReady = false;
             return false;
         }
+        if (!ReadyAfterReplace) IsReady = false;
         Generation++;
         return true;
     }

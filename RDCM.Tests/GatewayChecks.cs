@@ -199,8 +199,8 @@ internal static class GatewayChecks
         }
     }
 
-    // The control's transport settings: written and confirmed, a control's own values restored for a later direct
-    // connection, or refused (the connection stops).
+    // The control's transport settings: written and confirmed, or refused (the connection stops); and a fresh control
+    // for each change of route.
     private static void ControlSetting()
     {
         var gateway = new ProfileGateway { Host = GatewayHost, Port = 8443, BypassForLocalAddresses = true };
@@ -263,9 +263,16 @@ internal static class GatewayChecks
             "Reconnecting through the same gateway keeps the control.");
         connects = 2;
         Connected();
+        // As live, the fresh control isn't ready until its host reports it started; the attempt waits for it.
+        client.ReadyAfterReplace = false;
         ReconnectWith(through with { Gateway = null });
+        Require(client.ConnectCalls == 2 && client.ReplaceCalls == 1 && controller.State == RdpSessionState.Connecting,
+            "Reconnecting directly replaces the control and waits for the fresh one.");
+        client.IsReady = true;
+        client.ReadyAfterReplace = true;
+        controller.Start();
         Require(client.ConnectCalls == 3 && client.ReplaceCalls == 1 && client.LastIdentity!.Gateway is null &&
-                controller.State == RdpSessionState.Connecting, "Reconnecting directly starts on a fresh control.");
+                controller.State == RdpSessionState.Connecting, "The fresh control connects directly once it started.");
         connects = 3;
         Connected();
         ReconnectWith(through with { Gateway = gateway with { Port = 443 } });
@@ -321,7 +328,9 @@ internal static class GatewayChecks
             (Explicit + "kdcproxyname:s:kdc.example.test\r\n", RdpFileImport.RoutingReason, "a KDC proxy beside it"),
             (Explicit.Replace("gw.example.test:8443", ""), RdpFileImport.RoutingReason, "no gateway name"),
             (Explicit.Replace("gatewayusagemethod:i:1", "gatewayusagemethod:s:1"), RdpFileImport.RoutingReason, "a usage method typed as text"),
-            (Explicit.Replace("gatewayhostname:s:", "gatewayhostname:i:"), RdpFileImport.InvalidGatewayReason, "a gateway name typed as a number")
+            (Explicit.Replace("gatewayhostname:s:", "gatewayhostname:i:"), RdpFileImport.InvalidGatewayReason, "a gateway name typed as a number"),
+            (Explicit.Replace("gatewayusagemethod:i:1", "gatewayusagemethod:1"), RdpFileImport.RoutingReason, "a usage method without a type"),
+            (Explicit + "promptcredentialonce:s:1\r\n", RdpFileImport.RoutingReason, "a shared sign-in typed as text")
         })
         {
             var result = Parse(text);

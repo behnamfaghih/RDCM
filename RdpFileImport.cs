@@ -211,7 +211,7 @@ public static class RdpFileImport
             {
                 // A routing or execution line without a type is still treated as set, never as safely ignored.
                 var rest = line[(first + 1)..].Trim();
-                if (Routing.Contains(name)) routing.Add((name, rest));
+                if (Routing.Contains(name)) routing.Add((name, GatewayTypeMatches(name, "") ? rest : WrongType));
                 else if (IsExecution(name)) execution.Add((name, rest));
                 else ignored++;
                 continue;
@@ -240,8 +240,9 @@ public static class RdpFileImport
             {
                 // B13: with a gateway, mstsc's "Use my RD Gateway credentials for the remote computer"; otherwise unused.
                 // Two different values can't say which one Remote Desktop would use.
-                promptCredentialOnceConflicts |= promptCredentialOnce is not null && promptCredentialOnce != value;
-                promptCredentialOnce = value;
+                var typed = type.Equals("i", StringComparison.OrdinalIgnoreCase) ? value : WrongType;
+                promptCredentialOnceConflicts |= typed == WrongType || promptCredentialOnce is not null && promptCredentialOnce != typed;
+                promptCredentialOnce = typed;
                 categories.Add("sign-in and authentication");
             }
             else if (NotAppliedCategories.FirstOrDefault(item => item.Names.Contains(name)) is { Category: { } category })
