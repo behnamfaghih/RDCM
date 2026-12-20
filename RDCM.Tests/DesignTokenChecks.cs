@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using System.Xml;
@@ -140,6 +141,59 @@ internal static class DesignTokenChecks
             ThemeManager.Apply("System");
         }
     }
+
+    /// <summary>
+    /// C14: a theme change sends an active window one inactive and one active WM_NCACTIVATE, which repaints a caption
+    /// Windows left in the old theme, and only when the dark mode value changes. The pixels were measured on a hosted
+    /// Server 2022 runner; the screenshot tour checks them there.
+    /// </summary>
+    public static void CaptionRepaint()
+    {
+        const int WmNcActivate = 0x0086;
+        var window = new Window { Width = 320, Height = 200, Title = "C14 caption", ShowInTaskbar = false };
+        var messages = new List<IntPtr>();
+        try
+        {
+            ThemeManager.Apply("Light");
+            window.Show();
+            var source = (System.Windows.Interop.HwndSource)PresentationSource.FromVisual(window)!;
+            source.AddHook((IntPtr _, int message, IntPtr wParam, IntPtr _, ref bool _) =>
+            {
+                if (message == WmNcActivate) messages.Add(wParam);
+                return IntPtr.Zero;
+            });
+            window.Activate();
+            window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            // With High Contrast on, every theme is light, so nothing changes and nothing is sent.
+            var active = window.IsActive && !SystemParameters.HighContrast;
+            Require(window.IsActive || Environment.GetEnvironmentVariable("CI") != "true", "On a hosted runner the check window should be active.");
+            var foreground = GetForegroundWindow();
+            var focused = Keyboard.FocusedElement;
+
+            messages.Clear();
+            ThemeManager.Apply("Light");
+            Require(messages.Count == 0, "An unchanged theme must not touch the caption.");
+            ThemeManager.Apply("Dark");
+            Require(active ? messages.SequenceEqual([IntPtr.Zero, new IntPtr(1)]) && window.IsActive : messages.Count == 0,
+                $"Light to Dark should {(active ? "repaint the active caption once and keep the window active" : "leave an inactive window alone")}, " +
+                $"not send [{string.Join(", ", messages)}].");
+            messages.Clear();
+            ThemeManager.Apply("Dark");
+            Require(messages.Count == 0, "Applying Dark again must not touch the caption.");
+            ThemeManager.Apply("Light");
+            Require(active ? messages.SequenceEqual([IntPtr.Zero, new IntPtr(1)]) : messages.Count == 0, "Dark to Light repaints an active caption too.");
+            Require(GetForegroundWindow() == foreground && Equals(Keyboard.FocusedElement, focused),
+                "Repainting the caption must not move activation or keyboard focus.");
+        }
+        finally
+        {
+            window.Close();
+            ThemeManager.Apply("System");
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
 
     public static void Contrast()
     {

@@ -12,6 +12,7 @@ public static class ThemeManager
 {
     private const int DwmUseImmersiveDarkModeLegacy = 19;
     private const int DwmUseImmersiveDarkMode = 20;
+    private const uint WmNcActivate = 0x0086;
     private const int DwmCaptionColor = 35;
     private const int DwmTextColor = 36;
     private const int DwmColorDefault = unchecked((int)0xFFFFFFFF);
@@ -70,9 +71,19 @@ public static class ThemeManager
         }
 
         var dark = _isDark ? 1 : 0;
+        // Where attribute 20 can't be read (older builds use 19), nothing is sent, as before.
+        var changed = DwmGetWindowAttribute(handle, DwmUseImmersiveDarkMode, out var current, sizeof(int)) == 0 && current != dark;
         if (DwmSetWindowAttribute(handle, DwmUseImmersiveDarkMode, ref dark, sizeof(int)) != 0)
         {
             DwmSetWindowAttribute(handle, DwmUseImmersiveDarkModeLegacy, ref dark, sizeof(int));
+        }
+        // C14: on a hosted Windows Server 2022 runner an active main window with session tabs kept its old caption after
+        // a theme change (the screen and PrintWindow agreed). Setting the attribute again and SWP_FRAMECHANGED didn't
+        // repaint it; an inactive and an active WM_NCACTIVATE did. An inactive window repaints when it's activated.
+        if (changed && window.IsActive)
+        {
+            SendMessage(handle, WmNcActivate, IntPtr.Zero, IntPtr.Zero);
+            SendMessage(handle, WmNcActivate, new IntPtr(1), IntPtr.Zero);
         }
 
         var caption = DwmColorDefault;
@@ -258,4 +269,10 @@ public static class ThemeManager
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int value, int size);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
 }

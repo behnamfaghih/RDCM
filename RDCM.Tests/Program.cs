@@ -424,6 +424,8 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("type ramp: the code-built Keyboard shortcuts dialog uses ramp sizes, weights and families",
         DesignTokenChecks.ShortcutDialogTypography);
     Run("type ramp: the code-built message dialog uses ramp sizes, weights and families", DesignTokenChecks.MessageDialogTypography);
+    Run("C14 title bar: a theme change repaints an active window's caption once, and leaves an unchanged or inactive window alone",
+        DesignTokenChecks.CaptionRepaint);
     Run("motion: zero durations when effects are off, no popup animation in either state, and the activity bar stops when effects go off mid-run",
         DesignTokenChecks.Motion);
     Run("motion: a busy session's activity bar stays in the toolbar, starts without a new snapshot, stops mid-run and clears after busy",
