@@ -1,6 +1,6 @@
 # Install, upgrade and build RDCM
 
-The installer, upgrades and removal, the planned no-install ZIP, building and checking RDCM from source, and how a release is made. For how RDCM works once it's installed, see the [user guide](USER-GUIDE.md).
+The installer, upgrades and removal, the no-install ZIP, building and checking RDCM from source, and how a release is made. For how RDCM works once it's installed, see the [user guide](USER-GUIDE.md).
 
 ## Install
 
@@ -28,9 +28,9 @@ RDCM is being prepared for the Microsoft Store ([how it's published](STORE-SUBMI
 - **Moving from the MSI:** close the MSI version, then install the Store version and start it. The first time, it copies everything in `%LOCALAPPDATA%\RDCM` to `%USERPROFILE%\.rdcm`, checks each file and leaves the original as it was. If the copy fails, nothing is created, RDCM says so and closes, and the next start tries again. After that the two versions keep separate folders, so uninstall the MSI once you're happy; its data stays where it was.
 - **Going back:** export your connections from the Store version (**Data > Export connections…**, RDCM JSON) and import that file into the MSI version with **Import connections…**.
 
-### No-install ZIP (planned, not yet published)
+### No-install ZIP
 
-A no-install ZIP is planned for a future release ([F4](FEATURE-BACKLOG.md), [TD-07](TECHNICAL-DECISIONS.md#td-07-installer-and-distribution)). Current releases publish only the MSI, so use the MSI for now. When a release includes a ZIP, it will be listed on the release page with its own SHA-256 checksum, and the archive will contain exactly the four program files the MSI installs: `RDCM.exe`, `RDCM.dll`, `RDCM.deps.json` and `RDCM.runtimeconfig.json`. The app icon is built into `RDCM.exe`, so there is no separate icon file.
+From RDCM 2.3, each release also publishes `RDCM-<version>-win-x64.zip` with its own SHA-256 checksum ([F4](FEATURE-BACKLOG.md), [TD-07](TECHNICAL-DECISIONS.md#td-07-installer-and-distribution)); 2.2 and older publish only the MSI. The archive contains exactly the four program files the MSI installs: `RDCM.exe`, `RDCM.dll`, `RDCM.deps.json` and `RDCM.runtimeconfig.json`. The app icon is built into `RDCM.exe`, so there is no separate icon file. Each build checks that the ZIP's files are byte-identical to the MSI's. Like the MSI, the ZIP is **unsigned**, so Windows may show an Unknown Publisher or SmartScreen warning when you start `RDCM.exe`; compare the checksum first.
 
 - **Choose the MSI** for everyday use: Start menu entry, upgrades, repair, uninstall from **Installed apps**, and a check for the .NET runtime before anything is installed.
 - **Choose the ZIP** to try RDCM without installing it, or where you can't run installers. Extract it to a folder you own and run `RDCM.exe`. You update it by replacing the folder and remove it by deleting the folder. There's no Start menu entry or uninstall entry.
@@ -79,7 +79,7 @@ The suite runs without contacting an RDP host. It checks that saved profiles and
 
    `RDCM.exe` and `RDCM.dll` are signed before packaging, then the MSI is signed. The optional pipeline uses SHA-256, RFC 3161 timestamping, and `signtool verify /pa`. `signtool.exe` comes from the Windows SDK. Pass `-p:SignToolPath=<path>` if it isn't on `PATH`. Signing is optional for RDCM releases.
 4. **Test the MSI** before publishing it: a clean install, an upgrade from the previous release with profiles present, uninstall (profiles kept) and reinstall, an older version being refused, an upgrade while RDCM is running, and a connection to a real server from the installed build.
-5. **Publish** the MSI with its SHA-256 hash.
+5. **Publish** the MSI and the no-install ZIP, each with its `.sha256` file. The main CI workflow builds both for every candidate (artifact `RDCM-<version>-windows-release-candidate`) and checks that the ZIP's four files match the MSI's own, from an administrative extraction.
 
 Rules for `installer\Package.wxs`:
 
