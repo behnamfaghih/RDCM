@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Threading;
 
@@ -6,7 +7,8 @@ namespace RDCM;
 /// <summary>
 /// Failure recovery on a failed tab (B5, B6): Check connection, Reconnect when available and Edit…. Every probe follows a
 /// user action and targets only the endpoint Try again would use. Checks and waits stop when the tab retries, leaves the
-/// failed state, is edited or closed, or RDCM exits, and late answers are ignored. Nothing is saved or logged.
+/// failed state, is edited or closed, or RDCM exits, and late answers are ignored. Nothing is saved or logged. B6 on
+/// request: the same check for the selected rows, in <see cref="ConnectionCheckDialog"/>.
 /// </summary>
 public partial class MainWindow
 {
@@ -72,6 +74,21 @@ public partial class MainWindow
             tab.Recovery.Check = null;
             check.Cancel();
         }
+    }
+
+    private void CheckSelected_Click(object sender, RoutedEventArgs e) => CheckSelectedConnections();
+
+    /// <summary>B6 on request: checks the selected connections, in the list's order, with the same probe as a failed tab.</summary>
+    private void CheckSelectedConnections()
+    {
+        var selected = SelectedProfilesOnScreen;
+        if (selected.Count == 0) return;
+        if (selected.Count > ConnectionCheckBatch.MaxConnections)
+        {
+            StatusText.Text = ConnectionCheckBatch.TooMany(selected.Count);
+            return;
+        }
+        new ConnectionCheckDialog(selected, ReachabilityProbe) { Owner = this }.ShowDialog();
     }
 
     private ConnectionProfile? SavedProfile(WorkspaceTab tab) =>
@@ -245,7 +262,7 @@ public partial class MainWindow
 
     /// <summary>
     /// The failure panel's actions for the current tab in the command palette, listed only while that tab has failed (or,
-    /// for the stop command, while a check or wait runs). Titles name no host. There's no command for the connection list.
+    /// for the stop command, while a check or wait runs). Titles name no host. The list's own command is connection.check.
     /// </summary>
     private void RegisterRecoveryCommands()
     {
