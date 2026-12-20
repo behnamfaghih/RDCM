@@ -116,12 +116,6 @@ internal static partial class WorkspaceBackupChecks
         Reject("multi-line Notes with CR", Payload(rich => rich["MultilineNotes"] = "First line\r\n  Second line  \n\nThird"));
         Reject("all-default display", Payload(rich => rich["Display"] = new JsonObject()));
         Reject("100% scale written out", Payload(rich => rich["Display"]!["Scale"] = 100));
-        Reject("width without height", Payload(rich => rich["Display"]!.AsObject().Remove("Height")));
-        Reject("negative width", Payload(rich =>
-        {
-            rich["Display"]!["Width"] = -1;
-            rich["Display"]!["Height"] = -1;
-        }));
         Reject("unknown display member", Payload(rich => rich["Display"]!["Password"] = "canary"));
         Reject("invalid environment", Payload(rich => rich["Environment"] = "  "));
         Reject("malformed admin session", Payload(rich => rich["AdminSession"] = "true"));
@@ -133,6 +127,25 @@ internal static partial class WorkspaceBackupChecks
         Pack(good);
         WorkspaceBackupArchive.Verify(candidate, CancellationToken.None);
         Reject("multi-line Notes when Notes are excluded", Payload(rich => rich["MultilineNotes"] = "One\nTwo"));
+
+        // A schema 2 descriptor over content without schema 2 members is refused too.
+        var plain = Path.Combine(folder, "schema1.rdcmbackup");
+        WorkspaceBackupArchive.Export(plain, CaptureWith(fixture, fixture.Profile), true, CancellationToken.None);
+        good = ReadEntries(plain);
+        Pack(good);
+        Require(WorkspaceBackupArchive.Verify(candidate, CancellationToken.None).Payloads
+            .Single(payload => payload.Name == "profiles.json").SchemaVersion == 1, "The repacked schema 1 bundle verifies.");
+        Reject("schema 2 descriptor over schema 1 content", Manifest(manifest => Profiles(manifest)["schemaVersion"] = 2));
+
+        // A multi-line note over the Notes limit stops a backup with Notes and not one without them, as a single-line note does.
+        var longNote = RichProfile();
+        longNote.Notes = "Line one\n" + new string('x', 300 * 1024);
+        var limited = Path.Combine(folder, "long-note.rdcmbackup");
+        var longSnapshot = CaptureWith(fixture, fixture.Profile, longNote);
+        Expect<WorkspaceBackupException>(() => WorkspaceBackupArchive.Export(limited, longSnapshot, true, CancellationToken.None));
+        Require(!File.Exists(limited), "A multi-line note over 256 KiB can't be backed up with Notes.");
+        WorkspaceBackupArchive.Export(limited, longSnapshot, false, CancellationToken.None);
+        Require(!WorkspaceBackupArchive.Verify(limited, CancellationToken.None).NotesIncluded, "Excluding Notes backs up the same workspace.");
 
         static JsonNode Profiles(JsonNode manifest) =>
             manifest["payloads"]!.AsArray().Single(item => (string?)item!["name"] == "profiles.json")!;

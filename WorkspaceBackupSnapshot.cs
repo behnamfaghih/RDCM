@@ -135,21 +135,26 @@ internal sealed record WorkspaceBackupSnapshot(ImmutableArray<BackupProfile> Pro
             if (profile.MultilineNotes is { } lines)
             {
                 // Only with Notes in a backup file, only for several lines, and always matching the single-line Notes beside it.
+                // Without Notes they aren't written, so they aren't checked either: excluding Notes still backs up a long note.
                 if (readingArchive && !notesIncluded) throw Invalid("The profile Notes do not match the backup’s Notes setting.");
-                CheckText(lines, MaxNotesBytes);
-                if (!lines.Contains('\n') || lines.Contains('\r') ||
-                    !string.Equals(ConnectionProfile.SingleLineNotes(lines), profile.Notes, StringComparison.Ordinal))
-                    throw Invalid($"Connection profile {i + 1} has multi-line Notes that don't match its Notes.");
+                if (notesIncluded)
+                {
+                    CheckText(lines, MaxNotesBytes);
+                    if (!lines.Contains('\n') || lines.Contains('\r') ||
+                        !string.Equals(ConnectionProfile.SingleLineNotes(lines), profile.Notes, StringComparison.Ordinal))
+                        throw Invalid($"Connection profile {i + 1} has multi-line Notes that don't match its Notes.");
+                }
             }
             if (profile.Environment is not null) CheckText(profile.Environment);
             foreach (var tag in profile.Tags)
                 CheckText(tag, ProfileTags.MaxLength * 4);
+            // Display and Environment must be exactly what connections.json would hold, so a restore reads them unchanged.
+            // Sizes are kept as connections.json keeps them; a new tab falls back to the default for a size it can't use.
             var native = profile.ToNative();
             if (ProfileValidation.Validate(native, []) is not null ||
                 !profile.Tags.SequenceEqual(native.Tags ?? [], StringComparer.Ordinal) ||
                 !Equals(native.Display, profile.Display) ||
-                !string.Equals(native.Environment, profile.Environment, StringComparison.Ordinal) ||
-                profile.Display is { } display && (display.Width < 0 || display.Height < 0 || (display.Width == 0) != (display.Height == 0)))
+                !string.Equals(native.Environment, profile.Environment, StringComparison.Ordinal))
                 throw Invalid($"Connection profile {i + 1} is invalid. Check your connections before backing up.");
         }
 
