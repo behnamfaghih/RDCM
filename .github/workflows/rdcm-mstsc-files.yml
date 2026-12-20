@@ -1,0 +1,71 @@
+name: RDCM .rdp files in Remote Desktop Connection (opt-in)
+
+# A10: a disposable GitHub-hosted Windows Server runner becomes its own Remote Desktop host and RD Gateway, as in the
+# RD Gateway lab (Initialize-RdcmLiveLab.ps1 with a throwaway account whose sign-in Windows keeps in Credential Manager,
+# Initialize-RdcmGatewayLab.ps1). RDCM's own export writes the lab's connections as .rdp files (direct, RD Gateway,
+# administrative session, reconnect attempts), and Test-RdcmMstscFiles.ps1 opens each in Remote Desktop Connection
+# itself: "mstsc /edit" and Save show which lines mstsc keeps, and "mstsc <file>" shows the publisher warning and
+# whether the session signs in. Pictures are of mstsc's own dialogs on the runner's screen, which holds only this job.
+# No owner credential, secret or host is used. Never point this at a self-hosted runner.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/rdcm-mstsc-files.yml'
+      - '.github/scripts/Test-RdcmMstscFiles.ps1'
+      - 'RDCM.Tests/MstscFileLab.cs'
+      - 'RdpFileExport.cs'
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type disposable-runner: this installs the RD Gateway role and creates a Windows account on the runner'
+        required: true
+        default: ''
+permissions:
+  contents: read
+jobs:
+  mstsc-files:
+    name: .rdp files in mstsc (windows-2022)
+    if: github.event_name == 'pull_request' || inputs.confirm == 'disposable-runner'
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build the checks
+        run: dotnet build .\RDCM.Tests\RDCM.Tests.csproj -c Release --nologo
+
+      - name: Prepare the runner as its own Remote Desktop host
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP "rdcm-mstsc-files-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          "LAB_LOG=$log" >> $env:GITHUB_ENV
+          ./.github/scripts/Initialize-RdcmLiveLab.ps1 -LogRoot $log -CredentialKind Domain -AlsoStoreFor @($env:COMPUTERNAME) -ConfirmDisposableRunner
+
+      - name: Make the runner its own RD Gateway
+        timeout-minutes: 15
+        shell: powershell
+        run: ./.github/scripts/Initialize-RdcmGatewayLab.ps1 -LogRoot $env:LAB_LOG -ConfirmDisposableRunner
+
+      - name: Export the lab's connections with RDCM
+        shell: pwsh
+        run: |
+          & .\RDCM.Tests\bin\Release\net10.0-windows\RDCM.Tests.exe --mstsc-files (Join-Path $env:LAB_LOG 'files')
+          exit $LASTEXITCODE
+
+      - name: Open RDCM's files in Remote Desktop Connection
+        timeout-minutes: 20
+        shell: powershell
+        run: ./.github/scripts/Test-RdcmMstscFiles.ps1 -LogRoot $env:LAB_LOG -Folder (Join-Path $env:LAB_LOG 'files') -ConfirmDisposableRunner
+
+      - name: Upload mstsc evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rdcm-mstsc-files-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.LAB_LOG }}
+          if-no-files-found: warn
