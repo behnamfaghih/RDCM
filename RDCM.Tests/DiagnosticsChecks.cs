@@ -45,6 +45,18 @@ internal static class DiagnosticsChecks
               redacted.Contains("<user folder>") && redacted.Contains("<computer>"), $"redaction names what it removed: {redacted}");
         Check(redacted.Contains("Payroll Ledgers stay."), $"a longer word is not a match: {redacted}");
 
+        // B13: a connection's RD Gateway is a host name too, with or without its port, from a profile or an open session.
+        var behind = new ConnectionProfile { Name = "Behind gateway", Host = "inner.example.test",
+            Gateway = new ProfileGateway { Host = "gw.example.test", Port = 8443 } };
+        var opened = behind.Copy();
+        opened.Gateway = new ProfileGateway { Host = "gw2.example.test" };
+        var session = SessionIdentity.Capture(opened);
+        foreach (var gatewayRedactor in new[] { DiagnosticRedactor.ForWorkspace([behind], [session]), DiagnosticRedactor.Empty.Including([behind], [session]) })
+        {
+            var gatewayText = gatewayRedactor.Redact("Through gw.example.test:8443, then gw.example.test and gw2.example.test.");
+            Check(gatewayText == "Through <host>, then <host> and <host>.", $"redaction removes gateway names: {gatewayText}");
+        }
+
         // Placeholders are never rescanned, and a value shorter than two characters is never a pattern.
         var tricky = new DiagnosticRedactor([("host", "<connection>"), ("x", "<user>"), ("server", "<host>"), ("server.contoso", "<host>")]);
         var trickyResult = tricky.Redact("host on server.contoso then x");

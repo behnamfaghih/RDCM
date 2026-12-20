@@ -26,11 +26,12 @@ internal static class EditorSectionChecks
     // "General fits without scrolling at 100%": the smallest common display, 1280 × 720 at 100%, less a 48-pixel taskbar.
     private const double SmallWorkAreaHeight = 672;
 
-    private static readonly string[] SectionNames = ["General", "Sign-in", "Display", "Local resources", "Notes"];
+    private static readonly string[] SectionNames = ["General", "Sign-in", "RD Gateway", "Display", "Local resources", "Notes"];
+    private static readonly int NotesIndex = Array.IndexOf(SectionNames, "Notes");
 
     private static readonly (string Section, string Target)[] Sections =
     [
-        ("GeneralSection", "NameBox"), ("SignInSection", "UsernameBox"), ("DisplayExpander", "DisplayResolution"),
+        ("GeneralSection", "NameBox"), ("SignInSection", "UsernameBox"), ("GatewayExpander", "GatewayBox"), ("DisplayExpander", "DisplayResolution"),
         ("LocalResourcesExpander", "ClipboardPreference"), ("NotesSection", "NotesBox")
     ];
 
@@ -67,7 +68,7 @@ internal static class EditorSectionChecks
                               peer.GetHeadingLevel() == AutomationHeadingLevel.Level2,
                             $"the {text} section starts with a visible level 2 heading");
                     }
-                    foreach (var name in new[] { "DisplayExpander", "LocalResourcesExpander" })
+                    foreach (var name in new[] { "GatewayExpander", "DisplayExpander", "LocalResourcesExpander" })
                     {
                         Check(HeadingLevel(Find<Expander>(editor, name)) == AutomationHeadingLevel.Level2,
                             $"{name} is its section's level 2 heading");
@@ -136,7 +137,7 @@ internal static class EditorSectionChecks
             var username = Find<TextBox>(editor, "UsernameBox");
             var save = Find<Button>(editor, "SaveProfileButton");
             MoveUntil(() => list.IsKeyboardFocusWithin, FocusNavigationDirection.Previous, "Shift+Tab from Name reaches the section list");
-            GoTo(editor, 4);
+            GoTo(editor, NotesIndex);
 
             name.Text = "";
             Invoke(save);
@@ -281,7 +282,7 @@ internal static class EditorSectionChecks
             Check(notes.AcceptsReturn && !notes.AcceptsTab &&
                   AutomationProperties.GetHelpText(notes).Contains("Ctrl+Enter", StringComparison.Ordinal),
                 "Notes accept Enter, leave Tab to move focus, and say how Enter and Ctrl+Enter work");
-            GoTo(editor, 4);
+            GoTo(editor, NotesIndex);
             Check(notes.IsKeyboardFocused, "going to Notes focuses the box");
 
             notes.Text = "Rack 4";
@@ -328,7 +329,7 @@ internal static class EditorSectionChecks
         }, editor =>
         {
             var notes = Find<TextBox>(editor, "NotesBox");
-            GoTo(editor, 4);
+            GoTo(editor, NotesIndex);
             notes.CaretIndex = notes.Text.Length;
             linesBefore = notes.Text;
             // Separate checks, so a failure says whether Notes lacked keyboard focus (and where focus was) or the form

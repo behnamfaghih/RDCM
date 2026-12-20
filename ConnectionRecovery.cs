@@ -327,6 +327,10 @@ public static class ConnectionRecovery
 
     public static string NormalizeHost(string? host) => (host ?? "").Trim().Trim('[', ']').Trim();
 
+    /// <summary>B13: why a connection through an RD Gateway isn't checked or waited for: that would contact the computer directly.</summary>
+    public const string ThroughGateway =
+        "This connection goes through an RD Gateway, so RDCM doesn't contact the computer directly to check it or wait for it. Select Try again to connect through the gateway.";
+
     public static string Checking(int port) => $"Checking the computer name and port {port}…";
 
     /// <summary>Two sentences: the name, then the port. <paramref name="onFailedTab"/> adds the panel's Try again advice.</summary>

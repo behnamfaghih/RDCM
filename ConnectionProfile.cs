@@ -95,6 +95,13 @@ public sealed class ConnectionProfile : IJsonOnDeserialized
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool AdminSession { get; set; }
 
+    /// <summary>
+    /// B13: the RD Gateway this connection goes through; absent for a direct connection. Written first by the next release
+    /// (2.4.0, as planned), whose first save with it keeps the before-2.4.0 checkpoint (TD-01 rule 3). Declared last.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ProfileGateway? Gateway { get; set; }
+
     void IJsonOnDeserialized.OnDeserialized()
     {
         if (_readMultilineNotes is { } lines && Notes is { } stored &&

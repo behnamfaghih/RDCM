@@ -47,8 +47,10 @@ public static class RdpFileImport
     public const string PortConflictReason = "The port in full address differs from server port.";
     public const string InvalidUserReason = "The username or domain isn't valid.";
     public const string RoutingReason =
-        "The file routes the connection through a Remote Desktop gateway, load balancer or KDC proxy, which RDCM can't honour. Connecting directly could bypass the intended route or reach a different server.";
+        "The file routes the connection in a way RDCM can't honour: through a Remote Desktop gateway with settings RDCM doesn't apply, a load balancer or a KDC proxy. Connecting directly could bypass the intended route or reach a different server.";
     public const string ExecutionReason = "The file starts a RemoteApp program or a custom shell, which RDCM doesn't run.";
+    public const string InvalidGatewayReason = "The RD Gateway server (gatewayhostname) isn't a valid computer name or IP address.";
+    public const string GatewaySignInCategory = "RD Gateway sign-in method";
 
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
     private static readonly UnicodeEncoding StrictUtf16Le = new(bigEndian: false, byteOrderMark: false, throwOnInvalidBytes: true);
@@ -60,7 +62,7 @@ public static class RdpFileImport
     {
         "gatewayhostname", "gatewayusagemethod", "gatewayprofileusagemethod", "gatewaycredentialssource",
         "gatewaybrokeringtype", "loadbalanceinfo", "kdcproxyname", "rdgiskdcproxy", "use redirection server name",
-        "alternate full address"
+        "alternate full address", "gatewayaccesstoken"
     };
 
     // Every remoteapplication* setting counts, including ones not listed here.
@@ -183,6 +185,8 @@ public static class RdpFileImport
         var execution = new List<(string Name, string Value)>();
         var categories = new HashSet<string>(StringComparer.Ordinal);
         var passwordDiscarded = false;
+        string? promptCredentialOnce = null;
+        var promptCredentialOnceConflicts = false;
         var signed = false;
         var ignored = 0;
         foreach (var rawLine in text.Split('\n'))
@@ -207,7 +211,7 @@ public static class RdpFileImport
             {
                 // A routing or execution line without a type is still treated as set, never as safely ignored.
                 var rest = line[(first + 1)..].Trim();
-                if (Routing.Contains(name)) routing.Add((name, rest));
+                if (Routing.Contains(name)) routing.Add((name, GatewayTypeMatches(name, "") ? rest : WrongType));
                 else if (IsExecution(name)) execution.Add((name, rest));
                 else ignored++;
                 continue;
@@ -227,16 +231,28 @@ public static class RdpFileImport
                     return new(fileName, null, $"The file has conflicting values for {key}.");
                 values[key] = value;
             }
-            else if (Routing.Contains(name)) routing.Add((name, value));
+            // B13: a gateway line RDCM applies, of an unexpected type, is still set, but not to anything RDCM can honour.
+            else if (Routing.Contains(name)) routing.Add((name, GatewayTypeMatches(name, type) ? value : WrongType));
             else if (IsExecution(name)) execution.Add((name, value));
             else if (name.Equals("signature", StringComparison.OrdinalIgnoreCase) ||
                      name.Equals("signscope", StringComparison.OrdinalIgnoreCase)) signed = true;
+            else if (name.Equals("promptcredentialonce", StringComparison.OrdinalIgnoreCase))
+            {
+                // B13: with a gateway, mstsc's "Use my RD Gateway credentials for the remote computer"; otherwise unused.
+                // Two different values can't say which one Remote Desktop would use.
+                var typed = type.Equals("i", StringComparison.OrdinalIgnoreCase) ? value : WrongType;
+                promptCredentialOnceConflicts |= typed == WrongType || promptCredentialOnce is not null && promptCredentialOnce != typed;
+                promptCredentialOnce = typed;
+                categories.Add("sign-in and authentication");
+            }
             else if (NotAppliedCategories.FirstOrDefault(item => item.Names.Contains(name)) is { Category: { } category })
                 categories.Add(category);
             else ignored++;
         }
 
-        if (UsesRouting(routing)) return new(fileName, null, RoutingReason);
+        if (ReadGateway(routing, promptCredentialOnce, out var gateway, out var gatewaySignInNotApplied) is { } routingReason)
+            return new(fileName, null, routingReason);
+        if (gateway is not null && promptCredentialOnceConflicts) return new(fileName, null, RoutingReason);
         if (UsesExecution(execution)) return new(fileName, null, ExecutionReason);
         if (!values.TryGetValue("full address", out var address) || address.Length == 0)
             return new(fileName, null, NoAddressReason);
@@ -274,29 +290,70 @@ public static class RdpFileImport
             Name = ProfileName(fileName),
             Host = endpoint.Host,
             Port = port,
-            Username = withUser.Username
+            Username = withUser.Username,
+            Gateway = gateway
         };
         return new(fileName, profile, null)
         {
-            NotApplied = NotAppliedCategories.Select(item => item.Category).Where(categories.Contains).ToArray(),
+            NotApplied = NotAppliedCategories.Select(item => item.Category).Where(categories.Contains)
+                .Concat(gatewaySignInNotApplied ? [GatewaySignInCategory] : []).ToArray(),
+            Note = gateway is null ? null : $"Connects through RD Gateway {gateway.Address}" +
+                (gateway.BypassForLocalAddresses ? ", directly when it can reach the computer" : "") +
+                (gateway.UseGatewaySignInForComputer ? ", with the gateway sign-in used for the computer too." : "."),
             PasswordDiscarded = passwordDiscarded,
             Signed = signed,
             IgnoredCount = ignored
         };
     }
 
-    // Conservative by design: each setting is judged on its own. Any gateway host, alternate address, load-balancing
-    // or KDC proxy value skips the file, as does a gateway usage method other than 0 or 4 (never use a gateway) and a
-    // non-zero gateway brokering, RD Gateway KDC proxy or redirection-server-name flag. Only the gateway profile and
-    // credential-source settings, which qualify a gateway rather than select one, are ignored.
-    private static bool UsesRouting(List<(string Name, string Value)> settings) => settings.Any(setting =>
-        setting.Name.ToLowerInvariant() switch
+    // Conservative by design, each setting judged on its own. Any alternate address, load-balancing, KDC proxy or gateway
+    // access token value skips the file, as does a non-zero gateway brokering, RD Gateway KDC proxy or redirection-server-name
+    // flag. B13: an explicit gateway, as mstsc's "Use these RD Gateway server settings" writes it (a server name, usage
+    // method 1, or 2 to bypass it for local addresses, and profile usage method 1), is imported. Every other gateway
+    // combination skips the file: a server name that isn't used, a usage method that leaves the choice to defaults or
+    // detection, conflicting values, or cookie-based sign-in (credential source 5 and above), which needs RD Web.
+    // Stands for the value of a gateway line whose type isn't the documented one: never empty, "0" or a valid value.
+    private const string WrongType = "\u0000wrong type";
+
+    private static bool GatewayTypeMatches(string name, string type) => name.ToLowerInvariant() switch
+    {
+        "gatewayhostname" => type.Equals("s", StringComparison.OrdinalIgnoreCase),
+        "gatewayusagemethod" or "gatewayprofileusagemethod" or "gatewaycredentialssource" => type.Equals("i", StringComparison.OrdinalIgnoreCase),
+        _ => true
+    };
+
+    private static string? ReadGateway(List<(string Name, string Value)> settings, string? promptCredentialOnce,
+        out ProfileGateway? gateway, out bool signInNotApplied)
+    {
+        gateway = null;
+        signInNotApplied = false;
+        if (settings.Any(setting => setting.Name.ToLowerInvariant() switch
+            {
+                "loadbalanceinfo" or "kdcproxyname" or "alternate full address" or "gatewayaccesstoken" => setting.Value.Length > 0,
+                "gatewaybrokeringtype" or "rdgiskdcproxy" or "use redirection server name" => setting.Value is not ("" or "0"),
+                _ => false
+            }))
+            return RoutingReason;
+        string? Single(string name)
         {
-            "gatewayhostname" or "loadbalanceinfo" or "kdcproxyname" or "alternate full address" => setting.Value.Length > 0,
-            "gatewayusagemethod" => setting.Value is not ("" or "0" or "4"),
-            "gatewaybrokeringtype" or "rdgiskdcproxy" or "use redirection server name" => setting.Value is not ("" or "0"),
-            _ => false
-        });
+            var found = settings.Where(setting => setting.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                .Select(setting => setting.Value).Distinct(StringComparer.Ordinal).ToArray();
+            return found.Length switch { 0 => "", 1 => found[0], _ => null };
+        }
+        var host = Single("gatewayhostname");
+        var usage = Single("gatewayusagemethod");
+        var profileUsage = Single("gatewayprofileusagemethod");
+        var signIn = Single("gatewaycredentialssource");
+        if (host is null || usage is null || profileUsage is null || signIn is null) return RoutingReason;
+        if (usage is "" or "0" or "4") return host.Length == 0 ? null : RoutingReason;
+        if (usage is not ("1" or "2") || profileUsage != "1" || host.Length == 0 || signIn is not ("" or "0" or "1" or "2" or "3" or "4"))
+            return RoutingReason;
+        if (!ProfileGateway.TryParse(host, usage == "2", promptCredentialOnce == "1", out gateway) || gateway is null)
+            return InvalidGatewayReason;
+        // RDCM always lets Windows ask which sign-in to use for the gateway (mstsc's "Allow me to select later").
+        signInNotApplied = signIn is not ("" or "4");
+        return null;
+    }
 
     // Each RemoteApp or shell setting counts on its own, with or without remoteapplicationmode: a flag other than
     // 0, or any non-empty program, name, command line, file, icon, shell or working directory.

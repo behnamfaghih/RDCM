@@ -42,6 +42,7 @@
                      PreviewMouseLeftButtonUp="SectionList_PreviewMouseLeftButtonUp">
                 <ListBoxItem Content="General" />
                 <ListBoxItem Content="Sign-in" />
+                <ListBoxItem Content="RD Gateway" />
                 <ListBoxItem Content="Display" />
                 <ListBoxItem Content="Local resources" />
                 <ListBoxItem Content="Notes" />
@@ -187,6 +188,28 @@
                                   AutomationProperties.Name="Connect to the administrative session"
                                   AutomationProperties.HelpText="As mstsc /admin: a session for administering the remote computer, outside Remote Desktop Services licensing and load balancing. The remote computer decides who may use it." />
                     </StackPanel>
+
+                    <!-- B13: the RD Gateway, set on the control's transport settings before each connection. Like the
+                         Display and Local resources expanders, its header is the section's level 2 heading. -->
+                    <Expander x:Name="GatewayExpander" Header="RD Gateway" Margin="0,24,0,0"
+                              AutomationProperties.Name="RD Gateway for this connection"
+                              AutomationProperties.HeadingLevel="Level2">
+                        <StackPanel Margin="0,8,0,0">
+                            <TextBlock Style="{StaticResource CaptionText}" TextWrapping="Wrap"
+                                       Text="Leave empty to connect directly. Windows asks for the gateway sign-in or uses one it remembers; RDCM stores no password." />
+                            <Label Content="RD Gateway _host" Target="{Binding ElementName=GatewayBox}" Margin="0,8,0,0" />
+                            <TextBox x:Name="GatewayBox" AutomationProperties.Name="RD Gateway host (optional)"
+                                     AutomationProperties.HelpText="Optional. The gateway's computer name or IP address, with :port only if it isn't 443. Leave empty to connect directly."
+                                     local:UiAssist.Placeholder="Optional, e.g. gateway.example.com" />
+                            <TextBlock x:Name="GatewayError" Style="{StaticResource FieldErrorText}" />
+                            <CheckBox x:Name="GatewayBypassBox" Content="_Bypass the gateway for local addresses" Margin="0,12,0,0"
+                                      AutomationProperties.Name="Bypass the gateway for local addresses"
+                                      AutomationProperties.HelpText="As mstsc's choice of the same name: Remote Desktop connects directly when it can reach the computer, and through the gateway when it can't." />
+                            <CheckBox x:Name="GatewayShareBox" Content="Use the gateway sign-_in for the remote computer" Margin="0,8,0,0"
+                                      AutomationProperties.Name="Use the gateway sign-in for the remote computer"
+                                      AutomationProperties.HelpText="As mstsc's &quot;Use my RD Gateway credentials for the remote computer&quot;: one sign-in for both. Clear it when the gateway and the computer need different accounts." />
+                        </StackPanel>
+                    </Expander>
 
                     <!-- The Display and Local resources expanders are their sections' level 2 headings. -->
                     <Expander x:Name="DisplayExpander" Header="Display" Margin="0,24,0,0"

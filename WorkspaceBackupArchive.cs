@@ -250,7 +250,7 @@ internal static class WorkspaceBackupArchive
         {
             if (!byName.TryGetValue(spec.Name, out var payload) ||
                 payload.Schema != spec.Schema || payload.Bytes != zip.Length(spec.Name) ||
-                payload.SchemaVersion != 1 && !(ReferenceEquals(spec, Profiles) && payload.SchemaVersion == WorkspaceBackupSnapshot.ProfilesSchemaVersion) ||
+                payload.SchemaVersion != 1 && !(ReferenceEquals(spec, Profiles) && payload.SchemaVersion is >= 2 and <= WorkspaceBackupSnapshot.ProfilesSchemaVersion) ||
                 payload.Count < 0 || payload.Count > spec.MaxCount || payload.Sha256?.Length != 64)
                 throw VerificationError();
         }

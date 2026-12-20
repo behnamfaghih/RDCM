@@ -106,7 +106,7 @@ public sealed class ProfileChangePlan
                 rows.Add(new(title, "Skip", issue));
                 continue;
             }
-            var details = $"{DescribeResources(profile!.LocalResources)}{DescribeTags(profile.Tags)}";
+            var details = $"{DescribeResources(profile!.LocalResources)}{DescribeTags(profile.Tags)}{DescribeAddedGateway(profile.Gateway)}";
             if (byName.TryGetValue(profile.Name.Trim(), out var named))
             {
                 var saved = savedIds.Contains(named.Id);
@@ -228,6 +228,7 @@ public sealed class ProfileChangePlan
         var rows = new List<ProfileChangeRow>(files.Length);
         var exactCount = 0;
         var similarCount = 0;
+        var gatewayCount = 0;
         for (var index = 0; index < files.Length; index++)
         {
             var file = files[index];
@@ -251,17 +252,26 @@ public sealed class ProfileChangePlan
             else if (savedSimilar.TryGetValue(hostKey, out match)) (kind, existing, saved) = (DuplicateKind.Similar, match, true);
             else if (batchSimilar.TryGetValue(hostKey, out match)) (kind, existing) = (DuplicateKind.Similar, match);
             var where = saved ? "saved" : "in this import";
+            // B13: a gateway named in a file is added only when chosen. Windows may sign in to that gateway with the
+            // user's own Windows account, so an unknown file mustn't pick one by default.
+            var gateway = candidate.Gateway;
+            if (gateway is not null) gatewayCount++;
             IReadOnlyList<ImportChoiceOption> options = kind switch
             {
                 DuplicateKind.Exact =>
                 [
                     new(ImportChoice.Skip, $"Skip — already {where} as {Quoted(existing!.Name)}"),
-                    new(ImportChoice.AddAsCopy, "Add as copy with a unique name")
+                    new(ImportChoice.AddAsCopy, gateway is null ? "Add as copy with a unique name" : "Add as copy with its RD Gateway")
                 ],
                 DuplicateKind.Similar =>
                 [
-                    new(ImportChoice.Add, "Add"),
+                    new(ImportChoice.Add, gateway is null ? "Add" : "Add with its RD Gateway"),
                     new(ImportChoice.Skip, $"Skip — similar to {Quoted(existing!.Name)}")
+                ],
+                _ when gateway is not null =>
+                [
+                    new(ImportChoice.Skip, "Skip — uses an RD Gateway named in the file"),
+                    new(ImportChoice.Add, "Add with its RD Gateway")
                 ],
                 _ => []
             };
@@ -270,8 +280,8 @@ public sealed class ProfileChangePlan
             var choice = kind switch
             {
                 DuplicateKind.Exact => Pick(choices, index, options, ImportChoice.Skip),
-                DuplicateKind.Similar => Pick(choices, index, options, ImportChoice.Add),
-                _ => ImportChoice.Add
+                DuplicateKind.Similar => Pick(choices, index, options, gateway is null ? ImportChoice.Add : ImportChoice.Skip),
+                _ => gateway is null ? ImportChoice.Add : Pick(choices, index, options, ImportChoice.Skip)
             };
             IReadOnlyList<string> comparison = existing is null ? [] : Compare(existing, candidate, saved);
             var rdcmOnly = existing is null ? "" : RdcmOnlyNote(existing, saved);
@@ -283,8 +293,14 @@ public sealed class ProfileChangePlan
             };
             if (choice == ImportChoice.Skip)
             {
-                var next = kind == DuplicateKind.Exact ? " Choose Add as copy to keep both." : " Choose Add to keep both.";
-                rows.Add(new(PreviewLabel(file.RowLabel ?? file.FileName), "Skip", $"{flag}{next}{rdcmOnly}")
+                var next = kind switch
+                {
+                    DuplicateKind.Exact => gateway is null ? " Choose Add as copy to keep both." : " Choose Add as copy with its RD Gateway to keep both.",
+                    DuplicateKind.Similar => gateway is null ? " Choose Add to keep both." : " Choose Add with its RD Gateway to keep both.",
+                    _ => ""
+                };
+                var warning = gateway is null ? "" : $" {GatewayImportWarning(gateway)}";
+                rows.Add(new(PreviewLabel(file.RowLabel ?? file.FileName), "Skip", $"{flag}{next}{warning}{rdcmOnly}".TrimStart())
                     { Options = options, Choice = choice, Comparison = comparison });
                 continue;
             }
@@ -304,7 +320,7 @@ public sealed class ProfileChangePlan
             var prefix = kind == DuplicateKind.None ? "" : $"{flag} ";
             rows.Add(new(PreviewLabel(added.Name), choice == ImportChoice.AddAsCopy ? "Add as copy" : "Add",
                 $"{prefix}{DescribeRdp(described, added)}{rdcmOnly}")
-                { Options = options, Choice = kind == DuplicateKind.None ? null : choice, Comparison = comparison });
+                { Options = options, Choice = kind == DuplicateKind.None && gateway is null ? null : choice, Comparison = comparison });
         }
 
         var addedCount = result.Count - current.Length;
@@ -313,7 +329,7 @@ public sealed class ProfileChangePlan
         var plan = new ProfileChangePlan(current, result, rows,
             $"{addedCount} to add · {files.Length - addedCount - files.Count(file => file.IsInformation)} to skip{duplicates} · {note}",
             addedCount > 0, isRestore: false);
-        if (exactCount + similarCount > 0)
+        if (exactCount + similarCount + gatewayCount > 0)
         {
             plan._choices = choices;
             plan._rebuild = next => ImportRdp(current, files, next, note);
@@ -363,6 +379,11 @@ public sealed class ProfileChangePlan
         ? $" Tags, favourites and local resources of {Quoted(existing.Name)} are not changed."
         : "";
 
+    /// <summary>B13: why a file's RD Gateway isn't added unless the reviewer chooses it.</summary>
+    internal static string GatewayImportWarning(ProfileGateway gateway) =>
+        $"The file connects through RD Gateway “{PreviewLabel(gateway.Address)}”. Windows may sign in to that gateway with your " +
+        "Windows account, so RDCM adds this connection only when you choose to, if you trust the file and the gateway.";
+
     private static string DescribeRdp(RdpFileResult file, ConnectionProfile profile)
     {
         var text = new System.Text.StringBuilder(
@@ -371,7 +392,9 @@ public sealed class ProfileChangePlan
         if (file.RenamedFrom is { } original) text.Append($" Named “{PreviewLabel(profile.Name)}” because “{PreviewLabel(original)}” is already in use.");
         if (file.PasswordDiscarded) text.Append(" A saved password was discarded unread.");
         if (file.NotApplied.Count > 0) text.Append($" Not applied, RDCM keeps its own settings: {string.Join(", ", file.NotApplied)}.");
-        if (file.Signed) text.Append(" The file's signature isn't checked, because only the address and username are imported.");
+        if (file.Signed) text.Append(profile.Gateway is null
+            ? " The file's signature isn't checked, because only the address and username are imported."
+            : " The file's signature isn't checked, so who published the file and its RD Gateway isn't confirmed.");
         if (file.IgnoredCount > 0) text.Append($" {file.IgnoredCount} other setting(s) ignored.");
         if (file.Note is { } note) text.Append($" {note}");
         return text.ToString();
@@ -406,7 +429,7 @@ public sealed class ProfileChangePlan
             if (!previous.TryGetValue(profile!.Id, out var old))
             {
                 added++;
-                rows.Add(new(title, "Add", $"Bring back this connection in {PreviewLabel(DisplayGroup(profile.Group))}.{DescribeResources(profile.LocalResources)}{DescribeTags(profile.Tags)}"));
+                rows.Add(new(title, "Add", $"Bring back this connection in {PreviewLabel(DisplayGroup(profile.Group))}.{DescribeResources(profile.LocalResources)}{DescribeTags(profile.Tags)}{DescribeAddedGateway(profile.Gateway)}"));
             }
             else if (DescribeReplacement(old, profile) is { } changes)
             {
@@ -774,6 +797,17 @@ public sealed class ProfileChangePlan
     private static string DescribeAdminSession(bool previous, bool saved) =>
         previous == saved ? "" : $" Administrative session: {(previous ? "on" : "off")} → {(saved ? "on" : "off")}.";
 
+    // B13: likewise the RD Gateway, so the before-2.4.0 checkpoint can undo it.
+    private static string DescribeGateway(ProfileGateway? previous, ProfileGateway? saved) =>
+        previous == saved ? "" : $" RD Gateway: {GatewayLabel(previous)} → {GatewayLabel(saved)}.";
+
+    // B13: an added connection's gateway, so a JSON import or a restore never adds one unseen.
+    private static string DescribeAddedGateway(ProfileGateway? gateway) =>
+        gateway is null ? "" : $" Connects through RD Gateway {GatewayLabel(gateway)}.";
+
+    private static string GatewayLabel(ProfileGateway? gateway) => gateway is null ? "none" : $"“{PreviewLabel(gateway.Address)}”" +
+        (gateway.BypassForLocalAddresses ? ", bypassed for local addresses" : "") + (gateway.UseGatewaySignInForComputer ? ", sign-in shared" : "");
+
     private static string UsernameLabel(string username) => username.Length == 0 ? "none" : $"“{PreviewLabel(username)}”";
 
     private static ConnectionProfile Copy(ConnectionProfile profile, bool normalizeGroups)
@@ -787,7 +821,8 @@ public sealed class ProfileChangePlan
     {
         var metadataChanges = DescribeResources(saved.LocalResources, previous.LocalResources ?? RdpLocalResources.Defaults) +
             DescribeTags(saved.Tags, previous.Tags, compare: true) + DescribeDisplay(previous.Display, saved.Display) +
-            DescribeEnvironment(previous.Environment, saved.Environment) + DescribeAdminSession(previous.AdminSession, saved.AdminSession);
+            DescribeEnvironment(previous.Environment, saved.Environment) + DescribeAdminSession(previous.AdminSession, saved.AdminSession) +
+            DescribeGateway(previous.Gateway, saved.Gateway);
         var fields = new[]
         {
             previous.Name != saved.Name ? $"name (was {PreviewLabel(previous.Name)})" : null,
