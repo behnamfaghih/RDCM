@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  RDCM's Microsoft Store package (MSIX), TD-12. .github/scripts/New-RdcmMsix.ps1 fills in the $...$ values and packs it
+  with the Windows SDK's MakeAppx; no Visual Studio project is involved.
+
+  * Full trust (runFullTrust) is the only capability. RDCM hosts the in-box Remote Desktop control, so it needs no network
+    or device capability of its own, and it never asks for administrator rights.
+  * No unvirtualizedResources: Microsoft reserves it for certain games. Packaged RDCM keeps its data outside AppData
+    instead (%USERPROFILE%\.rdcm, DataLocation.cs), where Windows doesn't redirect writes, so profiles survive an uninstall.
+  * The payload is a self-contained win-x64 publish: there is no .NET Desktop Runtime framework package for MSIX.
+  * Identity values must match Partner Center's Product identity page exactly; Store builds take them from repository
+    variables, local and test builds use placeholders.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap rescap">
+
+  <Identity Name="$IdentityName$" Publisher="$Publisher$" Version="$Version$" ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>RDCM - Remote Connection Manager</DisplayName>
+    <PublisherDisplayName>$PublisherDisplayName$</PublisherDisplayName>
+    <Logo>Images\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-AU" />
+  </Resources>
+
+  <Applications>
+    <Application Id="RDCM" Executable="RDCM.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="RDCM - Remote Connection Manager"
+        Description="Manage saved Remote Desktop connections and open them in tabs"
+        BackgroundColor="transparent"
+        Square150x150Logo="Images\Square150x150Logo.png"
+        Square44x44Logo="Images\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Images\Wide310x150Logo.png" ShortName="RDCM" />
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

@@ -1,0 +1,159 @@
+name: RDCM Microsoft Store package (MSIX)
+
+# TD-12. Builds the unsigned Store upload package with the Windows SDK's MakePri and MakeAppx. Its identity comes from
+# the repository variables STORE_IDENTITY_NAME, STORE_PUBLISHER and STORE_PUBLISHER_DISPLAY_NAME (Partner Center's
+# Product identity page, docs/STORE-SUBMISSION.md); until they exist it uses placeholders and is named "preview".
+# A second copy of the same layout is signed with a throwaway certificate made in this job and used from the runner's
+# own certificate store only (never exported, never kept). On a disposable GitHub-hosted runner that copy is installed
+# after the GitHub MSI, started, connected to the runner's own Remote Desktop host (the live lab), and removed and
+# reinstalled, with checks (.github/scripts/Test-RdcmMsix.ps1). Path-filtered, so don't make it a required check.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/rdcm-msix.yml'
+      - '.github/scripts/New-RdcmMsix.ps1'
+      - '.github/scripts/New-RdcmStoreImages.ps1'
+      - '.github/scripts/Test-RdcmMsix.ps1'
+      - '.github/scripts/Initialize-RdcmLiveLab.ps1'
+      - 'installer/**'
+      - 'Directory.Build.props'
+      - '*.cs'
+      - '*.xaml'
+      - 'Themes/**'
+      - 'Assets/**'
+      - 'RDCM.csproj'
+      - 'app.manifest'
+  workflow_dispatch:
+    inputs:
+      install_test:
+        description: 'Run the install, lab connection and uninstall test (creates a throwaway account on the hosted runner)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rdcm-msix-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  msix:
+    name: MSIX package and install test (windows-2022)
+    runs-on: windows-2022
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      STORE_IDENTITY_NAME: ${{ vars.STORE_IDENTITY_NAME }}
+      STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+      STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
+      TEST_IDENTITY: RDCM.CITest
+      TEST_SUBJECT: CN=RDCM CI test signing ${{ github.run_id }}
+      INSTALL_TEST: ${{ github.event_name == 'pull_request' || inputs.install_test }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Check that the drawn logos match the icon
+        run: ./.github/scripts/New-RdcmStoreImages.ps1 -CheckOnly
+
+      - name: Build the MSI
+        run: dotnet build .\installer\RDCM.Installer.wixproj -c Release --nologo
+
+      - name: Build the Store upload package (unsigned)
+        id: store
+        run: |
+          $version = (dotnet msbuild .\RDCM.csproj -getProperty:Version -nologo).Trim()
+          $out = Join-Path $env:RUNNER_TEMP 'msix-store'
+          $layout = Join-Path $env:RUNNER_TEMP 'msix-layout'
+          $identity = @{}
+          if ($env:STORE_IDENTITY_NAME -and $env:STORE_PUBLISHER -and $env:STORE_PUBLISHER_DISPLAY_NAME) {
+            $identity = @{ IdentityName = $env:STORE_IDENTITY_NAME; Publisher = $env:STORE_PUBLISHER; PublisherDisplayName = $env:STORE_PUBLISHER_DISPLAY_NAME }
+            $name = "RDCM-$version-win-x64-store.msix"
+          } else {
+            Write-Output "::notice::The Store identity variables aren't set, so this package has placeholder identity values and can't be uploaded."
+            $name = "RDCM-$version-win-x64-preview.msix"
+          }
+          ./.github/scripts/New-RdcmMsix.ps1 -PackagePath (Join-Path $out $name) -LayoutDir $layout @identity
+          $hash = (Get-FileHash -LiteralPath (Join-Path $out $name) -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $name" | Set-Content -LiteralPath (Join-Path $out "$name.sha256") -Encoding ascii
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "out=$out" >> $env:GITHUB_OUTPUT
+          "layout=$layout" >> $env:GITHUB_OUTPUT
+
+      - name: Build and sign the test package (throwaway certificate)
+        id: test
+        env:
+          LAYOUT: ${{ steps.store.outputs.layout }}
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP 'msix-test\RDCM-test-signed.msix'
+          ./.github/scripts/New-RdcmMsix.ps1 -PackagePath $package -LayoutDir $env:LAYOUT -ReuseLayout `
+            -IdentityName $env:TEST_IDENTITY -Publisher $env:TEST_SUBJECT -PublisherDisplayName 'RDCM CI'
+          # Code signing only, one day, in this runner's own store; the private key never leaves it.
+          $cert = New-SelfSignedCertificate -Type Custom -Subject $env:TEST_SUBJECT -KeyUsage DigitalSignature `
+            -FriendlyName 'RDCM CI test signing' -CertStoreLocation 'Cert:\CurrentUser\My' -NotAfter (Get-Date).AddDays(1) `
+            -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending | Select-Object -First 1
+          & $signtool.FullName sign /fd SHA256 /s My /sha1 $cert.Thumbprint $package
+          if ($LASTEXITCODE -ne 0) { throw "signtool exit $LASTEXITCODE." }
+          # Trusted on this disposable runner only, so Add-AppxPackage accepts the test signature.
+          $public = Join-Path $env:RUNNER_TEMP 'rdcm-ci-test.cer'
+          Export-Certificate -Cert $cert -FilePath $public | Out-Null
+          Import-Certificate -FilePath $public -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople' | Out-Null
+          Remove-Item -LiteralPath $public
+          "package=$package" >> $env:GITHUB_OUTPUT
+
+      - name: Prepare the runner as its own Remote Desktop host
+        id: lab
+        if: env.INSTALL_TEST == 'true'
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP "rdcm-msix-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          "MSIX_LOG=$log" >> $env:GITHUB_ENV
+          ./.github/scripts/Initialize-RdcmLiveLab.ps1 -LogRoot $log -ConfirmDisposableRunner
+
+      - name: Install after the MSI, connect, remove and reinstall
+        if: steps.lab.outcome == 'success'
+        timeout-minutes: 25
+        env:
+          MSI: installer/bin/x64/Release/RDCM-${{ steps.store.outputs.version }}-win-x64.msi
+          PACKAGE: ${{ steps.test.outputs.package }}
+        run: |
+          ./.github/scripts/Test-RdcmMsix.ps1 -MsiPath (Resolve-Path $env:MSI).Path -PackagePath $env:PACKAGE `
+            -IdentityName $env:TEST_IDENTITY -LogRoot $env:MSIX_LOG -ConfirmDisposableRunner
+          exit $LASTEXITCODE
+
+      # Windows PowerShell: its certificate provider can delete the private key with the certificate (-DeleteKey).
+      - name: Remove the test certificate
+        if: always()
+        shell: powershell
+        run: |
+          # -DeleteKey is a dynamic parameter, so it needs the path itself, not pipeline input.
+          foreach ($cert in Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -eq $env:TEST_SUBJECT) { Remove-Item -Path $cert.PSPath -DeleteKey }
+          foreach ($cert in Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object Subject -eq $env:TEST_SUBJECT) { Remove-Item -Path $cert.PSPath }
+          if (Get-ChildItem Cert:\CurrentUser\My, Cert:\LocalMachine\TrustedPeople | Where-Object Subject -eq $env:TEST_SUBJECT) { throw 'The test certificate is still installed.' }
+
+      - name: Upload the Store upload package
+        if: always() && steps.store.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: RDCM-${{ steps.store.outputs.version }}-msix-store-upload
+          path: ${{ steps.store.outputs.out }}/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload the install test evidence
+        if: always() && steps.lab.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rdcm-msix-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rdcm-msix-${{ github.run_id }}-${{ github.run_attempt }}/
+          if-no-files-found: warn
+          retention-days: 14

@@ -17,6 +17,7 @@ Each record states its **status**: *Decided* (approved and binding), *Proposed* 
 | [TD-09](#td-09-visual-foundation-and-airspace) | Visual foundation and HWND airspace (C6–C10) | Decided |
 | [TD-10](#td-10-single-step-undo) | Single-step undo (A20) | Proposed |
 | [TD-11](#td-11-isolated-demo-mode) | Isolated demo mode (F11) | Proposed |
+| [TD-12](#td-12-microsoft-store-package-and-where-it-keeps-data) | Microsoft Store package and where it keeps data | Adopted |
 
 ---
 
@@ -295,10 +296,10 @@ G8: seven files saved by mstsc 10.0.20348 itself on a hosted windows-2022 runner
 | Replace the .NET check with the apphost's built-in "runtime missing" prompt | Removes the Netfx custom action | Installation succeeds without the runtime and the error appears at first start, which is a worse experience | Only if the owner prefers zero installer custom actions |
 | Native `RegistrySearch` for the runtime | No custom action | Version value names can't be matched by range, so it's unreliable | Rejected |
 | **No-install ZIP** from `dotnet publish` and in-box `Compress-Archive` | Try without installing; no new tool | Uses the same data folder as the MSI build; safe once D1 protects newer data | **Adopt in 2.0** (F4) |
-| MSIX or Store | Modern packaging | Needs signing; switching technology breaks the MSI upgrade path | Rejected (X18) |
+| MSIX or Store | Modern packaging | Needs signing; switching technology breaks the MSI upgrade path | Superseded 20 Dec 2026: a Store package alongside the MSI, signed by the Store ([TD-12](#td-12-microsoft-store-package-and-where-it-keeps-data)) |
 | ClickOnce | Built-in updates | Publishing needs Visual Studio's MSBuild and a hosted update location; breaks the MSI upgrade path | Rejected |
 | Hand-built MSI through `msi.dll` | No WiX | Loses WiX authoring and validation; large maintenance | Rejected |
-| Self-contained build | No runtime prerequisite | Several times larger; .NET security fixes would wait for RDCM releases | Rejected (X19) |
+| Self-contained build | No runtime prerequisite | Several times larger; .NET security fixes would wait for RDCM releases | Rejected for the MSI and ZIP (X19); used for the Store package, which can't depend on the runtime ([TD-12](#td-12-microsoft-store-package-and-where-it-keeps-data)) |
 
 **Hardening (F12):** verify the WiX SDK package's SHA-256 in CI before building, run the build, checks and MSI smoke test on pull requests, and re-check WiX's licence terms (the project accepts the WiX 7 EULA in `RDCM.Installer.wixproj`) whenever WiX is upgraded.
 
@@ -398,6 +399,48 @@ G8: seven files saved by mstsc 10.0.20348 itself on a hosted windows-2022 runner
 **Design.** `RDCM.exe --demo` uses a new temporary folder (`%TEMP%\RDCM-Demo-<random>`) seeded with eight built-in fictional profiles (the 1.x screenshot data set; since 18 December 2026 the README screenshots use the larger set in `docs/screenshots/demo-profiles.json`). Host names use reserved example domains, so connections fail safely. The single-instance name is derived from the data folder, so a demo window can run beside a normal one. The title bar says "Demo", and the folder is deleted on exit (best effort). The stores already take file paths (for example `SavedViewStore(string filePath)`), so the change is choosing the data folder once at startup.
 
 **Tests:** after a demo run, a real data folder (a temporary stand-in for `%LOCALAPPDATA%\RDCM` in the check) is byte-identical; demo and normal instances don't hand off to each other; the demo folder is removed.
+
+---
+
+## TD-12 Microsoft Store package and where it keeps data
+
+**Status:** Adopted 20 December 2026 for the Store channel. The GitHub MSI and ZIP stay as they are. **Supersedes** X18 and, for the Store package only, X19.
+
+**Why now.** SignPath Foundation declined to sign the MSI for now, and an individual Partner Center account is free. The Store re-signs whatever is uploaded, so no certificate is needed (["Your MSIX and AppX packages don't have to be signed with a certificate rooted in a trusted certificate authority… The Store replaces any existing signature"](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements)).
+
+**Package.** `installer/msix/AppxManifest.xml`, filled in and packed by `.github/scripts/New-RdcmMsix.ps1` with the Windows SDK's MakePri and MakeAppx. There's no Visual Studio project, and no new dependency.
+- Full trust (`runFullTrust`) is the only capability. Windows.Desktop, 10.0.19041 or later, x64, `en-AU` resources.
+- The payload is a self-contained win-x64 publish, because no .NET Desktop Runtime framework package exists for MSIX. The cost: about 69 MB, and .NET security fixes reach Store users only through an RDCM update, so each .NET 10 servicing release that fixes a security issue needs a Store build (docs/STORE-SUBMISSION.md).
+- Version: `Directory.Build.props` plus `.0`, because the Store reserves the fourth part.
+- Logos are drawn from `Assets/RDCM.ico`'s shapes by `New-RdcmStoreImages.ps1`, which fails if they drift from the icon.
+
+**Where packaged RDCM keeps its data.** In `%USERPROFILE%\.rdcm`, chosen by `DataLocation`. The installer and ZIP builds keep `%LOCALAPPDATA%\RDCM`.
+
+| Option | Survives uninstall | Seen by the MSI build | Verdict |
+|---|---|---|---|
+| `%LOCALAPPDATA%\RDCM` as is | No: new files go to a private per-package folder that uninstall deletes | No | Rejected |
+| `%LOCALAPPDATA%\RDCM` with `unvirtualizedResources` (`desktop6:FileSystemWriteVirtualization` or flexible virtualization) | Yes | Yes (shared) | Rejected: Microsoft reserves the capability for "certain types of desktop PC games… It is not intended to be used for other scenarios", and an unapproved restricted capability fails certification |
+| Package `LocalState` | No | No | Rejected |
+| `Documents\RDCM` | Yes | No | Rejected: synced by OneDrive folder backup, guarded by Controlled folder access, mixed with the user's own files |
+| **`%USERPROFILE%\.rdcm`** | Yes | No, copied once at first start | **Adopted** |
+
+Microsoft documents the behaviour this relies on. New files and folders that a packaged app creates under AppData are redirected to a per-package location, and uninstall removes those redirected writes ([behind the scenes](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes)). And "Apart from AppData, the app can write to any location where the user has write access, including other parts of %userprofile%" ([flexible virtualization](https://learn.microsoft.com/en-us/windows/msix/desktop/flexible-virtualization)). The dot-folder form is the one Windows' own OpenSSH uses (`%USERPROFILE%\.ssh`).
+
+**Moving from the MSI.** No mechanism lets an MSIX remove an MSI. Microsoft recommends a first-run import for side-by-side installs ([packaging overview](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/packaging/)). The first time the packaged app starts, `DataLocation.CopyInstallerData` copies `%LOCALAPPDATA%\RDCM` into the Store folder, but only when the Store folder doesn't exist yet. The copy happens after the single-instance check and before any store opens:
+- It copies every file and subfolder, hidden files included: profiles, preferences, templates, saved views, backups, upgrade checkpoints, `.newer-*`, `.corrupt-*` and `.invalid` files, and logs. The installer folder is only read.
+- The copy goes into `.rdcm.copying` first. Each file is compared with its source (SHA-256), a note (`copied-from-installer-version.txt`) is added, and only then is the folder renamed to `.rdcm`. A failure deletes the staging folder and creates nothing; RDCM says so and exits, and the next start tries again.
+- Nothing is copied while the GitHub version runs (its single-instance mutex, which is named after the folder, exists), and the copy fails if the folder contains a link. Each file is flushed to the disk, and the source is listed again before the rename. If the copy fails, the message names the file by its relative path, never a full path, and says to move that file aside if it keeps failing.
+- An existing Store folder is never merged or replaced. From then on the two folders are separate: the user guide says to uninstall the GitHub version after moving, and to take connections back with an export and an import (RDCM has no in-app workspace restore).
+
+**Which build is the Store build.** A process with package identity, or one started from a package layout (an `AppxManifest.xml` beside `RDCM.exe`, which the MSI and ZIP never ship). The second test covers a start, such as a jump-list relaunch, that might reach the packaged executable without identity: it still uses the Store folder.
+
+**Roaming profiles.** `%LOCALAPPDATA%` never roams, but the rest of `%USERPROFILE%` does when an organisation uses roaming profiles, so the Store version's connections can follow the user to other PCs. They hold no passwords. Where that's unwanted, the GitHub MSI keeps its data local.
+
+**Recovery mechanisms.** All of them live inside the workspace folder and take their paths from the stores, so they work unchanged in the Store folder: forward-compatible reads, recovery points, upgrade checkpoints, `.newer-*` and `.corrupt-*` retention, and the backup fallback. Windows doesn't redirect anything there. The single-instance and `--connect` names derive from the folder, so a Store window and an MSI window never hand requests to each other.
+
+**Other packaged-app rules checked.** RDCM never writes beside its executable and needs no elevation. It starts no command shells (Windows 10 S mode); it only opens a folder through the shell. The jump list uses the app's own executable path, which Microsoft allows, and is rebuilt at every start, so updates that change the path refresh it.
+
+**Tests.** `DataLocationChecks` (3 checks: paths, a whole byte-identical copy, the edges and failures). `rdcm-msix.yml` builds the upload package and a test-signed copy. On a hosted runner it installs the GitHub MSI with synthetic data, then installs the test-signed MSIX and starts it with `--connect`. It checks the copy, the profile list and a live connection to the runner's own Remote Desktop host, that nothing was written to the MSI folder or redirected AppData, and the folders after the MSI uninstall, the package removal and a reinstall (`Test-RdcmMsix.ps1`).
 
 ---
 

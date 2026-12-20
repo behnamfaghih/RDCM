@@ -468,6 +468,7 @@ TemplateChecks.RunAll(Run);
 EnvironmentLabelChecks.RunAll(Run);
 WorkspaceCheckChecks.RunAll(Run);
 DemoModeChecks.RunAll(Run);
+DataLocationChecks.RunAll(Run);
 ReadmeChecks.RunAll(Run);
 Run("A14 notes storage: several lines save as one-line Notes 1.5.3 accepts plus MultilineNotes, round-trip through the store, exports and recovery points, and keep the 1.7.0 checkpoint",
     EditorSectionChecks.MultilineNotesStorage);

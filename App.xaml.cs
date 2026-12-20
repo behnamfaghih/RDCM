@@ -34,7 +34,7 @@ public partial class App : System.Windows.Application
 
         // A6: only "--connect <id>" is read; other arguments are ignored, as before.
         var request = ConnectHandoff.Parse(e.Args);
-        var dataDirectory = Path.GetDirectoryName(new ProfileStore().FilePath)!;
+        var dataDirectory = DataLocation.Folder;
         var instanceName = SingleInstanceGuard.NameFor(dataDirectory);
         int sessionId;
         using (var current = Process.GetCurrentProcess()) sessionId = current.SessionId;
@@ -63,6 +63,19 @@ public partial class App : System.Windows.Application
             }
             Shutdown();
             return;
+        }
+
+        // TD-12: the Store package's first start copies the installer version's folder; a failed copy changes nothing.
+        if (DataLocation.IsPackaged)
+        {
+            var copy = DataLocation.CopyInstallerData(DataLocation.InstallerFolder, dataDirectory,
+                typeof(App).Assembly.GetName().Version?.ToString(3) ?? "", DateTimeOffset.UtcNow);
+            if (copy.Outcome == DataMigrationOutcome.Failed)
+            {
+                ChoiceDialog.ShowMessage(null, "Connections not copied", DataLocation.CopyFailedMessage, ChoiceDialogKind.Error, copy.Error);
+                Shutdown(FatalErrorHandler.ExitCode);
+                return;
+            }
         }
 
         var window = new MainWindow { JumpListPublisher = new ShellJumpListPublisher() };

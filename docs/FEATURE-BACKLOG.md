@@ -225,6 +225,6 @@ The 24 candidates proposed for this planning round, plus original ideas, assesse
 | X15 | Cloud sync, accounts, team sharing, relays | Services and accounts are excluded. |
 | X16 | Telemetry and analytics | Excluded. |
 | X17 | Plugins and scripting | Security and maintenance surface. |
-| X18 | MSIX or Store packaging | Needs signing, which conflicts with the accepted unsigned MSI, and switching installer technology breaks the upgrade path ([TD-07](TECHNICAL-DECISIONS.md#td-07-installer-and-distribution)). |
-| X19 | Self-contained build | Several times larger, and .NET security servicing would depend on RDCM releases. |
+| X18 | MSIX or Store packaging | **Superseded 20 Dec 2026** by [TD-12](TECHNICAL-DECISIONS.md#td-12-microsoft-store-package-and-where-it-keeps-data): the Store signs the package, and the MSI stays, so its upgrade path is unchanged. |
+| X19 | Self-contained build | Several times larger, and .NET security servicing would depend on RDCM releases. Still rejected for the MSI and ZIP; the Store package is self-contained because it can't depend on the runtime ([TD-12](TECHNICAL-DECISIONS.md#td-12-microsoft-store-package-and-where-it-keeps-data)). |
 | X20 | WPF's experimental Fluent theme (`ThemeMode`) | Experimental in .NET 10 and incompatible with the zero-warning gate without suppression ([TD-09](TECHNICAL-DECISIONS.md#td-09-visual-foundation-and-airspace)). |

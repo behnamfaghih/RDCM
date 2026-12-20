@@ -227,10 +227,7 @@ public sealed class AppSettingsStore
 
     public AppSettingsStore(string? filePath = null)
     {
-        FilePath = filePath ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "RDCM",
-            "settings.json");
+        FilePath = filePath ?? Path.Combine(DataLocation.Folder, "settings.json");
     }
 
     public string FilePath { get; }

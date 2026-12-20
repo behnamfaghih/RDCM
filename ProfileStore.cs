@@ -56,10 +56,7 @@ public sealed partial class ProfileStore
     public ProfileStore(string? filePath, bool preserveUpgradeCheckpoint)
     {
         _preserveUpgradeCheckpoint = preserveUpgradeCheckpoint;
-        FilePath = filePath ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "RDCM",
-            "connections.json");
+        FilePath = filePath ?? Path.Combine(DataLocation.Folder, "connections.json");
     }
 
     public List<ConnectionProfile> Load()
