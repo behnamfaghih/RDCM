@@ -130,11 +130,14 @@ jobs:
             -IdentityName $env:TEST_IDENTITY -LogRoot $env:MSIX_LOG -ConfirmDisposableRunner
           exit $LASTEXITCODE
 
+      # Windows PowerShell: its certificate provider can delete the private key with the certificate (-DeleteKey).
       - name: Remove the test certificate
         if: always()
+        shell: powershell
         run: |
-          Get-ChildItem Cert:\LocalMachine\TrustedPeople, Cert:\CurrentUser\My |
-            Where-Object Subject -eq $env:TEST_SUBJECT | Remove-Item -DeleteKey -ErrorAction SilentlyContinue
+          Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -eq $env:TEST_SUBJECT | Remove-Item -DeleteKey
+          Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object Subject -eq $env:TEST_SUBJECT | Remove-Item
+          if (Get-ChildItem Cert:\CurrentUser\My, Cert:\LocalMachine\TrustedPeople | Where-Object Subject -eq $env:TEST_SUBJECT) { throw 'The test certificate is still installed.' }
 
       - name: Upload the Store upload package
         if: always() && steps.store.outcome == 'success'
