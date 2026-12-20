@@ -128,9 +128,9 @@ Desktop, PNG, from `store/screenshots/` (made by the screenshot script at 1600 Ã
 | `search-light.png` | Search highlights what matched; tag: and group: filters narrow the list |
 | `production-confirmation-light.png` | RDCM asks before it connects to a Production computer |
 | `failure-recovery-dark.png` | A failed tab says what went wrong and reconnects when the computer answers |
-| `import-review-light.png` | Every import is reviewed before anything is saved |
+| `import-review-light.png` | Every import, from RDCMan, mRemoteNG or .rdp files, is reviewed before anything is saved |
 | `add-several-review-dark.png` | Add a list or a range of computers in one go |
-| `connection-editor-light.png` | Each connection's display, devices and security settings in one editor |
+| `connection-editor-light.png` | Each connection's sign-in, RD Gateway, display and device settings in one editor |
 | `sessions-dark.png` | Switch between open sessions from Go toâ€¦ |
 | `overview-dark.png` | Dark theme |
 
