@@ -54,7 +54,7 @@ A stage or release is done only when every applicable item below is met **with e
 - [ ] Every mandatory stage of the milestone is done. Optional items are either done or returned to the backlog.
 - [ ] Debug and Release builds: 0 warnings, 0 errors.
 - [ ] The full suite passes on a single-scale setup and on mixed-scale monitors.
-- [ ] The installer matrix passes on the release build; from 2.3, the main CI workflow also checks the no-install ZIP's files and hash against the MSI.
+- [ ] The installer matrix passes on the release build; from 2.3, the main CI workflow also checks the no-install ZIP's files against the MSI's and its SHA-256 line against the archive.
 - [ ] Data compatibility: fixtures from the previous release load, the upgrade checkpoint is created where required, and downgrade behaviour matches the release notes.
 - [ ] Real-session checks for every session feature in the milestone, on both monitors.
 - [ ] Keyboard-only and Narrator passes of the milestone's new workflows, and a High Contrast pass.
