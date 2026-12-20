@@ -22,10 +22,10 @@ Windows may show an Unknown Publisher or SmartScreen warning for the unsigned MS
 
 ### Microsoft Store (coming)
 
-RDCM is being prepared for the Microsoft Store ([how it's published](STORE-SUBMISSION.md)). This section applies once it's listed; until then, use the MSI. The Store version is the same RDCM, signed by Microsoft and updated by the Store. It includes the .NET runtime, so there's nothing else to install.
+RDCM is being prepared for the Microsoft Store ([how it's published](STORE-SUBMISSION.md)). This section applies once it's listed; until then, use the MSI. The Store version is the same RDCM, signed by Microsoft and updated by the Store. It includes the .NET runtime, so there's nothing else to install, and .NET security fixes arrive with RDCM's own Store updates.
 
 - **Data:** the Store version keeps profiles, preferences, templates, recovery points and the diagnostic log in `%USERPROFILE%\.rdcm`, because Windows deletes a Store app's own AppData files when it's removed. Removing the Store app leaves that folder in place ([TD-12](TECHNICAL-DECISIONS.md#td-12-microsoft-store-package-and-where-it-keeps-data)).
-- **Moving from the MSI or ZIP:** install the Store version and start it. The first time, it copies everything in `%LOCALAPPDATA%\RDCM` to `%USERPROFILE%\.rdcm`, checks each file and leaves the original as it was. If the copy fails, nothing is created, RDCM says so and closes, and the next start tries again. After that the two versions keep separate folders, so uninstall the MSI once you're happy; its data stays where it was.
+- **Moving from the MSI:** close the MSI version, then install the Store version and start it. The first time, it copies everything in `%LOCALAPPDATA%\RDCM` to `%USERPROFILE%\.rdcm`, checks each file and leaves the original as it was. If the copy fails, nothing is created, RDCM says so and closes, and the next start tries again. After that the two versions keep separate folders, so uninstall the MSI once you're happy; its data stays where it was.
 - **Going back:** export your connections from the Store version (**Data > Export connections…**, RDCM JSON) and import that file into the MSI version with **Import connections…**.
 
 ### No-install ZIP (planned, not yet published)

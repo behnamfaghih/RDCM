@@ -1,7 +1,7 @@
 name: RDCM Microsoft Store submission (optional)
 
 # Optional, and idle until the owner sets it up (docs/STORE-SUBMISSION.md, "Automatic submissions"). When a GitHub release
-# is published, builds the Store upload package for its tag (.github/scripts/New-RdcmMsix.ps1, the identity from the
+# (not a prerelease) is published, builds the Store upload package for its tag (.github/scripts/New-RdcmMsix.ps1, the identity from the
 # repository variables) and submits it to Partner Center with the Microsoft Store Developer CLI (msstore). The first
 # submission is always made by hand in Partner Center. Needs the repository secrets AZURE_AD_TENANT_ID,
 # AZURE_AD_APPLICATION_CLIENT_ID, AZURE_AD_APPLICATION_SECRET and SELLER_ID, and the variables STORE_PRODUCT_ID,
@@ -25,6 +25,8 @@ concurrency:
 
 jobs:
   check:
+    # A prerelease counts as published too; only full releases go to the Store.
+    if: github.event_name != 'release' || !github.event.release.prerelease
     name: Store submission set up?
     runs-on: ubuntu-latest
     outputs:
@@ -95,13 +97,14 @@ jobs:
           PRODUCT: ${{ vars.STORE_PRODUCT_ID }}
           PACKAGE: ${{ steps.build.outputs.package }}
         run: |
-          # The CLI collects usage data unless told not to; RDCM's own workflows send none.
+          # The CLI collects usage data unless told not to, so this comes first.
           msstore settings --enableTelemetry false
           if ($LASTEXITCODE -ne 0) { throw "msstore settings exit $LASTEXITCODE." }
           msstore reconfigure --tenantId $env:TENANT --sellerId $env:SELLER --clientId $env:CLIENT --clientSecret $env:SECRET
           if ($LASTEXITCODE -ne 0) { throw "msstore reconfigure exit $LASTEXITCODE." }
-          # Uploads the package to a new submission and commits it for certification.
-          msstore publish $env:PACKAGE -id $env:PRODUCT
+          # Uploads the package to a new submission and commits it for certification. The argument is the project
+          # folder and -i the finished package (Microsoft's msstore command reference). Not yet run end to end.
+          msstore publish $env:GITHUB_WORKSPACE -i $env:PACKAGE -id $env:PRODUCT
           if ($LASTEXITCODE -ne 0) { throw "msstore publish exit $LASTEXITCODE." }
 
       - name: Upload the submitted package

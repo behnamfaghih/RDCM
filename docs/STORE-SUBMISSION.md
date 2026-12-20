@@ -65,7 +65,7 @@ In Partner Center, open the app and choose **Start your submission**. Work throu
 2. **Add an Entra application** ([how](https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/overview-users-groups-azure-ad-applications)): **Account settings > User management > Microsoft Entra applications > Add Microsoft Entra application**. Give it the **Manager** role. Open it and add a new key: note the client ID and the key (the client secret). The key is shown only once.
 3. **Seller ID:** shown under **Account settings > Legal info**, on the **Developer** tab.
 4. **GitHub secrets** (**Settings > Secrets and variables > Actions > Secrets**): `AZURE_AD_TENANT_ID`, `AZURE_AD_APPLICATION_CLIENT_ID`, `AZURE_AD_APPLICATION_SECRET` and `SELLER_ID`. **Variable:** `STORE_PRODUCT_ID`, beside the three identity variables from step 2.
-5. Publish the next GitHub release, or run **Actions > RDCM Microsoft Store submission (optional) > Run workflow** with its tag. The job builds the package from that tag, turns the CLI's usage data collection off, and submits. Add release notes in Partner Center if you want them.
+5. Publish the next GitHub release, or run **Actions > RDCM Microsoft Store submission (optional) > Run workflow** with its tag. The job builds the package from that tag, turns the CLI's usage data collection off, and submits. Add release notes in Partner Center if you want them. Prereleases are skipped. This workflow hasn't run end to end yet, because it needs your account: watch its first run, and if `msstore publish` fails, submit the package attached to the run by hand and open an issue with the log.
 
 Keys expire. When the key does, add a new one and update `AZURE_AD_APPLICATION_SECRET`.
 

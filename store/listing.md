@@ -51,10 +51,10 @@ Built for everyday use
 RDCM is keyboard-first, follows Windows High Contrast, and stays sharp on monitors with different scaling. Press F1 to see every shortcut.
 
 Private by design
-No account, no cloud service, no telemetry and no ads. Your connections stay on your PC, in the .rdcm folder in your user profile. RDCM connects only to the computers you open.
+No account, no cloud service, no telemetry and no ads. Your connections are kept in the .rdcm folder in your user profile, and RDCM never sends them anywhere. It connects only to the computers you open.
 
 Moving from the GitHub version
-The first time the Store version starts, it copies the connections, settings, recovery points and backups of the GitHub (MSI or ZIP) version, checks every file, and leaves the original folder as it was. After that the two versions keep separate folders, so uninstall the GitHub version once you've moved.
+The first time the Store version starts, it copies the connections, settings, recovery points and backups of the GitHub (MSI) version, checks every file, and leaves the original folder as it was. After that the two versions keep separate folders, so uninstall the GitHub version once you've moved.
 
 Good to know
 RDCM is for Windows Remote Desktop (RDP) only: it doesn't do SSH, VNC or other protocols, and connections through a Remote Desktop Gateway aren't supported yet. It runs on 64-bit Windows 10 (version 2004 or later) and Windows 11, and the interface is in English. Importing Remote Desktop Connection Manager (.rdg) files isn't available yet; .rdp files and lists are.
@@ -67,7 +67,7 @@ RDCM is MIT licensed. The source code, release notes and issue tracker are on Gi
 Leave this blank for the first submission. For later updates, paste the matching section of the release notes, shortened to 1,500 characters at most and without links. The text for 2.2.0, should it be needed:
 
 ```text
-RDCM 2.2 is the first version in the Microsoft Store. It keeps its connections in the .rdcm folder in your user profile, which stays when the app is removed, and on its first start copies the GitHub version's connections and settings there. The Store version needs no separate .NET runtime. The status bar shows which folder RDCM is using.
+RDCM 2.2 is the first version in the Microsoft Store. It keeps its connections in the .rdcm folder in your user profile, which stays when the app is removed, and on its first start copies the GitHub version's connections and settings there. The Store version needs no separate .NET runtime. Point to the storage note in the status bar to see which folder RDCM is using.
 ```
 
 ## Product features
