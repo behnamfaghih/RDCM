@@ -21,7 +21,7 @@ internal static class RdpExportChecks
         Gateway = new ProfileGateway { Host = "gw.example.test", BypassForLocalAddresses = true, UseGatewaySignInForComputer = true }
     };
     private static readonly ConnectionProfile Six = new()
-        { Name = "CON", Host = "2001:db8::5", Port = 3391, Gateway = new ProfileGateway { Host = "2001:db8::1", Port = 8443 }, ReconnectAttempts = 0 };
+        { Name = "CON", Host = "2001:db8::5", Port = 3391, Gateway = new ProfileGateway { Host = "2001:db8::1", Port = 8443 } };
     // Reconnect lines aren't imported, but a file with them still reads back.
     private static readonly ConnectionProfile Again = new()
         { Name = "Web 1", Host = "web2.example.test", Username = "ben@example.test", ReconnectAttempts = 12 };
