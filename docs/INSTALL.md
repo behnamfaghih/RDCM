@@ -6,7 +6,7 @@ The installer, upgrades and removal, the planned no-install ZIP, building and ch
 
 Download `RDCM-<version>-win-x64.msi` and its matching SHA-256 checksum from the [latest GitHub release](https://github.com/behnamfaghih/RDCM/releases/latest). The release page includes validation details for the published MSI. The current installer is **unsigned**.
 
-See the [RDCM 2.1.0 notes](releases/v2.1.0.md) for the current release, the [2.0.2 notes](releases/v2.0.2.md) and [2.0.1 notes](releases/v2.0.1.md) for their fixes and the [2.0.0 notes](releases/v2.0.0.md) for everything new since 1.5.3.
+See the [RDCM 2.2.0 notes](releases/v2.2.0.md) for the current release, the [2.1.0 notes](releases/v2.1.0.md) for working with many sessions, the [2.0.2 notes](releases/v2.0.2.md) and [2.0.1 notes](releases/v2.0.1.md) for their fixes and the [2.0.0 notes](releases/v2.0.0.md) for everything new since 1.5.3.
 
 RDCM installs for your Windows account only, without administrator rights, into `%LOCALAPPDATA%\Programs\RDCM`, and adds **RDCM - Remote Connection Manager** to the Start menu (no desktop shortcut) and to **Settings > Apps > Installed apps**. Nothing else on the computer changes: no services, firewall rules, saved credentials, or policies.
 
@@ -19,6 +19,14 @@ Requirements: 64-bit Windows 10 or 11 with the built-in Remote Desktop client (`
 The installer leaves all data under `%LOCALAPPDATA%\RDCM` in place, including profiles, preferences, templates, and recovery points. Before upgrading, export your profiles and keep a separate backup of that directory. Older RDCM versions can discard resource restrictions when saving. See the [1.2.0 upgrade and recovery notes](releases/v1.2.0.md#upgrade-and-recovery).
 
 Windows may show an Unknown Publisher or SmartScreen warning for the unsigned MSI. Compare its SHA-256 with the published checksum and keep Windows security protections enabled.
+
+### Microsoft Store (coming)
+
+RDCM is being prepared for the Microsoft Store ([how it's published](STORE-SUBMISSION.md)). This section applies once it's listed; until then, use the MSI. The Store version is the same RDCM, signed by Microsoft and updated by the Store. It includes the .NET runtime, so there's nothing else to install, and .NET security fixes arrive with RDCM's own Store updates.
+
+- **Data:** the Store version keeps profiles, preferences, templates, recovery points and the diagnostic log in `%USERPROFILE%\.rdcm`, because Windows deletes a Store app's own AppData files when it's removed. Removing the Store app leaves that folder in place ([TD-12](TECHNICAL-DECISIONS.md#td-12-microsoft-store-package-and-where-it-keeps-data)).
+- **Moving from the MSI:** close the MSI version, then install the Store version and start it. The first time, it copies everything in `%LOCALAPPDATA%\RDCM` to `%USERPROFILE%\.rdcm`, checks each file and leaves the original as it was. If the copy fails, nothing is created, RDCM says so and closes, and the next start tries again. After that the two versions keep separate folders, so uninstall the MSI once you're happy; its data stays where it was.
+- **Going back:** export your connections from the Store version (**Data > Export connections…**, RDCM JSON) and import that file into the MSI version with **Import connections…**.
 
 ### No-install ZIP (planned, not yet published)
 

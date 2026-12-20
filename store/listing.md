@@ -1,0 +1,139 @@
+# Microsoft Store listing (English, Australia)
+
+Paste each field into Partner Center: **Store listings > English (Australia)**. In Partner Center, add **English (Australia)** as the listing language, the same language as the package's `en-AU` resources. The text is plain text: the description takes no links or HTML (Store policy), so links go in the support and website fields. Character counts were checked against the limits in [Store listing information](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/add-and-edit-store-listing-info). How to submit: [docs/STORE-SUBMISSION.md](../docs/STORE-SUBMISSION.md).
+
+## Product name
+
+Reserved in Partner Center (step 2 of the submission guide). Reserve the first name that's free:
+
+1. `RDCM - Remote Connection Manager`, the name in the package and on the Start menu
+2. `RDCM Remote Connection Manager`
+
+If the reserved name differs from the first, the display name in `installer/msix/AppxManifest.xml` must be changed to match before the upload.
+
+## Short description
+
+Up to 1,000 characters; keep it under 270, because some Store layouts show only the start.
+
+```text
+Keep your saved Windows Remote Desktop connections in one window and open every session in a tab. Search, labels and keyboard shortcuts get you to the right computer fast. RDCM never stores a password: Windows signs you in.
+```
+
+## Description
+
+Up to 10,000 characters. No links.
+
+```text
+RDCM (Remote Connection Manager) is a free, open-source manager for Windows Remote Desktop connections. It keeps your saved connections in one window and opens each session in a tab, so a day spent across dozens of servers and desktops stays in one place.
+
+Every session in a tab
+RDCM hosts the Windows Remote Desktop control itself, so there are no separate Remote Desktop Connection windows to juggle. Drag tabs into the order you want, reopen a closed tab with Ctrl+Shift+T, and go full screen on the monitor RDCM is on or across all of them.
+
+No passwords in RDCM
+Windows Security signs you in and can remember the sign-in in Credential Manager, as Remote Desktop Connection does. RDCM never stores, shows or logs a password, and its saved files hold none.
+
+Find any computer from the keyboard
+Search highlights what matched in each name, address and user name. Filters such as tag: and group: narrow the list, saved views pin to the sidebar, and Go to… (Ctrl+Shift+P) reaches every connection, open session and command.
+
+Know where you're connecting
+Label connections Production, Staging, Test or Development. The label shows on the row and the tab, and RDCM asks before it connects to Production.
+
+Recover in the same tab
+When a connection fails, the tab says what went wrong. Check connection tests the name and port, and Reconnect when available reconnects as soon as the computer answers again.
+
+Changes you can review and undo
+Imports, bulk edits and workspace fixes show exactly what will change and save a recovery point first. Ctrl+Z undoes the last connection change. A file written by a newer version of RDCM is kept aside, never lost.
+
+Bring your connections with you
+Import .rdp files (up to 1,000 at once) or an RDCM export, add a list or a range such as web[01-12].example.com in one go, and review every import before anything is saved. Export everything or just a group, as RDCM JSON or a spreadsheet inventory.
+
+Built for everyday use
+RDCM is keyboard-first, follows Windows High Contrast, and stays sharp on monitors with different scaling. Press F1 to see every shortcut.
+
+Private by design
+No account, no cloud service, no telemetry and no ads. Your connections are kept in the .rdcm folder in your user profile, and RDCM never sends them anywhere. It connects only to the computers you open.
+
+Moving from the GitHub version
+The first time the Store version starts, it copies the connections, settings, recovery points and backups of the GitHub (MSI) version, checks every file, and leaves the original folder as it was. After that the two versions keep separate folders, so uninstall the GitHub version once you've moved.
+
+Good to know
+RDCM is for Windows Remote Desktop (RDP) only: it doesn't do SSH, VNC or other protocols, and connections through a Remote Desktop Gateway aren't supported yet. It runs on 64-bit Windows 10 (version 2004 or later) and Windows 11, and the interface is in English. Importing Remote Desktop Connection Manager (.rdg) files isn't available yet; .rdp files and lists are.
+
+RDCM is MIT licensed. The source code, release notes and issue tracker are on GitHub; the support link below goes there.
+```
+
+## What's new in this version (release notes)
+
+Leave this blank for the first submission. For later updates, paste the matching section of the release notes, shortened to 1,500 characters at most and without links. The text for 2.2.0, should it be needed:
+
+```text
+RDCM 2.2 is the first version in the Microsoft Store. It keeps its connections in the .rdcm folder in your user profile, which stays when the app is removed, and on its first start copies the GitHub version's connections and settings there. The Store version needs no separate .NET runtime. Point to the storage note in the status bar to see which folder RDCM is using.
+```
+
+## Product features
+
+Up to 20, 200 characters each.
+
+1. Every Remote Desktop session in a tab, hosted by the Windows Remote Desktop control
+2. No password storage: Windows signs you in and can remember the sign-in in Credential Manager
+3. Go to… (Ctrl+Shift+P) reaches every connection, open session and command from the keyboard
+4. Search that highlights matches, tag: and group: filters, and saved views pinned to the sidebar
+5. Production, Staging, Test and Development labels, and a question before connecting to Production
+6. A failed tab says what went wrong, checks the name and port, and reconnects when the computer answers
+7. Import .rdp files, add lists or ranges such as web[01-12].example.com, and review before saving
+8. Recovery points before bulk changes, Ctrl+Z for the last change, and files from newer versions kept aside
+9. Full screen on one monitor or across all of them
+10. Reopen closed tabs, drag tabs into order, and connect to a whole group at once
+11. Groups, tags, favourites and notes for every connection
+12. Export all connections or a group, as RDCM JSON or a spreadsheet inventory
+13. Keyboard-first, with Windows High Contrast and mixed monitor scaling supported
+14. Dark and light themes
+15. No account, no cloud service, no telemetry, no ads
+16. Free and open source (MIT licence)
+
+## Search terms (keywords)
+
+Up to 7 terms, 40 characters each, 21 words in total (these use 12).
+
+1. remote desktop
+2. RDP
+3. connection manager
+4. tabbed sessions
+5. RDP client
+6. sysadmin
+7. server administration
+
+Other products' names are left out on purpose: keywords must describe the app.
+
+## Screenshots
+
+Desktop, PNG, from `store/screenshots/` (made by the screenshot script at 1600 × 900, fictional data only, see [store/README.md](README.md)). Upload in this order, with these captions (up to 200 characters each):
+
+| File | Caption |
+|---|---|
+| `overview-light.png` | Every session in a tab, with groups, labels, favourites and saved views in the sidebar |
+| `go-to-dark.png` | Go to… reaches every connection, session and command from the keyboard |
+| `search-light.png` | Search highlights what matched; tag: and group: filters narrow the list |
+| `production-confirmation-light.png` | RDCM asks before it connects to a Production computer |
+| `failure-recovery-dark.png` | A failed tab says what went wrong and reconnects when the computer answers |
+| `import-review-light.png` | Every import is reviewed before anything is saved |
+| `add-several-review-dark.png` | Add a list or a range of computers in one go |
+| `connection-editor-light.png` | Each connection's display, devices and security settings in one editor |
+| `sessions-dark.png` | Switch between open sessions from Go to… |
+| `overview-dark.png` | Dark theme |
+
+## Store logos
+
+`store/logos/store-logo-300x300.png` for **1:1 app tile icon (300 × 300)**, which Microsoft strongly recommends. The other files in `store/logos/` (box art and poster art) are optional for apps; upload them only if Partner Center asks for them.
+
+## Other listing fields
+
+| Field | Value |
+|---|---|
+| Copyright and trademark info | © 2026 Ben Faghih. RDCM is open-source software under the MIT licence. |
+| Additional licence terms | MIT License: the full text is in the LICENSE file in the source repository. |
+| Website | https://github.com/behnamfaghih/RDCM |
+| Support contact info | https://github.com/behnamfaghih/RDCM/issues |
+| Privacy policy URL (Properties page) | https://github.com/behnamfaghih/RDCM/blob/main/store/privacy-policy.md |
+| Additional system requirements | 64-bit Windows 10 version 2004 or later, or Windows 11. The Remote Desktop client included with Windows. A computer to connect to that accepts Remote Desktop connections. |
+| Developed by | Ben Faghih |

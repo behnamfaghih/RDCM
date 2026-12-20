@@ -1,0 +1,116 @@
+name: RDCM Microsoft Store submission (optional)
+
+# Optional, and idle until the owner sets it up (docs/STORE-SUBMISSION.md, "Automatic submissions"). When a GitHub release
+# (not a prerelease) is published, builds the Store upload package for its tag (.github/scripts/New-RdcmMsix.ps1, the identity from the
+# repository variables) and submits it to Partner Center with the Microsoft Store Developer CLI (msstore). The first
+# submission is always made by hand in Partner Center. Needs the repository secrets AZURE_AD_TENANT_ID,
+# AZURE_AD_APPLICATION_CLIENT_ID, AZURE_AD_APPLICATION_SECRET and SELLER_ID, and the variables STORE_PRODUCT_ID,
+# STORE_IDENTITY_NAME, STORE_PUBLISHER and STORE_PUBLISHER_DISPLAY_NAME. While any of them is missing, the check job
+# reports that and nothing else runs. The GitHub MSI release is never touched.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build and submit, for example v2.2.0'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rdcm-store-submit
+  cancel-in-progress: false
+
+jobs:
+  check:
+    # A prerelease counts as published too; only full releases go to the Store.
+    if: github.event_name != 'release' || !github.event.release.prerelease
+    name: Store submission set up?
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          TENANT: ${{ secrets.AZURE_AD_TENANT_ID }}
+          CLIENT: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+          SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+          SELLER: ${{ secrets.SELLER_ID }}
+          PRODUCT: ${{ vars.STORE_PRODUCT_ID }}
+          IDENTITY: ${{ vars.STORE_IDENTITY_NAME }}
+          PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          missing=""
+          for name in TENANT CLIENT SECRET SELLER PRODUCT IDENTITY PUBLISHER PUBLISHER_NAME; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice::Store submission isn't set up (missing:$missing), so nothing is submitted. See docs/STORE-SUBMISSION.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  submit:
+    name: Build and submit to the Microsoft Store (windows-2022)
+    needs: check
+    if: needs.check.outputs.ready == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build the Store upload package
+        id: build
+        env:
+          IDENTITY: ${{ vars.STORE_IDENTITY_NAME }}
+          PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          $version = (dotnet msbuild .\RDCM.csproj -getProperty:Version -nologo).Trim()
+          $package = Join-Path $env:RUNNER_TEMP "msix-store\RDCM-$version-win-x64-store.msix"
+          ./.github/scripts/New-RdcmMsix.ps1 -PackagePath $package -LayoutDir (Join-Path $env:RUNNER_TEMP 'msix-layout') `
+            -IdentityName $env:IDENTITY -Publisher $env:PUBLISHER -PublisherDisplayName $env:PUBLISHER_NAME
+          "package=$package" >> $env:GITHUB_OUTPUT
+
+      - name: Install the Microsoft Store Developer CLI
+        uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
+
+      - name: Submit to Partner Center
+        env:
+          TENANT: ${{ secrets.AZURE_AD_TENANT_ID }}
+          CLIENT: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+          SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+          SELLER: ${{ secrets.SELLER_ID }}
+          PRODUCT: ${{ vars.STORE_PRODUCT_ID }}
+          PACKAGE: ${{ steps.build.outputs.package }}
+        run: |
+          # The CLI collects usage data unless told not to, so this comes first.
+          msstore settings --enableTelemetry false
+          if ($LASTEXITCODE -ne 0) { throw "msstore settings exit $LASTEXITCODE." }
+          msstore reconfigure --tenantId $env:TENANT --sellerId $env:SELLER --clientId $env:CLIENT --clientSecret $env:SECRET
+          if ($LASTEXITCODE -ne 0) { throw "msstore reconfigure exit $LASTEXITCODE." }
+          # Uploads the package to a new submission and commits it for certification. The argument is the project
+          # folder and -i the finished package (Microsoft's msstore command reference). Not yet run end to end.
+          msstore publish $env:GITHUB_WORKSPACE -i $env:PACKAGE -id $env:PRODUCT
+          if ($LASTEXITCODE -ne 0) { throw "msstore publish exit $LASTEXITCODE." }
+
+      - name: Upload the submitted package
+        if: always() && steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rdcm-store-submission-${{ github.run_id }}
+          path: ${{ runner.temp }}/msix-store/
+          retention-days: 30

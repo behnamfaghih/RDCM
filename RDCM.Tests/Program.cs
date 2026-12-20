@@ -98,6 +98,9 @@ if (args is ["--test-servers", var serverOutput, var serverChoice, .. var server
 // demo data set in a temporary workspace and saves PNGs of RDCM's own windows. Opt-in, never part of the ordinary suite.
 if (args is ["--screenshots", var screenshotFolder])
     return ScreenshotTour.Run(screenshotFolder);
+// The same tour at the Microsoft Store size (store/screenshots), without the social preview.
+if (args is ["--store-screenshots", var storeScreenshotFolder])
+    return ScreenshotTour.Run(storeScreenshotFolder, store: true);
 
 var testCount = 0;
 var failedTests = new List<string>();
