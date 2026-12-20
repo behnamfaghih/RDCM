@@ -518,9 +518,9 @@ internal static class ScreenshotTour
             var handle = new WindowInteropHelper(window).Handle;
             return (Bitmap: Capture(handle), Bounds(handle).Frame);
         }).ToList();
-        RequireCaptionMatchesTheme(name, captures[0].Bitmap);
         try
         {
+            RequireCaptionMatchesTheme(name, captures[0].Bitmap);
             var left = captures.Min(capture => capture.Frame.Left);
             var top = captures.Min(capture => capture.Frame.Top);
             var right = captures.Max(capture => capture.Frame.Right);

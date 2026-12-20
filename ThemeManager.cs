@@ -71,7 +71,8 @@ public static class ThemeManager
         }
 
         var dark = _isDark ? 1 : 0;
-        var changed = DwmGetWindowAttribute(handle, DwmUseImmersiveDarkMode, out var current, sizeof(int)) != 0 || current != dark;
+        // Where attribute 20 can't be read (older builds use 19), nothing is sent, as before.
+        var changed = DwmGetWindowAttribute(handle, DwmUseImmersiveDarkMode, out var current, sizeof(int)) == 0 && current != dark;
         if (DwmSetWindowAttribute(handle, DwmUseImmersiveDarkMode, ref dark, sizeof(int)) != 0)
         {
             DwmSetWindowAttribute(handle, DwmUseImmersiveDarkModeLegacy, ref dark, sizeof(int));

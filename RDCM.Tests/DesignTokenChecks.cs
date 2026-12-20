@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using System.Xml;
@@ -163,8 +164,11 @@ internal static class DesignTokenChecks
             });
             window.Activate();
             window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-            var active = window.IsActive;
-            Require(active || Environment.GetEnvironmentVariable("CI") != "true", "On a hosted runner the check window should be active.");
+            // With High Contrast on, every theme is light, so nothing changes and nothing is sent.
+            var active = window.IsActive && !SystemParameters.HighContrast;
+            Require(window.IsActive || Environment.GetEnvironmentVariable("CI") != "true", "On a hosted runner the check window should be active.");
+            var foreground = GetForegroundWindow();
+            var focused = Keyboard.FocusedElement;
 
             messages.Clear();
             ThemeManager.Apply("Light");
@@ -178,6 +182,8 @@ internal static class DesignTokenChecks
             Require(messages.Count == 0, "Applying Dark again must not touch the caption.");
             ThemeManager.Apply("Light");
             Require(active ? messages.SequenceEqual([IntPtr.Zero, new IntPtr(1)]) : messages.Count == 0, "Dark to Light repaints an active caption too.");
+            Require(GetForegroundWindow() == foreground && Equals(Keyboard.FocusedElement, focused),
+                "Repainting the caption must not move activation or keyboard focus.");
         }
         finally
         {
@@ -185,6 +191,9 @@ internal static class DesignTokenChecks
             ThemeManager.Apply("System");
         }
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
 
     public static void Contrast()
     {
