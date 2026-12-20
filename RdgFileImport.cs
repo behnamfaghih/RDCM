@@ -48,7 +48,7 @@ public static class RdgFileImport
     public const string VmConsoleReason =
         "RDCMan connects to this virtual machine's console through its Hyper-V host, which RDCM can't honour. Connecting directly would reach the host instead.";
     public const string GatewayReason =
-        "RDCMan connects to this server through a Remote Desktop gateway, which RDCM can't honour. Connecting directly could bypass the intended route.";
+        "RDCMan connects to this server through an RD Gateway, and RDCM doesn't read RDCMan's gateway settings. Connecting directly could bypass the intended route, so add this connection yourself with its RD Gateway.";
     public const string LoadBalanceReason =
         "RDCMan connects to this server with load-balancing information, which RDCM can't honour. Connecting directly could reach a different server.";
     public const string ProgramReason = "RDCMan starts a program on this server instead of the desktop, which RDCM doesn't run.";

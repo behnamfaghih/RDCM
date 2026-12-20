@@ -18,6 +18,8 @@ public sealed record RdpFileResult(string FileName, ConnectionProfile? Profile, 
     /// <summary>A sentence the review adds to the row, such as a port the .rdg file doesn't store.</summary>
     public string? Note { get; init; }
     public bool FromRdg { get; init; }
+    /// <summary>A12: a row from an mRemoteNG connection file (confCons.xml), one per connection.</summary>
+    public bool FromMremoteng { get; init; }
     /// <summary>A row that only says what a file holds that isn't imported; it isn't counted as a skipped connection.</summary>
     public bool IsInformation { get; init; }
 }
@@ -34,7 +36,7 @@ public static class RdpFileImport
     private const int MaxNameLength = 128;
 
     public const string TooManyReason = "RDCM imports up to 1,000 files at a time. Import the rest separately.";
-    public const string NotRdpReason = "Not an .rdp or .rdg file. Import an RDCM .json export on its own.";
+    public const string NotRdpReason = "Not an .rdp, .rdg or mRemoteNG .xml file. Import an RDCM .json export on its own.";
     public const string LineBreakReason =
         "The file has a stray line break or control character, so its settings could be read more than one way.";
     public const string FolderReason = "Folders aren't imported. Choose or drop the .rdp files themselves.";
@@ -106,7 +108,8 @@ public static class RdpFileImport
     ];
 
     /// <summary>
-    /// Reads the selected files in order; an .rdg file adds one result per server (A1b). Existing names are used only
+    /// Reads the selected files in order; an .rdg file adds one result per server (A1b) and an mRemoteNG .xml file one per
+    /// connection (A12). Existing names are used only
     /// to propose unique names. At most 1,000 connections are read in one import.
     /// </summary>
     public static IReadOnlyList<RdpFileResult> ReadAll(IReadOnlyList<string> paths, IEnumerable<string> existingNames)
@@ -122,10 +125,12 @@ public static class RdpFileImport
             if (fileName.Length == 0) fileName = $"File {index + 1}";
             IReadOnlyList<RdpFileResult> read = index >= MaxFiles ? [new RdpFileResult(fileName, null, TooManyReason)]
                 : IsRdg(path) ? RdgFileImport.Read(path, fileName)
+                : IsMremoteng(path) ? MremotengFileImport.Read(path, fileName)
                 : [Read(path, fileName)];
             var found = read.Count(result => result.Profile is not null);
             if (found > 0 && connections + found > MaxFiles)
-                read = [new RdpFileResult(fileName, null, RdgFileImport.TooManyForImportReason) { RowLabel = fileName, FromRdg = IsRdg(path) }];
+                read = [new RdpFileResult(fileName, null, RdgFileImport.TooManyForImportReason)
+                    { RowLabel = fileName, FromRdg = IsRdg(path), FromMremoteng = IsMremoteng(path) }];
             foreach (var item in read)
             {
                 var result = item;
@@ -148,6 +153,10 @@ public static class RdpFileImport
 
     private static bool IsRdg(string path) =>
         !Directory.Exists(path) && string.Equals(Path.GetExtension(path), ".rdg", StringComparison.OrdinalIgnoreCase);
+
+    // mRemoteNG saves its connections as confCons.xml; any .xml file is read as one and refused if it isn't.
+    private static bool IsMremoteng(string path) =>
+        !Directory.Exists(path) && string.Equals(Path.GetExtension(path), ".xml", StringComparison.OrdinalIgnoreCase);
 
     private static RdpFileResult Read(string path, string fileName)
     {
