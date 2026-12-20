@@ -9,8 +9,8 @@ public sealed record RdpExportResult(ConnectionProfile Profile, string? Path, st
 
 /// <summary>
 /// A10: writes saved connections as Microsoft Remote Desktop (.rdp) files, one per connection, that Remote Desktop
-/// Connection and RDCM can open: the computer and port, the user name, the administrative session and the route (its RD
-/// Gateway, or direct). Never a password, which RDCM doesn't keep. Files are always created new: an existing file is
+/// Connection and RDCM can open: the computer and port, the user name, the administrative session, the maximum reconnect
+/// attempts and the route (its RD Gateway, or direct). Never a password, which RDCM doesn't keep. Files are always created new: an existing file is
 /// never replaced, and a name already taken gets " (2)", " (3)" and so on.
 /// </summary>
 public static class RdpFileExport
@@ -40,6 +40,12 @@ public static class RdpFileExport
         var lines = new List<string> { $"full address:s:{profile.Address}" };
         if (profile.Username.Trim() is { Length: > 0 } user) lines.Add($"username:s:{user}");
         if (profile.AdminSession) lines.Add("administrative session:i:1");
+        // B10: as Remote Desktop Connection saves them; without a number its own setting applies.
+        if (profile.ReconnectAttempts is { } attempts)
+        {
+            lines.Add($"autoreconnection enabled:i:{(attempts > 0 ? 1 : 0)}");
+            if (attempts > 0) lines.Add("autoreconnect max retries:i:" + attempts.ToString(CultureInfo.InvariantCulture));
+        }
         // The route RDCM itself takes, stated so Remote Desktop's own default gateway settings don't apply instead.
         if (profile.Gateway is { } gateway)
         {

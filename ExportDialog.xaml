@@ -36,9 +36,9 @@
                     <TextBlock x:Name="CsvHelp" Style="{StaticResource CaptionText}" Margin="24,2,0,0" TextWrapping="Wrap"
                                Text="Name, group, computer, port, user name, environment and tags, without notes. Text a spreadsheet would run as a formula starts with an apostrophe. RDCM can't import it." />
                     <RadioButton x:Name="RdpOption" GroupName="Format" Content="_Remote Desktop files (.rdp)" Margin="0,10,0,0"
-                                 AutomationProperties.HelpText="One file per connection, for Remote Desktop Connection or a colleague: computer, port, user name, administrative session and RD Gateway. Never a password. You choose a folder." />
+                                 AutomationProperties.HelpText="One file per connection, for Remote Desktop Connection or a colleague: computer, port, user name, administrative session, reconnect attempts and RD Gateway. Never a password. You choose a folder." />
                     <TextBlock x:Name="RdpHelp" Style="{StaticResource CaptionText}" Margin="24,2,0,0" TextWrapping="Wrap"
-                               Text="One file per connection, named after it, for Remote Desktop Connection or a colleague: computer, port, user name, administrative session and RD Gateway. Never a password. You choose a folder; existing files are kept." />
+                               Text="One file per connection, named after it, for Remote Desktop Connection or a colleague: computer, port, user name, administrative session, reconnect attempts and RD Gateway. Never a password. You choose a folder; existing files are kept." />
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

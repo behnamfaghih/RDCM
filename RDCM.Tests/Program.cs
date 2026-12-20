@@ -316,7 +316,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         ExportSubsetChecks.Pure);
     Run("D3 export subset UI: Export connections… chooses all, the selected or a group, and JSON or CSV; the file has just those connections; Cancel and a cancelled file choice write nothing",
         ExportSubsetChecks.Desktop);
-    Run("A10 export as .rdp: one UTF-16 file per connection with its computer, port, user name, administrative session and route, never a password or over an existing file; names are safe and unique; RDCM's import reads them back",
+    Run("A10 export as .rdp: one UTF-16 file per connection with its computer, port, user name, administrative session, reconnect attempts and route, never a password or over an existing file; names are safe and unique; RDCM's import reads them back",
         RdpExportChecks.Pure);
     Run("A10 export as .rdp UI: Export connections… offers Remote Desktop files, writes them to the chosen folder and refuses RDCM's own folders",
         RdpExportChecks.Desktop);

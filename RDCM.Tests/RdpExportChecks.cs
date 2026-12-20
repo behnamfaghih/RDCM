@@ -37,6 +37,12 @@ internal static class RdpExportChecks
         Require(RdpFileExport.Content(Six).StartsWith("full address:s:[2001:db8::5]:3391\r\ngatewayhostname:s:[2001:db8::1]:8443\r\n" +
                                                       "gatewayusagemethod:i:1\r\n", StringComparison.Ordinal),
             "IPv6 addresses are written in brackets with their ports.");
+        Require(RdpFileExport.Content(new ConnectionProfile { Name = "R", Host = "r.example.test", ReconnectAttempts = 12 })
+                    .Contains("\r\nautoreconnection enabled:i:1\r\nautoreconnect max retries:i:12\r\n", StringComparison.Ordinal) &&
+                RdpFileExport.Content(new ConnectionProfile { Name = "R", Host = "r.example.test", ReconnectAttempts = 0 }) is var never &&
+                never.Contains("\r\nautoreconnection enabled:i:0\r\n", StringComparison.Ordinal) && !never.Contains("max retries", StringComparison.Ordinal) &&
+                !RdpFileExport.Content(Web).Contains("autoreconnect", StringComparison.Ordinal),
+            "Maximum reconnect attempts are written as Remote Desktop Connection saves them, and only when set.");
         Require(new[] { Web, Gated, Six, Again }.All(profile =>
                     !RdpFileExport.Content(profile).Contains("password", StringComparison.OrdinalIgnoreCase)),
             "No file has a password line.");
