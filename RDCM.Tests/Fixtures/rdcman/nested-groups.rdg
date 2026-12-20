@@ -1,0 +1,117 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- Fictional RDCMan 2.93 file for RDCM's .rdg import checks. No real host, account or password. -->
+<RDCMan programVersion="2.93" schemaVersion="3">
+  <file>
+    <credentialsProfiles />
+    <properties>
+      <expanded>True</expanded>
+      <name>Contoso lab</name>
+    </properties>
+    <server>
+      <properties>
+        <name>jump01.contoso.example.com</name>
+      </properties>
+    </server>
+    <group>
+      <properties>
+        <expanded>True</expanded>
+        <name>Sydney</name>
+      </properties>
+      <connectionSettings inherit="None">
+        <port>3390</port>
+      </connectionSettings>
+      <server>
+        <properties>
+          <displayName>Print 01</displayName>
+          <name>print01.syd.example.com</name>
+        </properties>
+        <connectionSettings inherit="None">
+          <connectToConsole>False</connectToConsole>
+        </connectionSettings>
+      </server>
+      <group>
+        <properties>
+          <expanded>False</expanded>
+          <name>Production</name>
+        </properties>
+        <server>
+          <properties>
+            <displayName>Web 01</displayName>
+            <name>web01.syd.example.com</name>
+            <comment>Front end</comment>
+          </properties>
+        </server>
+        <server>
+          <properties>
+            <displayName>SQL 01</displayName>
+            <name>sql01.syd.example.com</name>
+          </properties>
+          <connectionSettings inherit="None">
+            <connectToConsole>True</connectToConsole>
+            <port>3391</port>
+          </connectionSettings>
+        </server>
+      </group>
+      <group>
+        <properties>
+          <name>Test/Staging</name>
+        </properties>
+        <server>
+          <properties>
+            <name>198.51.100.21</name>
+          </properties>
+          <connectionSettings inherit="FromParent" />
+        </server>
+      </group>
+      <group>
+        <properties>
+          <name>Empty</name>
+        </properties>
+      </group>
+    </group>
+    <group>
+      <properties>
+        <name>Melbourne</name>
+      </properties>
+      <server>
+        <properties>
+          <displayName>File server</displayName>
+          <name>files.mel.example.net</name>
+        </properties>
+        <connectionSettings inherit="None">
+          <connectToConsole>False</connectToConsole>
+        </connectionSettings>
+        <remoteDesktop inherit="None">
+          <sameSizeAsClientArea>True</sameSizeAsClientArea>
+        </remoteDesktop>
+        <localResources inherit="None">
+          <redirectClipboard>False</redirectClipboard>
+        </localResources>
+      </server>
+      <server>
+        <properties>
+          <displayName>Web 01 again</displayName>
+          <name>web01.syd.example.com</name>
+        </properties>
+        <connectionSettings inherit="None">
+          <port>3390</port>
+        </connectionSettings>
+      </server>
+    </group>
+    <smartGroup>
+      <properties>
+        <name>All web servers</name>
+      </properties>
+      <ruleGroup operator="All">
+        <rule>
+          <property>DisplayName</property>
+          <operator>Matches</operator>
+          <value>Web</value>
+        </rule>
+      </ruleGroup>
+    </smartGroup>
+  </file>
+  <connected />
+  <favorites />
+  <recentlyUsed />
+</RDCMan>

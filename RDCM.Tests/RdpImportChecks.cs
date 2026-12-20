@@ -332,7 +332,10 @@ internal static class RdpImportChecks
         }
     });
 
-    /// <summary>Desktop check: a lone unsupported file goes through the shared entry point to the review with its reason.</summary>
+    /// <summary>
+    /// Desktop check: a lone unsupported file goes through the shared entry point to the review with its reason, and a
+    /// lone .rdg file (A1b) opens the same review with its servers.
+    /// </summary>
     public static void LoneFilesOnWindow() => WithStore((store, directory) =>
     {
         store.Save([new ConnectionProfile { Name = "Existing server", Host = "existing.example.test" }]);
@@ -353,7 +356,11 @@ internal static class RdpImportChecks
         try
         {
             window.Show();
-            foreach (var (path, reason) in new[] { (rdg, RdpFileImport.NotRdpReason), (text, RdpFileImport.NotRdpReason), (stray, RdpFileImport.LineBreakReason) })
+            var rdgPlan = ReviewFromWindow(window, () => window.ImportFiles([rdg]));
+            Check(rdgPlan.CanApply && rdgPlan.Rows is [{ Action: "Add" } added] && added.Profile == "rdg.example.test" &&
+                  rdgPlan.After.Any(profile => profile is { Host: "rdg.example.test", Group: "servers", Port: 3389 }),
+                "A lone .rdg file should open the review with its server in a group named after the file.");
+            foreach (var (path, reason) in new[] { (text, RdpFileImport.NotRdpReason), (stray, RdpFileImport.LineBreakReason) })
             {
                 var plan = ReviewFromWindow(window, () => window.ImportFiles([path]));
                 Check(!plan.CanApply && plan.Rows.Count == 1 && plan.Rows[0].Action == "Skip" && plan.Rows[0].Reason == reason,

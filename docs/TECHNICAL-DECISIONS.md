@@ -8,7 +8,7 @@ Each record states its **status**: *Decided* (approved and binding), *Proposed* 
 |---|---|---|
 | [TD-01](#td-01-forward-compatible-saved-data) | Forward-compatible saved data (D1) | Decided; in progress |
 | [TD-02](#td-02-rdp-file-import) | `.rdp` file import (A1a, A2) | Proposed |
-| [TD-03](#td-03-rdcman-rdg-import-deferred) | RDCMan `.rdg` import (A1b) | Deferred |
+| [TD-03](#td-03-rdcman-rdg-import-deferred) | RDCMan `.rdg` import (A1b) | Reopened and adopted for 2.3 (conservative scope) |
 | [TD-04](#td-04-windows-managed-sign-in-experimental) | Windows-managed sign-in (D2) | Adopted for 2.1 |
 | [TD-05](#td-05-full-screen-sessions) | Full-screen sessions (B1, B3) | Proposed |
 | [TD-06](#td-06-keyboard-focus-release) | Keyboard focus release (B4) | Proposed |
@@ -143,6 +143,15 @@ G8: seven files saved by mstsc 10.0.20348 itself on a hosted windows-2022 runner
 **Evidence.** RDCMan 2.9x and 3.x files (`schemaVersion` 3) store only the values that differ from inherited or application defaults. Port, gateway and security settings resolve against RDCMan's own defaults on the machine that saved the file, so the same bytes can mean different connections on different PCs. An assessment of sample files found no rows that could be imported safely under the accepted rules (Confirmed in the 1.5 planning evidence).
 
 **Reopening requires** an owner decision plus new fixture evidence, and a design in which the user confirms the inherited defaults (port, gateway, credentials source) in the review dialog. If reopened, parsing must prohibit DTDs and external resolution (`DtdProcessing.Prohibit`, no `XmlResolver`; the CVE-2020-0765 lesson), cap file size, ignore every credential element, and skip rows with gateways or unresolvable inheritance.
+
+**Reopened on 20 December 2026** (the owner delegated the 2.3 scope; Phase 5 Part 2) with a conservative scope, implemented in `RdgFileImport.cs`:
+
+- **Read:** RDCMan schema 3 files (RDCMan 2.7 and later) only. The XML is streamed with `DtdProcessing.Prohibit`, no `XmlResolver`, comments and processing instructions ignored, at most 16 MiB, 64 nested elements, 16 group levels, 200,000 elements, 256 setting elements under one element, 64 attributes on one element and 1,000 servers; namespaced elements never match. Any violation refuses the whole file with its reason. The per-element cap keeps each server's scan of its groups' settings bounded.
+- **Imported:** the server name (parsed and normalized as an `.rdp` file's address is, without an inline port), the display name, a port stored in the nearest explicit `connectionSettings` (`inherit="None"`) of the server, a group or the file, and the group tree as `File/Group/Subgroup`. Settings with `inherit="FromParent"` are passed over; any other `inherit` value, or none, skips the server.
+- **Defaults are named, not guessed:** a port or gateway the file doesn't store depended on RDCMan's defaults on the saving PC, so RDCM uses 3389 or a direct connection and the review row says so. Settings resolve to the nearest explicit element; two explicit elements at one level, or two values for one setting, skip the server.
+- **Never imported:** passwords, user names and domains, credential profiles and encryption settings (matched by element name; their text is never read), smart groups, favourites and recent lists, and every other setting. The review lists them per server and per file.
+- **Skipped servers:** a stored gateway that isn't explicitly `False`, any load-balancing information, any start program and a virtual machine console connection (`connectionType` other than `Normal`, or a `vmId`), because a direct connection could bypass the intended route, reach the Hyper-V host instead of the machine or run something else. Server properties RDCM doesn't know are listed as connection options.
+- **Evidence:** automated checks with fictional fixtures in `RDCM.Tests/Fixtures/rdcman` (nested groups and inheritance, saved credentials and synthetic password values, gateway, program and virtual machine console settings) and hostile variants built in memory (internal and external entities, malformed and truncated XML, other roots, namespaces and formats, unclear inheritance, depth, element, attribute, size and server limits with positive controls, 1,000 servers beside the most settings read in under 5 seconds, conflicts, and the 1,000-connection limit across files). A one-off security review outside the repository also probed the parser (a mutation fuzz and hostile files at each limit) and found no exception escaping it and no remaining unbounded scan.
 
 ---
 
