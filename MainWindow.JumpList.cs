@@ -50,6 +50,14 @@ public partial class MainWindow
     internal ConnectOutcome HandleConnectRequest(Guid profileId)
     {
         if (IsDemo) return ConnectOutcome.Busy;
+        // B11: a connection asked for before the startup reopen isn't reopened (or asked about) again. One asked for while
+        // the reopen's Production question is open waits until the reopen is done, instead of being refused as busy.
+        if (_reopening)
+        {
+            _requestsDuringReopen.Add(profileId);
+            return ConnectOutcome.Busy;
+        }
+        if (!_sessionsReopened) _requestedBeforeReopen.Add(profileId);
         var outcome = ConnectHandoff.Resolve(profileId, _profilesLoaded ? Profiles : [],
             Tabs.Select(tab => tab.Identity.ProfileId), ComponentDispatcher.IsThreadModal);
         switch (outcome)
