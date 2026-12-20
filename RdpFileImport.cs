@@ -430,7 +430,9 @@ public static class RdpFileImport
         return name.Length == 0 ? "Imported connection" : name;
     }
 
-    // File names can carry bidirectional overrides and other invisible characters; they never reach a profile or the review.
+    // File names can carry bidirectional overrides, line or paragraph separators (U+2028, U+2029) and other invisible
+    // characters; they never reach a profile or the review.
     internal static string SafeText(string value) => new string(value.Where(character =>
-        !char.IsControl(character) && char.GetUnicodeCategory(character) != UnicodeCategory.Format).ToArray()).Trim();
+        !char.IsControl(character) && char.GetUnicodeCategory(character) is not
+            (UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator)).ToArray()).Trim();
 }
