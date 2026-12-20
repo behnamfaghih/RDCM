@@ -2,15 +2,17 @@ using System.Windows;
 
 namespace RDCM;
 
-/// <summary>D3: an export is either RDCM's importable JSON or a spreadsheet inventory.</summary>
+/// <summary>D3: an export is RDCM's importable JSON or a spreadsheet inventory; A10 adds one .rdp file per connection.</summary>
 public enum ExportFormat
 {
     Json,
-    Csv
+    Csv,
+    Rdp
 }
 
 /// <summary>
-/// D3: chooses all connections, the selected ones or one group with the groups inside it, and JSON or a CSV inventory.
+/// D3: chooses all connections, the selected ones or one group with the groups inside it, and JSON, a CSV inventory or
+/// (A10) one Remote Desktop file per connection.
 /// It writes nothing: the caller asks where to save and writes the file.
 /// </summary>
 public partial class ExportDialog : Window
@@ -50,7 +52,8 @@ public partial class ExportDialog : Window
         Loaded += (_, _) => start.Focus();
     }
 
-    public ExportFormat Format => CsvOption.IsChecked == true ? ExportFormat.Csv : ExportFormat.Json;
+    public ExportFormat Format =>
+        CsvOption.IsChecked == true ? ExportFormat.Csv : RdpOption.IsChecked == true ? ExportFormat.Rdp : ExportFormat.Json;
 
     /// <summary>The connections to export, in the order they were given.</summary>
     public IReadOnlyList<ConnectionProfile> Chosen =>

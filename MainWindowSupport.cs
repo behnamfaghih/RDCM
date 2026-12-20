@@ -262,7 +262,7 @@ public partial class MainWindow
     }
 
 
-    /// <summary>D3 tests answer the Save dialog here; null means the file choice was cancelled.</summary>
+    /// <summary>D3 tests answer the Save dialog (A10: the folder choice) here; null means the choice was cancelled.</summary>
     internal Func<ExportFormat, string?>? ExportPathPrompt { get; set; }
 
     private void Export_Click(object sender, RoutedEventArgs e)
@@ -272,6 +272,11 @@ public partial class MainWindow
         if (choice.ShowDialog() != true) return;
         var chosen = choice.Chosen;
         if ((ExportPathPrompt is { } prompt ? prompt(choice.Format) : AskExportPath(choice.Format)) is not { } path) return;
+        if (choice.Format == ExportFormat.Rdp)
+        {
+            ExportRdpFiles(path, chosen);
+            return;
+        }
         if (IsWorkspaceFile(path))
         {
             ChoiceDialog.ShowMessage(this, "Export unavailable",
@@ -299,8 +304,40 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>
+    /// A10: one .rdp file per connection in the chosen folder, never replacing a file. RDCM's own data folders are refused,
+    /// and connections whose file couldn't be written are named, with why.
+    /// </summary>
+    private void ExportRdpFiles(string folder, IReadOnlyList<ConnectionProfile> chosen)
+    {
+        if (chosen.Any(profile => IsWorkspaceFile(Path.Combine(folder, RdpFileExport.BaseName(profile.Name) + ".rdp"))))
+        {
+            ChoiceDialog.ShowMessage(this, "Export unavailable",
+                "Choose a different folder. RDCM uses this folder for its own saved data.", ChoiceDialogKind.Warning);
+            return;
+        }
+        var results = RdpFileExport.Export(folder, chosen);
+        var written = results.Count(result => result.Path is not null);
+        StatusText.Text = written == results.Count
+            ? $"Exported {written} connection{(written == 1 ? "" : "s")} as .rdp files to {folder}"
+            : $"Exported {written} of {results.Count} connections as .rdp files to {folder}";
+        if (written == results.Count) return;
+        var failed = results.Where(result => result.Error is not null).ToArray();
+        const int listed = 10;
+        var lines = failed.Take(listed).Select(result => $"• {result.Profile.Name}: {result.Error}")
+            .Concat(failed.Length > listed ? [$"• and {failed.Length - listed} more"] : []);
+        ChoiceDialog.ShowMessage(this, "Some files weren't written",
+            $"RDCM wrote {written} of {results.Count} .rdp files to {folder}. These connections have no file:\n\n{string.Join("\n", lines)}",
+            ChoiceDialogKind.Warning);
+    }
+
     private string? AskExportPath(ExportFormat format)
     {
+        if (format == ExportFormat.Rdp)
+        {
+            var folder = new Microsoft.Win32.OpenFolderDialog { Title = "Choose a folder for the .rdp files" };
+            return folder.ShowDialog(this) == true ? folder.FolderName : null;
+        }
         var csv = format == ExportFormat.Csv;
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
