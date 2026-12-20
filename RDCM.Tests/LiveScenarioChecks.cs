@@ -1852,6 +1852,8 @@ internal static partial class LiveScenarioChecks
             result.Fail($"reconnect with {step} didn't reach Connected ({tab.Session.Snapshot.State})");
             return false;
         }
+        // The same control throughout, so the last reading is RDCM's restore and not a new control's defaults.
+        var generation = tab.Session.ControlGeneration;
         var five = Read();
         result.Note("EnableAutoReconnect/MaxReconnectAttempts with 5", five);
         if (!Reconnect(0, "0")) return;
@@ -1860,13 +1862,14 @@ internal static partial class LiveScenarioChecks
         if (!Reconnect(null, "no number")) return;
         var own = Read();
         result.Note("EnableAutoReconnect/MaxReconnectAttempts without a number", own);
-        if (five == "True/5" && zero == "False/0" && own == "True/20")
+        result.Note("control generation", $"{generation} -> {tab.Session.ControlGeneration}");
+        if (five == "True/5" && zero == "False/0" && own == "True/20" && tab.Session.ControlGeneration == generation)
         {
             result.Pass("5 and then 0 reached the control and the session connected each time; without a number the control's own setting came back");
         }
         else
         {
-            result.Fail($"{five}, then {zero}, then {own}");
+            result.Fail($"{five}, then {zero}, then {own}, control generation {generation} -> {tab.Session.ControlGeneration}");
         }
     }
 
