@@ -14,7 +14,7 @@ using RDCM;
 internal static class MstscGatewayFixtureChecks
 {
     public static void RunAll(Action<string, Action> run) =>
-        run("rdp import (G8): RD Gateway choices saved by mstsc itself: a used gateway skips the file; without one only the address and username are saved, sign-in, resource and display settings are listed, and no gateway or credential setting is kept",
+        run("rdp import (G8, B13): RD Gateway choices saved by mstsc itself: a used gateway is imported with its bypass and shared sign-in choices and named in the review; without one only the address and username are saved; sign-in, resource and display settings are listed, and no credential setting is kept",
             MstscGatewayFiles);
 
     private const string SeedAddress = "app.example.test";
@@ -22,8 +22,8 @@ internal static class MstscGatewayFixtureChecks
     private const string FictionalGateway = "gw.example.test";
     private const string ImportedFileName = "server.rdp";
 
-    // The gateway lines mstsc wrote for each dialog choice, and RDCM's outcome (null: the file is added).
-    private static readonly (string File, string[] Written, string? SkipReason)[] Fixtures =
+    // The gateway lines mstsc wrote for each dialog choice, and the gateway RDCM imports (null: a direct connection).
+    private static readonly (string File, string[] Written, ProfileGateway? Gateway)[] Fixtures =
     [
         // Saved without opening the gateway dialog: byte-identical to "Automatically detect".
         ("mstsc-gateway-default.rdp", NoGateway(profileUsage: 0), null),
@@ -33,11 +33,15 @@ internal static class MstscGatewayFixtureChecks
         // "Use these settings": bypass for local addresses is usage method 2, without it 1. The logon method is the
         // credential source (0 ask for password, 1 smart card, 4 select later); "use my RD Gateway credentials for the
         // remote computer" is promptcredentialonce.
-        ("mstsc-gateway-ntlm-always.rdp", UsedGateway(usage: 1, source: 0, sameCredentials: 0), RdpFileImport.RoutingReason),
-        ("mstsc-gateway-ntlm-bypass-same-credentials.rdp", UsedGateway(usage: 2, source: 0, sameCredentials: 1), RdpFileImport.RoutingReason),
-        ("mstsc-gateway-smart-card-bypass.rdp", UsedGateway(usage: 2, source: 1, sameCredentials: 0), RdpFileImport.RoutingReason),
-        ("mstsc-gateway-select-later-same-credentials.rdp", UsedGateway(usage: 1, source: 4, sameCredentials: 1), RdpFileImport.RoutingReason)
+        // B13: each is imported; RDCM always lets Windows ask which sign-in to use, so 0 and 1 are listed as not applied.
+        ("mstsc-gateway-ntlm-always.rdp", UsedGateway(usage: 1, source: 0, sameCredentials: 0), Expected(bypass: false, shared: false)),
+        ("mstsc-gateway-ntlm-bypass-same-credentials.rdp", UsedGateway(usage: 2, source: 0, sameCredentials: 1), Expected(bypass: true, shared: true)),
+        ("mstsc-gateway-smart-card-bypass.rdp", UsedGateway(usage: 2, source: 1, sameCredentials: 0), Expected(bypass: true, shared: false)),
+        ("mstsc-gateway-select-later-same-credentials.rdp", UsedGateway(usage: 1, source: 4, sameCredentials: 1), Expected(bypass: false, shared: true))
     ];
+
+    private static ProfileGateway Expected(bool bypass, bool shared) =>
+        new() { Host = FictionalGateway, Port = 443, BypassForLocalAddresses = bypass, UseGatewaySignInForComputer = shared };
 
     private static string[] NoGateway(int profileUsage) =>
     [
@@ -53,9 +57,11 @@ internal static class MstscGatewayFixtureChecks
 
     // Address is the computed address (host, and the port when it isn't 3389) every profile has saved since 1.2.
     private static readonly string[] KeptMembers = ["Id", "Name", "Host", "Port", "Username", "Group", "Notes", "Address"];
-    // Saved data never holds these; the review may name sign-in and passwords in general, never the gateway.
-    private static readonly string[] NeverSaved = ["gateway", FictionalGateway, "credential", "password", "authentication", "prompt"];
-    private static readonly string[] NeverReviewed = ["gateway", FictionalGateway, "credentialssource", "promptcredentialonce"];
+    // Saved data never holds these; the review may name sign-in and passwords in general. A file without a gateway
+    // never puts one in saved data or the review either.
+    private static readonly string[] NeverSaved = ["credential", "password", "authentication", "prompt"];
+    private static readonly string[] NeverReviewed = ["credentialssource", "promptcredentialonce"];
+    private static readonly string[] NoGatewayWords = ["gateway", FictionalGateway];
 
     private static void MstscGatewayFiles()
     {
@@ -64,14 +70,16 @@ internal static class MstscGatewayFixtureChecks
                 .SequenceEqual(Fixtures.Select(fixture => fixture.File).Order(StringComparer.Ordinal)),
             "Every mstsc fixture has an expectation here, and every expectation has its fixture.");
         Check(typeof(ConnectionProfile).GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
-                .All(property => !new[] { "gateway", "credential", "password", "authentication" }
+                .All(property => !new[] { "credential", "password", "authentication" }
+                    .Any(word => property.Name.Contains(word, StringComparison.OrdinalIgnoreCase))) &&
+              typeof(ProfileGateway).GetProperties().All(property => !new[] { "credential", "password", "user", "domain" }
                     .Any(word => property.Name.Contains(word, StringComparison.OrdinalIgnoreCase))),
-            "A profile has no gateway, credential, password or authentication member to keep.");
+            "A profile and its gateway have no credential, password, user or authentication member to keep.");
 
         var directory = Directory.CreateTempSubdirectory("rdcm-mstsc-gateway-");
         try
         {
-            foreach (var (file, written, skipReason) in Fixtures)
+            foreach (var (file, written, gateway) in Fixtures)
             {
                 var bytes = File.ReadAllBytes(Path.Combine(source, file));
                 CheckMstscShape(file, bytes, written);
@@ -88,41 +96,43 @@ internal static class MstscGatewayFixtureChecks
                 var plan = store.PreviewRdpImport(store.Load(), [path]);
                 var row = plan.Rows.Single();
 
-                if (skipReason is not null)
-                {
-                    Check(result is { Profile: null } && result.SkipReason == skipReason && !plan.CanApply && plan.After.Count == 0 &&
-                          row.Action == "Skip" && row.Reason == skipReason,
-                        $"{file}: a used gateway skips the file with the routing reason, found {row.Action}: {row.Reason}");
-                }
-                else
-                {
-                    Check(result.Profile is { Host: SeedAddress, Port: 3389, Username: SeedUsername, Group: "General", Notes: "", Tags: null,
-                              LocalResources: null, Display: null, Environment: null } profile &&
-                          profile.Name == Path.GetFileNameWithoutExtension(ImportedFileName),
-                        $"{file}: without a gateway the address and username map, and nothing else.");
-                    Check(result.NotApplied.SequenceEqual(["sign-in and authentication", "local resources", "display"]) &&
-                          result.IgnoredCount == 15 && !result.PasswordDiscarded && !result.Signed,
-                        $"{file}: sign-in, resource and display settings are listed and the 15 other settings ignored, " +
-                        $"found [{string.Join(", ", result.NotApplied)}] and {result.IgnoredCount}.");
-                    Check(plan.CanApply && row.Action == "Add" &&
-                          row.Reason.Contains("Not applied, RDCM keeps its own settings: sign-in and authentication, local resources, display.") &&
-                          row.Reason.Contains("15 other setting(s) ignored.") &&
-                          !NeverReviewed.Any(word => row.Reason.Contains(word, StringComparison.OrdinalIgnoreCase) ||
-                                                     plan.Summary.Contains(word, StringComparison.OrdinalIgnoreCase)),
-                        $"{file}: the review adds it, says what isn't applied and never mentions the gateway, found: {row.Reason}");
+                var notApplied = new List<string> { "sign-in and authentication", "local resources", "display" };
+                if (gateway is not null && !written.Contains("gatewaycredentialssource:i:4")) notApplied.Add(RdpFileImport.GatewaySignInCategory);
+                var gatewayNote = gateway is null ? null :
+                    $"Connects through RD Gateway {FictionalGateway}" + (gateway.BypassForLocalAddresses ? ", except for local addresses." : ".");
+                Check(result.Profile is { Host: SeedAddress, Port: 3389, Username: SeedUsername, Group: "General", Notes: "", Tags: null,
+                          LocalResources: null, Display: null, Environment: null } profile &&
+                      profile.Name == Path.GetFileNameWithoutExtension(ImportedFileName) && Equals(profile.Gateway, gateway),
+                    $"{file}: the address, username and gateway map, and nothing else, found gateway {result.Profile?.Gateway}.");
+                Check(result.NotApplied.SequenceEqual(notApplied) && result.Note == gatewayNote &&
+                      result.IgnoredCount == 15 && !result.PasswordDiscarded && !result.Signed,
+                    $"{file}: [{string.Join(", ", notApplied)}] are listed and the 15 other settings ignored, " +
+                    $"found [{string.Join(", ", result.NotApplied)}], {result.IgnoredCount} and the note {result.Note}.");
+                Check(plan.CanApply && row.Action == "Add" &&
+                      row.Reason.Contains($"Not applied, RDCM keeps its own settings: {string.Join(", ", notApplied)}.") &&
+                      row.Reason.Contains("15 other setting(s) ignored.") &&
+                      (gatewayNote is null ? !NoGatewayWords.Any(word => row.Reason.Contains(word, StringComparison.OrdinalIgnoreCase))
+                                           : row.Reason.Contains(gatewayNote, StringComparison.Ordinal)) &&
+                      !NeverReviewed.Any(word => row.Reason.Contains(word, StringComparison.OrdinalIgnoreCase) ||
+                                                 plan.Summary.Contains(word, StringComparison.OrdinalIgnoreCase)),
+                    $"{file}: the review adds it, says what isn't applied and names a gateway only when there is one, found: {row.Reason}");
 
-                    store.Apply(plan);
-                    using var saved = JsonDocument.Parse(File.ReadAllText(store.FilePath));
+                store.Apply(plan);
+                using (var saved = JsonDocument.Parse(File.ReadAllText(store.FilePath)))
+                {
                     var members = saved.RootElement.EnumerateArray().Single().EnumerateObject().Select(member => member.Name).ToArray();
-                    Check(members.Order(StringComparer.Ordinal).SequenceEqual(KeptMembers.Order(StringComparer.Ordinal)),
-                        $"{file}: the saved profile holds only {string.Join(", ", KeptMembers)}, found {string.Join(", ", members)}.");
-                    var savedTexts = new[] { File.ReadAllText(store.FilePath), JsonSerializer.Serialize(plan.After) }
-                        .Concat(store.GetRecoveryPoints().Select(point => File.ReadAllText(point.FilePath)));
-                    foreach (var text in savedTexts)
-                    {
-                        Check(NeverSaved.FirstOrDefault(word => text.Contains(word, StringComparison.OrdinalIgnoreCase)) is null,
-                            $"{file}: a gateway, credential or sign-in value reached saved data.");
-                    }
+                    var expectedMembers = gateway is null ? KeptMembers : [.. KeptMembers, "Gateway"];
+                    Check(members.Order(StringComparer.Ordinal).SequenceEqual(expectedMembers.Order(StringComparer.Ordinal)),
+                        $"{file}: the saved profile holds only {string.Join(", ", expectedMembers)}, found {string.Join(", ", members)}.");
+                }
+                Check(Equals(new ProfileStore(store.FilePath).Load().Single().Gateway, gateway), $"{file}: the gateway reads back as imported.");
+                var savedTexts = new[] { File.ReadAllText(store.FilePath), JsonSerializer.Serialize(plan.After) }
+                    .Concat(store.GetRecoveryPoints().Select(point => File.ReadAllText(point.FilePath)));
+                foreach (var text in savedTexts)
+                {
+                    Check(NeverSaved.FirstOrDefault(word => text.Contains(word, StringComparison.OrdinalIgnoreCase)) is null &&
+                          (gateway is not null || NoGatewayWords.All(word => !text.Contains(word, StringComparison.OrdinalIgnoreCase))),
+                        $"{file}: a credential or sign-in value, or a gateway the file doesn't use, reached saved data.");
                 }
                 Check(File.ReadAllBytes(path).SequenceEqual(bytes) && File.GetLastWriteTimeUtc(path) == writtenAt,
                     $"{file}: importing never changes the selected file.");

@@ -15,7 +15,7 @@ internal static partial class WorkspaceBackupChecks
     {
         run("workspace backup D11/D12: display preferences, environment, admin session and exact multi-line Notes survive a backup and its recovery; a plain workspace stays schema 1",
             Schema2RoundTrip);
-        run("workspace backup D11/D12: schema 2 members in a schema 1 payload, mismatched multi-line Notes, defaults and unknown versions are rejected",
+        run("workspace backup D11/D12, B13: schema 2 members in a schema 1 payload, a gateway outside schema 3, mismatched multi-line Notes, defaults and unknown versions are rejected; a gateway survives as profiles schema 3",
             Schema2Adversarial);
     }
 
@@ -104,7 +104,13 @@ internal static partial class WorkspaceBackupChecks
         Require(WorkspaceBackupArchive.Verify(candidate, CancellationToken.None).Payloads
             .Single(payload => payload.Name == "profiles.json").SchemaVersion == 2, "The repacked schema 2 bundle verifies.");
         Reject("schema 1 descriptor over schema 2 members", Manifest(manifest => Profiles(manifest)["schemaVersion"] = 1));
-        Reject("unknown profiles schema", Manifest(manifest => Profiles(manifest)["schemaVersion"] = 3));
+        Reject("unknown profiles schema", Manifest(manifest => Profiles(manifest)["schemaVersion"] = 4));
+        Reject("schema 3 descriptor over schema 2 content", Manifest(manifest => Profiles(manifest)["schemaVersion"] = 3));
+        // B13: only profiles schema 3 carries a gateway.
+        Reject("a gateway in a schema 2 payload", Payload(rich => rich["Gateway"] = new JsonObject
+        {
+            ["Host"] = "gw.example.test", ["Port"] = 443, ["BypassForLocalAddresses"] = false, ["UseGatewaySignInForComputer"] = true
+        }));
         Reject("templates schema 2", Manifest(manifest => manifest["payloads"]!.AsArray()
             .Single(item => (string?)item!["name"] == "templates.json")!["schemaVersion"] = 2));
         Reject("multi-line Notes that don't match Notes", Payload(rich => rich["MultilineNotes"] = "Other\nlines"));
@@ -136,6 +142,28 @@ internal static partial class WorkspaceBackupChecks
         Require(WorkspaceBackupArchive.Verify(candidate, CancellationToken.None).Payloads
             .Single(payload => payload.Name == "profiles.json").SchemaVersion == 1, "The repacked schema 1 bundle verifies.");
         Reject("schema 2 descriptor over schema 1 content", Manifest(manifest => Profiles(manifest)["schemaVersion"] = 2));
+
+        // B13: a gateway is written as connections.json writes it, in profiles schema 3, and comes back on recovery.
+        var gatewayed = RichProfile();
+        gatewayed.Gateway = new ProfileGateway { Host = "gw.example.test", Port = 8443, BypassForLocalAddresses = true };
+        var schema3 = Path.Combine(folder, "schema3.rdcmbackup");
+        WorkspaceBackupArchive.Export(schema3, CaptureWith(fixture, fixture.Profile, gatewayed), true, CancellationToken.None);
+        good = ReadEntries(schema3);
+        Pack(good);
+        Require(ProfilesSchemaOf(candidate) == 3, "A workspace with a gateway is written as profiles schema 3, and it verifies.");
+        var gatewayNode = JsonNode.Parse(good.Single(entry => entry.Name == "profiles.json").Data)!.AsArray()
+            .Single(node => (string?)node!["Name"] == "Fictional production")!["Gateway"]!;
+        Require(gatewayNode.ToJsonString() == """{"Host":"gw.example.test","Port":8443,"BypassForLocalAddresses":true,"UseGatewaySignInForComputer":false}""",
+            $"The gateway is written as connections.json writes it ({gatewayNode.ToJsonString()}).");
+        var cleanGateway = Directory.CreateDirectory(Path.Combine(folder, "clean-schema3")).FullName;
+        using (var zip = ZipFile.OpenRead(schema3))
+            zip.GetEntry("profiles.json")!.ExtractToFile(Path.Combine(cleanGateway, "connections.json"));
+        Require(new ProfileStore(Path.Combine(cleanGateway, "connections.json")).Load().Single(profile => profile.Id == gatewayed.Id).Gateway ==
+                gatewayed.Gateway, "The recovered connections.json has the gateway.");
+        Reject("schema 2 descriptor over a gateway", Manifest(manifest => Profiles(manifest)["schemaVersion"] = 2));
+        Reject("an invalid gateway host", Payload(rich => rich["Gateway"]!["Host"] = "bad host"));
+        Reject("a gateway port out of range", Payload(rich => rich["Gateway"]!["Port"] = 0));
+        Reject("an unknown gateway member", Payload(rich => rich["Gateway"]!["Password"] = "canary"));
 
         // A multi-line note over the Notes limit stops a backup with Notes and not one without them, as a single-line note does.
         var longNote = RichProfile();

@@ -53,7 +53,7 @@ public partial class ProfileDialog : Window
         _fields =
         [
             (NameBox, NameError), (HostBox, HostError), (PortBox, PortError),
-            (UsernameBox, UsernameError), (GroupBox, GroupError), (NotesBox, NotesError)
+            (UsernameBox, UsernameError), (GroupBox, GroupError), (NotesBox, NotesError), (GatewayBox, GatewayError)
         ];
         _sections =
         [
@@ -100,7 +100,8 @@ public partial class ProfileDialog : Window
                 Tags = profile.Tags,
                 Display = profile.Display,
                 Environment = profile.Environment,
-                AdminSession = profile.AdminSession
+                AdminSession = profile.AdminSession,
+                Gateway = profile.Gateway
             };
             NameBox.Text = Profile.Name;
             HostBox.Text = Profile.Host;
@@ -125,6 +126,11 @@ public partial class ProfileDialog : Window
         EnvironmentBox.ItemsSource = ProfileEnvironment.Choices;
         EnvironmentBox.SelectedItem = ProfileEnvironment.ToChoice(Profile.Environment);
         AdminSessionBox.IsChecked = Profile.AdminSession;
+        // B13: a new gateway shares its sign-in with the computer, as mstsc does by default.
+        GatewayBox.Text = Profile.Gateway?.Address ?? "";
+        GatewayBypassBox.IsChecked = Profile.Gateway?.BypassForLocalAddresses ?? false;
+        GatewayShareBox.IsChecked = Profile.Gateway?.UseGatewaySignInForComputer ?? true;
+        GatewayExpander.IsExpanded = Profile.Gateway is not null;
         UpdateTagCount(announce: false);
         foreach (var (input, error) in _fields)
         {
@@ -323,7 +329,7 @@ public partial class ProfileDialog : Window
     private string CurrentValues() => string.Join("\u001F",
         NameBox.Text, HostBox.Text, PortBox.Text, UsernameBox.Text, GroupBox.Text, NotesBox.Text,
         ReadResourcePreferences(), TagBox.Text, string.Join("\u001F", _assignedTags), ReadDisplayPreferences(),
-        EnvironmentBox.SelectedItem, AdminSessionBox.IsChecked);
+        EnvironmentBox.SelectedItem, AdminSessionBox.IsChecked, GatewayBox.Text, GatewayBypassBox.IsChecked, GatewayShareBox.IsChecked);
 
     private void AddTag_Click(object sender, RoutedEventArgs e) => AddTag();
 
@@ -545,6 +551,9 @@ public partial class ProfileDialog : Window
         }
         var port = int.TryParse(PortBox.Text.Trim(), out var parsedPort) ? parsedPort : 0;
         var resources = ReadResourcePreferences();
+        // B13: the gateway as typed. One that doesn't parse is reported after the other fields, like the computer name.
+        var gatewayValid = ProfileGateway.TryParse(GatewayBox.Text, GatewayBypassBox.IsChecked == true,
+            GatewayShareBox.IsChecked == true, out var gateway);
         var candidate = new ConnectionProfile
         {
             Id = Profile.Id,
@@ -559,7 +568,8 @@ public partial class ProfileDialog : Window
             Tags = _assignedTags.ToArray(),
             Display = ReadDisplayPreferences(),
             Environment = ProfileEnvironment.FromChoice(EnvironmentBox.SelectedItem),
-            AdminSession = AdminSessionBox.IsChecked == true
+            AdminSession = AdminSessionBox.IsChecked == true,
+            Gateway = gateway
         };
         var issue = ProfileValidation.Validate(candidate, _existingProfiles);
         if (issue is not null)
@@ -586,9 +596,17 @@ public partial class ProfileDialog : Window
                 "username" => _fields[3],
                 "group" => _fields[4],
                 "notes" => _fields[5],
+                "gateway" => _fields[6],
                 _ => _fields[0]
             };
+            if (issue.Field == "gateway") GatewayExpander.IsExpanded = true;
             ShowValidationError(issue.Message, control, error);
+            return;
+        }
+        if (!gatewayValid)
+        {
+            GatewayExpander.IsExpanded = true;
+            ShowValidationError(ProfileGateway.Limits, GatewayBox, GatewayError);
             return;
         }
 

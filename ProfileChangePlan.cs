@@ -774,6 +774,13 @@ public sealed class ProfileChangePlan
     private static string DescribeAdminSession(bool previous, bool saved) =>
         previous == saved ? "" : $" Administrative session: {(previous ? "on" : "off")} → {(saved ? "on" : "off")}.";
 
+    // B13: likewise the RD Gateway, so the before-2.4.0 checkpoint can undo it.
+    private static string DescribeGateway(ProfileGateway? previous, ProfileGateway? saved) =>
+        previous == saved ? "" : $" RD Gateway: {GatewayLabel(previous)} → {GatewayLabel(saved)}.";
+
+    private static string GatewayLabel(ProfileGateway? gateway) => gateway is null ? "none" : $"“{PreviewLabel(gateway.Address)}”" +
+        (gateway.BypassForLocalAddresses ? ", bypassed for local addresses" : "") + (gateway.UseGatewaySignInForComputer ? ", sign-in shared" : "");
+
     private static string UsernameLabel(string username) => username.Length == 0 ? "none" : $"“{PreviewLabel(username)}”";
 
     private static ConnectionProfile Copy(ConnectionProfile profile, bool normalizeGroups)
@@ -787,7 +794,8 @@ public sealed class ProfileChangePlan
     {
         var metadataChanges = DescribeResources(saved.LocalResources, previous.LocalResources ?? RdpLocalResources.Defaults) +
             DescribeTags(saved.Tags, previous.Tags, compare: true) + DescribeDisplay(previous.Display, saved.Display) +
-            DescribeEnvironment(previous.Environment, saved.Environment) + DescribeAdminSession(previous.AdminSession, saved.AdminSession);
+            DescribeEnvironment(previous.Environment, saved.Environment) + DescribeAdminSession(previous.AdminSession, saved.AdminSession) +
+            DescribeGateway(previous.Gateway, saved.Gateway);
         var fields = new[]
         {
             previous.Name != saved.Name ? $"name (was {PreviewLabel(previous.Name)})" : null,

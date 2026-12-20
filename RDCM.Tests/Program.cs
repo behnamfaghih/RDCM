@@ -270,6 +270,10 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         AdminSessionChecks.Storage);
     Run("B7 admin session UI: the editor's choice is named, explained, saved and duplicated, a new tab's session gets it, and Quick Connect never does",
         AdminSessionChecks.Desktop);
+    Run("B13 RD Gateway: saved only when set, a before-2.4.0 checkpoint first, kept by copies and exports, set and confirmed on the control's transport settings, imported from explicit .rdp gateway settings",
+        GatewayChecks.Storage);
+    Run("B13 RD Gateway UI: the editor's section is named, explained, validated, saved and duplicated, a new tab's session gets it, and Quick Connect never does",
+        GatewayChecks.Desktop);
     Run("A19 search highlight: the matched characters, as the search matches them, merged where they touch",
         SearchHighlightChecks.Ranges);
     Run("A19 search highlight UI: each visible row's name, address and user show the search's matches in bold on the match colours, with the same text and names, updated as the search changes",

@@ -1,0 +1,86 @@
+name: RDCM RD Gateway lab (opt-in)
+
+# B13: a disposable GitHub-hosted Windows Server runner becomes its own Remote Desktop host
+# (.github/scripts/Initialize-RdcmLiveLab.ps1: a throwaway account, its sign-in in Windows Credential Manager as a domain
+# credential for the lab host and for the gateway's own name) and its own RD Gateway
+# (.github/scripts/Initialize-RdcmGatewayLab.ps1: the RDS-Gateway role, a self-signed certificate trusted on this runner
+# only, policies limited to the local Remote Desktop Users and Administrators groups). RDCM's b13 live scenario then
+# connects a saved connection through the gateway and reconnects it without one; the gateway's operational log is the
+# evidence. Test-RdcmGatewayRoute.ps1 (the bare control, no RDCM) runs only to diagnose a failure. No owner credential,
+# secret or host is used; nothing is captured from the session. Never point this at a self-hosted runner.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/rdcm-gateway-lab.yml'
+      - '.github/scripts/Initialize-RdcmGatewayLab.ps1'
+      - '.github/scripts/Initialize-RdcmLiveLab.ps1'
+      - '.github/scripts/Test-RdcmGatewayRoute.ps1'
+      - 'ProfileGateway.cs'
+      - 'EmbeddedRdpControl.cs'
+      - 'RDCM.Tests/LiveScenarioChecks.cs'
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type disposable-runner: this installs the RD Gateway role and creates a Windows account on the runner'
+        required: true
+        default: ''
+permissions:
+  contents: read
+jobs:
+  gateway-lab:
+    name: RD Gateway lab (windows-2022)
+    if: github.event_name == 'pull_request' || inputs.confirm == 'disposable-runner'
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build the checks
+        run: dotnet build .\RDCM.Tests\RDCM.Tests.csproj -c Release --nologo
+
+      - name: Prepare the runner as its own Remote Desktop host
+        id: lab
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP "rdcm-gateway-lab-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          "LAB_LOG=$log" >> $env:GITHUB_ENV
+          # Spike runs 50631280736 and 50632236232: with a generic credential the gateway asks for its sign-in; with a
+          # domain credential for the lab host and the gateway's name, single sign-on works on every route.
+          ./.github/scripts/Initialize-RdcmLiveLab.ps1 -LogRoot $log -CredentialKind Domain -AlsoStoreFor @($env:COMPUTERNAME) -ConfirmDisposableRunner
+
+      - name: Make the runner its own RD Gateway
+        id: gateway
+        timeout-minutes: 15
+        shell: powershell
+        run: ./.github/scripts/Initialize-RdcmGatewayLab.ps1 -LogRoot $env:LAB_LOG -ConfirmDisposableRunner
+
+      - name: RDCM connects through the gateway, then directly (b13)
+        id: b13
+        if: steps.gateway.outcome == 'success'
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          & .\RDCM.Tests\bin\Release\net10.0-windows\RDCM.Tests.exe --live-scenarios (Join-Path $env:LAB_LOG 'scenarios') b13
+          exit $LASTEXITCODE
+
+      - name: Diagnose with the bare control (only after a failure)
+        if: failure() && steps.gateway.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 8
+        shell: powershell
+        run: |
+          ./.github/scripts/Test-RdcmGatewayRoute.ps1 -LogRoot $env:LAB_LOG -Route Direct -ConfirmDisposableRunner
+          ./.github/scripts/Test-RdcmGatewayRoute.ps1 -LogRoot $env:LAB_LOG -Route Gateway -Name gateway-sso -GatewayCredsSource 4 -GatewayCredSharing 0 -ConfirmDisposableRunner
+
+      - name: Upload gateway lab evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rdcm-gateway-lab-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.LAB_LOG }}
+          if-no-files-found: warn

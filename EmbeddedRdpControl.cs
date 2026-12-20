@@ -1041,6 +1041,48 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         }
     }
 
+    /// <summary>B13: the RD Gateway values of the control's transport settings for one connection.</summary>
+    internal readonly record struct GatewayTransport(string Hostname, uint UsageMethod, uint ProfileUsageMethod, uint CredsSource,
+        uint CredSharing);
+
+    // gatewayusagemethod (TSC_PROXY_MODE): 1 always through the gateway, 2 except for local addresses.
+    private const uint GatewayAlways = 1;
+    private const uint GatewayExceptLocalAddresses = 2;
+    // gatewayprofileusagemethod: 0 the control's default gateway settings (which a policy may set), 1 the ones given here.
+    internal const uint GatewayDefaultSettings = 0;
+    private const uint GatewayExplicitSettings = 1;
+    // gatewaycredentialssource 4: Windows asks which sign-in to use (mstsc's "Allow me to select later").
+    private const uint GatewaySignInWindowsAsks = 4;
+
+    internal static GatewayTransport? GatewayTransportFor(ProfileGateway? gateway) => gateway is null ? null :
+        new(gateway.Address, gateway.BypassForLocalAddresses ? GatewayExceptLocalAddresses : GatewayAlways, GatewayExplicitSettings,
+            GatewaySignInWindowsAsks, gateway.UseGatewaySignInForComputer ? 1u : 0u);
+
+    /// <summary>
+    /// B13: sets the RD Gateway before a connection and reads it back. A connection with a gateway never goes around it
+    /// because the control refused or changed a value, and one without a gateway never keeps an earlier connection's: it
+    /// gets the control's default gateway settings, as before B13. Either problem stops the connection with a message.
+    /// A control that can't report the values connects as written, as for the administrative session.
+    /// </summary>
+    internal static void ApplyGateway(ProfileGateway? gateway, Func<GatewayTransport?, bool> write, Func<GatewayTransport?> read)
+    {
+        if (gateway is { IsValid: false })
+        {
+            throw new RdpClientException("This connection's RD Gateway isn't a valid computer name or IP address. Edit the connection and connect again.");
+        }
+        var wanted = GatewayTransportFor(gateway);
+        var accepted = write(wanted);
+        var current = read();
+        if (wanted is { } requested && (!accepted || current is { } readBack && readBack != requested))
+        {
+            throw new RdpClientException("Remote Desktop didn't accept the RD Gateway for this connection. The connection was stopped, so it doesn't go around the gateway.");
+        }
+        if (wanted is null && current is { ProfileUsageMethod: not GatewayDefaultSettings })
+        {
+            throw new RdpClientException("Remote Desktop kept the RD Gateway of an earlier connection. Close the tab and connect again.");
+        }
+    }
+
     /// <summary>
     /// D2 (TD-04): whether Windows' sign-in prompt may offer "Remember me" for this connection. Only when the
     /// DisablePasswordSaving policy is not set or allows it; a policy that forbids it, or one that can't be read, keeps it
@@ -1430,6 +1472,9 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             ApplyAdminSession(identity.AdminSession,
                 value => TrySet(() => advanced.ConnectToAdministerServer = value, "the administrative session"),
                 () => TryRead(() => (bool?)advanced.ConnectToAdministerServer));
+            // B13: set on every connection too, so a reused control neither keeps nor loses a gateway.
+            ApplyGateway(identity.Gateway, wanted => TrySet(() => WriteGateway((object)client, wanted), "the RD Gateway"),
+                () => TryRead(() => ReadGateway((object)client)));
             AppLog.Information($"Connecting with a {display.DesktopWidth} × {display.DesktopHeight} remote desktop; " +
                                $"desktop scale {display.DesktopScaleFactor}%, device scale {display.DeviceScaleFactor}%.");
             advanced.RDPPort = identity.Port;
@@ -1525,6 +1570,30 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             {
                 TrySet(() => ((IMsRdpPreferredRedirectionInfo)client).SetUseRedirectionServerName(true), "the redirection server name");
             }
+        }
+
+        private static void WriteGateway(dynamic client, GatewayTransport? wanted)
+        {
+            dynamic transport = client.TransportSettings;
+            if (wanted is not { } values)
+            {
+                transport.GatewayProfileUsageMethod = GatewayDefaultSettings;
+                transport.GatewayHostname = "";
+                return;
+            }
+            transport.GatewayHostname = values.Hostname;
+            transport.GatewayUsageMethod = values.UsageMethod;
+            transport.GatewayCredsSource = values.CredsSource;
+            transport.GatewayProfileUsageMethod = values.ProfileUsageMethod;
+            client.TransportSettings2.GatewayCredSharing = values.CredSharing;
+        }
+
+        private static GatewayTransport? ReadGateway(dynamic client)
+        {
+            dynamic transport = client.TransportSettings;
+            return new GatewayTransport((string)transport.GatewayHostname, Convert.ToUInt32((object)transport.GatewayUsageMethod),
+                Convert.ToUInt32((object)transport.GatewayProfileUsageMethod), Convert.ToUInt32((object)transport.GatewayCredsSource),
+                Convert.ToUInt32((object)client.TransportSettings2.GatewayCredSharing));
         }
 
         // Inside Connect a setting the control refuses is skipped, but a native error isn't: it ends the attempt (Invoke).

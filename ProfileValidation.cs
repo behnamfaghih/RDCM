@@ -49,6 +49,10 @@ public static class ProfileValidation
         {
             return new("environment", ProfileEnvironment.Limits);
         }
+        if (profile.Gateway is { IsValid: false })
+        {
+            return new("gateway", ProfileGateway.Limits);
+        }
         if (existingProfiles.Any(existing => existing.Id != profile.Id &&
                 string.Equals(existing.Name?.Trim(), profile.Name.Trim(), StringComparison.OrdinalIgnoreCase)))
         {

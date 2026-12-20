@@ -10,7 +10,8 @@ public sealed record SessionIdentity(
     string Group,
     RdpLocalResources? LocalResources = null,
     string? Environment = null,
-    bool AdminSession = false)
+    bool AdminSession = false,
+    ProfileGateway? Gateway = null)
 {
     public string Address => ConnectionProfile.FormatAddress(Host, Port);
 
@@ -18,11 +19,11 @@ public sealed record SessionIdentity(
 
     /// <summary>
     /// A15: the saved profile's environment label when the session started; always none for Quick Connect. B7: likewise
-    /// whether it connects to the administrative session.
+    /// whether it connects to the administrative session. B13: likewise the RD Gateway it goes through.
     /// </summary>
     public static SessionIdentity Capture(ConnectionProfile profile) =>
         new(Guid.NewGuid(), profile.Id, profile.Name, profile.Host, profile.Port, profile.Username, profile.Group, profile.LocalResources,
-            profile.Environment, profile.AdminSession);
+            profile.Environment, profile.AdminSession, profile.Gateway);
 
     public static SessionIdentity ForQuickConnect(QuickConnectEndpoint endpoint) =>
         new(Guid.NewGuid(), null, $"Quick Connect · {endpoint.Address}", endpoint.Host, endpoint.Port, endpoint.Username, "");

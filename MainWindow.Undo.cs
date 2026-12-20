@@ -124,6 +124,6 @@ public partial class MainWindow
 
     private static bool ConnectionSettingsDiffer(ConnectionProfile current, ConnectionProfile updated) =>
         current.Name != updated.Name || current.Host != updated.Host || current.Port != updated.Port ||
-        current.Username != updated.Username || current.Group != updated.Group || current.AdminSession != updated.AdminSession ||
+        current.Username != updated.Username || current.Group != updated.Group || current.AdminSession != updated.AdminSession || current.Gateway != updated.Gateway ||
         (current.LocalResources ?? RdpLocalResources.Defaults) != (updated.LocalResources ?? RdpLocalResources.Defaults);
 }
