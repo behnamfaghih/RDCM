@@ -520,6 +520,7 @@ internal static class ScreenshotTour
         }).ToList();
         try
         {
+            RequireCaptionMatchesTheme(name, captures[0].Bitmap);
             var left = captures.Min(capture => capture.Frame.Left);
             var top = captures.Min(capture => capture.Frame.Top);
             var right = captures.Max(capture => capture.Frame.Right);
@@ -574,6 +575,25 @@ internal static class ScreenshotTour
     }
 
     private static void MoveCursorAway() => SetCursorPos(0, 0);
+
+    // C14: a dark picture must have a dark title bar and a light picture a light one, active or not.
+    private static void RequireCaptionMatchesTheme(string name, Drawing.Bitmap main)
+    {
+        var dark = name.EndsWith("-dark", StringComparison.Ordinal);
+        if (!dark && !name.EndsWith("-light", StringComparison.Ordinal)) return;
+        double sum = 0;
+        var count = 0;
+        for (var y = 6; y < 24; y += 2)
+            for (var x = 80; x < 580; x += 4)
+            {
+                var pixel = main.GetPixel(x, y);
+                sum += (pixel.R + pixel.G + pixel.B) / 3.0;
+                count++;
+            }
+        var mean = sum / count;
+        if (dark != mean < 128)
+            throw new InvalidOperationException($"{name}: the title bar is {(mean < 128 ? "dark" : "light")} (mean {mean:F0}), not {(dark ? "dark" : "light")}.");
+    }
 
     // ------------------------------------------------------------------------------------------------------------
     // docs/social-preview.png: 1280 × 640, the name, one line and the dark overview.
