@@ -204,7 +204,7 @@
                             <TextBlock x:Name="GatewayError" Style="{StaticResource FieldErrorText}" />
                             <CheckBox x:Name="GatewayBypassBox" Content="_Bypass the gateway for local addresses" Margin="0,12,0,0"
                                       AutomationProperties.Name="Bypass the gateway for local addresses"
-                                      AutomationProperties.HelpText="As mstsc's choice of the same name: Remote Desktop connects directly when the computer is on the local network, and through the gateway otherwise." />
+                                      AutomationProperties.HelpText="As mstsc's choice of the same name: Remote Desktop connects directly when it can reach the computer, and through the gateway when it can't." />
                             <CheckBox x:Name="GatewayShareBox" Content="Use the gateway sign-_in for the remote computer" Margin="0,8,0,0"
                                       AutomationProperties.Name="Use the gateway sign-in for the remote computer"
                                       AutomationProperties.HelpText="As mstsc's &quot;Use my RD Gateway credentials for the remote computer&quot;: one sign-in for both. Clear it when the gateway and the computer need different accounts." />

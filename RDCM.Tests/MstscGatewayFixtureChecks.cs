@@ -95,11 +95,22 @@ internal static class MstscGatewayFixtureChecks
                 var result = RdpFileImport.ReadAll([path], []).Single();
                 var plan = store.PreviewRdpImport(store.Load(), [path]);
                 var row = plan.Rows.Single();
+                if (gateway is not null)
+                {
+                    // A gateway named in a file is added only when chosen: Windows may sign in to it with the user's account.
+                    Check(!plan.CanApply && plan.HasChoices && row is { Action: "Skip", Choice: ImportChoice.Skip } &&
+                          row.Reason == ProfileChangePlan.GatewayImportWarning(gateway) &&
+                          row.Options.Select(option => option.Choice).SequenceEqual([ImportChoice.Skip, ImportChoice.Add]),
+                        $"{file}: the row starts skipped, says why and offers Add, found {row.Action}: {row.Reason}");
+                    plan = plan.WithChoice(0, ImportChoice.Add);
+                    row = plan.Rows.Single();
+                }
 
                 var notApplied = new List<string> { "sign-in and authentication", "local resources", "display" };
                 if (gateway is not null && !written.Contains("gatewaycredentialssource:i:4")) notApplied.Add(RdpFileImport.GatewaySignInCategory);
                 var gatewayNote = gateway is null ? null :
-                    $"Connects through RD Gateway {FictionalGateway}" + (gateway.BypassForLocalAddresses ? ", except for local addresses." : ".");
+                    $"Connects through RD Gateway {FictionalGateway}" + (gateway.BypassForLocalAddresses ? ", directly when it can reach the computer" : "") +
+                    (gateway.UseGatewaySignInForComputer ? ", with the gateway sign-in used for the computer too." : ".");
                 Check(result.Profile is { Host: SeedAddress, Port: 3389, Username: SeedUsername, Group: "General", Notes: "", Tags: null,
                           LocalResources: null, Display: null, Environment: null } profile &&
                       profile.Name == Path.GetFileNameWithoutExtension(ImportedFileName) && Equals(profile.Gateway, gateway),

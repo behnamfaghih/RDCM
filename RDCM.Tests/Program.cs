@@ -310,6 +310,8 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         ConnectionRecoveryChecks.EditingAndTeardown);
     Run("failure recovery UI: the production check shows an open and a refused loopback port in the panel within 5 s, and focus returns to Check connection",
         ConnectionRecoveryChecks.LoopbackPanel);
+    Run("B13 RD Gateway recovery: a failed tab through a gateway never probes the computer directly for Check connection or Reconnect when available, and says why",
+        ConnectionRecoveryChecks.ThroughGateway);
     Run("B6 check selected UI: the command and list menu check the selected rows in the list's order, name each result, swap Cancel check and Check again with focus, cancel on Close and save nothing",
         ConnectionCheckChecks.Desktop);
     Run("E6 native window error: a native exception from a session's own window ends only that tab, with its message and a fresh control, while RDCM and the other tab stay open",

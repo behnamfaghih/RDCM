@@ -84,8 +84,14 @@ public static class ProfileIdentity
             rows.Add(Row("Username", saved.Username, incoming.Username));
         if (!string.Equals(Group(saved.Group), Group(incoming.Group), StringComparison.Ordinal))
             rows.Add(Row("Group", Group(saved.Group), Group(incoming.Group)));
+        // B13: a gateway changes where the connection goes, so a duplicate that differs only there says so.
+        if (saved.Gateway != incoming.Gateway)
+            rows.Add(Row("RD Gateway", Gateway(saved.Gateway), Gateway(incoming.Gateway)));
         return rows;
     }
+
+    private static string Gateway(ProfileGateway? gateway) => gateway is null ? "none" : gateway.Address +
+        (gateway.BypassForLocalAddresses ? " (bypassed for local addresses)" : "") + (gateway.UseGatewaySignInForComputer ? " (sign-in shared)" : "");
 
     private static string Group(string? group) => string.IsNullOrWhiteSpace(group) ? "General" : group.Trim();
 

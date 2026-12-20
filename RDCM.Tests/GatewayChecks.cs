@@ -93,6 +93,59 @@ internal static class GatewayChecks
         DroppedByOlderVersion();
         ControlSetting();
         RdpFiles();
+        NeverUnseenOrAroundIt();
+    }
+
+    // Reviews name a gateway they add, and Check connection never contacts the computer behind one.
+    private static void NeverUnseenOrAroundIt()
+    {
+        var gateway = new ProfileGateway { Host = GatewayHost, UseGatewaySignInForComputer = true };
+        var through = new ConnectionProfile { Name = "Through", Host = "internal.example.invalid", Gateway = gateway };
+        const string Named = $" Connects through RD Gateway “{GatewayHost}”, sign-in shared.";
+        var folder = Directory.CreateTempSubdirectory("rdcm-b13-review-");
+        try
+        {
+            var export = Path.Combine(folder.FullName, "export.json");
+            ProfileStore.Export(export, [through]);
+            var store = new ProfileStore(Path.Combine(folder.FullName, "connections.json"));
+            var import = store.PreviewImport(store.Load(), export);
+            Require(import.Rows.Single() is { Action: "Add" } row && row.Reason.EndsWith(Named, StringComparison.Ordinal),
+                $"A JSON import that adds a connection names its gateway: {import.Rows.Single().Reason}");
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+        Require(ProfileChangePlan.Restore([], [through]).Rows.Single() is { Action: "Add" } restored &&
+                restored.Reason.EndsWith(Named, StringComparison.Ordinal), "A restore that brings a connection back names its gateway.");
+        var direct = through.Copy();
+        direct.Gateway = null;
+        Require(ProfileIdentity.Differences(direct, through).SingleOrDefault() is { } difference &&
+                difference.StartsWith("RD Gateway: saved ", StringComparison.Ordinal) && difference.Contains("(sign-in shared)", StringComparison.Ordinal),
+            "A duplicate that differs only in its gateway says so.");
+
+        var probe = new RecordingProbe();
+        var batch = new ConnectionCheckBatch([through, new ConnectionProfile { Name = "Direct", Host = "direct.example.invalid" }], probe);
+        batch.Start();
+        Require(probe.Hosts.SequenceEqual(["direct.example.invalid"]) && batch.Rows[0].Status == "Not checked: through an RD Gateway" &&
+                batch.Rows[0].Details == ConnectionRecovery.ThroughGateway && !batch.Rows[0].Answered &&
+                batch.Summary == "The connection answered. 1 through an RD Gateway wasn't checked.",
+            $"Check connection skips the connection through a gateway and says so: {batch.Summary}");
+        var only = new ConnectionCheckBatch([through], probe);
+        only.Start();
+        Require(probe.Hosts.Count == 1 && only.Summary == "Not checked: the connection goes through an RD Gateway.",
+            "A selection of only gateway connections checks nothing.");
+    }
+
+    private sealed class RecordingProbe : IReachabilityProbe
+    {
+        public List<string> Hosts { get; } = [];
+
+        public Task<ReachabilityResult> CheckAsync(string host, int port, TimeSpan timeout, CancellationToken cancellation)
+        {
+            Hosts.Add(host);
+            return Task.FromResult(new ReachabilityResult(NameCheck.Resolved, PortCheck.Open));
+        }
     }
 
     private static void Parsing()
@@ -103,7 +156,10 @@ internal static class GatewayChecks
                 plain.Address == GatewayHost, "A name alone uses port 443, and the address is the name.");
         Require(ProfileGateway.TryParse($"{GatewayHost}:8443", true, false, out var ported) &&
                 ported is { Port: 8443, BypassForLocalAddresses: true, UseGatewaySignInForComputer: false } &&
-                ported.Address == $"{GatewayHost}:8443", "A port other than 443 is kept and written with the name.");
+                ported.Address == $"{GatewayHost}:8443" && ProfileGateway.TryParse($"{GatewayHost}:3389", false, false, out var rdpPort) &&
+                rdpPort is { Port: 3389, Address: $"{GatewayHost}:3389" } && ProfileGateway.TryParse("[2001:db8::1]", false, false, out var bare6) &&
+                bare6 is { Port: 443, Address: "[2001:db8::1]:443" },
+            "A port other than 443 is kept and written with the name, 3389 included; IPv6 always has brackets and its port.");
         Require(ProfileGateway.TryParse("[2001:db8::1]:4443", false, false, out var ipv6) && ipv6 is { Host: "2001:db8::1", Port: 4443 } &&
                 ipv6.Address == "[2001:db8::1]:4443" && ProfileGateway.TryParse("198.51.100.010", false, false, out var ipv4) &&
                 ipv4 is { Host: "198.51.100.8" }, "Addresses are saved in the form RDCM saves for computers.");
@@ -143,7 +199,8 @@ internal static class GatewayChecks
         }
     }
 
-    // The control's transport settings: written and confirmed, cleared on a reused control, or refused (the connection stops).
+    // The control's transport settings: written and confirmed, a control's own values restored for a later direct
+    // connection, or refused (the connection stops).
     private static void ControlSetting()
     {
         var gateway = new ProfileGateway { Host = GatewayHost, Port = 8443, BypassForLocalAddresses = true };
@@ -151,33 +208,65 @@ internal static class GatewayChecks
         Require(EmbeddedRdpControl.GatewayTransportFor(gateway) == wanted &&
                 EmbeddedRdpControl.GatewayTransportFor(gateway with { Port = 443, BypassForLocalAddresses = false, UseGatewaySignInForComputer = true }) ==
                 new EmbeddedRdpControl.GatewayTransport(GatewayHost, 1, 1, 4, 1) && EmbeddedRdpControl.GatewayTransportFor(null) is null,
-            "A gateway is always used (or bypassed for local addresses), with explicit settings, Windows asking for the sign-in, and the sign-in shared as chosen.");
+            "A gateway is always used (or only when a direct connection can't be made), with explicit settings, Windows asking for the sign-in, and the sign-in shared as chosen.");
 
-        bool Stops(ProfileGateway? requested, bool accepted, EmbeddedRdpControl.GatewayTransport? readBack, List<EmbeddedRdpControl.GatewayTransport?>? written = null)
+        // A fresh control's own values (what an untouched control reports).
+        var own = new EmbeddedRdpControl.GatewayTransport("", 4, 0, 4, 0);
+        var control = new FakeTransport(own);
+        Require(EmbeddedRdpControl.ApplyGateway(null, null, control.Write, control.Read) is null && control.Writes == 0,
+            "A control RDCM never gave a gateway is left as it is.");
+        var before = EmbeddedRdpControl.ApplyGateway(gateway, null, control.Write, control.Read);
+        Require(before == own && control.State == wanted, "The control's own values are read before the gateway is written and confirmed.");
+        Require(EmbeddedRdpControl.ApplyGateway(gateway, before, control.Write, control.Read) == own && control.State == wanted,
+            "A second gateway connection keeps the values from before the first.");
+        Require(EmbeddedRdpControl.ApplyGateway(null, before, control.Write, control.Read) is null && control.State == own,
+            "A direct connection on the same control gets its own values back.");
+
+        bool Stops(Action apply)
         {
-            try
-            {
-                EmbeddedRdpControl.ApplyGateway(requested, value => { written?.Add(value); return accepted; }, () => readBack);
-                return false;
-            }
-            catch (RdpClientException)
-            {
-                return true;
-            }
+            try { apply(); return false; }
+            catch (RdpClientException) { return true; }
         }
-        var writes = new List<EmbeddedRdpControl.GatewayTransport?>();
-        Require(!Stops(gateway, true, wanted, writes) && !Stops(null, true, wanted with { ProfileUsageMethod = 0 }, writes) &&
-                writes.SequenceEqual([wanted, null]), "The gateway is written to the control, and a connection without one clears it.");
-        Require(Stops(gateway, accepted: false, readBack: null) && Stops(gateway, accepted: true, readBack: wanted with { UsageMethod = 0 }) &&
-                Stops(gateway, accepted: true, readBack: wanted with { Hostname = "other.example.test" }),
-            "A refused or changed gateway stops the connection, so it never goes around the gateway.");
-        Require(Stops(null, accepted: true, readBack: wanted) && Stops(null, accepted: false, readBack: wanted),
+        var refusing = new FakeTransport(own) { Accepts = false };
+        var changing = new FakeTransport(own) { Changes = value => value with { UsageMethod = 0 } };
+        var moving = new FakeTransport(own) { Changes = value => value with { Hostname = "other.example.test" } };
+        var silent = new FakeTransport(own) { Readable = false };
+        Require(Stops(() => EmbeddedRdpControl.ApplyGateway(gateway, null, refusing.Write, refusing.Read)) &&
+                Stops(() => EmbeddedRdpControl.ApplyGateway(gateway, null, changing.Write, changing.Read)) &&
+                Stops(() => EmbeddedRdpControl.ApplyGateway(gateway, null, moving.Write, moving.Read)) &&
+                Stops(() => EmbeddedRdpControl.ApplyGateway(gateway, null, silent.Write, silent.Read)),
+            "A refused, changed or unconfirmed gateway stops the connection, so it never goes around the gateway.");
+        var upper = new FakeTransport(own) { Changes = value => value with { Hostname = value.Hostname.ToUpperInvariant() } };
+        Require(!Stops(() => EmbeddedRdpControl.ApplyGateway(gateway, null, upper.Write, upper.Read)), "The host name's case doesn't matter.");
+        var stuck = new FakeTransport(wanted) { Accepts = false };
+        Require(Stops(() => EmbeddedRdpControl.ApplyGateway(null, own, stuck.Write, stuck.Read)),
             "A control that keeps an earlier connection's gateway stops a connection without one.");
-        Require(!Stops(gateway, accepted: true, readBack: null) && !Stops(null, accepted: false, readBack: null),
-            "A control that can't report the values connects as written, as for the administrative session.");
-        var invalidWrites = new List<EmbeddedRdpControl.GatewayTransport?>();
-        Require(Stops(new ProfileGateway { Host = "bad host" }, true, null, invalidWrites) && invalidWrites.Count == 0,
-            "An invalid saved gateway stops the connection before anything is written.");
+        var invalid = new FakeTransport(own);
+        Require(Stops(() => EmbeddedRdpControl.ApplyGateway(new ProfileGateway { Host = "bad host" }, null, invalid.Write, invalid.Read)) &&
+                invalid.Writes == 0 && invalid.Reads == 0, "An invalid saved gateway stops the connection before anything is read or written.");
+    }
+
+    private sealed class FakeTransport(EmbeddedRdpControl.GatewayTransport state)
+    {
+        public EmbeddedRdpControl.GatewayTransport State { get; private set; } = state;
+        public bool Accepts { get; init; } = true;
+        public bool Readable { get; init; } = true;
+        public Func<EmbeddedRdpControl.GatewayTransport, EmbeddedRdpControl.GatewayTransport> Changes { get; init; } = value => value;
+        public int Writes { get; private set; }
+        public int Reads { get; private set; }
+
+        public bool Write(EmbeddedRdpControl.GatewayTransport values)
+        {
+            Writes++;
+            if (Accepts) State = Changes(values);
+            return Accepts;
+        }
+
+        public EmbeddedRdpControl.GatewayTransport? Read()
+        {
+            Reads++;
+            return Readable ? State : null;
+        }
     }
 
     // B13 (TD-02): an explicit gateway in an .rdp file is imported; every other gateway combination still skips the file.

@@ -1864,19 +1864,22 @@ internal static partial class LiveScenarioChecks
             return;
         }
         client = Ocx(tab.Session)!;
-        var cleared = ReadSetting(() => (object)client.TransportSettings.GatewayProfileUsageMethod);
-        result.Note("profile usage after reconnect", cleared);
+        var cleared = ReadSetting(() =>
+            $"usage {client.TransportSettings.GatewayUsageMethod}, profile {client.TransportSettings.GatewayProfileUsageMethod}, " +
+            $"host set {((string)client.TransportSettings.GatewayHostname).Length > 0}");
+        result.Note("transport settings after reconnect", cleared);
         LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
         var direct = GatewayEvents(reconnected);
         result.Note("gateway events after reconnect", string.Join(", ", direct));
         // 302: the gateway connected the user to the resource.
-        if (through.Contains("302") && cleared == "0" && !direct.Contains("302"))
+        // The reconnect gets the control's own values back, so the gateway records no new connection.
+        if (through.Contains("302") && !direct.Contains("302"))
         {
-            result.Pass("the session connected through the RD Gateway; a reconnect without it cleared it and connected directly");
+            result.Pass("the session connected through the RD Gateway; a reconnect without it restored the control's own values and connected directly");
         }
         else
         {
-            result.Fail($"through the gateway: [{string.Join(", ", through)}]; profile usage {cleared}; after: [{string.Join(", ", direct)}]");
+            result.Fail($"through the gateway: [{string.Join(", ", through)}]; settings after the reconnect {cleared}; after: [{string.Join(", ", direct)}]");
         }
     }
 

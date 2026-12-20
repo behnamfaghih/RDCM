@@ -24,9 +24,12 @@ public sealed record ProfileGateway
     [JsonIgnore]
     public bool IsValid => ConnectionProfile.IsValidHost(Host) && !Host.StartsWith('[') && Port is >= 1 and <= 65535;
 
-    /// <summary>The gateway as the control and mstsc take it: the host, with the port only when it isn't 443.</summary>
+    /// <summary>
+    /// The gateway as the control and mstsc take it: the host, with the port whenever it isn't 443 (3389 included, which
+    /// a computer's address leaves out), and an IPv6 address always in brackets with its port.
+    /// </summary>
     [JsonIgnore]
-    public string Address => Port == DefaultPort && !Host.Contains(':') ? Host : ConnectionProfile.FormatAddress(Host, Port);
+    public string Address => Host.Contains(':') ? $"[{Host}]:{Port}" : Port == DefaultPort ? Host : $"{Host}:{Port}";
 
     /// <summary>
     /// Reads a gateway typed in the editor or found in an .rdp file: a computer name or IP address, optionally with

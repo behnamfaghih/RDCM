@@ -362,6 +362,41 @@ internal static class ConnectionRecoveryChecks
         Console.WriteLine($"RECOVERY UI dpi={(int)Math.Round(System.Windows.Media.VisualTreeHelper.GetDpi(owner).PixelsPerInchX)} probes={probe.Calls.Count}");
     }
 
+    /// <summary>
+    /// B13: a failed tab through an RD Gateway never probes the computer directly, for Check connection or Reconnect when
+    /// available; the panel says why. A tab without a gateway still probes.
+    /// </summary>
+    public static void ThroughGateway()
+    {
+        using var fixture = new Fixture();
+        var owner = fixture.Owner;
+        var clock = new FakeClock();
+        var probe = new ScriptedProbe(clock);
+        owner.ReachabilityProbe = probe;
+        owner.RecoveryClock = clock;
+        var gatewayed = new ConnectionProfile { Name = "Behind gateway", Host = "internal.example.invalid", Port = 3389,
+            Gateway = new ProfileGateway { Host = "gw.example.invalid" } };
+        owner.Profiles.Add(gatewayed);
+        var tab = fixture.Add(SessionIdentity.Capture(gatewayed), new FakeReconnect());
+        var view = tab.View!;
+        fixture.Select(tab);
+        fixture.Apply(tab, RdpSessionState.Failed);
+        Click(view.CheckConnectionButton);
+        Idle(owner);
+        Require(probe.Calls.Count == 0 && view.RecoveryResults.Text == ConnectionRecovery.ThroughGateway,
+            "Check connection never contacts the computer behind a gateway, and says why.");
+        Click(view.WaitButton);
+        Idle(owner);
+        Require(probe.Calls.Count == 0 && tab.Recovery.Wait is null && view.RecoveryResults.Text == ConnectionRecovery.ThroughGateway,
+            "Reconnect when available doesn't wait on the computer behind a gateway either.");
+        // Edited to connect directly, the saved profile's details decide: the next check probes.
+        gatewayed.Gateway = null;
+        Click(view.CheckConnectionButton);
+        Idle(owner);
+        Require(probe.Calls.Count == 1 && probe.Calls[0].Host == "internal.example.invalid", "Without a gateway the check probes as before.");
+        owner.StopRecovery(tab);
+    }
+
     public static void EditingAndTeardown()
     {
         using var fixture = new Fixture();

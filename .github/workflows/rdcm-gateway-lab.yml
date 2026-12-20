@@ -6,8 +6,9 @@ name: RDCM RD Gateway lab (opt-in)
 # (.github/scripts/Initialize-RdcmGatewayLab.ps1: the RDS-Gateway role, a self-signed certificate trusted on this runner
 # only, policies limited to the local Remote Desktop Users and Administrators groups). RDCM's b13 live scenario then
 # connects a saved connection through the gateway and reconnects it without one; the gateway's operational log is the
-# evidence. Test-RdcmGatewayRoute.ps1 (the bare control, no RDCM) runs only to diagnose a failure. No owner credential,
-# secret or host is used; nothing is captured from the session. Never point this at a self-hosted runner.
+# evidence. Test-RdcmGatewayRoute.ps1 (the bare control, no RDCM) runs only to diagnose a failure; if a connection
+# times out it keeps the runner's visible window titles and one picture of the runner's own screen, which holds nothing
+# but this job. No owner credential, secret or host is used. Never point this at a self-hosted runner.
 on:
   pull_request:
     paths:
@@ -17,6 +18,8 @@ on:
       - '.github/scripts/Test-RdcmGatewayRoute.ps1'
       - 'ProfileGateway.cs'
       - 'EmbeddedRdpControl.cs'
+      - 'RdpConnectionController.cs'
+      - 'SessionIdentity.cs'
       - 'RDCM.Tests/LiveScenarioChecks.cs'
   workflow_dispatch:
     inputs:

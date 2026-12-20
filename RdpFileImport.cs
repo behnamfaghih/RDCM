@@ -186,6 +186,7 @@ public static class RdpFileImport
         var categories = new HashSet<string>(StringComparer.Ordinal);
         var passwordDiscarded = false;
         string? promptCredentialOnce = null;
+        var promptCredentialOnceConflicts = false;
         var signed = false;
         var ignored = 0;
         foreach (var rawLine in text.Split('\n'))
@@ -237,6 +238,8 @@ public static class RdpFileImport
             else if (name.Equals("promptcredentialonce", StringComparison.OrdinalIgnoreCase))
             {
                 // B13: with a gateway, mstsc's "Use my RD Gateway credentials for the remote computer"; otherwise unused.
+                // Two different values can't say which one Remote Desktop would use.
+                promptCredentialOnceConflicts |= promptCredentialOnce is not null && promptCredentialOnce != value;
                 promptCredentialOnce = value;
                 categories.Add("sign-in and authentication");
             }
@@ -247,6 +250,7 @@ public static class RdpFileImport
 
         if (ReadGateway(routing, promptCredentialOnce, out var gateway, out var gatewaySignInNotApplied) is { } routingReason)
             return new(fileName, null, routingReason);
+        if (gateway is not null && promptCredentialOnceConflicts) return new(fileName, null, RoutingReason);
         if (UsesExecution(execution)) return new(fileName, null, ExecutionReason);
         if (!values.TryGetValue("full address", out var address) || address.Length == 0)
             return new(fileName, null, NoAddressReason);
@@ -292,7 +296,8 @@ public static class RdpFileImport
             NotApplied = NotAppliedCategories.Select(item => item.Category).Where(categories.Contains)
                 .Concat(gatewaySignInNotApplied ? [GatewaySignInCategory] : []).ToArray(),
             Note = gateway is null ? null : $"Connects through RD Gateway {gateway.Address}" +
-                (gateway.BypassForLocalAddresses ? ", except for local addresses." : "."),
+                (gateway.BypassForLocalAddresses ? ", directly when it can reach the computer" : "") +
+                (gateway.UseGatewaySignInForComputer ? ", with the gateway sign-in used for the computer too." : "."),
             PasswordDiscarded = passwordDiscarded,
             Signed = signed,
             IgnoredCount = ignored

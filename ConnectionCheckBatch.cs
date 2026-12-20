@@ -24,7 +24,11 @@ public sealed class ConnectionCheckRow : INotifyPropertyChanged
         Address = profile.Address;
         Host = profile.Host;
         Port = profile.Port;
+        ThroughGateway = profile.Gateway is not null;
     }
+
+    /// <summary>B13: a connection through an RD Gateway is never checked, because that would contact the computer directly.</summary>
+    internal bool ThroughGateway { get; }
 
     public string Name { get; }
     public string Address { get; }
@@ -33,7 +37,7 @@ public sealed class ConnectionCheckRow : INotifyPropertyChanged
     public RowCheckState State { get; private set; }
     public ReachabilityResult? Result { get; private set; }
 
-    public string Status => State switch
+    public string Status => ThroughGateway ? "Not checked: through an RD Gateway" : State switch
     {
         RowCheckState.Waiting => "Waiting",
         RowCheckState.Checking => "Checking…",
@@ -41,7 +45,7 @@ public sealed class ConnectionCheckRow : INotifyPropertyChanged
         _ => "Not checked"
     };
 
-    public string Details => State == RowCheckState.Done && Result is { } result
+    public string Details => ThroughGateway ? ConnectionRecovery.ThroughGateway : State == RowCheckState.Done && Result is { } result
         ? ConnectionRecovery.Describe(result, Port, onFailedTab: false)
         : Status;
 
@@ -90,12 +94,16 @@ public sealed class ConnectionCheckBatch(IReadOnlyList<ConnectionProfile> profil
     {
         get
         {
-            var done = Rows.Count(row => row.State == RowCheckState.Done);
-            var answered = Rows.Count(row => row.Answered);
-            if (IsRunning) return $"Checking… {done} of {Rows.Count} done, {answered} answered.";
-            if (Rows.Any(row => row.State != RowCheckState.Done)) return $"Check cancelled. {done} of {Rows.Count} checked, {answered} answered.";
-            if (Rows.Count == 1) return answered == 1 ? "The connection answered." : "The connection didn't answer.";
-            return $"Checked {Rows.Count} connections: {answered} answered, {Rows.Count - answered} didn't.";
+            var checkable = Rows.Where(row => !row.ThroughGateway).ToArray();
+            var skipped = Rows.Count - checkable.Length;
+            var done = checkable.Count(row => row.State == RowCheckState.Done);
+            var answered = checkable.Count(row => row.Answered);
+            var gateway = skipped switch { 0 => "", 1 => " 1 through an RD Gateway wasn't checked.", _ => $" {skipped} through an RD Gateway weren't checked." };
+            if (checkable.Length == 0) return skipped == 1 ? "Not checked: the connection goes through an RD Gateway." : $"Not checked: all {skipped} go through an RD Gateway.";
+            if (IsRunning) return $"Checking… {done} of {checkable.Length} done, {answered} answered.{gateway}";
+            if (checkable.Any(row => row.State != RowCheckState.Done)) return $"Check cancelled. {done} of {checkable.Length} checked, {answered} answered.{gateway}";
+            if (checkable.Length == 1) return (answered == 1 ? "The connection answered." : "The connection didn't answer.") + gateway;
+            return $"Checked {checkable.Length} connections: {answered} answered, {checkable.Length - answered} didn't.{gateway}";
         }
     }
 
@@ -105,7 +113,7 @@ public sealed class ConnectionCheckBatch(IReadOnlyList<ConnectionProfile> profil
         if (_run is not null || Rows.Count == 0) return;
         var run = new CancellationTokenSource();
         _run = run;
-        foreach (var row in Rows) row.Set(RowCheckState.Waiting);
+        foreach (var row in Rows) row.Set(row.ThroughGateway ? RowCheckState.NotChecked : RowCheckState.Waiting);
         _ = RunAsync(run);
     }
 
@@ -127,6 +135,7 @@ public sealed class ConnectionCheckBatch(IReadOnlyList<ConnectionProfile> profil
             while (ReferenceEquals(_run, run) && next < Rows.Count)
             {
                 var row = Rows[next++];
+                if (row.ThroughGateway) continue;
                 row.Set(RowCheckState.Checking);
                 ReachabilityResult result;
                 try
