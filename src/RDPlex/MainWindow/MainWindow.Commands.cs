@@ -212,6 +212,21 @@ public partial class MainWindow
             CanExecute = () => CurrentTab is { } tab && Tabs.IndexOf(tab) is var index && index >= 0 && index < Tabs.Count - 1,
             Execute = () => { if (CurrentTab is { } tab) MoveTab(tab, Tabs.IndexOf(tab) + 1); }
         });
+        // B16: the current session in a window of its own, and back.
+        _commands.Add(new AppCommand
+        {
+            Id = "session.newwindow", Title = "Move session to new window", Category = SessionsCategory, Icon = "\uE8A7",
+            ActsOnCurrentSession = true, Keywords = "separate window detach undock pop out monitor",
+            CanExecute = () => CurrentTab is { SeparateWindow: null } tab && SeparateWindowUnavailableReason(tab) is null,
+            Execute = () => { if (CurrentTab is { } tab) MoveToSeparateWindow(tab); }
+        });
+        _commands.Add(new AppCommand
+        {
+            Id = "session.backtotabs", Title = "Move session back to tabs", Category = SessionsCategory, Icon = "\uE73F",
+            ActsOnCurrentSession = true, Keywords = "separate window attach dock tab",
+            CanExecute = () => CurrentTab is { SeparateWindow: not null },
+            Execute = () => { if (CurrentTab is { } tab) MoveBackToTabs(tab); }
+        });
         _commands.Add(new AppCommand
         {
             Id = "session.goto", Title = "Go to session tab 1 to 9", Category = SessionsCategory,

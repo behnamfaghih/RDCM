@@ -70,6 +70,9 @@
                 <Border Grid.Column="4" Style="{StaticResource VerticalDivider}" Margin="10,0,6,0" />
 
                 <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="MoveBackButton" Style="{StaticResource SubtleButton}" Visibility="Collapsed"
+                            local:UiAssist.Icon="&#xE73F;" Content="Back to tabs" Margin="0,0,2,0"
+                            ToolTip="Move this session back to a tab in the main window" />
                     <Button x:Name="FullScreenButton" Style="{StaticResource SubtleButton}"
                             local:UiAssist.Icon="&#xE740;" Content="Full screen" Margin="0,0,2,0"
                             IsEnabled="False" ToolTipService.ShowOnDisabled="True"

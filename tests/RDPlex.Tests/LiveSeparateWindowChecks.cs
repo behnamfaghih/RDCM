@@ -7,12 +7,11 @@ using RDCM;
 internal static partial class LiveScenarioChecks
 {
     // ------------------------------------------------------------------------------------------------------------
-    // Phase 9 B16 spike: can a connected session's view (toolbar, Production label and the Remote Desktop control) move from
-    // its tab into a window of its own and back without a reconnect? The harness moves the tab's SessionView itself, as the
-    // feature would, five times, to another monitor where there is one (the owner PC's monitors use different scaling).
-    // Recorded: connection state and OnConnected events, the control's window handle, whether a click puts the keyboard in
-    // the session in the separate window, display updates sent, process handles and GDI/USER objects, and finally what
-    // closing the separate window with the session still in it does. Synthetic clicks; nothing on the remote screen is read.
+    // B16 (TD-15): Go to's Move session to new window and Move session back to tabs, five times, the window moved to another
+    // monitor where there is one (the owner PC's monitors use different scaling). Recorded: connection state and
+    // OnConnected events, the control's window handle, whether a click puts the keyboard in the session, display updates
+    // sent, and process handles and GDI/USER objects. The spike before the feature moved the view by hand and also closed a
+    // window with the session inside (it stayed connected; TD-15). Synthetic clicks; nothing on the remote screen is read.
     // ------------------------------------------------------------------------------------------------------------
 
     private const int SpikeRounds = 5;
@@ -38,25 +37,29 @@ internal static partial class LiveScenarioChecks
         var (handles0, gdi0, user0) = SpikeResources();
         var updates0 = display.UpdatesSent;
         var problems = new List<string>();
+        var commands = (CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(window)!;
 
         for (var round = 1; round <= SpikeRounds; round++)
         {
             LiveLabChecks.Enter($"b16: round {round} out", TimeSpan.FromSeconds(60));
             var target = round % 2 == 1 ? other : mainMonitor;
-            var view = (FrameworkElement)tab.Container.Content;
-            tab.Container.Content = null;
-            var separate = new Window { Title = "B16 spike", Width = 900, Height = 640, Content = view, ShowActivated = true };
-            separate.Show();
+            commands.Get("session.newwindow").Execute();
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
+            if (tab.SeparateWindow is not { } separate)
+            {
+                problems.Add($"round {round}: Move session to new window opened no window");
+                break;
+            }
             var separateHandle = new WindowInteropHelper(separate).Handle;
             SetWindowPos(separateHandle, IntPtr.Zero, target.WorkArea.Left + 40, target.WorkArea.Top + 40,
                 Math.Min(1200, target.WorkArea.Width - 80), Math.Min(800, target.WorkArea.Height - 80), 0x0014); // NOZORDER | NOACTIVATE
-            separate.Activate();
             LiveLabChecks.Pump(TimeSpan.FromSeconds(4));
+            var keyboardOnMove = SessionHasKeyboard(tab.Session);
             SyntheticInput.ClickCenterOf(tab.Session.Handle);
             var keyboard = LiveLabChecks.PumpUntil(() => SessionHasKeyboard(tab.Session), TimeSpan.FromSeconds(3));
             var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(separate).PixelsPerDip * 100;
             var outState = $"{tab.Session.Snapshot.State}, same control {tab.Session.Handle == control}, in the separate window " +
-                           $"{Win.IsInside(separateHandle, tab.Session.Handle)}, keyboard after a click {keyboard}, window at {dpi:0}%, " +
+                           $"{Win.IsInside(separateHandle, tab.Session.Handle)}, keyboard after the move {keyboardOnMove}, after a click {keyboard}, window at {dpi:0}%, " +
                            $"updates {display.UpdatesSent - updates0}";
             result.Note($"round {round} out", outState);
             if (tab.Session.Snapshot.State != RdpSessionState.Connected || tab.Session.Handle != control ||
@@ -66,16 +69,14 @@ internal static partial class LiveScenarioChecks
             }
 
             LiveLabChecks.Enter($"b16: round {round} back", TimeSpan.FromSeconds(60));
-            separate.Content = null;
-            tab.Container.Content = view;
-            separate.Close();
-            window.Activate();
+            commands.Get("session.backtotabs").Execute();
             LiveLabChecks.Pump(TimeSpan.FromSeconds(4));
             var mainHandle = new WindowInteropHelper(window).Handle;
+            var keyboardBackOnMove = SessionHasKeyboard(tab.Session);
             SyntheticInput.ClickCenterOf(tab.Session.Handle);
             var keyboardBack = LiveLabChecks.PumpUntil(() => SessionHasKeyboard(tab.Session), TimeSpan.FromSeconds(3));
             var backState = $"{tab.Session.Snapshot.State}, same control {tab.Session.Handle == control}, in the main window " +
-                            $"{Win.IsInside(mainHandle, tab.Session.Handle)}, keyboard after a click {keyboardBack}, updates {display.UpdatesSent - updates0}";
+                            $"{Win.IsInside(mainHandle, tab.Session.Handle)}, keyboard after the move {keyboardBackOnMove}, after a click {keyboardBack}, updates {display.UpdatesSent - updates0}";
             result.Note($"round {round} back", backState);
             if (tab.Session.Snapshot.State != RdpSessionState.Connected || tab.Session.Handle != control ||
                 !Win.IsInside(mainHandle, tab.Session.Handle) || !keyboardBack)
@@ -90,25 +91,9 @@ internal static partial class LiveScenarioChecks
         result.Note("display updates", $"{display.UpdatesSent - updates0} over {SpikeRounds} rounds");
         if (observer.ConnectedEntries != connectedEvents) problems.Add("the control connected again during the moves");
 
-        // What closing the separate window with the session still in it does (the feature must not let this happen
-        // unnoticed): the window takes its child windows with it.
-        LiveLabChecks.Enter("b16: close with the session inside", TimeSpan.FromSeconds(60));
-        var last = (FrameworkElement)tab.Container.Content;
-        tab.Container.Content = null;
-        var closing = new Window { Title = "B16 spike close", Width = 900, Height = 640, Content = last };
-        closing.Show();
-        LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
-        closing.Close();
-        LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State != RdpSessionState.Connected, TimeSpan.FromSeconds(10));
-        result.Note("after closing the separate window with the session in it",
-            $"{tab.Session.Snapshot.State} ({tab.Session.Snapshot.EndReason}); control window alive {IsWindow(control)}");
-        tab.Container.Content = last;
-        LiveLabChecks.Pump(TimeSpan.FromSeconds(3));
-        result.Note("after putting the view back in its tab", $"{tab.Session.Snapshot.State}; control window alive {IsWindow(tab.Session.Handle)}");
-
         if (problems.Count == 0)
         {
-            result.Pass($"{SpikeRounds} moves out to a separate window and back: still connected, same control, no new OnConnected, " +
+            result.Pass($"{SpikeRounds} moves to a new window and back to tabs: still connected, same control, no new OnConnected, " +
                         $"keyboard in the session after a click each time, {display.UpdatesSent - updates0} display updates, " +
                         $"handles {handles1 - handles0:+0;-0}, GDI {gdi1 - gdi0:+0;-0}, USER {user1 - user0:+0;-0} (synthetic clicks)");
         }
@@ -134,10 +119,6 @@ internal static partial class LiveScenarioChecks
 
     [DllImport("user32.dll")]
     private static extern uint GetGuiResources(IntPtr process, uint flags);
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool IsWindow(IntPtr window);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -658,6 +658,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             $"Return focus to RDPlex controls from {identity.Name} remote desktop");
         tab.AppControlsButton = view.AppControlsButton;
 
+        // B16: shown only while the session is in a window of its own.
+        view.MoveBackButton.Click += (_, _) => MoveBackToTabs(tab);
+        AutomationProperties.SetName(view.MoveBackButton, $"Move {SessionLabel(tab)} back to tabs");
+
         WireFullScreenButton(tab, view.FullScreenButton);
         session.FullScreenChanged += _ => Dispatcher.BeginInvoke(new Action(() => OnFullScreenChanged(tab)));
         WireFocusRelease(tab);
@@ -730,6 +734,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         tab.Status = snapshot.Message;
         tab.View?.Apply(snapshot);
+        tab.SeparateWindow?.SetLabel(SessionLabel(tab));
         UpdateRecovery(tab, snapshot.State);
         UpdateSessionControls(tab);
         UpdateSessionIndicators();
@@ -777,7 +782,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             // B2: once, on the tab's first connection, and only if the tab is selected now; later connections stay as the user left them.
             tab.StartFullScreenPending = false;
-            if (ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container))
+            if (IsShown(tab))
             {
                 var queued = snapshot.Sequence;
                 tab.StartFullScreenQueued = queued;
@@ -894,7 +899,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 [
                     new("Disconnect & close", "Disconnect and close this remote session tab"),
                     new("Cancel", "Keep this remote session tab open", true)
-                ]) { Owner = this };
+                ]) { Owner = HostWindow(tab) };
             if (choice.ShowDialog() != true || choice.SelectedChoice != 0)
             {
                 return;
@@ -918,6 +923,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         tab.Host?.Dispose();
         Tabs.Remove(tab);
         WorkspaceTabs.Items.Remove(tab.Container);
+        CloseSeparateWindow(tab);
         RememberClosedTab(tab.Identity);
         UpdateWorkspace();
         StatusText.Text = $"Closed {tab.Identity.Name} session";
@@ -1037,7 +1043,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             StatusText.Text = $"{SessionLabel(tab)}: {reason}";
             return;
         }
-        if (ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container))
+        if (IsShown(tab))
         {
             EnterFullScreenNow(tab);
             return;
@@ -1062,7 +1068,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             return;
         }
-        if (!ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container))
+        if (!IsShown(tab))
         {
             StatusText.Text = BackgroundStartMessage(tab);
             return;
@@ -1075,7 +1081,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void EnterFullScreenNow(WorkspaceTab tab)
     {
-        if (!Tabs.Contains(tab) || !ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container))
+        if (!Tabs.Contains(tab) || !IsShown(tab))
         {
             return;
         }
@@ -1110,7 +1116,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             if (tab.Session is { } entered)
             {
                 Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,
-                    new Action(() => entered.ActivateFullScreenWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle)));
+                    new Action(() => entered.ActivateFullScreenWindow(new System.Windows.Interop.WindowInteropHelper(HostWindow(tab)).Handle)));
             }
             return;
         }
@@ -1125,11 +1131,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             }
             return;
         }
-        if (ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container) && tab.View is { } view)
+        if (IsShown(tab) && tab.View is { } view)
         {
             var target = view.FocusTargetWhenSessionHides;
             System.Windows.Input.FocusManager.SetFocusedElement(System.Windows.Input.FocusManager.GetFocusScope(target), target);
-            Activate();
+            HostWindow(tab).Activate();
             target.Focus();
         }
     }
@@ -1144,11 +1150,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (!Tabs.Contains(tab) || session.IsFullScreen || tab.PendingClose || _allowClose ||
             System.Windows.Interop.ComponentDispatcher.IsThreadModal ||
             !SessionFullScreen.ReturnsToTabAfterLeaving(session.Snapshot.State == RdpSessionState.Connected,
-                ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container), EmbeddedRdpControl.ForegroundIsOwn()))
+                IsShown(tab), EmbeddedRdpControl.ForegroundIsOwn()))
         {
             return;
         }
-        var activated = session.ActivateMainWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle);
+        var activated = session.ActivateMainWindow(new System.Windows.Interop.WindowInteropHelper(HostWindow(tab)).Handle);
         session.FocusRemoteDesktop();
         AppLog.Information($"Session {tab.Identity.SessionId}: back in its tab; RDPlex {(activated ? "is" : "isn't")} the foreground window.");
     }
@@ -1176,18 +1182,26 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         try
         {
             var reason = SessionFocusRelease.IgnoreReason(generation, tab.FocusReleaseSource, Tabs.Contains(tab),
-                ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container), tab.PendingClose || _allowClose || _closeAfterNativeDialogs,
-                IsActive, System.Windows.Interop.ComponentDispatcher.IsThreadModal);
+                IsShown(tab), tab.PendingClose || _allowClose || _closeAfterNativeDialogs,
+                HostWindow(tab).IsActive, System.Windows.Interop.ComponentDispatcher.IsThreadModal);
             if (reason is not null)
             {
                 AppLog.Information($"Session {tab.Identity.SessionId}: keyboard focus release ignored because {reason}.");
                 return;
             }
-            if (target == FocusReleaseTarget.ConnectionList && FocusConnectionListAfterRelease())
+            if (target == FocusReleaseTarget.ConnectionList)
             {
-                return;
+                if (tab.SeparateWindow is not null)
+                {
+                    Activate();
+                }
+                if (FocusConnectionListAfterRelease())
+                {
+                    return;
+                }
             }
-            if (!tab.Container.Focus())
+            // B16: a session in a window of its own keeps focus in that window, on its toolbar.
+            if (tab.SeparateWindow is not null || !tab.Container.Focus())
             {
                 tab.AppControlsButton?.Focus();
             }
@@ -1231,7 +1245,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             {
                 return;
             }
-            if (tab.Session.Snapshot.State == RdpSessionState.Connected && !tab.Session.IsFullScreen)
+            if (tab.SeparateWindow is null && tab.Session.Snapshot.State == RdpSessionState.Connected && !tab.Session.IsFullScreen)
             {
                 tab.Session.FocusRemoteDesktop();
             }
@@ -1271,9 +1285,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             (_, _) => MoveTab(tab, Tabs.IndexOf(tab) - 1));
         var moveRight = CreateMenuItem("Move right", $"Move {SessionLabel(tab)} tab right", "\uE76C", _commands.Get("session.moveright").DisplayShortcut,
             (_, _) => MoveTab(tab, Tabs.IndexOf(tab) + 1));
+        // B16: the session in a window of its own, and back.
+        var newWindow = CreateMenuItem("Move to new window", $"Move {SessionLabel(tab)} to a new window", "\uE8A7", null,
+            (_, _) => MoveToSeparateWindow(tab));
+        ToolTipService.SetShowOnDisabled(newWindow, true);
+        var backToTabs = CreateMenuItem("Move back to tabs", $"Move {SessionLabel(tab)} back to tabs", "\uE73F", null,
+            (_, _) => MoveBackToTabs(tab));
         menu.Items.Add(new Separator());
         menu.Items.Add(moveLeft);
         menu.Items.Add(moveRight);
+        menu.Items.Add(newWindow);
+        menu.Items.Add(backToTabs);
         menu.Items.Add(new Separator());
         menu.Items.Add(CreateMenuItem("Close", $"Close {tab.Identity.Name} session tab",
             "\uE711", "Ctrl+W", (_, _) => CloseTab(tab, confirm: true)));
@@ -1290,6 +1312,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             if (saveAs is not null) saveAs.IsEnabled = !tab.PendingClose;
             moveLeft.IsEnabled = Tabs.IndexOf(tab) > 0;
             moveRight.IsEnabled = Tabs.IndexOf(tab) is var index && index >= 0 && index < Tabs.Count - 1;
+            var separateReason = SeparateWindowUnavailableReason(tab);
+            newWindow.Visibility = tab.SeparateWindow is null ? Visibility.Visible : Visibility.Collapsed;
+            newWindow.IsEnabled = separateReason is null;
+            newWindow.ToolTip = separateReason;
+            backToTabs.Visibility = tab.SeparateWindow is null ? Visibility.Collapsed : Visibility.Visible;
         };
         return menu;
     }
@@ -1880,6 +1907,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             StopRecovery(tab);
             tab.Session?.Dispose();
             tab.Host?.Dispose();
+            CloseSeparateWindow(tab);
         }
     }
 
@@ -1908,6 +1936,8 @@ public sealed class WorkspaceTab(SessionIdentity identity, EmbeddedRdpControl se
     internal TabRecovery Recovery { get; } = new();
     public SessionView? View { get; init; }
     public WindowsFormsHost? Host { get; init; }
+    /// <summary>B16: the window of its own the session is in, or null while it's in its tab.</summary>
+    internal SessionWindow? SeparateWindow { get; set; }
     internal int PrivateSessionNumber { get; init; }
 
     /// <summary>B2: the saved profile asks for full screen when this tab first connects. Never saved.</summary>
