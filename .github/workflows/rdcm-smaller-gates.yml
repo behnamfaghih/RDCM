@@ -4,7 +4,7 @@ name: RDCM smaller gates (opt-in)
 # G8: mstsc itself saves .rdp files with RD Gateway settings (.github/scripts/New-RdcmGatewayFixtures.ps1). They are the
 #     source of tests/RDPlex.Tests/Fixtures/mstsc-gateway, which RDCM.Tests imports offline; each new file is compared with
 #     the committed one.
-# G11: the built RDCM.exe starts with fictional profiles and publishes its taskbar jump list; the job finds the
+# G11: the built RDPlex.exe starts with fictional profiles and publishes its taskbar jump list; the job finds the
 #     CustomDestinations file Windows writes for it and checks RDCM's entries are in it (.github/scripts/Test-RdcmJumpList.ps1).
 # Path-filtered, so don't make it a required check.
 on:
@@ -73,7 +73,7 @@ jobs:
         timeout-minutes: 5
         run: |
           ./.github/scripts/Test-RdcmJumpList.ps1 `
-            -RdcmPath .\bin\Release\net10.0-windows\RDCM.exe `
+            -RdcmPath .\src\RDPlex\bin\Release\net10.0-windows\RDPlex.exe `
             -EvidenceDirectory (Join-Path $env:RUNNER_TEMP 'rdcm-jump-list')
       - name: Upload evidence
         if: always()

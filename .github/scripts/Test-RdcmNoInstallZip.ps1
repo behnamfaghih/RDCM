@@ -1,21 +1,21 @@
 #Requires -Version 7.2
 <#
 .SYNOPSIS
-    G9 (F4, S21): starts the no-install ZIP's RDCM.exe with the .NET 10 Desktop Runtime present, then hidden from the
+    G9 (F4, S21): starts the no-install ZIP's RDPlex.exe with the .NET 10 Desktop Runtime present, then hidden from the
     apphost, and records what the user sees. For a disposable GitHub-hosted runner only.
 
 .DESCRIPTION
     1. Refuses to run unless GITHUB_ACTIONS=true, RUNNER_ENVIRONMENT=github-hosted and -ConfirmDisposableRunner: it renames
        folders of the machine-wide .NET installation.
-    2. Extracts the ZIP into a new folder. Every start runs RDCM.exe from there with every DOTNET_* and COREHOST_* variable
+    2. Extracts the ZIP into a new folder. Every start runs RDPlex.exe from there with every DOTNET_* and COREHOST_* variable
        removed (setup-dotnet sets DOTNET_ROOT), so the apphost looks for .NET as on a user's PC: the registered or default
        global location. Nothing else on the runner can hold a runtime for it: the folder has no hostfxr.dll.
-    3. present: RDCM.exe --demo (fictional connections in a new temp folder, no profile data). UI Automation must find a
+    3. present: RDPlex.exe --demo (fictional connections in a new temp folder, no profile data). UI Automation must find a
        top-level window of that process titled as the demo; the window alone is captured with PrintWindow, closed through
        its WindowPattern, and the exit code must be 0. The extracted folder must still hold exactly the ZIP's entries.
     4. desktop-runtime-missing: <root>\shared\Microsoft.WindowsDesktop.App renamed; the .NET runtime itself stays.
        no-dotnet: then the whole <root> renamed, as on a PC without .NET.
-       For each, RDCM.exe (no arguments, as a user starts it) must show the apphost's dialog (a task dialog in apphost
+       For each, RDPlex.exe (no arguments, as a user starts it) must show the apphost's dialog (a task dialog in apphost
        10.0: "Download it now", "See details", "Close"). Its title, text and named elements are read through UI Automation
        and the dialog alone is captured, then again with "See details" open. It is dismissed with its Close command when
        UI Automation exposes that as a button, otherwise like the title bar's X (apphost 10.0.15 exposes Close as a
@@ -60,7 +60,7 @@ public static class RdcmZipNative
 '@
 
 $Uia = [System.Windows.Automation.AutomationElement]
-$DemoTitle = 'RDCM - Demo (fictional connections)'   # DemoMode.WindowTitle
+$DemoTitle = 'RDPlex - Demo (fictional connections)'   # DemoMode.WindowTitle
 $HiddenSuffix = '.g9-hidden'
 # .NET host status codes (dotnet/runtime, error_codes.h) the apphost returns for the two cases.
 $HostStatus = @{ '0x80008083' = 'CoreHostLibMissingFailure (hostfxr not found)'; '0x80008096' = 'FrameworkMissingFailure' }
@@ -157,7 +157,7 @@ function Stop-Leftover([Diagnostics.Process]$Process, $Result) {
 function Get-AppFolderFiles { @(Get-ChildItem -LiteralPath $script:appFolder -Recurse -Force -File | ForEach-Object { $_.Name } | Sort-Object -CaseSensitive) }
 
 function Test-Starts([string]$Case) {
-    $result = [ordered]@{ case = $Case; command = 'RDCM.exe --demo'; passed = $false; killed = $false; window = $null; screenshot = $null; windowsSeen = @() }
+    $result = [ordered]@{ case = $Case; command = 'RDPlex.exe --demo'; passed = $false; killed = $false; window = $null; screenshot = $null; windowsSeen = @() }
     $process = Start-Rdcm @('--demo')
     try {
         $result.processId = $process.Id
@@ -183,7 +183,7 @@ function Test-Starts([string]$Case) {
 }
 
 function Test-RuntimeMessage([string]$Case, [string]$Hidden, [string]$ExpectedExit) {
-    $result = [ordered]@{ case = $Case; hidden = $Hidden; command = 'RDCM.exe'; expectedExit = $ExpectedExit; passed = $false; killed = $false
+    $result = [ordered]@{ case = $Case; hidden = $Hidden; command = 'RDPlex.exe'; expectedExit = $ExpectedExit; passed = $false; killed = $false
                           dialog = $null; screenshot = $null; details = $null; pressed = $null }
     $process = Start-Rdcm @()
     try {
@@ -266,11 +266,11 @@ try {
     try { $script:zipEntries = @($archive.Entries | ForEach-Object { $_.FullName } | Sort-Object -CaseSensitive) } finally { $archive.Dispose() }
     $script:appFolder = Join-Path $env:RUNNER_TEMP ('rdcm-zip-' + [guid]::NewGuid().ToString('N'))
     Expand-Archive -LiteralPath $ZipPath -DestinationPath $script:appFolder
-    $script:exe = Join-Path $script:appFolder 'RDCM.exe'
+    $script:exe = Join-Path $script:appFolder 'RDPlex.exe'
     $summary.appFolder = $script:appFolder
     $summary.zipEntries = $script:zipEntries
     if (((Get-AppFolderFiles) -join '|') -cne ($script:zipEntries -join '|')) { throw 'The extracted folder differs from the ZIP entries.' }
-    $summary.runtimeconfig = Get-Content -LiteralPath (Join-Path $script:appFolder 'RDCM.runtimeconfig.json') -Raw | ConvertFrom-Json
+    $summary.runtimeconfig = Get-Content -LiteralPath (Join-Path $script:appFolder 'RDPlex.runtimeconfig.json') -Raw | ConvertFrom-Json
     $summary.strippedVariables = @(Get-ChildItem env: | Where-Object Name -match '^(DOTNET_|COREHOST_)' | ForEach-Object Name)
 
     # Where the apphost will look: the registered x64 location (32-bit registry view), else the default.

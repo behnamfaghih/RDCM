@@ -39,7 +39,7 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+$') {
             throw 'Could not resolve the three-part RDCM version.'
           }
-          $name = "RDCM-$version-win-x64.msi"
+          $name = "RDPlex-$version-win-x64.msi"
           "version=$version" >> $env:GITHUB_OUTPUT
           "name=$name" >> $env:GITHUB_OUTPUT
           "path=installer/bin/x64/Release/$name" >> $env:GITHUB_OUTPUT
@@ -84,7 +84,7 @@ jobs:
           foreach ($upload in @($manifest.zip, "$($manifest.zip).sha256")) {
             if (-not (Test-Path -LiteralPath (Join-Path 'zip-candidate' $upload) -PathType Leaf)) { throw "zip-candidate/$upload is missing." }
           }
-          if ($manifest.version -ne $env:RDCM_CANDIDATE_VERSION -or $manifest.zip -ne "RDCM-$($env:RDCM_CANDIDATE_VERSION)-win-x64.zip") {
+          if ($manifest.version -ne $env:RDCM_CANDIDATE_VERSION -or $manifest.zip -ne "RDPlex-$($env:RDCM_CANDIDATE_VERSION)-win-x64.zip") {
             throw "The ZIP is for $($manifest.version), not $env:RDCM_CANDIDATE_VERSION."
           }
           foreach ($entry in $manifest.entries) {
@@ -97,10 +97,10 @@ jobs:
       - name: Stage the MSI and ZIP for manual installer and live RDP validation
         uses: actions/upload-artifact@v4
         with:
-          name: RDCM-${{ steps.candidate.outputs.version }}-windows-release-candidate
+          name: RDPlex-${{ steps.candidate.outputs.version }}-windows-release-candidate
           path: |
             ${{ steps.candidate.outputs.path }}
             ${{ steps.candidate.outputs.name }}.sha256
-            zip-candidate/RDCM-${{ steps.candidate.outputs.version }}-win-x64.zip
-            zip-candidate/RDCM-${{ steps.candidate.outputs.version }}-win-x64.zip.sha256
+            zip-candidate/RDPlex-${{ steps.candidate.outputs.version }}-win-x64.zip
+            zip-candidate/RDPlex-${{ steps.candidate.outputs.version }}-win-x64.zip.sha256
           if-no-files-found: error

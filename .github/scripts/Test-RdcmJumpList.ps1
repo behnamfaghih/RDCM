@@ -4,10 +4,10 @@
 .DESCRIPTION
     Hosted runners only, on a runner account that has never run RDCM. The script seeds the runner's own
     %LOCALAPPDATA%\RDCM with four fictional profiles (two favourites, one recent, one neither), starts the built
-    RDCM.exe normally (demo mode never publishes a jump list), and waits for Windows to write a
+    RDPlex.exe normally (demo mode never publishes a jump list), and waits for Windows to write a
     %APPDATA%\Microsoft\Windows\Recent\CustomDestinations\*.customDestinations-ms file. Exactly one new or changed
     file may hold RDCM's entries; its name is the AppID Windows uses for RDCM, and the window's explicit
-    AppUserModelID is recorded (empty: Windows derives it from RDCM.exe's path). The file isn't parsed: the check looks
+    AppUserModelID is recorded (empty: Windows derives it from RDPlex.exe's path). The file isn't parsed: the check looks
     for the UTF-16 text of each expected title, category and "--connect <id>" argument, and for the absence of the
     profile that is neither a favourite nor recent and of every host, username, group and note.
 #>
