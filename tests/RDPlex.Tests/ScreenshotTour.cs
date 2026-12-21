@@ -628,7 +628,7 @@ internal static class ScreenshotTour
             var column = shown.X - left - 40;
             var title = Text("RDPlex", 76, FontWeights.Bold, Colors.White, column);
             context.DrawText(title, new Point(left - 2, 92));
-            var subtitle = Text("Remote Connection Manager", 26, FontWeights.SemiBold, Color.FromRgb(0x9C, 0xC8, 0xFF), column);
+            var subtitle = Text("Remote Desktop sessions in tabs", 26, FontWeights.SemiBold, Color.FromRgb(0x9C, 0xC8, 0xFF), column);
             context.DrawText(subtitle, new Point(left, 92 + title.Height + 4));
             var pitch = Text("Saved Remote Desktop connections and their sessions in one window, every session in a tab. " +
                              "Windows signs you in; RDPlex stores no passwords.", 21, FontWeights.Normal, Color.FromRgb(0xDD, 0xE3, 0xEC), column);

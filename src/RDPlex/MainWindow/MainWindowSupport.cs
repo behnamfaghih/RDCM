@@ -345,7 +345,7 @@ public partial class MainWindow
             Filter = csv ? "Spreadsheet inventory (*.csv)|*.csv" : "RDPlex profile JSON (*.json)|*.json",
             DefaultExt = csv ? ".csv" : ".json",
             AddExtension = true,
-            FileName = csv ? "rdcm-inventory.csv" : "rdcm-profiles.json"
+            FileName = csv ? "rdplex-inventory.csv" : "rdplex-profiles.json"
         };
         return dialog.ShowDialog(this) == true ? dialog.FileName : null;
     }

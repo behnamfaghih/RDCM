@@ -1,7 +1,7 @@
 #Requires -Version 7.2
 <#
 .SYNOPSIS
-    Draws RDCM's MSIX package logos and its Microsoft Store logos from the application icon (Assets\RDCM.ico).
+    Draws RDPlex's MSIX package logos and its Microsoft Store logos from the application icon (src\RDPlex\Assets\RDCM.ico).
 
 .DESCRIPTION
     The icon is a flat design: a blue rounded square with a white monitor and a light blue bar. This script redraws those
@@ -122,7 +122,7 @@ function Save-StoreArt([int]$Width, [int]$Height, [string]$Path, [switch]$WithNa
             $format.Alignment = [System.Drawing.StringAlignment]::Center
             try {
                 $area = [System.Drawing.RectangleF]::new(0, $top + $glyph * 0.92, $Width, $Height * 0.2)
-                $graphics.DrawString('RDCM', $font, $brush, $area, $format)
+                $graphics.DrawString('RDPlex', $font, $brush, $area, $format)
             }
             finally { $font.Dispose(); $brush.Dispose(); $format.Dispose() }
         }
