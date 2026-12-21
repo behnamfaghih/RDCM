@@ -58,8 +58,12 @@ public partial class MainWindow
             return;
         }
         var origin = WindowState == WindowState.Normal ? new Point(Left, Top) : new Point(RestoreBounds.Left, RestoreBounds.Top);
-        // An inactive main window restores its last focused element when activated again; that must not be in the moved view.
-        System.Windows.Input.FocusManager.SetFocusedElement(this, tab.Container);
+        // An inactive main window restores its last focused element when activated again; that must not be in the moved view
+        // (only a selected tab's view is in the window).
+        if (ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container))
+        {
+            System.Windows.Input.FocusManager.SetFocusedElement(this, tab.Container);
+        }
         tab.Container.Content = CreateSeparatePlaceholder(tab);
         var window = new SessionWindow(view, SessionLabel(tab), Icon)
         {

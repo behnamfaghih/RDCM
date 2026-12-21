@@ -263,12 +263,6 @@ internal static class TabOrderChecks
         }
     }
 
-    /// <summary>
-    /// B16: Move to new window and Move back to tabs (Go to and the tab menu) move a session's whole view, Production label
-    /// and toolbar included, into a window of its own and back, with the same session and control. The window is named
-    /// after the tab's label, the tab keeps its place with a placeholder, closing the window closes the tab (not connected
-    /// here, so without asking) and its window, and closing RDPlex closes any window still open.
-    /// </summary>
     private static IEnumerable<string> SeparateTexts(object? node) => node switch
     {
         TextBlock text => [text.Text, AutomationProperties.GetName(text)],
@@ -278,6 +272,12 @@ internal static class TabOrderChecks
         _ => []
     };
 
+    /// <summary>
+    /// B16: Move to new window and Move back to tabs (Go to and the tab menu) move a session's whole view, Production label
+    /// and toolbar included, into a window of its own and back, with the same session and control. The window is named
+    /// after the tab's label, the tab keeps its place with a placeholder, closing the window closes the tab (not connected
+    /// here, so without asking) and its window, and closing RDPlex closes any window still open.
+    /// </summary>
     public static void SeparateWindow()
     {
         using var reserved = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
