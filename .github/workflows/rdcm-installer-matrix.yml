@@ -94,7 +94,7 @@ jobs:
   # PLAN L6: the published 1.5.3 with a live session to the runner's own throwaway Remote Desktop host (the L1 lab),
   # upgraded to the candidate with basic UI. Every installer and RDCM prompt is captured through UI Automation and
   # answered as a user would. Upgrade: RDCM closes after its own confirmation, then checkpoint, uninstall, reinstall and
-  # downgrade refusal. Restart: the user keeps RDCM open, so the update is staged for the restart (exit 3010).
+  # downgrade refusal. Restart: the user keeps RDCM open; RDPlex installs at once and the old copies go at the restart.
   installer-residuals:
     name: Installer residuals, ${{ matrix.scenario }} (windows-2022)
     runs-on: windows-2022

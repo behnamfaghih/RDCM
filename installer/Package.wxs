@@ -60,7 +60,9 @@
       If RDPlex (or RDCM, 2.4 and older) is running, the user is asked to close it (Abort / Retry / Ignore). Ignore, or a
       silent install, sends it a normal close request, which saves its preferences and asks before disconnecting open sessions. It is never
       terminated; if it is still running after that, the new files are installed at once, the running copy keeps working,
-      and Windows Installer removes the old files when the computer restarts (exit 3010; L6 hosted run 49993324975).
+      and Windows Installer removes the old files when the computer restarts (exit 3010; L6 hosted run 49993324975). Over
+      a running RDCM (2.4 and older) the RDPlex files have other names, so they install at once and only the removal of
+      the old product holds its in-use copies for the restart (exit 0; run 50725628079).
     -->
     <util:CloseApplication Id="CloseRdplex" Target="RDPlex.exe" PromptToContinue="yes" CloseMessage="yes" RebootPrompt="no" Timeout="30"
                            Description="RDPlex is running. Close RDPlex, then select Retry. (Ignore asks RDPlex to close itself; you'll be asked to confirm if remote sessions are open.)" />

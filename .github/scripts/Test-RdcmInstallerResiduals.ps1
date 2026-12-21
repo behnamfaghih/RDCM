@@ -12,9 +12,10 @@
              (the first candidate save that adds an environment label), data retention, uninstall keeps data,
              reinstall reads it, and the published 1.5.3 refused over the candidate.
     Restart  Ignore, then Cancel in RDCM (keep the session), and "Do not close applications" if Windows Installer asks.
-             RDCM is never terminated, so the installer has to finish with 3010 and stage the update for the restart
-             (Package.wxs: "Windows Installer finishes the update when the computer restarts"). A hosted runner can't
-             restart inside a job, so the restart itself isn't performed.
+             RDCM is never terminated. Before 2.5 the installer finished with 3010 and staged the update for the restart;
+             since 2.5 the program files are RDPlex.*, so RDPlex installs at once (exit 0) and the removal of 1.5.3 moves
+             the RDCM.* copies it holds aside and deletes them when the computer restarts (Package.wxs). A hosted runner
+             can't restart inside a job, so the restart itself isn't performed.
 #>
 param(
     [Parameter(Mandatory = $true)] [ValidateSet('Upgrade', 'Restart')] [string] $Scenario,
@@ -37,6 +38,8 @@ $NewFiles     = 'RDPlex.exe', 'RDPlex.dll', 'RDPlex.runtimeconfig.json', 'RDPlex
 $AppProcesses = 'RDPlex', 'RDCM'
 # Package.wxs CloseRdcm: the running 1.5.3 is RDCM.exe, so the candidate asks with this text.
 $CloseText    = "RDCM (now RDPlex) is running. Close it, then select Retry. (Ignore asks it to close itself; you'll be asked to confirm if remote sessions are open.)"
+# The published package's own removal, nested in the upgrade, still asks in its own words (seen in run 50722883652).
+$BaselineCloseText = "RDCM is running. Close RDCM, then select Retry. (Ignore asks RDCM to close itself; you'll be asked to confirm if remote sessions are open.)"
 $installDir   = Join-Path $env:LOCALAPPDATA 'Programs\RDCM'
 $userdata     = Join-Path $env:LOCALAPPDATA 'RDCM'
 $LabName      = 'Residual lab (synthetic)'
@@ -414,7 +417,7 @@ function Assert-NoRdcmDialog([string] $Step, $P) {
 # --- Installer windows: read, capture and answer each one as it opens ----------------------------------------------
 function Get-WindowKind([string] $Owner, [string] $Title, $Content) {
     $text = (@($Content.Texts) + $Title) -join "`n"
-    if ($Owner -eq 'msiexec' -and $text.Contains($CloseText)) { return 'installer-close-prompt' }
+    if ($Owner -eq 'msiexec' -and ($text.Contains($CloseText) -or $text.Contains($BaselineCloseText))) { return 'installer-close-prompt' }
     if ($Owner -eq 'msiexec' -and $text -match 'should be closed before continuing|close applications|files in use|being used by') { return 'installer-files-in-use' }
     if ($Owner -eq 'RDCM' -and $Title -eq 'Remote sessions are still active') { return 'rdcm-sessions-active' }
     if ($Owner -eq 'msiexec') { return 'installer-other' }
@@ -618,7 +621,9 @@ try {
         Assert-Data 'After the refusal'
     }
     else {
-        Wait-Msi $upgrade 3010
+        # Since 2.5 nothing the candidate installs is in use (its files are RDPlex.*, TD-14), so msiexec returns 0; the restart
+        # need belongs to the removal of 1.5.3 nested in the upgrade (run 50725628079), checked in step 6 below.
+        Wait-Msi $upgrade 0
         $unexpected = @($prompts | Where-Object Kind -eq 'rdcm-other')
         Check 'No unexpected RDCM window' ($unexpected.Count -eq 0) (($unexpected | ForEach-Object Title) -join ', ')
         Check 'RDCM 1.5.3 still running: the installer never terminated it' (-not $rdcm.HasExited)
@@ -633,12 +638,12 @@ try {
         $logText = Get-Content -LiteralPath $upgrade.Log -Raw
         @($logText -split '\r?\n' | Where-Object { $_ -match 'in use|reboot|restart' -and $_ -notmatch 'Property\(' }) |
             Set-Content -LiteralPath (Join-Path $LogRoot 'restart-log-excerpt.txt') -Encoding utf8NoBOM
-        $heldInUse = @([regex]::Matches($logText, 'The file (.+?) is being held in use') | ForEach-Object { Split-Path $_.Groups[1].Value -Leaf } | Select-Object -Unique)
-        Check 'Upgrade log names 1.5.3 files (RDCM.*) held in use' ($heldInUse.Count -gt 0 -and @($heldInUse | Where-Object { $OldFiles -notcontains $_ }).Count -eq 0) ($heldInUse -join ', ')
-        # The deferral itself comes from /norestart; the check is that Windows Installer reports the restart as needed.
-        Check 'Upgrade log: Windows Installer reports a restart is required' ($logText -match 'requires a system restart' -and $logText -match 'restart was deferred')
+        # The removal of 1.5.3 takes away every RDCM.* file and moves the copies the running 1.5.3 holds to C:\Config.Msi
+        # (run 50725628079 logs FileRemove for all four, then reboot deletions of two .rbf copies).
+        $removed = @([regex]::Matches($logText, 'FileRemove\(,FileName=([^,]+),') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+        Check 'Upgrade log: the removal of 1.5.3 removes its program files (RDCM.*)' (@($OldFiles | Where-Object { $removed -notcontains $_ }).Count -eq 0) ($removed -join ', ')
         $scheduled = @([regex]::Matches($logText, 'Scheduling reboot operation: Deleting file (.+?)\. Must reboot') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
-        Check 'Upgrade log schedules the old in-use copies for deletion at restart' ($scheduled.Count -ge $heldInUse.Count) ($scheduled -join ', ')
+        Check 'Upgrade log schedules the old in-use copies in C:\Config.Msi for deletion at restart' ($scheduled.Count -ge 1 -and @($scheduled | Where-Object { $_ -notlike 'C:\Config.Msi\*' }).Count -eq 0) ($scheduled -join ', ')
         # Read as plain strings: deletions are pairs with an empty target, which a multi-string can drop. Entries carry a
         # prefix before \??\ ("*1\??\C:\Config.Msi\..." in run 49991366061), so everything up to \??\ is dropped.
         $raw = @((Get-Item -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager').GetValue('PendingFileRenameOperations') | Where-Object { $_ })
