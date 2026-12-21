@@ -97,6 +97,9 @@ public sealed class RemoteDisplayCoordinator
     private bool _resyncPending;
     // B3: the size asked for the monitor full screen covers, once per full screen (a host that refuses isn't asked again).
     private (int Width, int Height)? _fullScreenAsked;
+    // B3: reconnected while full screen; the host may have restored a smaller desktop than the size sent, so the monitor's
+    // size may be asked for once more even if it is the size sent.
+    private bool _fullScreenReconnected;
     // B3: the remote layout may not be the size sent (across the monitors); the next settle sends the resolution once.
     private bool _acrossMonitorsFitPending;
     // B3: the last size reported that differed from the size sent, answered once; a host that clamps isn't asked again.
@@ -208,7 +211,10 @@ public sealed class RemoteDisplayCoordinator
     {
         if (_suspended)
         {
-            // Restored by auto-reconnect while full screen: leaving full screen re-syncs once.
+            // Restored by auto-reconnect while full screen: leaving full screen re-syncs once. The host may have restored
+            // another size (the tab's, with black bars), so the monitor full screen covers can be asked for once more.
+            _fullScreenAsked = null;
+            _fullScreenReconnected = true;
             StatusChanged?.Invoke(Describe());
             return;
         }
@@ -240,6 +246,7 @@ public sealed class RemoteDisplayCoordinator
         _suspended = true;
         _resyncPending = false;
         _fullScreenAsked = null;
+        _fullScreenReconnected = false;
     }
 
     /// <summary>
@@ -256,11 +263,12 @@ public sealed class RemoteDisplayCoordinator
         }
         var settings = RemoteDisplayPlan.For(Resolution, Scale, monitor);
         var size = (settings.DesktopWidth, settings.DesktopHeight);
-        if (_sentDesktopSize == size || _fullScreenAsked == size)
+        if ((_sentDesktopSize == size && !_fullScreenReconnected) || _fullScreenAsked == size)
         {
             return;
         }
         _fullScreenAsked = size;
+        _fullScreenReconnected = false;
         FullScreenUpdatesTried++;
         try
         {
