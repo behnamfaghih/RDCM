@@ -91,13 +91,21 @@ internal sealed class SpanningWindow : Form
     /// Where the window goes once the host has laid out the session's monitors: across the virtual screen when the remote
     /// layout matches the local monitors; on one monitor when the host gave the session exactly that monitor's place; and
     /// otherwise (a host that limits monitors and keeps the tab's size, for example) on <paramref name="home"/>, the
-    /// monitor RDCM is on, as full screen on one monitor would be.
+    /// monitor RDCM is on, as full screen on one monitor would be. A desktop the size of <paramref name="home"/> stays there
+    /// (after it was asked to fill it), even when another monitor of that size is at the desktop's place.
     /// </summary>
     public static System.Drawing.Rectangle BoundsFor(System.Drawing.Rectangle virtualScreen, IReadOnlyList<System.Drawing.Rectangle> monitors,
         System.Drawing.Rectangle home, bool matchesLocal, System.Drawing.Rectangle? remote) =>
         matchesLocal ? virtualScreen
-        : remote is { } box && monitors.Contains(box) ? box
+        : remote is { } box && box.Size != home.Size && monitors.Contains(box) ? box
         : home;
+
+    /// <summary>
+    /// The host laid out a desktop smaller than the one monitor full screen covers (the tab's, with black bars around it),
+    /// so it can be asked to fill that monitor. A larger layout (several monitors that don't match) is left as it is.
+    /// </summary>
+    public static bool ShowsSmallerDesktop(System.Drawing.Size remote, System.Drawing.Size covered) =>
+        remote != covered && remote.Width <= covered.Width && remote.Height <= covered.Height;
 
     private sealed class OwnerWindow(IntPtr handle) : IWin32Window
     {

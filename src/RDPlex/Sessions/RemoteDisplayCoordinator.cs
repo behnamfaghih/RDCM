@@ -228,7 +228,10 @@ public sealed class RemoteDisplayCoordinator
         RequestFitCheck();
     }
 
-    /// <summary>The session is in the control's own full screen: nothing is sent, including a settle already queued.</summary>
+    /// <summary>
+    /// The session is in the control's own full screen: nothing is sent, including a settle already queued, except the one
+    /// update <see cref="FitFullScreen"/> may send for the monitor full screen covers.
+    /// </summary>
     public bool IsSuspended => _suspended;
 
     /// <summary>The control is taking the session full screen; it owns the display until it leaves.</summary>

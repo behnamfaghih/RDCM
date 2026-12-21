@@ -106,6 +106,17 @@ internal static class FullScreenChecks
         display.ResumeAfterFullScreen(resync: true);
         delay.Elapse(display);
         Require(client.Applied is [_, _, _, { DesktopWidth: 1024, DesktopHeight: 768 }], "Leaving full screen fits the tab again.");
+        display.SuspendForFullScreen();
+        client.Connected = false;
+        display.FitFullScreen(new SessionAreaMetrics(1920, 1080, new Dpi(120)));
+        client.Connected = true;
+        display.SetResolution(RemoteDisplayOptions.Resolutions.Single(item => item.Width == 1920));
+        display.FitFullScreen(new SessionAreaMetrics(2560, 1440, new Dpi(96)));
+        display.SetResolution(RemoteDisplayOptions.Resolutions[0]);
+        display.ResumeAfterFullScreen(resync: false);
+        delay.Elapse(display);
+        Require(display.FullScreenUpdatesTried == 1 && client.Applied.Count == 4,
+            $"Nothing is asked for a monitor while not connected or with a fixed resolution ({display.FullScreenUpdatesTried} tried).");
         display.FitFullScreen(new SessionAreaMetrics(1920, 1080, new Dpi(120)));
         Require(client.Applied.Count == 4, "Out of full screen, nothing is sent for a monitor.");
         display.SuspendForFullScreen();
@@ -172,6 +183,13 @@ internal static class FullScreenChecks
         Require(SpanningWindow.BoundsFor(all, monitors, top, matchesLocal: false, new System.Drawing.Rectangle(0, 0, 944, 620)) == top &&
                 SpanningWindow.BoundsFor(all, monitors, primary, matchesLocal: false, null) == primary,
             "A layout at no monitor's place (a host that kept the tab's size), or none known, gets the monitor RDPlex is on.");
+        System.Drawing.Rectangle left = new(-1920, 0, 1920, 1080);
+        Require(SpanningWindow.BoundsFor(new(-1920, 0, 3840, 1080), [left, primary], left, matchesLocal: false, primary) == left,
+            "A desktop filling a monitor the size of RDPlex's stays on RDPlex's, even at another same-size monitor's place.");
+        Require(SpanningWindow.ShowsSmallerDesktop(new(944, 620), new(1920, 1080)) && SpanningWindow.ShowsSmallerDesktop(new(1920, 620), new(1920, 1080)) &&
+                !SpanningWindow.ShowsSmallerDesktop(new(1920, 1080), new(1920, 1080)) && !SpanningWindow.ShowsSmallerDesktop(new(3440, 2520), new(1920, 1080)) &&
+                !SpanningWindow.ShowsSmallerDesktop(new(2000, 600), new(1920, 1080)),
+            "Only a desktop smaller than the covered monitor is asked to fill it; an exact or larger layout is left alone.");
     }
 
     private const int WmDpiChanged = 0x02E0;
