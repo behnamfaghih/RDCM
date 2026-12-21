@@ -20,12 +20,12 @@ Yes. RDCM is open source under the [MIT License](../LICENSE), with no paid editi
 
 ## Windows warns me about the installer. Is it safe?
 
-The MSI and the no-install ZIP on GitHub aren't code-signed, so Windows SmartScreen or an Unknown Publisher warning may appear. Signing certificates cost money, and RDCM doesn't have one yet. What you can check instead:
+The MSI and the no-install ZIP on GitHub aren't code-signed, so Windows SmartScreen or an Unknown Publisher warning may appear. Signing certificates cost money, and RDCM doesn't have one. What you can check instead:
 
 - Each release publishes a SHA-256 checksum next to every file. Compare it before you run anything:
 
   ```powershell
-  (Get-FileHash .\RDCM-2.4.0-win-x64.msi -Algorithm SHA256).Hash
+  Get-FileHash .\RDCM-*-win-x64.msi -Algorithm SHA256
   ```
 
 - Releases are built from this repository by GitHub Actions, in public.
@@ -37,7 +37,7 @@ A **Microsoft Store** version is on its way. It's the same RDCM, signed by Micro
 
 No. RDCM has no password box and never stores, shows or logs a password. Its saved files, exports, backups and diagnostic log hold none.
 
-When a computer needs a sign-in, Windows asks for it in its own **Windows Security** window, exactly as Remote Desktop Connection (mstsc) does. If you tick **Remember me**, Windows keeps the sign-in in Credential Manager (as `TERMSRV/<computer>`) and uses it next time. RDCM never sees it. To remove one, open **Control Panel > Credential Manager > Windows Credentials**. If your organisation turns on the policy *Do not allow passwords to be saved*, Windows won't offer to remember it.
+When a computer needs a sign-in, Windows asks for it in its own **Windows Security** window, exactly as Remote Desktop Connection (mstsc) does. Its **Remember me** box is ticked by default. If you keep it ticked, Windows saves the sign-in in Credential Manager (as `TERMSRV/<computer>`) and reuses it for a computer whose identity Windows can verify (a trusted certificate or Kerberos); for other computers you sign in on the remote computer's own sign-in screen. RDCM never sees the saved sign-in. To remove one, open **Control Panel > Credential Manager > Windows Credentials**. If your organisation turns on the policy *Do not allow passwords to be saved*, Windows won't offer to remember it.
 
 Imports never take passwords: a password or saved sign-in in an `.rdp`, RDCMan or mRemoteNG file is left behind, and the review lists it as not imported.
 
@@ -51,13 +51,13 @@ Use **Import connections…** and pick the files. Every import shows a review of
 
 - **RDCMan:** `.rdg` files from RDCMan 2.7 or later. RDCM takes server names, display names, the ports the file stores and the group tree. It doesn't take credentials, smart groups, or display and local resource settings, and a server behind an RDCMan gateway is skipped with the reason. [Coming from RDCMan](USER-GUIDE.md#coming-from-rdcman)
 - **mRemoteNG:** `confCons.xml` from mRemoteNG 1.75 or later. RDCM takes Remote Desktop connections with their folders, ports, user names, descriptions and, when you choose it, the RD Gateway. SSH, VNC and other protocols are listed as skipped. A file with full-file encryption has to be exported from mRemoteNG without it first. [Coming from mRemoteNG](USER-GUIDE.md#coming-from-mremoteng)
-- **mstsc:** `.rdp` files, several at once. RDCM takes the computer, port, user name and supported settings, and lists the ones it skipped. For one-off connections, **Quick Connect** (`Ctrl+Shift+N`) works like mstsc's box. RDCM uses the same Windows Remote Desktop control as mstsc, so sessions behave the same. [Coming from mstsc](USER-GUIDE.md#coming-from-mstsc)
+- **mstsc:** `.rdp` files, several at once. RDCM takes the computer, port and user name (and, if you choose, the RD Gateway), and lists the settings it didn't apply. For one-off connections, **Quick Connect** (`Ctrl+Shift+N`) works like mstsc's box. RDCM uses the same Windows Remote Desktop control as mstsc, so the connection itself behaves as it does there. [Coming from mstsc](USER-GUIDE.md#coming-from-mstsc)
 
-One import takes up to 1,000 connections. To go back, **Export connections…** writes RDCM JSON, a spreadsheet inventory, or one `.rdp` file per connection, without passwords.
+One import takes up to 1,000 connections. **Export connections…** writes RDCM JSON, a spreadsheet inventory, or one `.rdp` file per connection that mstsc opens, all without passwords.
 
 ## Does it work with RD Gateway?
 
-Yes, from RDCM 2.4, per connection: the gateway's name and port, bypass for local addresses, and one shared sign-in when you want it. Windows handles the gateway sign-in. A gateway from an imported `.rdp` or mRemoteNG file is added only when you choose **Add with its RD Gateway** in the review. Templates, bulk edit and Quick Connect don't set a gateway yet. [RD Gateway](USER-GUIDE.md#rd-gateway)
+Yes, from RDCM 2.4, per connection: the gateway's name and port, bypass for local addresses, and one shared sign-in when you want it. Windows handles the gateway sign-in. A gateway from an imported `.rdp` or mRemoteNG file is added only when you choose **Add with its RD Gateway** in the review. Templates, bulk edit and Quick Connect don't set a gateway. [RD Gateway](USER-GUIDE.md#rd-gateway)
 
 ## Which versions of Windows does it run on?
 
@@ -74,15 +74,15 @@ Everything RDCM saves is in one folder for your Windows account:
 
 It holds your connections, preferences, templates, saved views, recovery points and, only if you turn it on, the diagnostic log. RDCM never writes to its program folder.
 
-To back up, use **Back up workspace**: it writes one `.rdcmbackup` file and checks it. The file isn't encrypted, so keep it private. Notes are left out unless you include them. Restoring a whole backup is a manual procedure for an empty workspace ([workspace backup](workspace-backup.md)). To copy connections to another PC, **Export connections…** (RDCM JSON) and **Import connections…** there are simpler.
+The simplest full backup is a copy of that folder made while RDCM is closed. **Back up workspace** writes one checked `.rdcmbackup` file instead, with your connections, templates, saved views, favourites and portable preferences, but not recovery points; notes are left out unless you include them. The file isn't encrypted, so keep it private. Restoring a whole backup is a manual procedure for an empty workspace ([workspace backup](workspace-backup.md)). To copy connections to another PC, **Export connections…** (RDCM JSON) and **Import connections…** there are simpler.
 
 ## How do I uninstall it?
 
-- **MSI:** **Settings > Apps > Installed apps > RDCM - Remote Connection Manager > Uninstall**.
+- **MSI:** **Settings > Apps > Installed apps** (**Apps & features** on Windows 10) **> RDCM - Remote Connection Manager > Uninstall**.
 - **ZIP:** close RDCM and delete its folder.
 - **Microsoft Store:** uninstall it like any Store app.
 
-Uninstalling keeps your data folder, so a reinstall picks up where you left off. To remove everything, also delete the data folder above, and remove any sign-ins Windows remembered from **Credential Manager > Windows Credentials** (`TERMSRV/<computer>` entries).
+Uninstalling keeps your data folder, so a reinstall picks up where you left off. To remove everything, also delete the data folder above (both folders if you moved from the MSI to the Store version), and remove any sign-ins Windows remembered from **Credential Manager > Windows Credentials**: `TERMSRV/<computer>` entries, and entries named after an RD Gateway. Windows also keeps RDCM's taskbar jump list, which shows connection names, in your profile.
 
 ## What doesn't it do?
 
@@ -91,7 +91,7 @@ Uninstalling keeps your data folder, so a reinstall picks up where you left off.
 - **Other languages:** the interface is in English only.
 - **Passwords and vaults:** RDCM doesn't store passwords or connect to password managers; Windows remembers sign-ins.
 - **Teams and sync:** there's no shared connection list, account or cloud sync. Export and import move connections between PCs.
-- **A few session features** aren't there yet: choosing particular monitors for full screen (one or all monitors work), sending `Ctrl+Alt+Del`, and moving a tab into its own window.
+- **A few session features** aren't available: choosing particular monitors for full screen (one or all monitors work), a Send Ctrl+Alt+Del command, and moving a tab into its own window.
 
 The [feature backlog](FEATURE-BACKLOG.md) lists what's planned, deferred and ruled out.
 
