@@ -108,7 +108,7 @@ function Assert-Installed($Pkg, [string] $Step) {
 }
 function Assert-NotInstalled([string] $Step) {
     $left = @($packages | Where-Object { $wi.ProductState($_.Code) -eq 5 })
-    Check "${Step}: no RDCM product installed" ($left.Count -eq 0)
+    Check "${Step}: no RDPlex or RDCM product installed" ($left.Count -eq 0)
     Check "${Step}: install folder removed" (-not (Test-Path -LiteralPath $installDir))
 }
 function Get-DataHashes {
@@ -138,22 +138,22 @@ function Start-Rdcm([string] $Step, $Pkg) {
     while (-not $p.HasExited -and $p.MainWindowHandle -eq 0 -and (Get-Date) -lt $deadline) {
         Start-Sleep -Milliseconds 500; $p.Refresh()
     }
-    Check "${Step}: RDCM window shown within 90 s" (-not $p.HasExited -and $p.MainWindowHandle -ne 0)
-    Check "${Step}: RDCM finished starting (input idle within 30 s)" ($p.WaitForInputIdle(30000))
+    Check "${Step}: app window shown within 90 s" (-not $p.HasExited -and $p.MainWindowHandle -ne 0)
+    Check "${Step}: app finished starting (input idle within 30 s)" ($p.WaitForInputIdle(30000))
     $p
 }
 function Stop-Rdcm([string] $Step, $P) {
     [void]$P.CloseMainWindow()
     $closed = $P.WaitForExit(60000)
     if (-not $closed) { $P.Kill(); [void]$P.WaitForExit(10000) }
-    Check "${Step}: RDCM closed normally within 60 s" ($closed -and $P.ExitCode -eq 0) "exit $(if ($closed) { $P.ExitCode } else { 'none' })"
+    Check "${Step}: app closed normally within 60 s" ($closed -and $P.ExitCode -eq 0) "exit $(if ($closed) { $P.ExitCode } else { 'none' })"
 }
 function Invoke-Msi([string] $Name, [string] $Arguments, [int] $Expected, $Running = $null) {
     $script:seq++
     $log = Join-Path $LogRoot ('{0:D2}-{1}.log' -f $script:seq, $Name)
     $p = Start-Process msiexec.exe -ArgumentList "$Arguments /qn /norestart /L*v `"$log`"" -PassThru; $null = $p.Handle
     if (-not $p.WaitForExit(600000)) { $p.Kill(); Check "$Name finished within 10 min" $false }
-    $note = if ($Running) { "; RDCM still running: $(-not $Running.HasExited)" } else { '' }
+    $note = if ($Running) { "; RDPlex still running: $(-not $Running.HasExited)" } else { '' }
     Check "$Name exit code $Expected" ($p.ExitCode -eq $Expected) "exit $($p.ExitCode); $(Split-Path $log -Leaf)$note"
     $log
 }
@@ -187,7 +187,7 @@ try {
     $packages = @($baseline, $same, $upgrade)
     Check 'Published ProductCode is the 1.5.3 code in INSTALLER-CONTRACT.md' ($baseline.Code -eq $BaselineCode) $baseline.Code
     Check 'Candidate ProductCodes are distinct' (@($packages.Code | Select-Object -Unique).Count -eq 3) ($packages.Code -join ' ')
-    Check 'No known RDCM ProductCode installed' (@($packages | Where-Object { $wi.ProductState($_.Code) -eq 5 }).Count -eq 0)
+    Check 'No known RDPlex or RDCM ProductCode installed' (@($packages | Where-Object { $wi.ProductState($_.Code) -eq 5 }).Count -eq 0)
     [GC]::Collect(); [GC]::WaitForPendingFinalizers()   # release the read-only package handles
 
     New-Item -ItemType Directory -Path $userdata -Force | Out-Null
@@ -216,11 +216,11 @@ try {
     # 3. Upgrade to 2.0.0, with the local 1.5.3 (RDPlex.exe) running when a desktop is available.
     $running = $null
     if ($desktop) { $running = Start-Rdcm 'C3 before upgrade' $same }
-    else { Add-Row 'C3: running client closed by the upgrade' 'NOT PROVEN' 'no interactive desktop; upgrade ran with RDCM closed' }
+    else { Add-Row 'C3: running client closed by the upgrade' 'NOT PROVEN' 'no interactive desktop; upgrade ran with RDPlex closed' }
     Install-Msi 'c3-upgrade-2.0.0' $upgrade 0 $running | Out-Null
     if ($running) {
-        Check 'C3: running RDCM closed itself during the upgrade' ($running.HasExited) 'no close from the test'
-        Check 'C3: closed RDCM exit code 0' ($running.ExitCode -eq 0) "exit $($running.ExitCode)"
+        Check 'C3: running RDPlex closed itself during the upgrade' ($running.HasExited) 'no close from the test'
+        Check 'C3: closed RDPlex exit code 0' ($running.ExitCode -eq 0) "exit $($running.ExitCode)"
     }
     Assert-Installed $upgrade 'C3'
     if ($running) { Assert-Data 'C3 upgrade' -AppRan } else { Assert-Data 'C3 upgrade' }
@@ -257,7 +257,7 @@ catch {
 finally {
     if ($script:probe -and -not $script:probe.HasExited) { $script:probe.Kill() }  # own retained process object only
     $notProven = @($results | Where-Object Outcome -eq 'NOT PROVEN').Count
-    $summary = @('## RDCM installer matrix', '',
+    $summary = @('## RDPlex installer matrix', '',
         "PASS $(@($results | Where-Object Outcome -eq 'PASS').Count) · FAIL $(@($results | Where-Object Outcome -eq 'FAIL').Count) · NOT PROVEN $notProven", '',
         '| Outcome | Check | Detail |', '|---|---|---|') +
         @($results | Where-Object Outcome -ne 'PASS' | ForEach-Object { "| $($_.Outcome) | $($_.Check) | $($_.Detail -replace '\|', '/') |" }) +

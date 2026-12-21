@@ -1,4 +1,4 @@
-name: RDCM installer matrix
+name: RDPlex installer matrix
 
 # Runtime installer matrix on a disposable hosted runner. Independent of first-source-release.yml.
 # Path-filtered, so don't make it a required check.
@@ -86,7 +86,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rdcm-installer-matrix-${{ github.run_id }}-${{ github.run_attempt }}
+          name: rdplex-installer-matrix-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/rdcm-installer-matrix-${{ github.run_id }}-${{ github.run_attempt }}/
           if-no-files-found: warn
           retention-days: 14
@@ -152,7 +152,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rdcm-installer-residuals-${{ matrix.scenario }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: rdplex-installer-residuals-${{ matrix.scenario }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/rdcm-installer-residuals-${{ matrix.scenario }}-${{ github.run_id }}-${{ github.run_attempt }}/
           if-no-files-found: warn
           retention-days: 14
@@ -204,7 +204,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rdcm-rename-upgrade-${{ github.run_id }}-${{ github.run_attempt }}
+          name: rdplex-rename-upgrade-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/rdcm-rename-upgrade-${{ github.run_id }}-${{ github.run_attempt }}/
           if-no-files-found: warn
           retention-days: 14

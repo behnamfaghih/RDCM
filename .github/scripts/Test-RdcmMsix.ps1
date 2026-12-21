@@ -27,7 +27,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 if (-not $ConfirmDisposableRunner -or $env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
-    throw 'Refused: this script installs and removes RDCM and writes RDCM data. It runs only on a GitHub-hosted runner with -ConfirmDisposableRunner.'
+    throw 'Refused: this script installs and removes RDPlex and writes its data. It runs only on a GitHub-hosted runner with -ConfirmDisposableRunner.'
 }
 foreach ($name in 'RDCM_LAB_HOST', 'RDCM_LAB_USER') { if (-not [Environment]::GetEnvironmentVariable($name)) { throw "$name isn't set; run Initialize-RdcmLiveLab.ps1 first." } }
 New-Item -ItemType Directory -Force -Path $LogRoot | Out-Null
@@ -128,7 +128,7 @@ function Get-ListedProfiles($Process) {
 }
 function Wait-Window($Process, [string]$Step) {
     $shown = Wait-Until { $Process.Refresh(); $Process.HasExited -or $Process.MainWindowHandle -ne 0 } 90
-    Check "${Step}: RDCM window shown within 90 s" ($shown -and -not $Process.HasExited -and $Process.MainWindowHandle -ne 0)
+    Check "${Step}: RDPlex window shown within 90 s" ($shown -and -not $Process.HasExited -and $Process.MainWindowHandle -ne 0)
 }
 # Ends the lab session from the host side first, so closing RDCM doesn't ask about active sessions.
 function Close-Rdcm($Process, [string]$Step) {
@@ -137,7 +137,7 @@ function Close-Rdcm($Process, [string]$Step) {
     [void]$Process.CloseMainWindow()
     $closed = $Process.WaitForExit(60000)
     if (-not $closed) { Save-Window $Process.MainWindowHandle "$Step-not-closed"; Stop-Process -Id $Process.Id -Force -ErrorAction SilentlyContinue }
-    Check "${Step}: RDCM closed normally within 60 s" ($closed -and $Process.ExitCode -eq 0) "exit $(if ($closed) { $Process.ExitCode } else { 'none' })"
+    Check "${Step}: RDPlex closed normally within 60 s" ($closed -and $Process.ExitCode -eq 0) "exit $(if ($closed) { $Process.ExitCode } else { 'none' })"
 }
 function Start-Packaged($Package, [string]$Step) {
     $appId = "$($Package.PackageFamilyName)!RDCM"
@@ -157,7 +157,7 @@ function Assert-Connected($Process, [string]$Step) {
     # A new entry for this session, not one left by an earlier step.
     $count = { if (Test-Path -LiteralPath $log) { @(Select-String -LiteralPath $log -SimpleMatch 'the remote desktop reports').Count } else { 0 } }
     $reported = Wait-Until { (& $count) -gt $script:sessionReports } 60
-    Check "${Step}: RDCM's diagnostic log in the Store folder records the connected session" ([bool]$reported)
+    Check "${Step}: RDPlex's diagnostic log in the Store folder records the connected session" ([bool]$reported)
     $script:sessionReports = & $count
     Start-Sleep -Seconds 3
     Save-Window $Process.MainWindowHandle "$Step-connected"
@@ -167,7 +167,7 @@ $exitCode = 1
 $package = $null
 $script:sessionReports = 0
 try {
-    Check 'Preconditions: no RDCM installed and no RDCM data' (-not (Test-Path $installDir) -and -not (Test-Path $installerData) -and
+    Check 'Preconditions: no RDPlex installed and no data in %LOCALAPPDATA%\RDCM' (-not (Test-Path $installDir) -and -not (Test-Path $installerData) -and
         -not (Test-Path $storeData) -and -not (Get-AppxPackage -Name $IdentityName))
 
     # 1. The GitHub MSI and its data.

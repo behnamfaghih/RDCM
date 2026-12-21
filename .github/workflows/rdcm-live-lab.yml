@@ -1,4 +1,4 @@
-name: RDCM live RDP lab (opt-in)
+name: RDPlex live RDP lab (opt-in)
 
 # A disposable GitHub-hosted runner becomes its own Remote Desktop host (.github/scripts/Initialize-RdcmLiveLab.ps1):
 # a throwaway local account with a password generated and masked inside the job, Remote Desktop on, the sign-in stored
@@ -117,7 +117,7 @@ jobs:
           "LAB_LOG=$log" >> $env:GITHUB_ENV
           ./.github/scripts/Initialize-RdcmLiveLab.ps1 -LogRoot $log -Authentication $env:LAB_AUTH -CredentialKind $env:LAB_CREDENTIAL -ConfirmDisposableRunner
 
-      - name: Connect and disconnect with RDCM
+      - name: Connect and disconnect with RDPlex
         timeout-minutes: 15
         run: |
           & .\tests\RDPlex.Tests\bin\Release\net10.0-windows\RDPlex.Tests.exe --live-lab $env:LAB_LOG $env:LAB_CYCLES
@@ -151,7 +151,7 @@ jobs:
           & .\tests\RDPlex.Tests\bin\Release\net10.0-windows\RDPlex.Tests.exe --live-scenarios (Join-Path $env:LAB_LOG 'g10') g10
           exit $LASTEXITCODE
 
-      - name: Assemble the G10 video (ffmpeg fetched and checked in this job only, never used by RDCM)
+      - name: Assemble the G10 video (ffmpeg fetched and checked in this job only, never used by RDPlex)
         if: always() && steps.g10.outcome != 'skipped'
         timeout-minutes: 10
         env:
@@ -171,7 +171,7 @@ jobs:
           $ffmpeg = (Get-ChildItem -LiteralPath $tool -Recurse -Filter 'ffmpeg.exe' | Select-Object -First 1).FullName
           # About 45 seconds whatever the capture took: frames were taken twice a second.
           $rate = [math]::Max(2, [math]::Round($count / 45, 2))
-          $video = Join-Path $env:LAB_LOG 'g10\rdcm-find-connect-recover.mp4'
+          $video = Join-Path $env:LAB_LOG 'g10\rdplex-find-connect-recover.mp4'
           & $ffmpeg -hide_banner -loglevel error -y -framerate $rate -i (Join-Path $frames 'frame-%05d.png') `
             -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p' -c:v libx264 -preset slow -crf 28 -r 30 -movflags +faststart $video
           if ($LASTEXITCODE -ne 0) { throw "ffmpeg exit $LASTEXITCODE (the frames stay in the artifact)." }
@@ -183,7 +183,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rdcm-live-lab-${{ github.run_id }}-${{ github.run_attempt }}
+          name: rdplex-live-lab-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/rdcm-live-lab-${{ github.run_id }}-${{ github.run_attempt }}/
           if-no-files-found: warn
           retention-days: 14

@@ -48,7 +48,7 @@ internal static class DemoModeChecks
     {
         var profiles = DemoMode.Profiles();
         Check(profiles.Count == 8 && profiles.Select(profile => profile.Id).Distinct().Count() == 8, "eight distinct connections");
-        Check(profiles.All(profile => profile.Host.EndsWith(".rdcm.example", StringComparison.Ordinal) &&
+        Check(profiles.All(profile => profile.Host.EndsWith(".rdplex.example", StringComparison.Ordinal) &&
                                       Uri.CheckHostName(profile.Host) == UriHostNameType.Dns && profile.Port == 3389),
             "every host is under the reserved .example top-level domain");
         Check(profiles.All(profile => profile.Username == @"EXAMPLE\demo.admin" && profile.Notes.Contains("Fictional", StringComparison.Ordinal)),
@@ -74,7 +74,7 @@ internal static class DemoModeChecks
         }
 
         var probe = DemoReachabilityProbe.Instance;
-        foreach (var host in new[] { "dev-01.rdcm.example", "edited.example.invalid", "192.0.2.10", "[2001:db8::1]", "" })
+        foreach (var host in new[] { "dev-01.rdplex.example", "edited.example.invalid", "192.0.2.10", "[2001:db8::1]", "" })
         {
             var result = probe.CheckAsync(host, 3389, ConnectionRecovery.CheckTimeout, CancellationToken.None);
             Check(result.IsCompletedSuccessfully && result.Result == new ReachabilityResult(NameCheck.NotFound, PortCheck.NotChecked),
@@ -82,7 +82,7 @@ internal static class DemoModeChecks
         }
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
-        Check(probe.CheckAsync("dev-01.rdcm.example", 3389, ConnectionRecovery.CheckTimeout, cancelled.Token).IsCanceled,
+        Check(probe.CheckAsync("dev-01.rdplex.example", 3389, ConnectionRecovery.CheckTimeout, cancelled.Token).IsCanceled,
             "demo recovery respects cancellation");
     }
 

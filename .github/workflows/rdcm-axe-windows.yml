@@ -1,4 +1,4 @@
-name: RDCM Axe.Windows scan (opt-in)
+name: RDPlex Axe.Windows scan (opt-in)
 
 # PLAN L7, decision D2. Scans RDCM's main window and every production dialog with Microsoft's Axe.Windows CLI on a
 # GitHub-hosted runner (script: .github/scripts/Test-RdcmAxeWindows.ps1, host: RDCM.Tests --axe-surfaces). The CLI is
@@ -58,7 +58,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rdcm-axe-windows-${{ github.run_id }}-${{ github.run_attempt }}
+          name: rdplex-axe-windows-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/rdcm-axe-windows-${{ github.run_id }}-${{ github.run_attempt }}/
           if-no-files-found: warn
           retention-days: 30
