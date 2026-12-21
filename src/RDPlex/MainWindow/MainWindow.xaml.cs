@@ -626,6 +626,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 args.Handled = true;
             }
         };
+        // Only a click on the tab itself: events from its session view pass through the tab too (B12), but the view is only
+        // its logical child, never part of the tab's visuals.
+        tab.Container.MouseLeftButtonUp += (_, args) =>
+        {
+            if (args.OriginalSource is System.Windows.Media.Visual source && tab.Container.IsAncestorOf(source))
+            {
+                FocusSessionAfterTabClick(tab);
+            }
+        };
         AutomationProperties.SetName(tab.Container, WorkspaceTab.AutomationName(identity, tab.Status));
         tab.Container.ContextMenu = CreateSessionContextMenu(tab);
         AllowTabDrag(tab);
@@ -1208,6 +1217,29 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         FocusSelectedConnection();
         return true;
     }
+
+    /// <summary>
+    /// A click on a session's tab sends the keyboard to its remote desktop when it's connected, so what is typed next reaches
+    /// the session just selected; otherwise the tab keeps focus (WPF would move it to the first button of the tab's toolbar).
+    /// After the tab has handled the click, so its own focus change comes first. The keyboard routes leave focus on the tab
+    /// (<see cref="SelectTabFromKeyboard"/>).
+    /// </summary>
+    private void FocusSessionAfterTabClick(WorkspaceTab tab) =>
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (!ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container))
+            {
+                return;
+            }
+            if (tab.Session.Snapshot.State == RdpSessionState.Connected && !tab.Session.IsFullScreen)
+            {
+                tab.Session.FocusRemoteDesktop();
+            }
+            else
+            {
+                tab.Container.Focus();
+            }
+        }, System.Windows.Threading.DispatcherPriority.Input);
 
     private System.Windows.Controls.ContextMenu CreateSessionContextMenu(WorkspaceTab tab)
     {
