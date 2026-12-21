@@ -973,6 +973,12 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             return;
         }
 
+        if (_spanning is not null)
+        {
+            // B3: an auto-reconnect in full screen lays out the monitors again; as on entering, the window follows a smaller
+            // layout only after the settle time, and the host is asked to fill one monitor only after the fit delay.
+            _spanningShownAt = Environment.TickCount64;
+        }
         _display.OnConnected();
     }
 
