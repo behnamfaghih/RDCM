@@ -1628,6 +1628,30 @@ internal static partial class LiveScenarioChecks
         var allGiven = expected == span;
         result.Note("full screen", $"control in {Where()}, expected {expected.Width}×{expected.Height} at {expected.X},{expected.Y}; " +
                                    $"remote monitors {remote?.ToString() ?? "unavailable"}; layout {RemoteLayout(Ocx(tab.Session)!)}");
+        // Phase 8: monitors at different scales. Geometry, DPI awareness and the pointer's client coordinates, no screen content.
+        LiveLabChecks.Enter("b3: measuring each monitor", TimeSpan.FromSeconds(30));
+        System.Drawing.Rectangle? remoteBox = null;
+        bool? layoutMatches = null;
+        try
+        {
+            var layout = (IMsRdpClientNonScriptable5)Ocx(tab.Session)!;
+            layout.GetRemoteMonitorsBoundingBox(out var boxLeft, out var boxTop, out var boxRight, out var boxBottom);
+            remoteBox = System.Drawing.Rectangle.FromLTRB(boxLeft, boxTop, boxRight + 1, boxBottom + 1);
+            layout.GetRemoteMonitorLayoutMatchesLocal(out var matches);
+            layoutMatches = matches;
+        }
+        catch (COMException) { }
+        var scale = MixedScaleProbe.Measure(Root(), expected, remoteBox, layoutMatches, allGiven, length =>
+        {
+            var pumped = Stopwatch.StartNew();
+            while (pumped.Elapsed < length)
+            {
+                System.Windows.Forms.Application.DoEvents();
+                Thread.Sleep(20);
+            }
+        });
+        result.Note("monitor scales", string.Join("; ", scale.Lines));
+        result.Note("monitor scale problems", scale.Problems.Count == 0 ? "none" : string.Join("; ", scale.Problems));
         var updatesBeforeLeaving = display.UpdatesSent;
         result.Note("own windows in full screen", Win.Summary(mainHandle));
         // Left as Restore and Ctrl+Alt+Break leave: the control leaves by itself and raises OnRequestLeaveFullScreen, which
@@ -1674,19 +1698,21 @@ internal static partial class LiveScenarioChecks
         var leftAgain = LiveLabChecks.PumpUntil(() => Left() && Root() == mainHandle, TimeSpan.FromSeconds(15));
         result.Note("full screen after the reconnect: entered, at the expected place, left", $"{enteredAgain}, {spannedAgain}, {leftAgain}");
         if (first && again && declined && entered && spanned && (!allGiven || remote == local) && left && home && (!fitted || windowedAfter == 1) &&
-            enteredAgain && spannedAgain && leftAgain)
+            enteredAgain && spannedAgain && leftAgain && scale.Problems.Count == 0)
         {
             result.Pass((allGiven ? $"Full screen spanned every monitor ({remote} remote for {local} local)"
                                   : $"The host gave {remote} monitor(s) for {local} local, and full screen covered {expected.Width}×{expected.Height}") +
                         $"; the control's own leave put the session back in its tab{(fitted ? ", fitted to it as one monitor" : " (the host refused the display update)")}; " +
-                        "the same full screen after a reconnect, leaving through RDPlex");
+                        "the same full screen after a reconnect, leaving through RDPlex; every covered monitor had an exact, " +
+                        "per-monitor aware output that got the pointer's physical offset");
         }
         else
         {
             result.Fail($"UseMultimon {first}, after reconnect {again}; stayed in its tab on connecting {declined}; full screen entered " +
                         $"{entered}, at the expected place {spanned}, every monitor given {allGiven}, remote monitors {remote?.ToString() ?? "unavailable"} " +
                         $"for {local} local; left {left}, back in its tab {home}, update {fitted}, then remote monitors {windowedAfter?.ToString() ?? "unavailable"}; " +
-                        $"after the reconnect entered {enteredAgain}, at the expected place {spannedAgain}, left {leftAgain}");
+                        $"after the reconnect entered {enteredAgain}, at the expected place {spannedAgain}, left {leftAgain}; " +
+                        $"monitor scale problems: {(scale.Problems.Count == 0 ? "none" : string.Join("; ", scale.Problems))}");
         }
     }
 
