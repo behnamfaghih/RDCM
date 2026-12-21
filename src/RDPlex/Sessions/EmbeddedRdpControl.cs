@@ -709,6 +709,9 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
     [DllImport("user32.dll")]
     private static extern IntPtr SetActiveWindow(IntPtr hwnd);
 
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetFocus(IntPtr hwnd);
+
     /// <summary>The remote session reported its desktop size (it changed or the session started). Diagnostics only.</summary>
     private void OnRemoteDesktopSizeChanged(int generation, int width, int height)
     {
@@ -995,6 +998,7 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             // A full-screen session is asked to leave full screen first (best effort).
             _fullScreen.RequestExit();
             ReturnFromSpanning();
+            MoveFocusOutOfControl();
             _controller.Shutdown();
             _disposed = true;
             _pollTimer.Dispose();
@@ -1005,6 +1009,20 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         }
 
         base.Dispose(disposing);
+    }
+
+    /// <summary>
+    /// Keyboard focus leaves the current control for RDCM's window before the control is asked to disconnect and released.
+    /// Released with focus in it, a connected control kept its session's memory for good: about 100 MB, 70 to 90 handles and
+    /// a GDI object per closed tab, even when released only once it no longer reported a connection. With focus moved out
+    /// first, none of it (hosted soak, 21 December 2026).
+    /// </summary>
+    private void MoveFocusOutOfControl()
+    {
+        if (IsHandleCreated && _slot.Current is { ContainsFocus: true })
+        {
+            SetFocus(GetAncestor(Handle, GaRoot));
+        }
     }
 
     /// <summary>Releases the current control generation and creates a fresh, disconnected one (UI thread only).</summary>

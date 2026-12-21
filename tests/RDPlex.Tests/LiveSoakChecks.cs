@@ -102,6 +102,60 @@ internal static class LiveSoakChecks
         }
     }
 
+    /// <summary>
+    /// The soak runs of 21 December 2026 found that a control released with keyboard focus in it kept its session's memory
+    /// (about 100 MB a closed tab), even after it had disconnected, and kept nothing once focus had left it. A session ended
+    /// before it starts never connects, so no computer is contacted.
+    /// </summary>
+    internal static void ClosedTabFocusLeavesControl()
+    {
+        var session = new EmbeddedRdpControl(SessionIdentity.Capture(
+            new ConnectionProfile { Name = "Fictional focus", Host = "127.0.0.1", Port = 1, Group = "Checks" }));
+        session.DisconnectSession();
+        var host = new SessionHost { Child = session };
+        var window = new Window { Width = 640, Height = 480, Content = host, ShowInTaskbar = false };
+        try
+        {
+            window.Show();
+            window.Activate();
+            LiveLabChecks.Pump(TimeSpan.FromMilliseconds(500));
+            session.EnsureHandle();
+            Require(LiveLabChecks.PumpUntil(() => session.FocusRemoteDesktop() && IsWithin(session.Handle, GetFocus()), TimeSpan.FromSeconds(10)),
+                "the remote desktop takes keyboard focus");
+            var root = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+            var native = session.Controls.OfType<System.Windows.Forms.AxHost>().Single();
+            var generation = session.ControlGeneration;
+            var generationWhenFocusLeft = 0;
+            var focusWhenLeft = IntPtr.Zero;
+            // The first time focus leaves the control counts: RDCM's window can hand it back before the control is released.
+            native.LostFocus += (_, _) =>
+            {
+                if (focusWhenLeft == IntPtr.Zero)
+                {
+                    (generationWhenFocusLeft, focusWhenLeft) = (session.ControlGeneration, GetFocus());
+                }
+            };
+            Require(session.Snapshot.State == RdpSessionState.Disconnected, $"the session never connects ({session.Snapshot.State})");
+            session.Dispose();
+            Require(generation > 0 && generationWhenFocusLeft == generation,
+                $"keyboard focus leaves the control before it is released (generation {generationWhenFocusLeft} of {generation})");
+            Require(IsWithin(root, focusWhenLeft), $"keyboard focus goes to RDCM's window (0x{focusWhenLeft:X})");
+        }
+        finally
+        {
+            host.Dispose();
+            window.Close();
+        }
+    }
+
+    private static bool IsWithin(IntPtr parent, IntPtr window) => window != IntPtr.Zero && (window == parent || IsChild(parent, window));
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetFocus();
+
+    [DllImport("user32.dll")]
+    private static extern bool IsChild(IntPtr parent, IntPtr window);
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference[] OpenUntilEnded(MainWindow window, MethodInfo open)
     {
