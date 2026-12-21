@@ -47,7 +47,7 @@ jobs:
         timeout-minutes: 15
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'rdcm-no-install-zip'
-          $zip = @(Get-ChildItem -LiteralPath $out -Filter 'RDCM-*-win-x64.zip')
+          $zip = @(Get-ChildItem -LiteralPath $out -Filter 'RDPlex-*-win-x64.zip')
           if ($zip.Count -ne 1) { throw "Expected one ZIP in $out, found $($zip.Count)." }
           ./.github/scripts/Test-RdcmNoInstallZip.ps1 -ZipPath $zip[0].FullName -LogRoot (Join-Path $out 'evidence') -ConfirmDisposableRunner
       - name: Upload the ZIP, its SHA-256 and the evidence

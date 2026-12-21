@@ -76,10 +76,10 @@ jobs:
           $identity = @{}
           if ($env:STORE_IDENTITY_NAME -and $env:STORE_PUBLISHER -and $env:STORE_PUBLISHER_DISPLAY_NAME) {
             $identity = @{ IdentityName = $env:STORE_IDENTITY_NAME; Publisher = $env:STORE_PUBLISHER; PublisherDisplayName = $env:STORE_PUBLISHER_DISPLAY_NAME }
-            $name = "RDCM-$version-win-x64-store.msix"
+            $name = "RDPlex-$version-win-x64-store.msix"
           } else {
             Write-Output "::notice::The Store identity variables aren't set, so this package has placeholder identity values and can't be uploaded."
-            $name = "RDCM-$version-win-x64-preview.msix"
+            $name = "RDPlex-$version-win-x64-preview.msix"
           }
           ./.github/scripts/New-RdcmMsix.ps1 -PackagePath (Join-Path $out $name) -LayoutDir $layout @identity
           $hash = (Get-FileHash -LiteralPath (Join-Path $out $name) -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -93,7 +93,7 @@ jobs:
         env:
           LAYOUT: ${{ steps.store.outputs.layout }}
         run: |
-          $package = Join-Path $env:RUNNER_TEMP 'msix-test\RDCM-test-signed.msix'
+          $package = Join-Path $env:RUNNER_TEMP 'msix-test\RDPlex-test-signed.msix'
           ./.github/scripts/New-RdcmMsix.ps1 -PackagePath $package -LayoutDir $env:LAYOUT -ReuseLayout `
             -IdentityName $env:TEST_IDENTITY -Publisher $env:TEST_SUBJECT -PublisherDisplayName 'RDCM CI'
           # Code signing only, one day, in this runner's own store; the private key never leaves it.
@@ -123,7 +123,7 @@ jobs:
         if: steps.lab.outcome == 'success'
         timeout-minutes: 25
         env:
-          MSI: installer/bin/x64/Release/RDCM-${{ steps.store.outputs.version }}-win-x64.msi
+          MSI: installer/bin/x64/Release/RDPlex-${{ steps.store.outputs.version }}-win-x64.msi
           PACKAGE: ${{ steps.test.outputs.package }}
         run: |
           ./.github/scripts/Test-RdcmMsix.ps1 -MsiPath (Resolve-Path $env:MSI).Path -PackagePath $env:PACKAGE `
@@ -144,7 +144,7 @@ jobs:
         if: always() && steps.store.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: RDCM-${{ steps.store.outputs.version }}-msix-store-upload
+          name: RDPlex-${{ steps.store.outputs.version }}-msix-store-upload
           path: ${{ steps.store.outputs.out }}/
           if-no-files-found: error
           retention-days: 30

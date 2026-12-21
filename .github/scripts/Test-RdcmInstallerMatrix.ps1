@@ -2,8 +2,8 @@
 # Runtime installer matrix for RDCM on a disposable GitHub-hosted windows-2022 runner.
 # Complements the static MSI table audit; uses synthetic data only and never opens a connection.
 param(
-    [Parameter(Mandatory = $true)] [string] $SameVersionDir,  # RDCM-1.5.3-win-x64.msi + publish-sha256.txt
-    [Parameter(Mandatory = $true)] [string] $UpgradeDir,      # RDCM-2.0.0-win-x64.msi + publish-sha256.txt
+    [Parameter(Mandatory = $true)] [string] $SameVersionDir,  # RDPlex-1.5.3-win-x64.msi + publish-sha256.txt
+    [Parameter(Mandatory = $true)] [string] $UpgradeDir,      # RDPlex-2.0.0-win-x64.msi + publish-sha256.txt
     [Parameter(Mandatory = $true)] [string] $LogRoot,
     [switch] $ConfirmDisposableRunner,
     [switch] $FailOnNotProven
@@ -15,9 +15,12 @@ $ProgressPreference = 'SilentlyContinue'
 $BaselineUrl  = 'https://github.com/behnamfaghih/RDCM/releases/download/v1.5.3/RDCM-1.5.3-win-x64.msi'
 $BaselineSha  = '53815a0f409c0ce35618fc977570141a6e8255b91ebeb8cb29cc4d3aa8852d27'
 $BaselineCode = '{3A40C512-2A3B-4937-8605-F7435A07BC5F}'  # matches Evidence/INSTALLER-CONTRACT.md (official-1.5.3)
-$Shipped      = 'RDCM.exe', 'RDCM.dll', 'RDCM.runtimeconfig.json', 'RDCM.deps.json'
-$exe       = Join-Path $env:LOCALAPPDATA 'Programs\RDCM\RDCM.exe'
-$installDir = Split-Path $exe
+# The published 1.5.3 ships the RDCM-named files; the scratch candidates are built from this source and ship the
+# RDPlex-named ones (TD-14). Each package carries its own list; the install folder keeps its name.
+$OldFiles     = 'RDCM.exe', 'RDCM.dll', 'RDCM.runtimeconfig.json', 'RDCM.deps.json'
+$NewFiles     = 'RDPlex.exe', 'RDPlex.dll', 'RDPlex.runtimeconfig.json', 'RDPlex.deps.json'
+$AppProcesses = 'RDPlex', 'RDCM'
+$installDir = Join-Path $env:LOCALAPPDATA 'Programs\RDCM'
 $userdata  = Join-Path $env:LOCALAPPDATA 'RDCM'
 $sentinel  = 'installer-matrix-sentinel.txt'
 
@@ -60,13 +63,15 @@ function Get-Property([string] $Msi, [string] $Name) {
     Get-MsiValue $Msi ('SELECT `Value` FROM `Property` WHERE `Property` = ''{0}''' -f $Name)
 }
 # $Sha is the digest every later use must match: the pin for the published MSI, the digest read here for candidates.
-function Get-Package([string] $Msi, [string] $Version, [string] $HashFile, [string] $Sha) {
+# $Files is the package's program files, its executable first.
+function Get-Package([string] $Msi, [string] $Version, [string] $HashFile, [string] $Sha, [string[]] $Files) {
     $path = (Resolve-Path -LiteralPath $Msi).Path
     if (-not $Sha) { $Sha = Get-Sha $path }
     Check "$Version package digest before reading" ((Get-Sha $path) -eq $Sha) $Sha
     $pkg = [pscustomobject]@{
         Path = $path; Sha = $Sha; Version = Get-Property $path 'ProductVersion'
         Code = Get-Property $path 'ProductCode'; Hashes = @{}
+        Files = $Files; Exe = Join-Path $installDir $Files[0]
         Downgrade = (Get-MsiValue $path 'SELECT `Description` FROM `LaunchCondition` WHERE `Condition` = ''NOT WIX_DOWNGRADE_DETECTED''').Replace(
             '[ProductName]', (Get-Property $path 'ProductName'))
     }
@@ -78,12 +83,12 @@ function Get-Package([string] $Msi, [string] $Version, [string] $HashFile, [stri
         $rejected = @()
         foreach ($line in Get-Content -LiteralPath $HashFile) {
             # Only a bare shipped file name, once each: no unknown names, duplicates or path components.
-            if ($line -notmatch '^([0-9a-f]{64})  ([^\\/:]+)$' -or $Shipped -cnotcontains $Matches[2] -or $pkg.Hashes.ContainsKey($Matches[2])) {
+            if ($line -notmatch '^([0-9a-f]{64})  ([^\\/:]+)$' -or $Files -cnotcontains $Matches[2] -or $pkg.Hashes.ContainsKey($Matches[2])) {
                 $rejected += $line; continue
             }
             $pkg.Hashes[$Matches[2]] = $Matches[1]
         }
-        Check "$Version publish manifest lists exactly the four shipped files once each" ($rejected.Count -eq 0 -and $pkg.Hashes.Count -eq $Shipped.Count) "rejected: $rejected"
+        Check "$Version publish manifest lists exactly the four shipped files once each" ($rejected.Count -eq 0 -and $pkg.Hashes.Count -eq $Files.Count) "rejected: $rejected"
     }
     $pkg
 }
@@ -92,11 +97,14 @@ function Get-Package([string] $Msi, [string] $Version, [string] $HashFile, [stri
 function Assert-Installed($Pkg, [string] $Step) {
     $others = @($packages | Where-Object { $_.Code -ne $Pkg.Code -and $wi.ProductState($_.Code) -eq 5 })
     Check "${Step}: only $($Pkg.Version) $($Pkg.Code) installed" ($wi.ProductState($Pkg.Code) -eq 5 -and $others.Count -eq 0)
-    $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe).FileVersion
-    Check "${Step}: RDCM.exe file version" ($version -eq "$($Pkg.Version).0") $version
+    $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($Pkg.Exe).FileVersion
+    Check "${Step}: $(Split-Path $Pkg.Exe -Leaf) file version" ($version -eq "$($Pkg.Version).0") $version
     foreach ($file in @($Pkg.Hashes.Keys)) {
         Check "${Step}: $file matches the candidate's publish output" ((Get-Sha (Join-Path $installDir $file)) -eq $Pkg.Hashes[$file])
     }
+    # The other name's files leave with the product that installed them (TD-14).
+    $stale = @(@($OldFiles) + @($NewFiles) | Where-Object { $Pkg.Files -notcontains $_ -and (Test-Path -LiteralPath (Join-Path $installDir $_)) })
+    Check "${Step}: no program file under the other name left in the install folder" ($stale.Count -eq 0) "left: $stale"
 }
 function Assert-NotInstalled([string] $Step) {
     $left = @($packages | Where-Object { $wi.ProductState($_.Code) -eq 5 })
@@ -122,9 +130,9 @@ function Assert-Data([string] $Step, [switch] $AppRan) {
         $script:data = $now
     }
 }
-function Start-Rdcm([string] $Step) {
-    Check "${Step}: no RDCM process before launch" (@(Get-Process -Name RDCM -ErrorAction SilentlyContinue).Count -eq 0)
-    $p = Start-Process -FilePath $exe -PassThru; $null = $p.Handle
+function Start-Rdcm([string] $Step, $Pkg) {
+    Check "${Step}: no RDPlex or RDCM process before launch" (@(Get-Process -Name $AppProcesses -ErrorAction SilentlyContinue).Count -eq 0)
+    $p = Start-Process -FilePath $Pkg.Exe -PassThru; $null = $p.Handle
     $script:probe = $p   # tracked from launch, so cleanup always has this process object
     $deadline = (Get-Date).AddSeconds(90)
     while (-not $p.HasExited -and $p.MainWindowHandle -eq 0 -and (Get-Date) -lt $deadline) {
@@ -154,8 +162,8 @@ function Install-Msi([string] $Name, $Pkg, [int] $Expected, $Running = $null) {
     Check "${Name}: package digest unchanged before msiexec" ((Get-Sha $Pkg.Path) -eq $Pkg.Sha)
     Invoke-Msi $Name "/i `"$($Pkg.Path)`"" $Expected $Running
 }
-function Run-App([string] $Step) {
-    if ($desktop) { Stop-Rdcm $Step (Start-Rdcm $Step); Assert-Data "$Step app run" -AppRan }
+function Run-App([string] $Step, $Pkg) {
+    if ($desktop) { Stop-Rdcm $Step (Start-Rdcm $Step $Pkg); Assert-Data "$Step app run" -AppRan }
     else { Add-Row "${Step}: launch and close" 'NOT PROVEN' 'no interactive desktop on this runner' }
 }
 
@@ -163,8 +171,9 @@ function Run-App([string] $Step) {
 $script:seq = 0; $script:probe = $null; $failed = $false
 $desktop = [Environment]::UserInteractive -and (Get-Process -Id $PID).SessionId -ne 0
 try {
-    Check 'No RDCM process running' (@(Get-Process -Name RDCM -ErrorAction SilentlyContinue).Count -eq 0)
-    Check 'No prior RDCM install' (-not (Test-Path -LiteralPath $installDir) -and -not (Test-Path -LiteralPath 'HKCU:\Software\RDCM'))
+    Check 'No RDPlex or RDCM process running' (@(Get-Process -Name $AppProcesses -ErrorAction SilentlyContinue).Count -eq 0)
+    Check 'No prior RDPlex or RDCM install' (-not (Test-Path -LiteralPath $installDir) -and -not (Test-Path -LiteralPath 'HKCU:\Software\RDCM') -and
+        -not (Test-Path -LiteralPath 'HKCU:\Software\RDPlex'))
     Check 'User data folder absent or empty' (-not (Test-Path -LiteralPath $userdata) -or
         @(Get-ChildItem -LiteralPath $userdata -Force).Count -eq 0)
 
@@ -172,9 +181,9 @@ try {
     New-Item -ItemType Directory -Path $download | Out-Null
     $baselineMsi = Join-Path $download 'RDCM-1.5.3-win-x64.msi'
     Invoke-WebRequest -Uri $BaselineUrl -OutFile $baselineMsi -TimeoutSec 180
-    $baseline = Get-Package $baselineMsi '1.5.3' '' $BaselineSha   # stops on a pin mismatch before the MSI is opened
-    $same    = Get-Package (Join-Path $SameVersionDir 'RDCM-1.5.3-win-x64.msi') '1.5.3' (Join-Path $SameVersionDir 'publish-sha256.txt') ''
-    $upgrade = Get-Package (Join-Path $UpgradeDir 'RDCM-2.0.0-win-x64.msi') '2.0.0' (Join-Path $UpgradeDir 'publish-sha256.txt') ''
+    $baseline = Get-Package $baselineMsi '1.5.3' '' $BaselineSha $OldFiles   # stops on a pin mismatch before the MSI is opened
+    $same    = Get-Package (Join-Path $SameVersionDir 'RDPlex-1.5.3-win-x64.msi') '1.5.3' (Join-Path $SameVersionDir 'publish-sha256.txt') '' $NewFiles
+    $upgrade = Get-Package (Join-Path $UpgradeDir 'RDPlex-2.0.0-win-x64.msi') '2.0.0' (Join-Path $UpgradeDir 'publish-sha256.txt') '' $NewFiles
     $packages = @($baseline, $same, $upgrade)
     Check 'Published ProductCode is the 1.5.3 code in INSTALLER-CONTRACT.md' ($baseline.Code -eq $BaselineCode) $baseline.Code
     Check 'Candidate ProductCodes are distinct' (@($packages.Code | Select-Object -Unique).Count -eq 3) ($packages.Code -join ' ')
@@ -195,20 +204,18 @@ try {
     # 1. Published baseline: clean install.
     Install-Msi 'c1-install-published-1.5.3' $baseline 0 | Out-Null
     Assert-Installed $baseline 'C1'
-    $baselineDll = Get-Sha (Join-Path $installDir 'RDCM.dll')
     Assert-Data 'C1 install'
-    Run-App 'C1 published 1.5.3'
+    Run-App 'C1 published 1.5.3' $baseline
 
-    # 2. Same-version candidate replaces the published build, including its DLL.
+    # 2. Same-version candidate replaces the published build: its RDPlex files in, the published RDCM files out.
     Install-Msi 'c2-same-version-replace' $same 0 | Out-Null
     Assert-Installed $same 'C2'
-    Check 'C2: RDCM.dll differs from the published build' ((Get-Sha (Join-Path $installDir 'RDCM.dll')) -ne $baselineDll)
     Assert-Data 'C2 replace'
-    Run-App 'C2 local 1.5.3'
+    Run-App 'C2 local 1.5.3' $same
 
-    # 3. Upgrade to 2.0.0, with RDCM running when a desktop is available.
+    # 3. Upgrade to 2.0.0, with the local 1.5.3 (RDPlex.exe) running when a desktop is available.
     $running = $null
-    if ($desktop) { $running = Start-Rdcm 'C3 before upgrade' }
+    if ($desktop) { $running = Start-Rdcm 'C3 before upgrade' $same }
     else { Add-Row 'C3: running client closed by the upgrade' 'NOT PROVEN' 'no interactive desktop; upgrade ran with RDCM closed' }
     Install-Msi 'c3-upgrade-2.0.0' $upgrade 0 $running | Out-Null
     if ($running) {
@@ -235,7 +242,7 @@ try {
     Install-Msi 'c5-reinstall' $upgrade 0 | Out-Null
     Assert-Installed $upgrade 'C5 reinstall'
     Assert-Data 'C5 reinstall'
-    Run-App 'C5 reinstalled 2.0.0'
+    Run-App 'C5 reinstalled 2.0.0' $upgrade
     Invoke-Msi 'c5-final-uninstall' "/x $($upgrade.Code)" 0 | Out-Null
     Assert-NotInstalled 'C5 final'
     Assert-Data 'C5 final uninstall'

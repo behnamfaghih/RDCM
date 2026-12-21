@@ -9,6 +9,7 @@ on:
       - '.github/workflows/rdcm-installer-matrix.yml'
       - '.github/scripts/Test-RdcmInstallerMatrix.ps1'
       - '.github/scripts/Test-RdcmInstallerResiduals.ps1'
+      - '.github/scripts/Test-RdcmRenameUpgrade.ps1'
       - '.github/scripts/Initialize-RdcmLiveLab.ps1'
       - 'installer/**'
       - 'Directory.Build.props'
@@ -58,9 +59,9 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "$($build.Version) candidate build failed ($LASTEXITCODE)" }
             $out = Join-Path $env:RUNNER_TEMP "rdcm-candidates\$($build.Dir)"
             New-Item -ItemType Directory -Path $out | Out-Null
-            Copy-Item -LiteralPath ".\installer\bin\x64\Release\RDCM-$($build.Version)-win-x64.msi" -Destination $out
+            Copy-Item -LiteralPath ".\installer\bin\x64\Release\RDPlex-$($build.Version)-win-x64.msi" -Destination $out
             $publish = '.\installer\obj\publish\Release'
-            'RDCM.exe', 'RDCM.dll', 'RDCM.runtimeconfig.json', 'RDCM.deps.json' | ForEach-Object {
+            'RDPlex.exe', 'RDPlex.dll', 'RDPlex.runtimeconfig.json', 'RDPlex.deps.json' | ForEach-Object {
               "$((Get-FileHash -LiteralPath (Join-Path $publish $_) -Algorithm SHA256).Hash.ToLowerInvariant())  $_"
             } | Set-Content -LiteralPath (Join-Path $out 'publish-sha256.txt') -Encoding ascii
           }
@@ -121,9 +122,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Candidate build failed ($LASTEXITCODE)" }
           $out = Join-Path $env:RUNNER_TEMP 'rdcm-candidate'
           New-Item -ItemType Directory -Path $out | Out-Null
-          Copy-Item -Path '.\installer\bin\x64\Release\RDCM-*-win-x64.msi' -Destination $out
+          Copy-Item -Path '.\installer\bin\x64\Release\RDPlex-*-win-x64.msi' -Destination $out
           $publish = '.\installer\obj\publish\Release'
-          'RDCM.exe', 'RDCM.dll', 'RDCM.runtimeconfig.json', 'RDCM.deps.json' | ForEach-Object {
+          'RDPlex.exe', 'RDPlex.dll', 'RDPlex.runtimeconfig.json', 'RDPlex.deps.json' | ForEach-Object {
             "$((Get-FileHash -LiteralPath (Join-Path $publish $_) -Algorithm SHA256).Hash.ToLowerInvariant())  $_"
           } | Set-Content -LiteralPath (Join-Path $out 'publish-sha256.txt') -Encoding ascii
           $changed = git status --porcelain --untracked-files=no
@@ -153,5 +154,57 @@ jobs:
         with:
           name: rdcm-installer-residuals-${{ matrix.scenario }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/rdcm-installer-residuals-${{ matrix.scenario }}-${{ github.run_id }}-${{ github.run_attempt }}/
+          if-no-files-found: warn
+          retention-days: 14
+
+  # TD-14: the published 2.4.0 MSI (RDCM.exe, the "RDCM - Remote Connection Manager" shortcut) upgraded to the candidate
+  # (RDPlex.exe, the "RDPlex" shortcut, new components): the old files and shortcut gone, one Apps & features entry, the
+  # data kept, RDPlex starts and closes, and the uninstall keeps the data. Synthetic data only, silent installs.
+  rename-upgrade:
+    name: Rename upgrade from 2.4.0 (windows-2022)
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build the candidate MSI
+        run: |
+          dotnet build .\installer\RDCM.Installer.wixproj -c Release --nologo
+          if ($LASTEXITCODE -ne 0) { throw "Candidate build failed ($LASTEXITCODE)" }
+          $out = Join-Path $env:RUNNER_TEMP 'rdcm-rename-candidate'
+          New-Item -ItemType Directory -Path $out | Out-Null
+          Copy-Item -Path '.\installer\bin\x64\Release\RDPlex-*-win-x64.msi' -Destination $out
+          $publish = '.\installer\obj\publish\Release'
+          'RDPlex.exe', 'RDPlex.dll', 'RDPlex.runtimeconfig.json', 'RDPlex.deps.json' | ForEach-Object {
+            "$((Get-FileHash -LiteralPath (Join-Path $publish $_) -Algorithm SHA256).Hash.ToLowerInvariant())  $_"
+          } | Set-Content -LiteralPath (Join-Path $out 'publish-sha256.txt') -Encoding ascii
+          $changed = git status --porcelain --untracked-files=no
+          if ($LASTEXITCODE -ne 0) { throw "git status failed ($LASTEXITCODE)" }
+          if ($changed) { $changed | Write-Host; throw 'Tracked files changed while building the candidate.' }
+
+      - name: Upgrade the published 2.4.0 to the candidate
+        timeout-minutes: 20
+        run: |
+          $params = @{
+            CandidateDir            = Join-Path $env:RUNNER_TEMP 'rdcm-rename-candidate'
+            LogRoot                 = Join-Path $env:RUNNER_TEMP "rdcm-rename-upgrade-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+            ConfirmDisposableRunner = $true
+          }
+          ./.github/scripts/Test-RdcmRenameUpgrade.ps1 @params
+
+      - name: Upload rename upgrade logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rdcm-rename-upgrade-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rdcm-rename-upgrade-${{ github.run_id }}-${{ github.run_attempt }}/
           if-no-files-found: warn
           retention-days: 14

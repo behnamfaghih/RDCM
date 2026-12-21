@@ -172,7 +172,7 @@ try {
 
     # 1. The GitHub MSI and its data.
     $msi = Start-Process msiexec.exe -ArgumentList @('/i', "`"$MsiPath`"", '/qn', '/norestart', '/l*v', "`"$(Join-Path $LogRoot 'msi-install.log')`"") -Wait -PassThru
-    Check '1 MSI installed' ($msi.ExitCode -eq 0 -and (Test-Path (Join-Path $installDir 'RDCM.exe'))) "exit $($msi.ExitCode)"
+    Check '1 MSI installed' ($msi.ExitCode -eq 0 -and (Test-Path (Join-Path $installDir 'RDPlex.exe'))) "exit $($msi.ExitCode)"
     New-Item -ItemType Directory -Force -Path (Join-Path $installerData 'Logs'), (Join-Path $installerData 'checkpoints\synthetic') | Out-Null
     $profiles = @(
         [ordered]@{ Id = $labId; Name = $profileNames[0]; Host = $env:RDCM_LAB_HOST; Port = 3389; Username = $env:RDCM_LAB_USER; Group = 'Lab'; Notes = 'Synthetic: the runner''s own throwaway host.' }
@@ -185,7 +185,7 @@ try {
     '{broken' | Set-Content -LiteralPath (Join-Path $installerData 'settings.json.invalid') -Encoding utf8NoBOM
     '[]' | Set-Content -LiteralPath (Join-Path $installerData 'checkpoints\synthetic\connections.json') -Encoding utf8NoBOM
     'Synthetic earlier log.' | Set-Content -LiteralPath (Join-Path $installerData 'Logs\rdcm-diagnostics.1.log') -Encoding utf8NoBOM
-    $msiApp = Start-Process -FilePath (Join-Path $installDir 'RDCM.exe') -PassThru
+    $msiApp = Start-Process -FilePath (Join-Path $installDir 'RDPlex.exe') -PassThru
     $null = $msiApp.Handle
     Wait-Window $msiApp '1 MSI build'
     $listed = Wait-Until { Get-ListedProfiles $msiApp } 30
@@ -198,7 +198,7 @@ try {
     Add-AppxPackage -Path $PackagePath
     $package = Get-AppxPackage -Name $IdentityName
     Check '2 MSIX installed (test-signed)' ($null -ne $package -and $package.SignatureKind -eq 'Developer') "$($package.PackageFullName), signature $($package.SignatureKind)"
-    Check '2 MSIX is self-contained' ((Test-Path (Join-Path $package.InstallLocation 'coreclr.dll')) -and (Test-Path (Join-Path $package.InstallLocation 'RDCM.exe')))
+    Check '2 MSIX is self-contained' ((Test-Path (Join-Path $package.InstallLocation 'coreclr.dll')) -and (Test-Path (Join-Path $package.InstallLocation 'RDPlex.exe')))
     $app = Start-Packaged $package '2 Store build'
     $copied = Wait-Until { Test-Path -LiteralPath (Join-Path $storeData 'copied-from-installer-version.txt') } 60
     Check '2 Store build copied the MSI folder into %USERPROFILE%\.rdcm' ([bool]$copied)
@@ -219,7 +219,7 @@ try {
 
     # 3. Uninstall the MSI: both folders stay as they were.
     $msi = Start-Process msiexec.exe -ArgumentList @('/x', "`"$MsiPath`"", '/qn', '/norestart', '/l*v', "`"$(Join-Path $LogRoot 'msi-uninstall.log')`"") -Wait -PassThru
-    Check '3 MSI uninstalled' ($msi.ExitCode -eq 0 -and -not (Test-Path (Join-Path $installDir 'RDCM.exe'))) "exit $($msi.ExitCode)"
+    Check '3 MSI uninstalled' ($msi.ExitCode -eq 0 -and -not (Test-Path (Join-Path $installDir 'RDPlex.exe'))) "exit $($msi.ExitCode)"
     Check '3 MSI folder unchanged after the MSI uninstall' ((Compare-Snapshot $msiData (Get-Snapshot $installerData)).Count -eq 0)
     Check '3 Store folder unchanged after the MSI uninstall' ((Compare-Snapshot $afterStore (Get-Snapshot $storeData)).Count -eq 0)
 
@@ -252,7 +252,7 @@ catch {
     $exitCode = 1
 }
 finally {
-    Get-Process -Name RDCM -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Get-Process -Name RDPlex, RDCM -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     if ($package) { Remove-AppxPackage -Package $package.PackageFullName -ErrorAction SilentlyContinue }
     $results | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $LogRoot 'msix-results.json') -Encoding utf8NoBOM
     $failed = @($results | Where-Object { $_.outcome -ne 'PASS' }).Count

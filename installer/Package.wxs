@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  RDCM per-user MSI (Windows Installer, WiX Toolset v7).
+  RDPlex (formerly RDCM) per-user MSI (Windows Installer, WiX Toolset v7).
 
-  * Installs for the current user only: %LOCALAPPDATA%\Programs\RDCM, a Start menu shortcut, and an Add/Remove Programs
+  * Installs for the current user only: %LOCALAPPDATA%\Programs\RDCM (the folder keeps its name, TD-14), a Start menu shortcut, and an Add/Remove Programs
     entry. No administrator rights, services, firewall rules, credentials, or policy changes.
   * User data under %LOCALAPPDATA%\RDCM is never authored here, so
     install, upgrade, repair, and uninstall never create, change, or delete it.
@@ -54,16 +54,19 @@
     <!-- .NET 10 Desktop Runtime (x64), resolved the same way RDCM.exe resolves it (minor-version roll-forward). -->
     <netfx:DotNetCompatibilityCheck Property="RDCM_DESKTOP_RUNTIME" RuntimeType="desktop" Platform="x64" Version="10.0.0" RollForward="minor" />
     <Launch Condition="Installed OR RDCM_DESKTOP_RUNTIME = &quot;0&quot;"
-            Message="RDCM needs the .NET 10 Desktop Runtime (x64). Install it from https://dotnet.microsoft.com/download/dotnet/10.0 (choose &quot;.NET Desktop Runtime&quot;, x64), then run this installer again." />
+            Message="RDPlex needs the .NET 10 Desktop Runtime (x64). Install it from https://dotnet.microsoft.com/download/dotnet/10.0 (choose &quot;.NET Desktop Runtime&quot;, x64), then run this installer again." />
 
     <!--
-      If RDCM is running, the user is asked to close it (Abort / Retry / Ignore). Ignore, or a silent install, sends RDCM a
-      normal close request, which saves its preferences and asks before disconnecting open sessions. RDCM is never
+      If RDPlex (or RDCM, 2.4 and older) is running, the user is asked to close it (Abort / Retry / Ignore). Ignore, or a
+      silent install, sends it a normal close request, which saves its preferences and asks before disconnecting open sessions. It is never
       terminated; if it is still running after that, the new files are installed at once, the running copy keeps working,
       and Windows Installer removes the old files when the computer restarts (exit 3010; L6 hosted run 49993324975).
     -->
+    <util:CloseApplication Id="CloseRdplex" Target="RDPlex.exe" PromptToContinue="yes" CloseMessage="yes" RebootPrompt="no" Timeout="30"
+                           Description="RDPlex is running. Close RDPlex, then select Retry. (Ignore asks RDPlex to close itself; you'll be asked to confirm if remote sessions are open.)" />
+    <!-- Versions 2.4 and older run as RDCM.exe. -->
     <util:CloseApplication Id="CloseRdcm" Target="RDCM.exe" PromptToContinue="yes" CloseMessage="yes" RebootPrompt="no" Timeout="30"
-                           Description="RDCM is running. Close RDCM, then select Retry. (Ignore asks RDCM to close itself; you'll be asked to confirm if remote sessions are open.)" />
+                           Description="RDCM (now RDPlex) is running. Close it, then select Retry. (Ignore asks it to close itself; you'll be asked to confirm if remote sessions are open.)" />
     <!--
       The extension schedules this check just before InstallFiles, which on uninstall is after RDCM's files have already
       been removed. Run it before InstallValidate instead, so RDCM is asked to close before any of its files are checked
@@ -89,37 +92,43 @@
       Installer rules for user-profile locations). The GUIDs below must never change or be reused for another file.
     -->
     <ComponentGroup Id="ApplicationFiles" Directory="INSTALLFOLDER">
-      <Component Id="RdcmExe" Guid="8FE254FD-5548-450B-BBAE-3368A1281FC2">
-        <File Id="RdcmExe" Source="$(var.PublishDir)RDCM.exe" />
-        <RegistryValue Root="HKCU" Key="Software\RDCM\Installer" Name="RDCM.exe" Type="integer" Value="1" KeyPath="yes" />
-        <!-- RDCM.exe ships in every version, so this component is removed only when RDCM is uninstalled. -->
+      <!--
+        2.5 renamed the files to RDPlex (TD-14). Their components are new, with new GUIDs and key paths under
+        Software\RDPlex\Installer: the upgrade installs them, then removes 2.4 and older, whose own components (GUIDs
+        8FE254FD, 6396275B, EBC9ED52, FF254B28 and the shortcut's 297D6C49, key paths under Software\RDCM\Installer)
+        take RDCM.exe, RDCM.dll, the two .json files and the old shortcut with them. Never reuse those GUIDs.
+      -->
+      <Component Id="RdplexExe" Guid="8681DD95-53F5-4D62-9B13-B92C61EF345B">
+        <File Id="RdplexExe" Source="$(var.PublishDir)RDPlex.exe" />
+        <RegistryValue Root="HKCU" Key="Software\RDPlex\Installer" Name="RDPlex.exe" Type="integer" Value="1" KeyPath="yes" />
+        <!-- RDPlex.exe ships in every version from 2.5, so this component is removed only when RDPlex is uninstalled. -->
         <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
         <RemoveFolder Id="RemoveUserProgramsFolder" Directory="UserProgramsFolder" On="uninstall" />
-        <!-- Removes only the installer's own bookkeeping key; RDCM itself keeps nothing in the registry. -->
-        <RemoveRegistryKey Root="HKCU" Key="Software\RDCM\Installer" Action="removeOnUninstall" />
+        <!-- Removes only the installer's own bookkeeping key; RDPlex itself keeps nothing in the registry. -->
+        <RemoveRegistryKey Root="HKCU" Key="Software\RDPlex\Installer" Action="removeOnUninstall" />
       </Component>
-      <Component Id="RdcmDll" Guid="6396275B-8684-41DC-BC95-5B09CEDA5912">
-        <File Id="RdcmDll" Source="$(var.PublishDir)RDCM.dll" />
-        <RegistryValue Root="HKCU" Key="Software\RDCM\Installer" Name="RDCM.dll" Type="integer" Value="1" KeyPath="yes" />
+      <Component Id="RdplexDll" Guid="F34A3241-159F-43C5-8DD8-0B9D9C967E3D">
+        <File Id="RdplexDll" Source="$(var.PublishDir)RDPlex.dll" />
+        <RegistryValue Root="HKCU" Key="Software\RDPlex\Installer" Name="RDPlex.dll" Type="integer" Value="1" KeyPath="yes" />
       </Component>
-      <Component Id="RdcmRuntimeConfig" Guid="EBC9ED52-BD90-4CAF-8755-13935928CD2C">
-        <File Id="RdcmRuntimeConfig" Source="$(var.PublishDir)RDCM.runtimeconfig.json" />
-        <RegistryValue Root="HKCU" Key="Software\RDCM\Installer" Name="RDCM.runtimeconfig.json" Type="integer" Value="1" KeyPath="yes" />
+      <Component Id="RdplexRuntimeConfig" Guid="4DE5BC49-3A76-4206-87C6-4AF739A0D210">
+        <File Id="RdplexRuntimeConfig" Source="$(var.PublishDir)RDPlex.runtimeconfig.json" />
+        <RegistryValue Root="HKCU" Key="Software\RDPlex\Installer" Name="RDPlex.runtimeconfig.json" Type="integer" Value="1" KeyPath="yes" />
       </Component>
-      <Component Id="RdcmDeps" Guid="FF254B28-5F2D-4892-8074-9A34CE62E9D9">
-        <File Id="RdcmDeps" Source="$(var.PublishDir)RDCM.deps.json" />
-        <RegistryValue Root="HKCU" Key="Software\RDCM\Installer" Name="RDCM.deps.json" Type="integer" Value="1" KeyPath="yes" />
+      <Component Id="RdplexDeps" Guid="668B9699-93CB-4D17-BBD1-F06A50855AFC">
+        <File Id="RdplexDeps" Source="$(var.PublishDir)RDPlex.deps.json" />
+        <RegistryValue Root="HKCU" Key="Software\RDPlex\Installer" Name="RDPlex.deps.json" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </ComponentGroup>
 
     <StandardDirectory Id="ProgramMenuFolder">
-      <Component Id="StartMenuShortcut" Guid="297D6C49-CB90-4BD0-A080-F266E6FBF708">
-        <Shortcut Id="RdcmStartMenuShortcut"
+      <Component Id="RdplexStartMenuShortcut" Guid="3A9B3C57-FB92-4BA7-8C3B-8F2611261E31">
+        <Shortcut Id="RdplexStartMenuShortcut"
                   Name="$(var.ProductName)"
                   Description="Manage saved Remote Desktop connections and open them in tabs"
-                  Target="[INSTALLFOLDER]RDCM.exe"
+                  Target="[INSTALLFOLDER]RDPlex.exe"
                   WorkingDirectory="INSTALLFOLDER" />
-        <RegistryValue Root="HKCU" Key="Software\RDCM\Installer" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\RDPlex\Installer" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </StandardDirectory>
   </Package>
