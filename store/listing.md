@@ -4,7 +4,7 @@ Paste each field into Partner Center: **Store listings > English (Australia)**. 
 
 ## Product name
 
-`RDPlex`, the name in the package and on the Start menu from 2.5.0, reserved for this app in Partner Center. Choose it in the listing's **Product name** ([submitting 2.5.0](../docs/STORE-SUBMISSION.md#submitting-250-under-the-name-rdplex)). Submission 1 (2.2.0) is listed as `RDCM - Remote Connection Manager`.
+`RDPlex`, the name in the package and on the Start menu from 2.5.0, reserved for this app in Partner Center. Choose it in the listing's **Product name** ([submitting 2.5.0](../docs/STORE-SUBMISSION.md#submitting-250-under-the-name-rdplex)). Submission 1 (2.2.0) was listed as `RDCM - Remote Connection Manager`; since submission 2 (2.5.0, published 22 December 2026) the Store lists `RDPlex`.
 
 The display name in `installer/msix/AppxManifest.xml` must be one of the app's reserved names.
 
