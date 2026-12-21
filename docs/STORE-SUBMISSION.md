@@ -56,7 +56,7 @@ In Partner Center, open the app and choose **Start your submission**. Work throu
 1. **Build the package from the release:** step 3 on the tag `v2.4.0`. The identity comes from the repository variables of step 2, so it matches the app in Partner Center, and only the version changes, to 2.4.0.0. Never change the identity to make an upload work.
 2. **Update the submission.** In Partner Center, open the app and choose **Update** on its submission. Partner Center copies 2.2.0's answers and listing.
 3. **Packages:** upload the 2.4.0 `.msix`. Partner Center checks that its identity matches and its version is higher than 2.2.0's.
-4. **Store listings (English (Australia)):** paste the new **Short description**, **Description** and **Product features** from [store/listing.md](../store/listing.md), and the 2.4.0 text into **What's new in this version**. Replace the screenshots with the current `store/screenshots/` set and its captions.
+4. **Store listings (English (Australia)):** paste the new **Short description**, **Description** and **Product features** from [store/listing.md](../store/listing.md), and the 2.4.0 text into **What's new in this version**. Replace the screenshots with the current `store/screenshots/` set and its captions. The repository moved to `github.com/behnamfaghih/RDPlex` (the old address redirects): on the **Properties** page, update the **Website**, **Support contact info** and **Privacy policy URL** to the addresses in [store/listing.md](../store/listing.md).
 5. **Submit to the Store.** Store users get 2.4.0 as an ordinary update, and their `.rdcm` folder stays as it is.
 
 ## Submitting 2.5.0 under the name RDPlex
