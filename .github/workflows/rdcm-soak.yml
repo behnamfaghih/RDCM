@@ -1,0 +1,98 @@
+name: RDCM soak (opt-in)
+
+# Phase 7 reliability: a disposable GitHub-hosted runner becomes its own Remote Desktop host, exactly as in the live lab
+# (.github/scripts/Initialize-RdcmLiveLab.ps1: a throwaway local account with a password generated and masked inside the
+# job, the sign-in stored in Windows Credential Manager for the runner's own name). RDCM.Tests --soak then opens a tab to
+# that host, waits for Connected and closes it, 20 times a round, for at least 15 minutes, and samples private bytes, GDI
+# and USER objects, handles and threads after each round. Steady growth fails the run. No owner credential, secret or
+# host is used. Never point this at a self-hosted runner.
+# Triggers: pull requests that change the soak itself (path-filtered, so not a required check), and manual dispatch with
+# typed confirmation (before a release, or after a change to the session code). Deliberately not pull_request_target.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/rdcm-soak.yml'
+      - '.github/scripts/Initialize-RdcmLiveLab.ps1'
+      - 'tests/RDPlex.Tests/LiveSoakChecks.cs'
+      - 'tests/RDPlex.Tests/LiveLabChecks.cs'
+      - 'tests/RDPlex.Tests/Program.cs'
+      - 'src/RDPlex/Sessions/SessionHost.cs'
+      - 'src/RDPlex/Sessions/EmbeddedRdpControl.cs'
+      - 'src/RDPlex/Sessions/RdpClientEvents.cs'
+      - 'src/RDPlex/Sessions/RdpControlSlot.cs'
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type disposable-runner to allow the account and Remote Desktop changes on the hosted runner'
+        required: true
+        type: string
+      runner_image:
+        description: 'Hosted Windows image'
+        type: choice
+        options: [windows-2022, windows-2025]
+        default: windows-2022
+      minutes:
+        description: 'Minutes to keep opening and closing tabs (at least 15 for a release)'
+        type: string
+        default: '15'
+      tabs:
+        description: 'Tabs opened and closed in each round'
+        type: string
+        default: '20'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rdcm-soak-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  soak:
+    name: Soak (${{ inputs.runner_image || 'windows-2022' }})
+    if: github.event_name == 'pull_request' || inputs.confirm == 'disposable-runner'
+    runs-on: ${{ inputs.runner_image || 'windows-2022' }}
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      # Passed through env, never interpolated into scripts; pull requests use the defaults.
+      SOAK_MINUTES: ${{ inputs.minutes || '15' }}
+      SOAK_TABS: ${{ inputs.tabs || '20' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build the checks
+        run: dotnet build .\tests\RDPlex.Tests\RDPlex.Tests.csproj -c Release --nologo
+
+      - name: Prepare the runner as its own Remote Desktop host
+        id: lab
+        run: |
+          if ($env:SOAK_MINUTES -notmatch '^([1-9]|[1-9][0-9]|1[01][0-9]|120)$') { throw 'minutes must be a number from 1 to 120.' }
+          if ($env:SOAK_TABS -notmatch '^([1-9]|[1-9][0-9]|100)$') { throw 'tabs must be a number from 1 to 100.' }
+          $log = Join-Path $env:RUNNER_TEMP "rdcm-soak-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          "SOAK_LOG=$log" >> $env:GITHUB_ENV
+          ./.github/scripts/Initialize-RdcmLiveLab.ps1 -LogRoot $log -ConfirmDisposableRunner
+
+      - name: Open and close tabs and watch the resources
+        # The run takes the minutes asked for plus the round in progress; the harness's watchdog ends a stalled run.
+        timeout-minutes: 140
+        run: |
+          & .\tests\RDPlex.Tests\bin\Release\net10.0-windows\RDPlex.Tests.exe --soak (Join-Path $env:SOAK_LOG 'soak') $env:SOAK_MINUTES $env:SOAK_TABS
+          exit $LASTEXITCODE
+
+      - name: Upload soak evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rdcm-soak-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rdcm-soak-${{ github.run_id }}-${{ github.run_attempt }}/
+          if-no-files-found: warn
+          retention-days: 30
