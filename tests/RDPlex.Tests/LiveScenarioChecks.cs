@@ -1656,6 +1656,13 @@ internal static partial class LiveScenarioChecks
             System.Windows.Forms.Application.DoEvents();
             Thread.Sleep(50);
         }
+        // The layout reports the new size before the control resizes its output windows.
+        var resized = Stopwatch.StartNew();
+        while (resized.Elapsed < TimeSpan.FromSeconds(2))
+        {
+            System.Windows.Forms.Application.DoEvents();
+            Thread.Sleep(50);
+        }
         var (remoteBox, layoutMatches) = RemoteBox();
         var scale = MixedScaleProbe.Measure(Root(), expected, remoteBox, layoutMatches, tabDesktop, allGiven, length =>
         {
