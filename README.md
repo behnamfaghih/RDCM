@@ -22,13 +22,17 @@ RDPlex is keyboard-first (**Go to…**, `Ctrl+Shift+P`, reaches every connection
 
 ## Install
 
+<a href="https://apps.microsoft.com/detail/9NQ3HGJ5HB60"><picture><source media="(prefers-color-scheme: dark)" srcset="https://get.microsoft.com/images/en-us%20light.svg"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Get it from Microsoft"></picture></a>
+
+The **Microsoft Store** version is signed by Microsoft, updated by the Store and includes the .NET runtime. Until the Store publishes the 2.5.0 update, it has version 2.2.0 under the old name, RDCM - Remote Connection Manager. Or install the MSI from GitHub:
+
 1. Install the **.NET 10 Desktop Runtime (x64)** from <https://dotnet.microsoft.com/download/dotnet/10.0>. RDPlex runs on 64-bit Windows 10 and 11 with the built-in Remote Desktop client.
 2. Download `RDPlex-<version>-win-x64.msi` and its SHA-256 checksum from the [latest release](https://github.com/behnamfaghih/RDPlex/releases/latest), and compare the checksum.
 3. Open the MSI. It installs for your Windows account only, without administrator rights, and adds RDPlex to the Start menu.
 
 RDCM was renamed RDPlex in 2.5, and your connections, settings and data carry over ([upgrading from RDCM](docs/INSTALL.md#upgrading-from-rdcm)).
 
-The installer is **unsigned**, so Windows may show an Unknown Publisher or SmartScreen warning. Each release also has a no-install ZIP for trying RDPlex without installing, and a Microsoft Store version is on its way. Upgrading, uninstalling, the ZIP and building from source are in [Install, upgrade and build](docs/INSTALL.md).
+The installer is **unsigned**, so Windows may show an Unknown Publisher or SmartScreen warning. The Store version doesn't. Each release also has a no-install ZIP for trying RDPlex without installing. Upgrading, uninstalling, the ZIP and building from source are in [Install, upgrade and build](docs/INSTALL.md).
 
 ## Quick start
 

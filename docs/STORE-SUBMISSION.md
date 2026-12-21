@@ -45,7 +45,7 @@ In Partner Center, open the app and choose **Start your submission**. Work throu
 
 ## 5. After it's published
 
-- **Store ID.** **Product management > Product identity** shows it: 12 characters, starting with `9`. Pass it on (for example in a GitHub issue or in `.autopilot/PLAN.md`). The README then gets the Store badge and link, made with Microsoft's badge maker (<https://apps.microsoft.com/badge>), and the launch posts get their Store link. The badge isn't added before the app is live.
+- **Store ID.** **Product management > Product identity** shows it: 12 characters, starting with `9`. Pass it on (for example in a GitHub issue or in `.autopilot/PLAN.md`). The README then gets the Store badge and link, made with Microsoft's badge maker (<https://apps.microsoft.com/badge>), and the launch posts get their Store link. The badge isn't added before the app is live. Done for Store ID `9NQ3HGJ5HB60` after the listing went live on 21 December 2026: the README uses the HTML-only badge from Microsoft's [app-store-badge](https://github.com/microsoft/app-store-badge) project (Microsoft's hosted light and dark images, linked to the Store page).
 - **Store link:** `https://apps.microsoft.com/detail/<Store ID>`.
 - Add `STORE_PRODUCT_ID` (the Store ID) as a repository variable too, if you want automatic submissions (below).
 

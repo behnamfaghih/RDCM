@@ -31,7 +31,7 @@ The MSI and the no-install ZIP on GitHub aren't code-signed, so Windows SmartScr
 - Releases are built from this repository by GitHub Actions, in public.
 - The MSI installs for your Windows account only, without administrator rights, and changes nothing else on the computer: no services, firewall rules, saved credentials or policies.
 
-A **Microsoft Store** version is on its way. It's the same RDPlex, signed by Microsoft, updated by the Store and with the .NET runtime included. Until it's listed, use the MSI or the ZIP, or [build RDPlex yourself](INSTALL.md#build-and-run-from-source).
+To avoid the warning, get RDPlex from the [Microsoft Store](https://apps.microsoft.com/detail/9NQ3HGJ5HB60). It's the same RDPlex, signed by Microsoft, updated by the Store and with the .NET runtime included. Until the Store publishes the 2.5.0 update, it has version 2.2.0 under the old name, RDCM - Remote Connection Manager; the MSI and the ZIP on GitHub have the latest release. You can also [build RDPlex yourself](INSTALL.md#build-and-run-from-source).
 
 ## Does RDPlex store my passwords?
 
@@ -61,7 +61,7 @@ Yes, from RDCM 2.4, per connection: the gateway's name and port, bypass for loca
 
 ## Which versions of Windows does it run on?
 
-64-bit Windows 10 and Windows 11, with Windows' built-in Remote Desktop client. The MSI and the ZIP need the [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0); the installer checks for it. The Store version, once it's listed, includes the runtime and needs Windows 10 version 2004 or later.
+64-bit Windows 10 and Windows 11, with Windows' built-in Remote Desktop client. The MSI and the ZIP need the [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0); the installer checks for it. The [Store version](https://apps.microsoft.com/detail/9NQ3HGJ5HB60) includes the runtime and needs Windows 10 version 2004 or later.
 
 RDPlex is developed and tested on Windows 11, and its automated checks run on Windows Server 2022 in CI. Windows 10 isn't part of regular testing, so please report anything that doesn't work there. There's no Arm64 build, and RDPlex hasn't been tested on Windows on Arm.
 
@@ -70,7 +70,7 @@ RDPlex is developed and tested on Windows 11, and its automated checks run on Wi
 Everything RDPlex saves is in one folder for your Windows account:
 
 - MSI, ZIP or a build from source: `%LOCALAPPDATA%\RDCM`
-- Microsoft Store version (once it's listed): `%USERPROFILE%\.rdcm`
+- Microsoft Store version: `%USERPROFILE%\.rdcm`
 
 It holds your connections, preferences, templates, saved views, recovery points and, only if you turn it on, the diagnostic log. RDPlex never writes to its program folder. RDPlex was called RDCM before 2.5, and the folders keep that name.
 
@@ -80,7 +80,7 @@ The simplest full backup is a copy of that folder made while RDPlex is closed. *
 
 - **MSI:** **Settings > Apps > Installed apps** (**Apps & features** on Windows 10) **> RDPlex > Uninstall** (**RDCM - Remote Connection Manager** in 2.4 and older).
 - **ZIP:** close RDPlex and delete its folder.
-- **Microsoft Store** (once it's listed): uninstall it like any Store app.
+- **Microsoft Store:** uninstall it like any Store app (**RDCM - Remote Connection Manager** until the Store has 2.5.0).
 
 Uninstalling keeps your data folder, so a reinstall picks up where you left off. To remove everything, also delete the data folder above (both folders if you moved from the MSI to the Store version), and remove the sign-ins Windows remembered that you no longer need from **Credential Manager > Windows Credentials**: `TERMSRV/<computer>` entries, and entries named after an RD Gateway. Remote Desktop Connection shares these entries, so keep the ones it still uses. Windows also keeps RDPlex's taskbar jump list, which shows connection names, in your profile; delete your connections in RDPlex before uninstalling to empty it.
 

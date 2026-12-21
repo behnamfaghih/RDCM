@@ -30,9 +30,9 @@ RDCM was renamed RDPlex in 2.5 ([TD-14](TECHNICAL-DECISIONS.md#td-14-rename-to-r
 
 The install folder stays `%LOCALAPPDATA%\Programs\RDCM`, and workspace backups (`.rdcmbackup`) and exports made by RDCM work as before.
 
-### Microsoft Store (coming)
+### Microsoft Store
 
-RDPlex is being prepared for the Microsoft Store ([how it's published](STORE-SUBMISSION.md)). This section applies once it's listed; until then, use the MSI. The Store version is the same RDPlex, signed by Microsoft and updated by the Store. It includes the .NET runtime, so there's nothing else to install, and .NET security fixes arrive with RDPlex's own Store updates.
+Get RDPlex from its [Microsoft Store page](https://apps.microsoft.com/detail/9NQ3HGJ5HB60) ([how it's published](STORE-SUBMISSION.md)). Until the Store publishes the 2.5.0 update, it has version 2.2.0 under the old name, **RDCM - Remote Connection Manager**; the MSI and the ZIP on GitHub have the latest release. The Store version is the same RDPlex, signed by Microsoft and updated by the Store. It includes the .NET runtime, so there's nothing else to install, and .NET security fixes arrive with RDPlex's own Store updates.
 
 - **Data:** the Store version keeps profiles, preferences, templates, recovery points and the diagnostic log in `%USERPROFILE%\.rdcm`, because Windows deletes a Store app's own AppData files when it's removed. Removing the Store app leaves that folder in place ([TD-12](TECHNICAL-DECISIONS.md#td-12-microsoft-store-package-and-where-it-keeps-data)).
 - **Moving from the MSI:** close the MSI version, then install the Store version and start it. The first time, it copies everything in `%LOCALAPPDATA%\RDCM` to `%USERPROFILE%\.rdcm`, checks each file and leaves the original as it was. If the copy fails, nothing is created, RDPlex says so and closes, and the next start tries again. After that the two versions keep separate folders, so uninstall the MSI once you're happy; its data stays where it was.
