@@ -92,9 +92,13 @@ internal static class FullScreenChecks
         display.FitFullScreen(monitor);
         Require(client.Applied is [{ DesktopWidth: 1920, DesktopHeight: 1080 }], $"Full screen fills the monitor first ({Sizes(client)}).");
         client.Connected = false;
+        display.FitFullScreen(monitor);
         client.Connected = true;
         display.OnConnected();
-        Require(display.IsSuspended && client.Applied.Count == 1, "Reconnecting in full screen sends nothing by itself.");
+        display.OnRemoteSizeAcrossMonitors(1024, 768);
+        delay.Elapse(display);
+        Require(display.IsSuspended && client.Applied.Count == 1 && display.FullScreenUpdatesTried == 1,
+            "Reconnecting in full screen, and the host reporting the tab's size again, send nothing by themselves.");
         display.FitFullScreen(monitor);
         display.FitFullScreen(monitor);
         Require(client.Applied is [_, { DesktopWidth: 1920, DesktopHeight: 1080 }] && display.FullScreenUpdatesTried == 2,
@@ -122,6 +126,16 @@ internal static class FullScreenChecks
         refused.FitFullScreen(monitor);
         Require(refused.FullScreenUpdatesTried == 2 && refused.FullScreenUpdatesAccepted == 0,
             $"A refusing host is asked once per connection ({refused.FullScreenUpdatesTried} tried).");
+        // Leaving tries the tab's size once; later settles with the tab unchanged don't try again.
+        var failures = 0;
+        refused.UpdateFailed += (_, _, _) => failures++;
+        refused.ResumeAfterFullScreen(resync: true);
+        refusingDelay.Elapse(refused);
+        refused.OnControlResized();
+        refusingDelay.Elapse(refused);
+        refused.OnControlResized();
+        refusingDelay.Elapse(refused);
+        Require(failures <= 1, $"After leaving, a refusing host isn't asked again at every settle ({failures} refused updates).");
 
         // A reconnect out of full screen changes nothing here: the usual fit check runs instead.
         var windowed = new FakeDisplayClient { Connected = true };
