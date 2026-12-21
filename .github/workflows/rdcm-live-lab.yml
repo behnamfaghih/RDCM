@@ -115,7 +115,10 @@ jobs:
           if ($env:LAB_CYCLES -notmatch '^[1-9][0-9]?$') { throw 'cycles must be a number from 1 to 99.' }
           $log = Join-Path $env:RUNNER_TEMP "rdcm-live-lab-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           "LAB_LOG=$log" >> $env:GITHUB_ENV
-          ./.github/scripts/Initialize-RdcmLiveLab.ps1 -LogRoot $log -Authentication $env:LAB_AUTH -CredentialKind $env:LAB_CREDENTIAL -ConfirmDisposableRunner
+          # tf2 (two sessions at once) needs a second throwaway account, reached through an alias name.
+          $second = @{}
+          if (" $env:LAB_SCENARIOS " -match ' tf2 ') { $second.SecondUserName = 'rdcmlab2' }
+          ./.github/scripts/Initialize-RdcmLiveLab.ps1 -LogRoot $log -Authentication $env:LAB_AUTH -CredentialKind $env:LAB_CREDENTIAL -ConfirmDisposableRunner @second
 
       - name: Connect and disconnect with RDCM
         timeout-minutes: 15

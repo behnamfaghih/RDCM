@@ -26,7 +26,7 @@ internal static partial class LiveScenarioChecks
     private const string RdpClientClassId = "{8B918B82-7985-4C24-89DF-C33AD2BBFBCD}";
     private static readonly TimeSpan LoginTimeout = TimeSpan.FromSeconds(150);
 
-    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "b7", "b10", "b3", "b3-bare", "b3-bare-one", "b12", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare", "d2", "d2-bare", "d2-prompt", "b13", "tf"];
+    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "b7", "b10", "b3", "b3-bare", "b3-bare-one", "b12", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare", "d2", "d2-bare", "d2-prompt", "b13", "tf", "tf2"];
 
     public static int Run(string outputDirectory, IReadOnlyList<string> names)
     {
@@ -111,6 +111,7 @@ internal static partial class LiveScenarioChecks
             case "s8": DisplayPreference(folder, host, user, result); break;
             case "b8": WindowsKeys(host, user, result); break;
             case "tf": TabFocus(host, user, result); break;
+            case "tf2": TwoSessions(host, user, result); break;
             case "b7": AdminSession(host, user, result); break;
             case "b10": ReconnectAttempts(host, user, result); break;
             case "b3": AllMonitors(host, user, result); break;
@@ -2776,7 +2777,7 @@ internal static partial class LiveScenarioChecks
     {
         private const uint InputMouse = 0, InputKeyboard = 1;
         private const uint KeyUp = 0x0002, ExtendedKey = 0x0001;
-        private const uint MouseLeftDown = 0x0002, MouseLeftUp = 0x0004;
+        private const uint MouseMove = 0x0001, MouseLeftDown = 0x0002, MouseLeftUp = 0x0004;
 
         public static void Chord(params Keys[] keys)
         {
@@ -2808,6 +2809,29 @@ internal static partial class LiveScenarioChecks
         {
             SetCursorPos(x, y);
             Send([MouseInput(MouseLeftDown), MouseInput(MouseLeftUp)]);
+        }
+
+        /// <summary>
+        /// A press at <paramref name="from"/>, moves in steps to <paramref name="to"/> and a release there. The moves and the
+        /// release come from another thread: once the first move starts WPF's drag, the drag's own loop runs on the caller's
+        /// thread until the release, so the caller only pumps.
+        /// </summary>
+        public static void Drag(System.Drawing.Point from, System.Drawing.Point to)
+        {
+            SetCursorPos(from.X, from.Y);
+            Send([MouseInput(MouseLeftDown)]);
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                Thread.Sleep(300);
+                for (var step = 1; step <= 10; step++)
+                {
+                    SetCursorPos(from.X + (to.X - from.X) * step / 10, from.Y + (to.Y - from.Y) * step / 10);
+                    Send([MouseInput(MouseMove)]);
+                    Thread.Sleep(40);
+                }
+                Thread.Sleep(300);
+                Send([MouseInput(MouseLeftUp)]);
+            });
         }
 
         /// <summary>
