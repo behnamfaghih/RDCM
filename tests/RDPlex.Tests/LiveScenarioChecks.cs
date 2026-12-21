@@ -150,11 +150,14 @@ internal static partial class LiveScenarioChecks
         var observer = new RawObserver(Ocx(tab.Session)!);
         try
         {
-            result.Note("login before", WaitForLogin(observer));
+            // The lab's own observer attaches before RDPlex connects: a sign-in that completed before this observer
+            // attached (0.4 s after connecting on the hosted lab) is counted there.
+            result.Note("login before", WaitForLogin(observer, () => lab.LoginCount(tab) > 0));
             PressFocusKeys(lab, tab, observer, "before reconnect", result);
             Lab.Screenshot(lab.Window, folder, "c12-before-reconnect.png");
 
             LiveLabChecks.Enter("c12: reconnecting", TimeSpan.FromSeconds(120));
+            var loginsBeforeReconnect = lab.LoginCount(tab);
             tab.Session.DisconnectSession();
             LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Disconnected or RdpSessionState.Failed, TimeSpan.FromSeconds(60));
             observer.Dispose();
@@ -165,7 +168,7 @@ internal static partial class LiveScenarioChecks
                 return;
             }
             observer = new RawObserver(Ocx(tab.Session)!);
-            result.Note("login after", WaitForLogin(observer));
+            result.Note("login after", WaitForLogin(observer, () => lab.LoginCount(tab) > loginsBeforeReconnect));
             PressFocusKeys(lab, tab, observer, "after reconnect", result);
             // A trace, not a verdict on C12: it passes when both sign-ins completed so every key press was recorded.
             // DISPID 2 can't be counted here (the observer attaches after RDCM's connect); c12-bare counts it.
@@ -2337,11 +2340,11 @@ internal static partial class LiveScenarioChecks
         $"{session.Snapshot.State} ({session.Snapshot.EndReason}) {session.Snapshot.Message}; control dialog open " +
         $"{session.Snapshot.NativeDialogOpen}; other sign-in windows {LiveLabChecks.OtherProcessPrompts()}";
 
-    private static string WaitForLogin(RawObserver observer)
+    private static string WaitForLogin(RawObserver observer, Func<bool>? signedInEarlier = null)
     {
         LiveLabChecks.Enter("waiting for the remote sign-in to finish", LoginTimeout);
         var clock = Stopwatch.StartNew();
-        var done = LiveLabChecks.PumpUntil(() => observer.LoginEntries > 0, LoginTimeout);
+        var done = LiveLabChecks.PumpUntil(() => observer.LoginEntries > 0 || signedInEarlier?.Invoke() == true, LoginTimeout);
         LiveLabChecks.Pump(TimeSpan.FromSeconds(5));
         return done ? $"OnLoginComplete after {clock.Elapsed.TotalSeconds:0} s" : "no OnLoginComplete within the limit";
     }

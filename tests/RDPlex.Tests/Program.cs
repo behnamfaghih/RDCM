@@ -434,6 +434,8 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         ReopenTabChecks.Desktop);
     Run("soak: a closed tab's session, view and host are released (no RDP host: loopback port 1 refuses at once)",
         LiveSoakChecks.ClosedTabsReleased);
+    Run("soak: closing a tab moves keyboard focus out of its remote desktop before the control is released (no connection is made)",
+        LiveSoakChecks.ClosedTabFocusLeavesControl);
     Run("A22 save Quick Connect: Save as connection on a Quick Connect tab opens the editor pre-filled, saves only on Save, never opens a second session and leaves the tab private",
         SaveQuickConnectChecks.Desktop);
     Run("B18 session duration: a connected tab's tooltip and, for the current tab, the status bar say how long it has been connected, through automatic reconnection, with no timer when not needed",
