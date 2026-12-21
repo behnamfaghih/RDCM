@@ -1,0 +1,100 @@
+# RDCM FAQ
+
+Short answers to the questions people ask most. The [user guide](USER-GUIDE.md) has the details, and [Install, upgrade and build](INSTALL.md) covers installing.
+
+- [Is it really free?](#is-it-really-free)
+- [Windows warns me about the installer. Is it safe?](#windows-warns-me-about-the-installer-is-it-safe)
+- [Does RDCM store my passwords?](#does-rdcm-store-my-passwords)
+- [Does RDCM send anything anywhere?](#does-rdcm-send-anything-anywhere)
+- [How do I move from RDCMan, mRemoteNG or mstsc?](#how-do-i-move-from-rdcman-mremoteng-or-mstsc)
+- [Does it work with RD Gateway?](#does-it-work-with-rd-gateway)
+- [Which versions of Windows does it run on?](#which-versions-of-windows-does-it-run-on)
+- [Where is my data, and how do I back it up?](#where-is-my-data-and-how-do-i-back-it-up)
+- [How do I uninstall it?](#how-do-i-uninstall-it)
+- [What doesn't it do?](#what-doesnt-it-do)
+- [How do I report a problem or help?](#how-do-i-report-a-problem-or-help)
+
+## Is it really free?
+
+Yes. RDCM is open source under the [MIT License](../LICENSE), with no paid edition, ads, account or data collection, and it's meant to stay that way.
+
+## Windows warns me about the installer. Is it safe?
+
+The MSI and the no-install ZIP on GitHub aren't code-signed, so Windows SmartScreen or an Unknown Publisher warning may appear. Signing certificates cost money, and RDCM doesn't have one. What you can check instead:
+
+- Each release publishes a SHA-256 checksum next to every file. Compare it before you run anything:
+
+  ```powershell
+  Get-FileHash .\RDCM-*-win-x64.msi -Algorithm SHA256
+  ```
+
+- Releases are built from this repository by GitHub Actions, in public.
+- The MSI installs for your Windows account only, without administrator rights, and changes nothing else on the computer: no services, firewall rules, saved credentials or policies.
+
+A **Microsoft Store** version is on its way. It's the same RDCM, signed by Microsoft, updated by the Store and with the .NET runtime included. Until it's listed, use the MSI or the ZIP, or [build RDCM yourself](INSTALL.md#build-and-run-from-source).
+
+## Does RDCM store my passwords?
+
+No. A connection list that holds passwords is worth stealing, so RDCM leaves sign-in to Windows. RDCM has no password box and never stores, shows or logs a password. Its saved files, exports, backups and diagnostic log hold none.
+
+When a computer needs a sign-in, Windows asks for it in its own **Windows Security** window, exactly as Remote Desktop Connection (mstsc) does. Its **Remember me** box is ticked by default. If you keep it ticked, Windows saves the sign-in in Credential Manager (as `TERMSRV/<computer>`) and reuses it for a computer whose identity Windows can verify (a trusted certificate or Kerberos); for other computers you sign in on the remote computer's own sign-in screen. RDCM never sees the saved sign-in. To remove one, open **Control Panel > Credential Manager > Windows Credentials**; Remote Desktop Connection uses the same entries, so remove only the ones you no longer need. If your organisation turns on the policy *Do not allow passwords to be saved*, or RDCM can't read that policy, the offer to remember is turned off.
+
+Imports never take passwords: a password or saved sign-in in an `.rdp`, RDCMan or mRemoteNG file is left behind, and the review lists it as not imported.
+
+## Does RDCM send anything anywhere?
+
+RDCM itself doesn't. There's no telemetry, analytics, crash reporting, update check or account. (Windows itself may send a crash report to Microsoft, depending on your Windows diagnostic settings, as it does for any app; for the Store version, Microsoft can pass such reports to the developer, as the privacy policy explains.) RDCM connects only to the computers you open, and their RD Gateway. **Check connection** and **Reconnect when available** contact a computer's Remote Desktop port only when you ask. See the [privacy policy](../store/privacy-policy.md).
+
+## How do I move from RDCMan, mRemoteNG or mstsc?
+
+Use **Import connections…** and pick the files. Every import shows a review of what will be added or skipped, and why, before anything is saved, and RDCM saves a recovery point first.
+
+- **RDCMan:** `.rdg` files from RDCMan 2.7 or later. RDCM takes server names, display names, the ports the file stores and the group tree. It doesn't take credentials, smart groups, or display and local resource settings, and a server behind an RDCMan gateway is skipped with the reason. [Coming from RDCMan](USER-GUIDE.md#coming-from-rdcman)
+- **mRemoteNG:** `confCons.xml` from mRemoteNG 1.75 or later. RDCM takes Remote Desktop connections with their folders, ports, user names, descriptions and, when you choose it, the RD Gateway. SSH, VNC and other protocols are listed as skipped. A file with full-file encryption has to be exported from mRemoteNG without it first. [Coming from mRemoteNG](USER-GUIDE.md#coming-from-mremoteng)
+- **mstsc:** `.rdp` files, several at once. RDCM takes the computer, port and user name (and, if you choose, the RD Gateway), and lists the settings it didn't apply. For one-off connections, **Quick Connect** (`Ctrl+Shift+N`) works like mstsc's box. RDCM uses the same Windows Remote Desktop control as mstsc, so the connection itself behaves as it does there. [Coming from mstsc](USER-GUIDE.md#coming-from-mstsc)
+
+One import takes up to 1,000 connections from these files. **Export connections…** writes RDCM JSON, a spreadsheet inventory, or one `.rdp` file per connection that mstsc opens, all without passwords.
+
+## Does it work with RD Gateway?
+
+Yes, from RDCM 2.4, per connection: the gateway's name and port, bypass for local addresses, and one shared sign-in when you want it. Windows handles the gateway sign-in. A gateway from an imported `.rdp` or mRemoteNG file is added only when you choose **Add with its RD Gateway** in the review. Templates, bulk edit and Quick Connect don't set a gateway. [RD Gateway](USER-GUIDE.md#rd-gateway)
+
+## Which versions of Windows does it run on?
+
+64-bit Windows 10 and Windows 11, with Windows' built-in Remote Desktop client. The MSI and the ZIP need the [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0); the installer checks for it. The Store version, once it's listed, includes the runtime and needs Windows 10 version 2004 or later.
+
+RDCM is developed and tested on Windows 11, and its automated checks run on Windows Server 2022 in CI. Windows 10 isn't part of regular testing, so please report anything that doesn't work there. There's no Arm64 build, and RDCM hasn't been tested on Windows on Arm.
+
+## Where is my data, and how do I back it up?
+
+Everything RDCM saves is in one folder for your Windows account:
+
+- MSI, ZIP or a build from source: `%LOCALAPPDATA%\RDCM`
+- Microsoft Store version (once it's listed): `%USERPROFILE%\.rdcm`
+
+It holds your connections, preferences, templates, saved views, recovery points and, only if you turn it on, the diagnostic log. RDCM never writes to its program folder.
+
+The simplest full backup is a copy of that folder made while RDCM is closed. **Back up workspace** writes one checked `.rdcmbackup` file instead, with your connections, templates, saved views, favourites and portable preferences, but not recovery points; notes are left out unless you include them. The file isn't encrypted, so keep it private. Restoring a whole backup is a manual procedure for an empty workspace that needs a source checkout and the .NET 10 SDK, and it restores into the MSI and ZIP folder ([workspace backup](workspace-backup.md)). To copy connections to another PC, **Export connections…** (RDCM JSON) and **Import connections…** there are simpler.
+
+## How do I uninstall it?
+
+- **MSI:** **Settings > Apps > Installed apps** (**Apps & features** on Windows 10) **> RDCM - Remote Connection Manager > Uninstall**.
+- **ZIP:** close RDCM and delete its folder.
+- **Microsoft Store** (once it's listed): uninstall it like any Store app.
+
+Uninstalling keeps your data folder, so a reinstall picks up where you left off. To remove everything, also delete the data folder above (both folders if you moved from the MSI to the Store version), and remove the sign-ins Windows remembered that you no longer need from **Credential Manager > Windows Credentials**: `TERMSRV/<computer>` entries, and entries named after an RD Gateway. Remote Desktop Connection shares these entries, so keep the ones it still uses. Windows also keeps RDCM's taskbar jump list, which shows connection names, in your profile; delete your connections in RDCM before uninstalling to empty it.
+
+## What doesn't it do?
+
+- **Other protocols:** RDCM is for Windows Remote Desktop (RDP) only: no SSH, VNC, Telnet or web consoles.
+- **Other platforms:** Windows only. It hosts Windows' own Remote Desktop control, which doesn't exist on macOS or Linux.
+- **Other languages:** the interface is in English only.
+- **Passwords and vaults:** RDCM doesn't store passwords or connect to password managers; Windows remembers sign-ins.
+- **Teams and sync:** there's no shared connection list, account or cloud sync. Export and import move connections between PCs.
+- **A few session features** aren't available: choosing particular monitors for full screen (one or all monitors work), a Send Ctrl+Alt+Del command, and moving a tab into its own window.
+
+The [feature backlog](FEATURE-BACKLOG.md) lists what's planned, deferred and ruled out.
+
+## How do I report a problem or help?
+
+Open an [issue](https://github.com/behnamfaghih/RDCM/issues/new/choose) with the bug or feature form, and remove host names, user names and addresses from anything you paste. Security problems go to [private reporting](../SECURITY.md). To contribute code or docs, start with [CONTRIBUTING.md](../CONTRIBUTING.md).
