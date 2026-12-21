@@ -76,7 +76,7 @@ Windows provides the embedded remote desktop and the sign-in prompt. Keyboard an
 
 ## Report an accessibility issue
 
-Include your RDPlex and Windows versions, what you were trying to do, and how you were navigating. If relevant, mention assistive technology, High Contrast or display scaling. Tell us where the problem occurred in RDPlex, the Windows sign-in prompt or the remote desktop. [Open a bug report](https://github.com/behnamfaghih/RDCM/issues/new?template=bug_report.yml)
+Include your RDPlex and Windows versions, what you were trying to do, and how you were navigating. If relevant, mention assistive technology, High Contrast or display scaling. Tell us where the problem occurred in RDPlex, the Windows sign-in prompt or the remote desktop. [Open a bug report](https://github.com/behnamfaghih/RDPlex/issues/new?template=bug_report.yml)
 
 ## Hosted evidence, 17 December 2026
 

@@ -141,8 +141,8 @@ Desktop, PNG, from `store/screenshots/` (made by the screenshot script at 1600 Ã
 |---|---|
 | Copyright and trademark info | Â© 2026 Ben Faghih. RDPlex is open-source software under the MIT licence. |
 | Additional licence terms | MIT License: the full text is in the LICENSE file in the source repository. |
-| Website | https://github.com/behnamfaghih/RDCM |
-| Support contact info | https://github.com/behnamfaghih/RDCM/issues |
-| Privacy policy URL (Properties page) | https://github.com/behnamfaghih/RDCM/blob/main/store/privacy-policy.md |
+| Website | https://github.com/behnamfaghih/RDPlex |
+| Support contact info | https://github.com/behnamfaghih/RDPlex/issues |
+| Privacy policy URL (Properties page) | https://github.com/behnamfaghih/RDPlex/blob/main/store/privacy-policy.md |
 | Additional system requirements | 64-bit Windows 10 version 2004 or later, or Windows 11. The Remote Desktop client included with Windows. A computer to connect to that accepts Remote Desktop connections. |
 | Developed by | Ben Faghih |

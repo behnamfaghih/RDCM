@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to report this. Please remove passwords, user names, computer names and IP addresses from anything you paste or attach. For a security problem, don't open an issue: [report it privately](https://github.com/behnamfaghih/RDCM/security/advisories/new) instead.
+        Thanks for taking the time to report this. Please remove passwords, user names, computer names and IP addresses from anything you paste or attach. For a security problem, don't open an issue: [report it privately](https://github.com/behnamfaghih/RDPlex/security/advisories/new) instead.
   - type: input
     id: rdcm-version
     attributes:

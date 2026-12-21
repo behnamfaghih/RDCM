@@ -2,11 +2,11 @@
 
 ## Supported versions
 
-Fixes go into the next release of RDPlex, built from `main`. Please check that a problem still happens in the [latest release](https://github.com/behnamfaghih/RDCM/releases/latest) or on `main` before reporting it. The MSI, the no-install ZIP and, once it's listed, the Microsoft Store version are built from the same source.
+Fixes go into the next release of RDPlex, built from `main`. Please check that a problem still happens in the [latest release](https://github.com/behnamfaghih/RDPlex/releases/latest) or on `main` before reporting it. The MSI, the no-install ZIP and, once it's listed, the Microsoft Store version are built from the same source.
 
 ## Report a vulnerability privately
 
-[Open a private report](https://github.com/behnamfaghih/RDCM/security/advisories/new) (the repository's **Security** tab, **Report a vulnerability**). Only you and the maintainer can see it. Please don't put vulnerability details in a public issue, pull request or discussion.
+[Open a private report](https://github.com/behnamfaghih/RDPlex/security/advisories/new) (the repository's **Security** tab, **Report a vulnerability**). Only you and the maintainer can see it. Please don't put vulnerability details in a public issue, pull request or discussion.
 
 Include:
 

@@ -4,8 +4,8 @@ Thanks for helping. RDPlex is maintained by one person, so small, focused change
 
 ## Before you start
 
-- **Bugs and ideas:** open an issue with the [bug or feature form](https://github.com/behnamfaghih/RDCM/issues/new/choose). Search the existing issues first.
-- **Something to work on:** issues labelled [good first issue](https://github.com/behnamfaghih/RDCM/labels/good%20first%20issue) are small and explain where to start. Say in the issue that you're taking it.
+- **Bugs and ideas:** open an issue with the [bug or feature form](https://github.com/behnamfaghih/RDPlex/issues/new/choose). Search the existing issues first.
+- **Something to work on:** issues labelled [good first issue](https://github.com/behnamfaghih/RDPlex/labels/good%20first%20issue) are small and explain where to start. Say in the issue that you're taking it.
 - **Bigger changes:** open an issue first so we agree on the approach before you write code.
 - **Security problems:** never in a public issue. See [SECURITY.md](SECURITY.md).
 

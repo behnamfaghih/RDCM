@@ -1,6 +1,6 @@
 # RDPlex
 
-[![Windows build and validation](https://github.com/behnamfaghih/RDCM/actions/workflows/first-source-release.yml/badge.svg?branch=main)](https://github.com/behnamfaghih/RDCM/actions/workflows/first-source-release.yml)
+[![Windows build and validation](https://github.com/behnamfaghih/RDPlex/actions/workflows/first-source-release.yml/badge.svg?branch=main)](https://github.com/behnamfaghih/RDPlex/actions/workflows/first-source-release.yml)
 
 **RDPlex (formerly RDCM) keeps your Windows Remote Desktop connections in one window, opens every session in a tab, and leaves signing in to Windows.**
 
@@ -23,7 +23,7 @@ RDPlex is keyboard-first (**Go to…**, `Ctrl+Shift+P`, reaches every connection
 ## Install
 
 1. Install the **.NET 10 Desktop Runtime (x64)** from <https://dotnet.microsoft.com/download/dotnet/10.0>. RDPlex runs on 64-bit Windows 10 and 11 with the built-in Remote Desktop client.
-2. Download `RDPlex-<version>-win-x64.msi` and its SHA-256 checksum from the [latest release](https://github.com/behnamfaghih/RDCM/releases/latest), and compare the checksum.
+2. Download `RDPlex-<version>-win-x64.msi` and its SHA-256 checksum from the [latest release](https://github.com/behnamfaghih/RDPlex/releases/latest), and compare the checksum.
 3. Open the MSI. It installs for your Windows account only, without administrator rights, and adds RDPlex to the Start menu.
 
 RDCM was renamed RDPlex in 2.5, and your connections, settings and data carry over ([upgrading from RDCM](docs/INSTALL.md#upgrading-from-rdcm)).

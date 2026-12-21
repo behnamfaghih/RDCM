@@ -31,4 +31,4 @@ RDPlex is a tool for managing computers. It isn't directed at children and colle
 
 ## Changes and contact
 
-Changes to this policy are made in the open, in the source repository's history (`store/privacy-policy.md`). Questions: open an issue at https://github.com/behnamfaghih/RDCM/issues.
+Changes to this policy are made in the open, in the source repository's history (`store/privacy-policy.md`). Questions: open an issue at https://github.com/behnamfaghih/RDPlex/issues.
