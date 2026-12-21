@@ -224,7 +224,7 @@ public partial class MainWindow
         {
             Id = "session.backtotabs", Title = "Move session back to tabs", Category = SessionsCategory, Icon = "\uE73F",
             ActsOnCurrentSession = true, Keywords = "separate window attach dock tab",
-            CanExecute = () => CurrentTab is { SeparateWindow: not null },
+            CanExecute = () => CurrentTab is { SeparateWindow: not null } tab && MoveUnavailableReason(tab) is null,
             Execute = () => { if (CurrentTab is { } tab) MoveBackToTabs(tab); }
         });
         _commands.Add(new AppCommand

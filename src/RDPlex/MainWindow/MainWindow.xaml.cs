@@ -899,7 +899,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 [
                     new("Disconnect & close", "Disconnect and close this remote session tab"),
                     new("Cancel", "Keep this remote session tab open", true)
-                ]) { Owner = HostWindow(tab) };
+                ]) { Owner = tab.SeparateWindow is { IsActive: true } window ? window : this };
             if (choice.ShowDialog() != true || choice.SelectedChoice != 0)
             {
                 return;
@@ -1291,6 +1291,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         ToolTipService.SetShowOnDisabled(newWindow, true);
         var backToTabs = CreateMenuItem("Move back to tabs", $"Move {SessionLabel(tab)} back to tabs", "\uE73F", null,
             (_, _) => MoveBackToTabs(tab));
+        ToolTipService.SetShowOnDisabled(backToTabs, true);
         menu.Items.Add(new Separator());
         menu.Items.Add(moveLeft);
         menu.Items.Add(moveRight);
@@ -1316,7 +1317,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             newWindow.Visibility = tab.SeparateWindow is null ? Visibility.Visible : Visibility.Collapsed;
             newWindow.IsEnabled = separateReason is null;
             newWindow.ToolTip = separateReason;
+            AutomationProperties.SetHelpText(newWindow, separateReason ?? string.Empty);
+            var backReason = MoveUnavailableReason(tab);
             backToTabs.Visibility = tab.SeparateWindow is null ? Visibility.Collapsed : Visibility.Visible;
+            backToTabs.IsEnabled = backReason is null;
+            backToTabs.ToolTip = backReason;
+            AutomationProperties.SetHelpText(backToTabs, backReason ?? string.Empty);
         };
         return menu;
     }

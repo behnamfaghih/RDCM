@@ -59,12 +59,30 @@ internal sealed class SessionWindow : Window
 
     protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key == Key.W && Keyboard.Modifiers == ModifierKeys.Control)
+        // As in the main window: keys typed into the remote desktop are the remote computer's, and an open dropdown keeps its keys.
+        if (e.Key == Key.W && Keyboard.Modifiers == ModifierKeys.Control && !IsForRemoteOrPopup(e.OriginalSource as DependencyObject))
         {
             e.Handled = true;
             CloseRequested?.Invoke();
             return;
         }
         base.OnPreviewKeyDown(e);
+    }
+
+    private bool IsForRemoteOrPopup(DependencyObject? source)
+    {
+        if (SessionKeyRouting.IsFromSessionHost(source) ||
+            (source is Visual visual && PresentationSource.FromVisual(visual)?.RootVisual is { } root && !ReferenceEquals(root, this)))
+        {
+            return true;
+        }
+        for (; source is not null; source = source is Visual ? VisualTreeHelper.GetParent(source) : LogicalTreeHelper.GetParent(source))
+        {
+            if (source is System.Windows.Controls.ComboBox { IsDropDownOpen: true })
+            {
+                return true;
+            }
+        }
+        return false;
     }
 }

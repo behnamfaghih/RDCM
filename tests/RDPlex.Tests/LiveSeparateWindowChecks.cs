@@ -63,7 +63,7 @@ internal static partial class LiveScenarioChecks
                            $"updates {display.UpdatesSent - updates0}";
             result.Note($"round {round} out", outState);
             if (tab.Session.Snapshot.State != RdpSessionState.Connected || tab.Session.Handle != control ||
-                !Win.IsInside(separateHandle, tab.Session.Handle) || !keyboard)
+                !Win.IsInside(separateHandle, tab.Session.Handle) || !keyboardOnMove || !keyboard)
             {
                 problems.Add($"round {round} out: {outState}");
             }
@@ -79,7 +79,7 @@ internal static partial class LiveScenarioChecks
                             $"{Win.IsInside(mainHandle, tab.Session.Handle)}, keyboard after the move {keyboardBackOnMove}, after a click {keyboardBack}, updates {display.UpdatesSent - updates0}";
             result.Note($"round {round} back", backState);
             if (tab.Session.Snapshot.State != RdpSessionState.Connected || tab.Session.Handle != control ||
-                !Win.IsInside(mainHandle, tab.Session.Handle) || !keyboardBack)
+                !Win.IsInside(mainHandle, tab.Session.Handle) || !keyboardBackOnMove || !keyboardBack)
             {
                 problems.Add($"round {round} back: {backState}");
             }
@@ -94,7 +94,7 @@ internal static partial class LiveScenarioChecks
         if (problems.Count == 0)
         {
             result.Pass($"{SpikeRounds} moves to a new window and back to tabs: still connected, same control, no new OnConnected, " +
-                        $"keyboard in the session after a click each time, {display.UpdatesSent - updates0} display updates, " +
+                        $"keyboard in the session after each move and after a click, {display.UpdatesSent - updates0} display updates, " +
                         $"handles {handles1 - handles0:+0;-0}, GDI {gdi1 - gdi0:+0;-0}, USER {user1 - user0:+0;-0} (synthetic clicks)");
         }
         else

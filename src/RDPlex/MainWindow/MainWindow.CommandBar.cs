@@ -254,6 +254,11 @@ public partial class MainWindow
         // A temporary tab's name is its endpoint, so the message, tooltip and live region use the private label too.
         var sessionId = tab.Identity.SessionId;
         var label = SessionLabel(tab);
+        if (tab.SeparateWindow is not null)
+        {
+            SetStatus($"{label} (own window): {message}", "Show window", $"Show {label} window", () => ShowSeparateWindow(tab));
+            return;
+        }
         SetStatus($"{label} (background tab): {message}", "Show tab", $"Show {label} tab",
             () => ActivatePaletteSession(sessionId));
     }

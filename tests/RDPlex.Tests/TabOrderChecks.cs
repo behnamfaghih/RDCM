@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
@@ -268,6 +269,15 @@ internal static class TabOrderChecks
     /// after the tab's label, the tab keeps its place with a placeholder, closing the window closes the tab (not connected
     /// here, so without asking) and its window, and closing RDPlex closes any window still open.
     /// </summary>
+    private static IEnumerable<string> SeparateTexts(object? node) => node switch
+    {
+        TextBlock text => [text.Text, AutomationProperties.GetName(text)],
+        DependencyObject parent => LogicalTreeHelper.GetChildren(parent).Cast<object>().SelectMany(SeparateTexts)
+            .Append(AutomationProperties.GetName(parent)),
+        string value => [value],
+        _ => []
+    };
+
     public static void SeparateWindow()
     {
         using var reserved = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
@@ -341,11 +351,25 @@ internal static class TabOrderChecks
             commands.Get("session.newwindow").Execute();
             Idle(window);
             left = charlie.SeparateWindow;
+
+            // A Quick Connect session's window, title, placeholder and status never show its address.
+            typeof(MainWindow).GetMethod("OpenQuickConnect", NonPublicInstance)!.Invoke(window, [new QuickConnectEndpoint("127.0.0.1", port, "")]);
+            Idle(window);
+            var quick = window.Tabs.Last();
+            strip.SelectedItem = quick.Container;
+            Idle(window);
+            commands.Get("session.newwindow").Execute();
+            Idle(window);
+            var quickWindow = quick.SeparateWindow;
+            var shown = SeparateTexts(quick.Container.Content).Append(((TextBlock)window.FindName("StatusText")).Text).ToList();
+            Require(quickWindow is { Title: "Private Quick Connect 1 - RDPlex" } && !AutomationProperties.GetName(quickWindow).Contains("127.0.0.1") &&
+                    shown.Any(text => text.Contains("Private Quick Connect 1")) && !shown.Any(text => text.Contains("127.0.0.1")),
+                $"A Quick Connect session's window and placeholder use its private label ({quickWindow?.Title}; {string.Join(" | ", shown)}).");
             deadline = DateTime.UtcNow.AddSeconds(20);
             while (window.Tabs.Any(tab => tab.Session.HasActiveSession) && DateTime.UtcNow < deadline) Idle(window);
             window.Close();
             window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, () => { });
-            Require(left is { IsVisible: false }, "Closing RDPlex closes a session's window still open.");
+            Require(left is { IsVisible: false } && quickWindow is { IsVisible: false }, "Closing RDPlex closes the session windows still open.");
         }
         finally
         {

@@ -29,9 +29,16 @@ public partial class MainWindow
 
     /// <summary>Why the session can't move to a window of its own now, or null when it can.</summary>
     private static string? SeparateWindowUnavailableReason(WorkspaceTab tab) =>
+        MoveUnavailableReason(tab) ?? (tab.View is null ? "This session has no view to move." : null);
+
+    /// <summary>
+    /// Why the session can't move between windows now. The Windows Security dialog and the full-screen window belong to the
+    /// window that shows the session, so it stays until they close.
+    /// </summary>
+    private static string? MoveUnavailableReason(WorkspaceTab tab) =>
         tab.PendingClose ? "This tab is closing."
+        : tab.Session.IsNativeDialogOpen ? "Finish the Windows Security window first."
         : tab.Session.IsFullScreen ? "Leave full screen first."
-        : tab.View is null ? "This session has no view to move."
         : null;
 
     private void MoveToSeparateWindow(WorkspaceTab tab)
@@ -51,6 +58,8 @@ public partial class MainWindow
             return;
         }
         var origin = WindowState == WindowState.Normal ? new Point(Left, Top) : new Point(RestoreBounds.Left, RestoreBounds.Top);
+        // An inactive main window restores its last focused element when activated again; that must not be in the moved view.
+        System.Windows.Input.FocusManager.SetFocusedElement(this, tab.Container);
         tab.Container.Content = CreateSeparatePlaceholder(tab);
         var window = new SessionWindow(view, SessionLabel(tab), Icon)
         {
@@ -76,6 +85,13 @@ public partial class MainWindow
         {
             return;
         }
+        if (MoveUnavailableReason(tab) is { } reason)
+        {
+            StatusText.Text = $"{SessionLabel(tab)}: {reason}";
+            return;
+        }
+        // The main window remembers its focused element; it must not be in the view that comes back.
+        System.Windows.Input.FocusManager.SetFocusedElement(this, tab.Container);
         tab.SeparateWindow = null;
         window.Release();
         if (tab.View is { } view)
@@ -84,6 +100,10 @@ public partial class MainWindow
             tab.Container.Content = view;
         }
         WorkspaceTabs.SelectedItem = tab.Container;
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
         Activate();
         if (tab.View is { } back)
         {
