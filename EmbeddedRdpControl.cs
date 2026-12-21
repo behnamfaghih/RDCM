@@ -1195,14 +1195,15 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
 
         public void DetachEvents()
         {
-            _cookie?.Disconnect();
-            _cookie = null;
             // The native control can keep its event sink after Unadvise, and through it the whole session, tab and native
-            // control: one per closed tab (soak run of 21 December 2026). The sink stops reaching the session here.
+            // control: one per closed tab (soak run of 21 December 2026). The sink stops reaching the session here, first,
+            // so a failing or re-entrant Unadvise can't leave the link in place.
             if (_sinkTarget is { } target)
             {
                 target.Owner = null;
             }
+            _cookie?.Disconnect();
+            _cookie = null;
         }
 
         protected override void CreateSink()

@@ -16,8 +16,11 @@ on:
       - '.github/scripts/Initialize-RdcmLiveLab.ps1'
       - 'RDCM.Tests/LiveSoakChecks.cs'
       - 'RDCM.Tests/LiveLabChecks.cs'
+      - 'RDCM.Tests/Program.cs'
       - 'SessionHost.cs'
       - 'EmbeddedRdpControl.cs'
+      - 'RdpClientEvents.cs'
+      - 'RdpControlSlot.cs'
   workflow_dispatch:
     inputs:
       confirm:
