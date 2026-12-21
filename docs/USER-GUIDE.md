@@ -106,7 +106,7 @@ The gateway is saved as the connection's `Gateway` field only when set. The firs
 
 ### Wake-on-LAN
 
-The editor's **Wake-on-LAN** section lets RDPlex wake a computer that's asleep or off. Enter its network card's **MAC address**: the **Physical Address** that `ipconfig /all` shows on that computer, such as `00-00-5E-00-53-01`; colons, Cisco's dotted form (`0000.5E00.5301`) or 12 digits work too, and RDCM saves it the way Windows shows it. Leave both fields empty for a computer that's always on.
+The editor's **Wake-on-LAN** section lets RDPlex wake a computer that's asleep or off. Enter its network card's **MAC address**: the **Physical Address** that `ipconfig /all` shows on that computer, such as `00-00-5E-00-53-01`; colons, Cisco's dotted form (`0000.5E00.5301`) or 12 digits work too, and RDPlex saves it the way Windows shows it. Leave both fields empty for a computer that's always on.
 
 **Wake** in the list's menu, or **Wake selected connections** in Go to…, sends a wake-up packet (a Wake-on-LAN "magic packet") for each selected connection that has a MAC address, and the status bar says what was sent. It doesn't connect. When a connection with a MAC address fails because the computer didn't answer (it couldn't be reached or timed out), the failure panel offers **Wake and reconnect**: one action that sends the packet and then waits as **Reconnect when available** does, checking the port every 5 seconds and connecting in the same tab when it answers, for up to 30 minutes. Go to… offers the same for the current failed tab.
 
