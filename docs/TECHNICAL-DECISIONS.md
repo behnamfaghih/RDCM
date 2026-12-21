@@ -19,6 +19,7 @@ Each record states its **status**: *Decided* (approved and binding), *Proposed* 
 | [TD-11](#td-11-isolated-demo-mode) | Isolated demo mode (F11) | Proposed |
 | [TD-12](#td-12-microsoft-store-package-and-where-it-keeps-data) | Microsoft Store package and where it keeps data | Adopted |
 | [TD-13](#td-13-mremoteng-import) | mRemoteNG import (A12) | Adopted for 2.4 (conservative scope) |
+| [TD-14](#td-14-rename-to-rdplex-and-the-source-layout) | Rename to RDPlex, and the source layout | Adopted for 2.5 |
 
 ---
 
@@ -469,6 +470,40 @@ Microsoft documents the behaviour this relies on. New files and folders that a p
 - **Never imported:** passwords, gateway user names, passwords, domains and access tokens. Their values are never read into RDCM; the review says when a saved password was discarded and lists a separate gateway sign-in. RDCM never decrypts anything in the file, even with mRemoteNG's default key. Connect to console, external programs, the Wake-on-LAN MAC address, the user field and smart-card or other gateway sign-in methods are listed per connection when set; sign-in and authentication (CredSSP, server authentication), local resource, display, idle timeout and Remote Desktop version settings are listed by category when they differ from mRemoteNG's defaults (1.76's or 1.78's); everything else (icons, panels, tab colours and other protocols' settings) is passed over, and the summary says no other mRemoteNG setting is applied.
 - **Skipped connections:** other protocols (SSH, VNC, Telnet, HTTP and so on, each named), a gateway whose usage or host can't be read one way only (a hidden or control character refuses a host rather than being removed), load-balancing information, connection-broker redirection (`UseRedirectionServerName`), an SSH tunnel (`SSHTunnelConnectionName`), an external address provider such as AWS (`ExternalAddressProvider`), a start program (`StartProgram`) and a Hyper-V console connection (`UseVmId`), because a direct connection could bypass the route, reach another computer or run something else; and Restricted Admin mode or Remote Credential Guard (`UseRestrictedAdmin`, `UseRCG`), because a normal connection would hand the sign-in to the computer. A fully encrypted file is refused, and the reason says to use mRemoteNG's **File > Export to File…**, which is never encrypted as a whole.
 - **Evidence:** automated checks with fictional fixtures in `RDCM.Tests/Fixtures/mremoteng` (nested folders and inheritance, synthetic password values, other protocols) and variants built in memory (full-file encryption, malformed and truncated XML, internal and external entities, other roots, namespaces and versions, unclear inheritance flags, top-level flags, enum numbers, every skipped route, every limit with positive controls including 16 MiB and 1,000 connections across files, a 4 MiB description shared by 1,000 connections, and the trace, saved file and recovery point searched for every synthetic secret). Mutation tests turned checks red with DTD parsing on and with top-level inheritance followed. An ECC security review and the project reviewer read the change; their findings (description cost, SSH tunnel and other route attributes, the start-program attribute name, gateway host cleaning, setting categories, the gateway route sentence) are fixed.
+
+## TD-14 Rename to RDPlex, and the source layout
+
+**Status:** Adopted 21 December 2026 for 2.5 (owner decisions: the name, and the layout). First release under the new name: 2.5.0.
+
+**Why.** "RDCM" is common shorthand for Microsoft's Remote Desktop Connection Manager (RDCMan), so people searching for this project find the wrong tool or take it for Microsoft's. The owner chose **RDPlex** (RDP + multiplex: many Remote Desktop sessions in one window). Before choosing it, a search of GitHub and the web found no app or project with that name, and the Microsoft Store name "RDPlex" is reserved for this app in Partner Center (checked by the owner on 21 December 2026).
+
+**What changes.**
+
+- **Every name a person sees** reads RDPlex: window titles, dialogs, menus, About, messages, Go to entries, tooltips, accessible names, the jump list, notifications, the F1 reference, the docs, the issue forms, the Store files and the pictures. The first mention in README, the release notes and the Store description reads "RDPlex (formerly RDCM)", for at least two releases.
+- **The program files** are `RDPlex.exe`, `RDPlex.dll`, `RDPlex.deps.json` and `RDPlex.runtimeconfig.json`. The product name (`Directory.Build.props`) is "RDPlex", so the Start menu shortcut and the Apps & features entry read "RDPlex". Release files are `RDPlex-<version>-win-x64.msi`, `RDPlex-<version>-win-x64.zip` and `RDPlex-<version>-win-x64-store.msix`, each with a `.sha256` file.
+- **MSIX:** the package `DisplayName`, the tile's `DisplayName` and its short name read "RDPlex"; the entry point is `RDPlex.exe`.
+- **The repository** becomes `behnamfaghih/RDPlex` (the one repository setting the owner approved). GitHub redirects the old links, and no workflow names the repository.
+
+**What stays, and why.**
+
+- **Compatibility:** the MSI `UpgradeCode`; the data folders (`%LOCALAPPDATA%\RDCM` for the MSI and ZIP builds, `%USERPROFILE%\.rdcm` for the Store build), the file names inside them and every saved format, including the format names written into files (`RDCM.WorkspaceBackup`, `RDCM.Profiles` and the others); the `--connect` argument; the single-instance and pipe names (`Local\RDCM.<hash>`, derived from the data folder), so an old RDCM and RDPlex never run at once on the same data and TD-12's first-start copy still sees an installer build that is running; the test harness's Credential Manager target names and the `RDCM_*` environment variables.
+- **The install folder** stays `%LOCALAPPDATA%\Programs\RDCM`, like the data folder: moving it would gain nothing a person sees in the app and would change every installer check's path.
+- **Internal names:** the `RDCM` namespace (and so every `x:Class`, `clr-namespace` and type name), the workflow and script file names (`New-RdcmMsix.ps1` and the others), the `RDCM_*` environment variables, the saved-format names, and the names of the required checks. Renaming the namespace would touch every source file, XAML class and pack URI for nothing a person sees, and the check names are part of branch protection.
+- **The MSIX package identity** (`Name`, `Publisher`, the `STORE_*` repository variables) and the application `Id` "RDCM": the identity is fixed in Partner Center, and the application ID is part of the app's user model ID, so changing it would lose Start pins on the Store update.
+- **History:** old release notes, tags, assets and the autopilot records keep "RDCM".
+
+**Upgrade.** The renamed files are new Windows Installer components with new GUIDs and key paths under `HKCU\Software\RDPlex\Installer`, and the Start menu shortcut is a new component too. The major upgrade installs them, then removes the previous version, whose own components (still under `Software\RDCM\Installer`) take `RDCM.exe`, `RDCM.dll`, the other two files and the "RDCM - Remote Connection Manager" shortcut with them; reusing the old GUIDs for the new names would leave those files behind, and the old version's removal of its registry key would take the new key paths with it. The installer asks a running RDPlex.exe or RDCM.exe to close. The installer matrix upgrades the published 2.4.0 MSI on a hosted runner and checks that the data is kept, `RDCM.exe` and the old shortcut are gone, and Apps & features has exactly one entry. A taskbar pin of `RDCM.exe` points at a removed file after the upgrade, so the 2.5.0 notes say to pin RDPlex again.
+
+**Store.** Submission 1 (2.2.0, "RDCM - Remote Connection Manager") is published under the old name. The 2.5.0 update chooses the reserved name "RDPlex" in its Store listing (`docs/STORE-SUBMISSION.md`); the package identity doesn't change.
+
+**Source layout.** The repository root held about 146 files, 110 of them C# and XAML. The code moves out of it in a pull request of its own (`git mv`, so `git log --follow` keeps each file's history) before the rename:
+
+- **Root:** README, LICENSE, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, `RDPlex.sln`, `Directory.Build.props` and the git files. `ACCESSIBILITY.md` moves to `docs/`.
+- **`src/RDPlex/`:** `RDPlex.csproj`, `App.xaml` (it stays at the project root, where the WPF SDK looks for the application definition), `app.manifest`, `Assets/`, and one folder per area, described in [ARCHITECTURE.md](ARCHITECTURE.md#source-layout).
+- **`tests/RDPlex.Tests/`:** `RDPlex.Tests.csproj`, the check runner and its fixtures. The runner is `RDPlex.Tests.exe`.
+- `installer/`, `docs/`, `store/` and `.github/` stay where they are.
+
+The move changes nothing that ships: while it is on its own, the project keeps `AssemblyName` and `RootNamespace` `RDCM`, so the built files are `RDCM.exe` and the rest, with the same names and versions as before, which the move PR checks. `Themes/` keeps its path inside the project, so the pack URIs of the theme dictionaries don't change; `MainWindow.xaml` names its icon from the project root (`/Assets/...`), because a relative path would now resolve inside its folder.
 
 ---
 
