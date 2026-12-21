@@ -35,7 +35,7 @@ internal static class LiveLabChecks
     private static TimeSpan _phaseGrace = TimeSpan.FromSeconds(30);
 
     /// <summary>How long Environment.Exit may take before the watchdog ends the process outright.</summary>
-    private static TimeSpan _exitFallback = TimeSpan.FromSeconds(60);
+    private static TimeSpan _exitFallback = TimeSpan.FromSeconds(120);
 
     /// <summary>Undo steps for runner changes a scenario made (a stopped service, a redirected folder, a child process).
     /// The watchdog runs them before it ends a stalled run, because Environment.Exit skips every finally block.</summary>
@@ -232,6 +232,15 @@ internal static class LiveLabChecks
             {
                 Thread.Sleep(1000);
             }
+            // Started first: the screenshots, the report, the console and the cleanups below can each wait on the stopped
+            // thread too. If the process is still here after the fallback time, it ends at once, without the console.
+            new Thread(() =>
+            {
+                Thread.Sleep(_exitFallback);
+                try { File.AppendAllText(Path.Combine(outputDirectory, "stalled.txt"), $" The exit didn't finish within {_exitFallback.TotalSeconds:0} s of the stall, so the process ended at once."); }
+                catch (IOException) { }
+                CheckWatchdog.Terminate(3, flushConsole: false);
+            }) { IsBackground = true, Name = "Live lab exit fallback" }.Start();
             var windows = new List<string>();
             var index = 0;
             foreach (var handle in VisibleProcessWindows())
@@ -249,13 +258,7 @@ internal static class LiveLabChecks
             Console.Out.Flush();
             RunStallCleanups();
             // Environment.Exit runs the exit handlers on this thread, and one of them may wait for the stopped thread too;
-            // if the process is still here after the fallback time, it ends at once.
-            new Thread(() =>
-            {
-                Thread.Sleep(_exitFallback);
-                Console.WriteLine($"Live lab: the exit didn't finish within {_exitFallback.TotalSeconds:0} s, so the process ends now.");
-                CheckWatchdog.Terminate(3);
-            }) { IsBackground = true, Name = "Live lab exit fallback" }.Start();
+            // the fallback started above ends the process if so.
             Environment.Exit(3);
         }) { IsBackground = true, Name = "Live lab watchdog" };
         thread.Start();
@@ -270,7 +273,7 @@ internal static class LiveLabChecks
     {
         Directory.CreateDirectory(outputDirectory);
         _phaseGrace = TimeSpan.Zero;
-        _exitFallback = TimeSpan.FromSeconds(2);
+        _exitFallback = TimeSpan.FromSeconds(5);
         ScreenshotsAllowed = false;
         OnStall(() => File.WriteAllText(Path.Combine(outputDirectory, "stall-cleanup.txt"), "ran"));
         AppDomain.CurrentDomain.ProcessExit += (_, _) => Thread.Sleep(Timeout.Infinite);

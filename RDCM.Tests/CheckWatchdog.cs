@@ -195,9 +195,10 @@ internal sealed class CheckWatchdog : IDisposable
     }
 
     /// <summary>Ends the process at once: a stalled check's thread can't be relied on to let a normal exit finish.</summary>
-    public static void Terminate(int exitCode)
+    public static void Terminate(int exitCode, bool flushConsole = true)
     {
-        Console.Out.Flush();
+        // Flushing takes the console's lock, which a stopped thread may hold.
+        if (flushConsole) Console.Out.Flush();
         TerminateProcess(GetCurrentProcess(), (uint)exitCode);
     }
 

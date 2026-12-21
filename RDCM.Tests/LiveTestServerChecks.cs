@@ -28,6 +28,7 @@ internal static class LiveTestServerChecks
     private static readonly TimeSpan ReachTimeout = TimeSpan.FromSeconds(5);
     private static readonly object CleanupLock = new();
     private static Action? _pendingCleanup;
+    private static volatile bool _stalled;
 
     public static int Run(string outputDirectory, string choice, IReadOnlyList<string> names)
     {
@@ -58,7 +59,12 @@ internal static class LiveTestServerChecks
         AppDomain.CurrentDomain.UnhandledException += (_, _) => RunPendingCleanup();
         // A stalled run is ended by the scenario watchdog, which may have to terminate the process before ProcessExit runs,
         // so the watchdog runs this cleanup itself first.
-        LiveLabChecks.OnStall(RunPendingCleanup);
+        // On a stall the process ends right after, and a thread that was only slow may still print: the console stays redacted.
+        LiveLabChecks.OnStall(() =>
+        {
+            _stalled = true;
+            RunPendingCleanup();
+        });
         return RunOne(outputDirectory, number, servers[number - 1], names);
     }
 
@@ -103,7 +109,7 @@ internal static class LiveTestServerChecks
             }
             CopyRedacted(raw, finalFolder, redactor);
             DeleteScenarioProfiles(started);
-            Console.SetOut(console);
+            if (!_stalled) Console.SetOut(console);
         };
         try
         {
@@ -356,8 +362,11 @@ internal static class LiveTestServerChecks
             Require(ended, $"the watchdog didn't end the stalled run within 30 s; it printed: {printed}");
             Require(child.ExitCode == 3, $"exit code {child.ExitCode}, expected 3; it printed: {printed}");
             var report = Path.Combine(folder.FullName, "stalled.txt");
-            Require(File.Exists(report) && File.ReadAllText(report).Contains("a synthetic stall", StringComparison.Ordinal),
-                "stalled.txt names the phase that overran");
+            var text = File.Exists(report) ? File.ReadAllText(report) : "";
+            Require(text.Contains("a synthetic stall", StringComparison.Ordinal), "stalled.txt names the phase that overran");
+            // The stopped window was listed, and its title asked for without waiting on it: the step that blocked before.
+            Require(text.Contains("'(no answer)' class", StringComparison.Ordinal),
+                $"stalled.txt lists the stopped window with no answer to its title; it says: {text}");
             Require(File.Exists(Path.Combine(folder.FullName, "stall-cleanup.txt")), "the stall cleanups ran before the exit");
         }
         finally
