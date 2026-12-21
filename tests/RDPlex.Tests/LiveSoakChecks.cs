@@ -141,7 +141,7 @@ internal static class LiveSoakChecks
             Require(generation > 0 && generationWhenFocusLeft == generation,
                 $"keyboard focus leaves the control before it is released (generation {generationWhenFocusLeft} of {generation})");
             Require(IsWithin(root, focusWhenLeft) && !IsWithin(nativeHandle, focusWhenLeft),
-                $"keyboard focus goes to RDCM's window (0x{focusWhenLeft:X})");
+                $"keyboard focus goes to RDPlex's window (0x{focusWhenLeft:X})");
         }
         finally
         {
