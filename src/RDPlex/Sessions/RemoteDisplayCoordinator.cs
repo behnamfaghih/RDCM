@@ -283,10 +283,12 @@ public sealed class RemoteDisplayCoordinator
     {
         if (!_suspended)
         {
+            AppLog.Information("Full screen ended; display updates weren't suspended.");
             return;
         }
         _suspended = false;
         _resyncPending = resync && _isConnected();
+        AppLog.Information($"Full screen ended; {(_resyncPending ? "the session is fitted again after the settle delay" : resync ? "not connected, so no re-sync" : "no re-sync asked")}.");
         if (_resyncPending)
         {
             _restartSettleDelay();
