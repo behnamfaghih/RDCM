@@ -118,7 +118,10 @@ internal static class WorkspaceBackupArchive
                 // The writer closes before validation. The separate owning lease denies competing writes,
                 // replacement or deletion until the verified file is renamed or discarded.
                 using (var writer = new FileStream(new SafeFileHandle(lease.DangerousGetHandle(), ownsHandle: false), FileAccess.Write))
-                using (var sealing = passphrase is null ? null : new MemoryStream())
+                // Sized for the uncompressed entries so the archive is never copied to a larger buffer, and the one buffer
+                // that held it in plain form is cleared once it is sealed (security review of D4).
+                using (var sealing = passphrase is null ? null
+                    : new MemoryStream(manifestBytes.Length + payloads.Sum(payload => payload.Bytes.Length) + 64 * 1024))
                 {
                     using (var zip = new ZipArchive((Stream?)sealing ?? writer, ZipArchiveMode.Create, leaveOpen: true))
                     {
@@ -129,7 +132,10 @@ internal static class WorkspaceBackupArchive
                     }
                     // D4: with a passphrase, only the sealed envelope of the finished archive reaches the disk.
                     if (sealing is not null)
-                        WorkspaceBackupEnvelope.Seal(sealing.GetBuffer().AsSpan(0, (int)sealing.Length), passphrase!, writer);
+                    {
+                        try { WorkspaceBackupEnvelope.Seal(sealing.GetBuffer().AsSpan(0, (int)sealing.Length), passphrase!, writer); }
+                        finally { CryptographicOperations.ZeroMemory(sealing.GetBuffer()); }
+                    }
                     Reach(BackupStep.Flush);
                     writer.Flush(flushToDisk: true);
                 }

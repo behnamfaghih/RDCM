@@ -162,6 +162,11 @@ internal static class WorkspaceBackupEnvelope
             CryptographicOperations.ZeroMemory(archive);
             throw WrongPassphrase();
         }
+        catch
+        {
+            CryptographicOperations.ZeroMemory(archive);
+            throw;
+        }
         finally { CryptographicOperations.ZeroMemory(key); }
     }
 
