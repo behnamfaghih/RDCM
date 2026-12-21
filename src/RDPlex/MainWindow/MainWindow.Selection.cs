@@ -143,6 +143,8 @@ public partial class MainWindow
     /// </summary>
     private void ConnectionsList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
+        // A13: an edit since the selection changed can add or remove a MAC address.
+        UpdateWakeMenuItem();
         if (e.OriginalSource is not DependencyObject source ||
             GroupHeaderOf(source) is not { } header ||
             header.TemplatedParent is not FrameworkElement { DataContext: CollectionViewGroup { Name: string name } group })

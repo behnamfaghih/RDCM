@@ -23,7 +23,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-$PublishedUrl = 'https://github.com/behnamfaghih/RDCM/releases/download/v2.4.0/RDCM-2.4.0-win-x64.msi'
+$PublishedUrl = 'https://github.com/behnamfaghih/RDPlex/releases/download/v2.4.0/RDCM-2.4.0-win-x64.msi'
 $PublishedSha = '03722d91b805911e305d23d53fcd9fcfa118b4182334adaa4ec3ef9f79fc5214'
 $UpgradeCode  = '{D947A4CF-AA53-4997-B8AC-96D8B44CD780}'   # installer/Package.wxs, the same in every version
 $OldFiles     = 'RDCM.exe', 'RDCM.dll', 'RDCM.runtimeconfig.json', 'RDCM.deps.json'

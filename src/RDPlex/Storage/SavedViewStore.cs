@@ -227,7 +227,7 @@ public sealed class SavedViewStore(string filePath)
             if (data.Span.StartsWith(new byte[] { 0xef, 0xbb, 0xbf })) data = data[3..];
             using var json = JsonDocument.Parse(data);
             var root = json.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("Version", out var field) ||
+            if (root.ValueKind != JsonValueKind.Object || !StoredJson.TryGetMember(root, "Version", out var field) ||
                 field.ValueKind != JsonValueKind.Number || !field.TryGetInt32(out var version) || version < 1)
                 throw new InvalidDataException("The saved views file has an invalid version.");
             if (version != Version)

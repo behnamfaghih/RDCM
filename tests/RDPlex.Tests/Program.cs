@@ -16,6 +16,10 @@ if (args is ["--workspace-backup-scale"])
 if (args is ["--verify-workspace-backup", var archivePath])
     return WorkspaceBackupChecks.VerifyForRecovery(archivePath);
 
+// D4 clean-directory recovery from a backup with a passphrase: writes its verified plaintext archive to a new file.
+if (args is ["--decrypt-workspace-backup", var encryptedPath, var plaintextCopy])
+    return WorkspaceBackupChecks.DecryptForRecovery(encryptedPath, plaintextCopy);
+
 if (args is ["--workspace-save-interrupt", var interruptedPath, var readyPath])
 {
     WorkspaceSaveChecks.InterruptChild(interruptedPath, readyPath);
@@ -304,6 +308,10 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         ReconnectAttemptsChecks.Storage);
     Run("B10 reconnect attempts UI: the editor's field is named, explained, validated, saved and duplicated, and a new tab's session gets it",
         ReconnectAttemptsChecks.Desktop);
+    Run("A13 Wake-on-LAN: MAC address forms read and refused, broadcast address and port validated, the exact magic packet, sent three times to a loopback socket, failures as plain messages, saved only when set under a before-2.5.0 checkpoint, kept by copies, JSON exports and backups (profiles schema 4)",
+        WakeOnLanChecks.Storage);
+    Run("A13 Wake-on-LAN UI: the editor's section is named, explained, validated, saved and duplicated; Wake in the list's menu and Go to… sends only for connections with a MAC address and connects nothing",
+        WakeOnLanChecks.Desktop);
     Run("A19 search highlight: the matched characters, as the search matches them, merged where they touch",
         SearchHighlightChecks.Ranges);
     Run("A19 search highlight UI: each visible row's name, address and user show the search's matches in bold on the match colours, with the same text and names, updated as the search changes",
@@ -350,6 +358,8 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         ConnectionRecoveryChecks.LoopbackPanel);
     Run("B13 RD Gateway recovery: a failed tab through a gateway never probes the computer directly for Check connection or Reconnect when available, and says why",
         ConnectionRecoveryChecks.ThroughGateway);
+    Run("A13 wake and reconnect: a failed tab whose computer didn't answer sends the Wake-on-LAN packet and then waits as Reconnect when available does, in one action; not for other failures, without a MAC address or through an RD Gateway",
+        ConnectionRecoveryChecks.WakeThenReconnect);
     Run("B6 check selected UI: the command and list menu check the selected rows in the list's order, name each result, swap Cancel check and Check again with focus, cancel on Close and save nothing",
         ConnectionCheckChecks.Desktop);
     Run("E6 native window error: a native exception from a session's own window ends only that tab, with its message and a fresh control, while RDPlex and the other tab stay open",
@@ -443,6 +453,8 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("S23 demo window: the Demo title, no jump list, only fictional connections, every data path inside the demo folder, a byte-identical stand-in data folder and the demo folder removed afterwards",
         DemoModeChecks.Desktop);
     Run("workspace backup: review, keyboard, UI Automation, mixed DPI and owner shutdown", WorkspaceBackupChecks.Desktop);
+    Run("workspace backup D4 UI: Protect with a passphrase shows two named password fields in Tab order with the theme's input colours, refuses an empty or mismatched pair before the file picker, writes a backup only the passphrase opens, then clears both fields and writes the passphrase nowhere",
+        WorkspaceBackupChecks.PassphraseDesktop);
     WorkspaceSaveChecks.RunAll(Run);
     Run("forward compatibility UI: notices name newer details without values, saves keep and report the file aside, exports and newer formats are guarded",
         ForwardCompatibilityChecks.Desktop);
@@ -512,7 +524,9 @@ ProductivityChecks.RunAll(Run);
 DiscoveryChecks.RunAll(Run);
 WorkspaceBackupChecks.RunAll(Run);
 WorkspaceBackupChecks.RunSchema2(Run);
+WorkspaceBackupChecks.RunPassphrase(Run);
 ForwardCompatibilityChecks.RunAll(Run);
+HostileFileChecks.RunAll(Run);
 NoInstallZipChecks.RunAll(Run);
 FullScreenChecks.RunAll(Run);
 DisplayPreferenceChecks.RunAll(Run);

@@ -127,6 +127,14 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
+            // A13: hidden unless a selected connection has a MAC address, like the list's menu item.
+            Id = "connection.wake", Title = "Wake selected connections", Category = ConnectionsCategory,
+            Icon = "\uE7E8", Keywords = "wake on lan wol magic packet power on turn on start sleep asleep computer",
+            MultiSelection = MultiSelectionBehaviour.AllSelected,
+            CanExecute = () => SelectedProfiles.Any(profile => profile.WakeOnLan is not null), Execute = WakeSelectedConnections
+        });
+        _commands.Add(new AppCommand
+        {
             Id = "connection.favorite", Title = "Add or remove selected connection from favourites",
             Category = ConnectionsCategory, Icon = "\uE734", Shortcut = new(Key.D, ModifierKeys.Control),
             Keywords = "star pin favorite", CanExecute = () => SelectedProfile is not null,

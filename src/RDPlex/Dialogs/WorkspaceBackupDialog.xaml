@@ -39,6 +39,21 @@
                 <TextBlock x:Name="NotesWarning" Visibility="Collapsed" Margin="0,4,0,0"
                            Text="Profile Notes may contain sensitive free text and will be included in this backup."
                            TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <CheckBox x:Name="ProtectWithPassphrase" Content="_Protect with a passphrase" Margin="0,14,0,0"
+                          AutomationProperties.Name="Protect with a passphrase" IsChecked="False"
+                          AutomationProperties.HelpText="Encrypts the backup. Nobody can open it without the passphrase, and a forgotten passphrase can't be recovered."
+                          Checked="PassphraseChanged" Unchecked="PassphraseChanged" />
+                <StackPanel x:Name="PassphraseFields" Visibility="Collapsed" Margin="0,8,0,0">
+                    <Label Content="P_assphrase" Target="{Binding ElementName=Passphrase}" />
+                    <PasswordBox x:Name="Passphrase" AutomationProperties.Name="Passphrase" MaxLength="1024"
+                                 AutomationProperties.HelpText="The passphrase isn't saved anywhere. A forgotten passphrase can't be recovered." />
+                    <Label Content="Con_firm passphrase" Target="{Binding ElementName=PassphraseConfirmation}" Margin="0,10,0,6" />
+                    <PasswordBox x:Name="PassphraseConfirmation" AutomationProperties.Name="Confirm passphrase" MaxLength="1024"
+                                 AutomationProperties.HelpText="Type the same passphrase again." />
+                    <TextBlock x:Name="PassphraseError" Style="{StaticResource FieldErrorText}" />
+                    <TextBlock Style="{StaticResource FieldHintText}"
+                               Text="The passphrase isn't saved anywhere. Without it nobody can open this backup, and a forgotten passphrase can't be recovered." />
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
 

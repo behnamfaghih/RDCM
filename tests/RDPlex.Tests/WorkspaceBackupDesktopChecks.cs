@@ -54,7 +54,7 @@ internal static partial class WorkspaceBackupChecks
             Press(first, Key.Escape);
             Require(!first.IsVisible && !File.Exists(output), "Escape should close the review.");
 
-            owner.ShowWorkspaceBackup(capture => new(capture, _ => output, (path, snapshot, notes, cancellation, progress, beginPublication) =>
+            owner.ShowWorkspaceBackup(capture => new(capture, _ => output, (path, snapshot, notes, _, cancellation, progress, beginPublication) =>
             {
                 WorkspaceBackupArchive.Export(path, snapshot, notes, cancellation, progress, (step, _) =>
                 {
@@ -121,7 +121,7 @@ internal static partial class WorkspaceBackupChecks
 
             writing.Reset();
             var cancelled = Path.Combine(folder, "cancelled-on-close.rdcmbackup");
-            owner.ShowWorkspaceBackup(capture => new(capture, _ => cancelled, (path, snapshot, notes, cancellation, progress, beginPublication) =>
+            owner.ShowWorkspaceBackup(capture => new(capture, _ => cancelled, (path, snapshot, notes, _, cancellation, progress, beginPublication) =>
             {
                 WorkspaceBackupArchive.Export(path, snapshot, notes, cancellation, progress, (step, _) =>
                 {
@@ -169,7 +169,7 @@ internal static partial class WorkspaceBackupChecks
         owner.Show();
         if (dpi == 168) ApplyBackupHighContrast();
         owner.ShowWorkspaceBackup(capture => new(capture, dialog => WorkspaceBackupDialog.AskForDestination(dialog, folder),
-            (path, snapshot, notes, cancellation, progress, beginPublication) =>
+            (path, snapshot, notes, passphrase, cancellation, progress, beginPublication) =>
             {
                 // The practice run is confined to its own synthetic directory.
                 Require(Path.GetDirectoryName(Path.GetFullPath(path)) == folder, "Choose the suggested synthetic folder.");
@@ -177,13 +177,16 @@ internal static partial class WorkspaceBackupChecks
                 {
                     if (step is BackupStep.WriteManifest or BackupStep.Reopen)
                         cancellation.WaitHandle.WaitOne(TimeSpan.FromMilliseconds(1200));
-                }, beginPublication);
+                }, beginPublication, passphrase);
             }));
         var review = owner.OwnedWindows.OfType<WorkspaceBackupDialog>().Single();
         review.Closed += (_, _) =>
         {
             var output = Directory.EnumerateFiles(folder, "*.rdcmbackup").SingleOrDefault();
-            File.WriteAllText(stateFile, output is null ? "Closed without export" :
+            bool encrypted;
+            using (var file = output is null ? null : File.OpenRead(output)) encrypted = file is not null && WorkspaceBackupEnvelope.IsSealed(file);
+            // D4: the dialog verified an encrypted export with its passphrase, which is gone once the dialog closes.
+            File.WriteAllText(stateFile, output is null ? "Closed without export" : encrypted ? "Encrypted export" :
                 WorkspaceBackupArchive.Verify(output, CancellationToken.None).NotesIncluded
                     ? "Verified export with Notes" : "Verified export without Notes");
             owner.Close();
@@ -192,6 +195,110 @@ internal static partial class WorkspaceBackupChecks
         File.WriteAllText(stateFile, "Ready");
         Dispatcher.Run();
     });
+
+    // D4: the passphrase fields in the real dialog, with the diagnostic log on and a trace listener watching.
+    public static void PassphraseDesktop() => WithFolder(folder =>
+    {
+        const string canary = "Fictional-canary-passphrase-UI-5K";
+        var fixture = new WorkspaceFixture(folder);
+        var log = new DiagnosticLog(Path.Combine(folder, "diagnostics"));
+        using var trace = new StringWriter();
+        using var listener = new TextWriterTraceListener(trace);
+        AppLog.Attach(log);
+        Trace.Listeners.Add(listener);
+        var owner = new MainWindow(fixture.ProfileStore, fixture.SettingsStore) { ShowInTaskbar = false };
+        var output = Path.Combine(folder, "protected.rdcmbackup");
+        var picked = 0;
+        try
+        {
+            owner.Show();
+            AppLog.Information("D4 check: the diagnostic log is on.");
+            owner.ShowWorkspaceBackup(capture => new(capture, _ => { picked++; return output; },
+                (path, snapshot, notes, passphrase, cancellation, progress, beginPublication) => WorkspaceBackupArchive.Export(path, snapshot,
+                    notes, cancellation, progress, beginPublication: beginPublication, passphrase: passphrase)));
+            var dialog = owner.OwnedWindows.OfType<WorkspaceBackupDialog>().Single();
+            var choose = Find<Button>(dialog, "ChooseLocation");
+            WaitUntil(() => choose.IsVisible);
+            var protect = Find<CheckBox>(dialog, "ProtectWithPassphrase");
+            var fields = Find<StackPanel>(dialog, "PassphraseFields");
+            var first = Find<PasswordBox>(dialog, "Passphrase");
+            var second = Find<PasswordBox>(dialog, "PassphraseConfirmation");
+            var error = Find<TextBlock>(dialog, "PassphraseError");
+            var warning = Find<TextBlock>(dialog, "PlaintextWarning");
+            Require(protect.IsChecked == false && !fields.IsVisible && GetName(warning).Contains("plaintext"), "Protection starts off.");
+            Require(GetName(protect) == "Protect with a passphrase" && GetName(first) == "Passphrase" && GetName(second) == "Confirm passphrase" &&
+                    AutomationProperties.GetHelpText(protect).Contains("can't be recovered") &&
+                    first.MaxLength == BackupPassphrase.MaxLength && second.MaxLength == BackupPassphrase.MaxLength,
+                "The passphrase controls are named, explained and limited to what the recovery prompt accepts.");
+            ((IToggleProvider)new CheckBoxAutomationPeer(protect)).Toggle();
+            WaitUntil(() => fields.IsVisible);
+            Require(GetName(warning).Contains("encrypted") && !GetName(warning).Contains("plaintext"), "The footer says the backup is encrypted.");
+            ApplyBackupHighContrast();
+            foreach (var field in new[] { first, second })
+                Require(SameColour(field.Foreground, dialog.FindResource("PrimaryText")) &&
+                        SameColour(field.Background, dialog.FindResource("ControlBackground")) &&
+                        SameColour(field.BorderBrush, dialog.FindResource("InputStrokeBrush")), "A password field misses the theme's input colours.");
+            if (dialog.IsActive || dialog.Activate())
+            {
+                protect.Focus();
+                Require(protect.MoveFocus(new(FocusNavigationDirection.Next)) && first.IsKeyboardFocused, "Tab moves to the passphrase.");
+                Require(first.MoveFocus(new(FocusNavigationDirection.Next)) && second.IsKeyboardFocused, "Tab moves to the confirmation.");
+                Require(second.MoveFocus(new(FocusNavigationDirection.Previous)) && first.IsKeyboardFocused, "Shift+Tab returns to the passphrase.");
+            }
+            else
+            {
+                Require(new Control[] { protect, first, second }.All(control => control.Focusable && control.IsTabStop && control.IsEnabled),
+                    "The background review keeps the passphrase controls in the Tab order.");
+            }
+
+            ((IInvokeProvider)new ButtonAutomationPeer(choose)).Invoke();
+            WaitUntil(() => error.Text.Length > 0);
+            Require(picked == 0 && error.Text.Contains("Enter a passphrase") && UiAssist.GetHasError(first), "An empty passphrase opened the file picker.");
+            first.Password = canary;
+            second.Password = canary + "x";
+            ((IInvokeProvider)new ButtonAutomationPeer(choose)).Invoke();
+            WaitUntil(() => error.Text.Contains("don't match"));
+            Require(picked == 0 && first.Password.Length == 0 && second.Password.Length == 0, "A mismatched pair opened the file picker or stayed typed.");
+            first.Password = canary;
+            second.Password = canary;
+            ((IInvokeProvider)new ButtonAutomationPeer(choose)).Invoke();
+            var cancel = Find<Button>(dialog, "CancelBackup");
+            WaitUntil(() => picked == 1);
+            WaitUntil(() => Equals(cancel.Content, "_Close") || choose.IsVisible);
+            var status = Find<TextBlock>(dialog, "BackupStatus").Text;
+            Require(status == "Encrypted workspace backup created and verified.", $"Unexpected encrypted backup result: {status}");
+            Require(picked == 1 && error.Text.Length == 0 && first.Password.Length == 0 && second.Password.Length == 0,
+                "The fields weren't cleared after the backup.");
+            try
+            {
+                WorkspaceBackupArchive.Verify(output, CancellationToken.None);
+                throw new InvalidOperationException("The backup opened without its passphrase.");
+            }
+            catch (WorkspaceBackupException exception) when (exception.Problem == BackupProblem.PassphraseRequired) { }
+            using (var passphrase = BackupPassphrase.From(canary))
+                Require(WorkspaceBackupArchive.Verify(output, CancellationToken.None, passphrase).Payloads.Length == 4);
+            Press(dialog, Key.Escape);
+            owner.Close();
+            WaitUntil(() => !owner.IsVisible);
+            Trace.Flush();
+            Require(!trace.ToString().Contains(canary), "The passphrase reached the trace.");
+            RequireNowhere(folder, canary);
+        }
+        finally
+        {
+            AppLog.Detach(log);
+            Trace.Listeners.Remove(listener);
+            if (owner.IsVisible)
+            {
+                owner.Close();
+                WaitUntil(() => !owner.IsVisible);
+            }
+            ThemeManager.Apply("System");
+        }
+    });
+
+    private static bool SameColour(System.Windows.Media.Brush brush, object resource) =>
+        brush is SolidColorBrush actual && resource is SolidColorBrush expected && actual.Color == expected.Color;
 
     private static void ApplyBackupHighContrast()
     {

@@ -97,4 +97,4 @@ The [feature backlog](FEATURE-BACKLOG.md) lists what's planned, deferred and rul
 
 ## How do I report a problem or help?
 
-Open an [issue](https://github.com/behnamfaghih/RDCM/issues/new/choose) with the bug or feature form, and remove host names, user names and addresses from anything you paste. Security problems go to [private reporting](../SECURITY.md). To contribute code or docs, start with [CONTRIBUTING.md](../CONTRIBUTING.md).
+Open an [issue](https://github.com/behnamfaghih/RDPlex/issues/new/choose) with the bug or feature form, and remove host names, user names and addresses from anything you paste. Security problems go to [private reporting](../SECURITY.md). To contribute code or docs, start with [CONTRIBUTING.md](../CONTRIBUTING.md).

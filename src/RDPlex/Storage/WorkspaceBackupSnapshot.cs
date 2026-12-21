@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 
 namespace RDCM;
 
-internal enum BackupProblem { SourceChanged, InvalidWorkspace, Limit, LocalPath, DestinationExists, Write, Verification, Publication }
+internal enum BackupProblem { SourceChanged, InvalidWorkspace, Limit, LocalPath, DestinationExists, Write, Verification, Publication, PassphraseRequired, WrongPassphrase }
 
 internal sealed class WorkspaceBackupException(BackupProblem problem, string message) : Exception(message)
 {
@@ -51,12 +51,19 @@ internal sealed record BackupProfile(Guid Id, string Name, string Host, int Port
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? ReconnectAttempts { get; init; }
 
+    /// <summary>A13: Wake-on-LAN, as connections.json stores it; absent when not set. Profiles schema 4.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ProfileWakeOnLan? WakeOnLan { get; init; }
+
     /// <summary>True when the payload, with or without Notes, has a member that only profiles schema 2 has.</summary>
     internal bool UsesSchema2(bool notesIncluded) =>
         notesIncluded && MultilineNotes is not null || Display is not null || Environment is not null || AdminSession;
 
     /// <summary>B13, B10: true when the payload has a member that only profiles schema 3 has.</summary>
     internal bool UsesSchema3 => Gateway is not null || ReconnectAttempts is not null;
+
+    /// <summary>A13: true when the payload has the member that only profiles schema 4 has.</summary>
+    internal bool UsesSchema4 => WakeOnLan is not null;
 
     public static BackupProfile Capture(ConnectionProfile source) =>
         new(source.Id, source.Name, source.Host, source.Port, source.Username, source.Group,
@@ -65,7 +72,7 @@ internal sealed record BackupProfile(Guid Id, string Name, string Host, int Port
             Notes = source.Notes is null ? null : ConnectionProfile.SingleLineNotes(source.Notes),
             MultilineNotes = source.HasMultilineNotes ? ConnectionProfile.NormalizeLineBreaks(source.Notes!) : null,
             Display = source.Display, Environment = source.Environment, AdminSession = source.AdminSession, Gateway = source.Gateway,
-            ReconnectAttempts = source.ReconnectAttempts
+            ReconnectAttempts = source.ReconnectAttempts, WakeOnLan = source.WakeOnLan
         };
 
     /// <summary>The profile as RDCM loads it from connections.json, so a recovered payload means the same.</summary>
@@ -73,7 +80,8 @@ internal sealed record BackupProfile(Guid Id, string Name, string Host, int Port
     {
         Id = Id, Name = Name, Host = Host, Port = Port, Username = Username, Group = Group, Tags = Tags,
         Notes = MultilineNotes ?? Notes ?? "", LocalResources = LocalResources?.ToNative(), Display = Display,
-        Environment = Environment, AdminSession = AdminSession, Gateway = Gateway, ReconnectAttempts = ReconnectAttempts
+        Environment = Environment, AdminSession = AdminSession, Gateway = Gateway, ReconnectAttempts = ReconnectAttempts,
+        WakeOnLan = WakeOnLan
     };
 }
 
@@ -106,12 +114,14 @@ internal sealed record WorkspaceBackupSnapshot(ImmutableArray<BackupProfile> Pro
     /// D11/D12: profiles schema 2 adds MultilineNotes, Display, Environment and AdminSession. A backup whose profiles
     /// payload has none of them is still written as schema 1, so RDCM 2.2 and older verify it as before. B13: schema 3
     /// adds Gateway (and B10 ReconnectAttempts); a backup without them is written as schema 2 or 1, so RDCM 2.3 (and older) verify it, and they refuse
-    /// a schema 3 backup rather than restore its connections without their gateway.
+    /// a schema 3 backup rather than restore its connections without their gateway. A13: schema 4 adds WakeOnLan in the same
+    /// way, so RDCM 2.4 (and older) refuse a backup with it rather than restore its connections without it.
     /// </summary>
-    public const int ProfilesSchemaVersion = 3;
+    public const int ProfilesSchemaVersion = 4;
 
     public int ProfilesSchema(bool notesIncluded) =>
-        Profiles.Any(profile => profile.UsesSchema3) ? 3 : Profiles.Any(profile => profile.UsesSchema2(notesIncluded)) ? 2 : 1;
+        Profiles.Any(profile => profile.UsesSchema4) ? 4 : Profiles.Any(profile => profile.UsesSchema3) ? 3
+            : Profiles.Any(profile => profile.UsesSchema2(notesIncluded)) ? 2 : 1;
     // The native profile editor does not cap these free-text fields. Bound their portable UTF-8 representation.
     public const int MaxTextBytes = 64 * 1024;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
@@ -169,7 +179,7 @@ internal sealed record WorkspaceBackupSnapshot(ImmutableArray<BackupProfile> Pro
                 !profile.Tags.SequenceEqual(native.Tags ?? [], StringComparer.Ordinal) ||
                 !Equals(native.Display, profile.Display) ||
                 !string.Equals(native.Environment, profile.Environment, StringComparison.Ordinal) ||
-                native.Gateway != profile.Gateway || native.ReconnectAttempts != profile.ReconnectAttempts)
+                native.Gateway != profile.Gateway || native.ReconnectAttempts != profile.ReconnectAttempts || native.WakeOnLan != profile.WakeOnLan)
                 throw Invalid($"Connection profile {i + 1} is invalid. Check your connections before backing up.");
         }
 

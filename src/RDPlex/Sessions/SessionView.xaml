@@ -145,6 +145,10 @@
                     </StackPanel>
                     <!-- B5, B6: recovery a failed tab offers; nothing runs until one is chosen. MainWindow names and wires them. -->
                     <WrapPanel x:Name="RecoveryActions" HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed">
+                        <!-- A13: only when the computer didn't answer and its saved connection has a MAC address. -->
+                        <Button x:Name="WakeButton" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE7E8;"
+                                Content="Wake and reconnect" Margin="0,2,4,2" Visibility="Collapsed"
+                                ToolTip="Send a Wake-on-LAN packet to the computer, then check the port every 5 seconds and connect when it answers. Stops when you cancel, or after 30 minutes." />
                         <Button x:Name="WaitButton" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE895;"
                                 Content="Reconnect when available" Margin="0,2,4,2"
                                 ToolTip="Check the port every 5 seconds and connect when it answers. Stops when you cancel, or after 30 minutes." />

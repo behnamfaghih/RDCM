@@ -12,7 +12,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-$BaselineUrl  = 'https://github.com/behnamfaghih/RDCM/releases/download/v1.5.3/RDCM-1.5.3-win-x64.msi'
+$BaselineUrl  = 'https://github.com/behnamfaghih/RDPlex/releases/download/v1.5.3/RDCM-1.5.3-win-x64.msi'
 $BaselineSha  = '53815a0f409c0ce35618fc977570141a6e8255b91ebeb8cb29cc4d3aa8852d27'
 $BaselineCode = '{3A40C512-2A3B-4937-8605-F7435A07BC5F}'  # matches Evidence/INSTALLER-CONTRACT.md (official-1.5.3)
 # The published 1.5.3 ships the RDCM-named files; the scratch candidates are built from this source and ship the

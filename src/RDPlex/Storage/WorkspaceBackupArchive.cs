@@ -71,8 +71,10 @@ internal static class WorkspaceBackupArchive
 
     public static void Export(string destination, WorkspaceBackupSnapshot snapshot, bool includeNotes,
         CancellationToken cancellation, IProgress<BackupProgress>? progress = null,
-        Action<BackupStep, string?>? checkpoint = null, Func<bool>? beginPublication = null)
+        Action<BackupStep, string?>? checkpoint = null, Func<bool>? beginPublication = null, BackupPassphrase? passphrase = null)
     {
+        if (passphrase is { Length: 0 } or { IsWellFormed: false })
+            throw new ArgumentException("A backup passphrase can't be empty or have a lone surrogate.", nameof(passphrase));
         string? temporary = null;
         void Reach(BackupStep step)
         {
@@ -116,13 +118,23 @@ internal static class WorkspaceBackupArchive
                 // The writer closes before validation. The separate owning lease denies competing writes,
                 // replacement or deletion until the verified file is renamed or discarded.
                 using (var writer = new FileStream(new SafeFileHandle(lease.DangerousGetHandle(), ownsHandle: false), FileAccess.Write))
+                // Sized for the uncompressed entries so the archive is never copied to a larger buffer, and the one buffer
+                // that held it in plain form is cleared once it is sealed (security review of D4).
+                using (var sealing = passphrase is null ? null
+                    : new MemoryStream(manifestBytes.Length + payloads.Sum(payload => payload.Bytes.Length) + 64 * 1024))
                 {
-                    using (var zip = new ZipArchive(writer, ZipArchiveMode.Create, leaveOpen: true))
+                    using (var zip = new ZipArchive((Stream?)sealing ?? writer, ZipArchiveMode.Create, leaveOpen: true))
                     {
                         WriteEntry(zip, ManifestName, manifestBytes, BackupStep.WriteManifest);
                         foreach (var payload in payloads)
                             WriteEntry(zip, payload.Descriptor.Name, payload.Bytes, payload.Spec.Write);
                         Reach(BackupStep.CloseArchive);
+                    }
+                    // D4: with a passphrase, only the sealed envelope of the finished archive reaches the disk.
+                    if (sealing is not null)
+                    {
+                        try { WorkspaceBackupEnvelope.Seal(sealing.GetBuffer().AsSpan(0, (int)sealing.Length), passphrase!, writer); }
+                        finally { CryptographicOperations.ZeroMemory(sealing.GetBuffer()); }
                     }
                     Reach(BackupStep.Flush);
                     writer.Flush(flushToDisk: true);
@@ -135,7 +147,11 @@ internal static class WorkspaceBackupArchive
                            FileShare.ReadWrite | FileShare.Delete))
                 {
                     BackupManifest verified;
-                    try { verified = Read(reader, cancellation, Reach); }
+                    try
+                    {
+                        verified = passphrase is null ? Read(reader, cancellation, Reach) :
+                            ReadSealed(reader, passphrase, cancellation, Reach);
+                    }
                     catch (WorkspaceBackupException) { throw VerificationError(); }
                     if (verified.CreatedUtc != manifest.CreatedUtc || verified.CreatedByVersion != productVersion ||
                         verified.NotesIncluded != includeNotes || !verified.Payloads.SequenceEqual(manifest.Payloads))
@@ -168,7 +184,7 @@ internal static class WorkspaceBackupArchive
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException
-                                              or JsonException or ArgumentException or NotSupportedException)
+                                              or JsonException or ArgumentException or NotSupportedException or CryptographicException)
         {
             throw stage switch
             {
@@ -203,30 +219,52 @@ internal static class WorkspaceBackupArchive
         }
     }
 
-    public static BackupManifest Verify(string path, CancellationToken cancellation)
+    /// <summary>D4: a passphrase backup needs <paramref name="passphrase"/>; without it the problem is PassphraseRequired.</summary>
+    public static BackupManifest Verify(string path, CancellationToken cancellation, BackupPassphrase? passphrase = null)
     {
         try
         {
             using var directory = new WorkspaceBackupDirectory(path);
             using var file = directory.OpenWorkspaceSource() ?? throw new FileNotFoundException();
-            return Read(file, cancellation, null);
+            return ReadAny(file, passphrase, cancellation);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
-            InvalidDataException or JsonException or ArgumentException or NotSupportedException or WorkspaceBackupException)
+            InvalidDataException or JsonException or ArgumentException or NotSupportedException or
+            WorkspaceBackupException { Problem: not (BackupProblem.PassphraseRequired or BackupProblem.WrongPassphrase) })
         {
             throw VerificationError();
         }
     }
 
     // Used by the exporter's read-back check and the clean-destination verification tooling.
-    internal static BackupManifest Verify(Stream file, CancellationToken cancellation)
+    internal static BackupManifest Verify(Stream file, CancellationToken cancellation, BackupPassphrase? passphrase = null)
     {
-        try { return Read(file, cancellation, null); }
+        try { return ReadAny(file, passphrase, cancellation); }
         catch (Exception exception) when (exception is IOException or InvalidDataException or JsonException or
-            ArgumentException or NotSupportedException or WorkspaceBackupException)
+            ArgumentException or NotSupportedException or
+            WorkspaceBackupException { Problem: not (BackupProblem.PassphraseRequired or BackupProblem.WrongPassphrase) })
         {
             throw VerificationError();
         }
+    }
+
+    private static BackupManifest ReadAny(Stream file, BackupPassphrase? passphrase, CancellationToken cancellation)
+    {
+        if (!WorkspaceBackupEnvelope.IsSealed(file)) return Read(file, cancellation, null);
+        return passphrase is null ? throw WorkspaceBackupEnvelope.PassphraseRequired() : ReadSealed(file, passphrase, cancellation, null);
+    }
+
+    // D4: the decrypted archive passes the same reader and limits as a backup without a passphrase.
+    private static BackupManifest ReadSealed(Stream file, BackupPassphrase passphrase, CancellationToken cancellation,
+        Action<BackupStep>? checkpoint)
+    {
+        var archive = WorkspaceBackupEnvelope.Open(file, passphrase, cancellation);
+        try
+        {
+            using var content = new MemoryStream(archive, writable: false);
+            return Read(content, cancellation, checkpoint);
+        }
+        finally { CryptographicOperations.ZeroMemory(archive); }
     }
 
     private static BackupManifest Read(Stream file, CancellationToken cancellation, Action<BackupStep>? checkpoint)
@@ -314,7 +352,10 @@ internal static class WorkspaceBackupArchive
             {
                 throw VerificationError();
             }
-            propertyLimit = token != JsonTokenType.PropertyName ? -1 : ArrayLimit(ref reader, spec);
+            // Matching a member name unescapes it. An escape the reader can't unescape, such as an unpaired surrogate, throws
+            // InvalidOperationException, which fails like any other malformed payload.
+            try { propertyLimit = token != JsonTokenType.PropertyName ? -1 : ArrayLimit(ref reader, spec); }
+            catch (InvalidOperationException) { throw VerificationError(); }
         }
     }
 
