@@ -317,7 +317,7 @@ public sealed class TemplateStore(string filePath)
         {
             using var json = JsonDocument.Parse(file);
             var root = json.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("Version", out var versionField) ||
+            if (root.ValueKind != JsonValueKind.Object || !StoredJson.TryGetMember(root, "Version", out var versionField) ||
                 versionField.ValueKind != JsonValueKind.Number || !versionField.TryGetInt32(out var version) || version < 1)
                 throw new InvalidDataException("The template file is missing required data.");
             if (version != CurrentVersion)

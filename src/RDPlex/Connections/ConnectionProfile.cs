@@ -110,6 +110,13 @@ public sealed class ConnectionProfile : IJsonOnDeserialized
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? ReconnectAttempts { get; set; }
 
+    /// <summary>
+    /// A13: Wake-on-LAN for this connection's computer; absent when it has none. Written first by the next release (2.5.0,
+    /// as planned), whose first save with it keeps the before-2.5.0 checkpoint (TD-01 rule 3). Declared last.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ProfileWakeOnLan? WakeOnLan { get; set; }
+
     /// <summary>B10: the control's documented range for MaxReconnectAttempts.</summary>
     internal const int MaxReconnectAttempts = 200;
 

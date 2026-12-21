@@ -201,23 +201,119 @@ internal static partial class WorkspaceBackupChecks
         Require(!File.Exists(huge) && !Directory.EnumerateFiles(folder, "*.tmp").Any());
     });
 
-    public static int VerifyForRecovery(string path)
+    public static int VerifyForRecovery(string path, Func<BackupPassphrase>? askPassphrase = null)
     {
         try
         {
             using var directory = new WorkspaceBackupDirectory(Path.GetFullPath(path));
             using var file = directory.OpenWorkspaceSource() ?? throw new FileNotFoundException();
-            var manifest = WorkspaceBackupArchive.Verify(file, CancellationToken.None);
+            // D4: only an encrypted backup asks for its passphrase.
+            var encrypted = WorkspaceBackupEnvelope.IsSealed(file);
+            using var passphrase = encrypted ? (askPassphrase ?? AskPassphrase)() : null;
+            var manifest = WorkspaceBackupArchive.Verify(file, CancellationToken.None, passphrase);
             file.Position = 0;
             var digest = Convert.ToHexString(SHA256.HashData(file));
-            Console.WriteLine($"Verified workspace backup format {manifest.FormatVersion}. Notes included: {manifest.NotesIncluded}.");
+            Console.WriteLine($"Verified workspace backup format {manifest.FormatVersion}{(encrypted ? ", encrypted with a passphrase" : "")}. Notes included: {manifest.NotesIncluded}.");
             Console.WriteLine($"Archive SHA-256: {digest}");
-            return 0;
+            if (!encrypted) return 0;
+            // Exit code 2 stops the documented recovery script, which can only copy from a plaintext backup.
+            Console.Error.WriteLine("To recover from it, first write a plaintext copy with --decrypt-workspace-backup.");
+            return 2;
         }
         catch (Exception exception) when (exception is WorkspaceBackupException or IOException or UnauthorizedAccessException or ArgumentException)
         {
+            if (exception is WorkspaceBackupException { Problem: BackupProblem.WrongPassphrase } wrong) Console.Error.WriteLine(wrong.Message);
             Console.Error.WriteLine("Verification failed. Do not copy any workspace files from this archive.");
             return 1;
         }
+    }
+
+    /// <summary>D4 recovery: writes the verified plaintext archive of an encrypted backup to a new file, never over one.</summary>
+    public static int DecryptForRecovery(string path, string copy, Func<BackupPassphrase>? askPassphrase = null)
+    {
+        try
+        {
+            using var directory = new WorkspaceBackupDirectory(Path.GetFullPath(path));
+            using var file = directory.OpenWorkspaceSource() ?? throw new FileNotFoundException();
+            if (!WorkspaceBackupEnvelope.IsSealed(file))
+            {
+                Console.Error.WriteLine("This backup has no passphrase. Use it as it is; no copy was written.");
+                return 1;
+            }
+            using var passphrase = (askPassphrase ?? AskPassphrase)();
+            var archive = WorkspaceBackupEnvelope.Open(file, passphrase, CancellationToken.None);
+            try
+            {
+                var manifest = WorkspaceBackupArchive.Verify(new MemoryStream(archive, writable: false), CancellationToken.None);
+                var output = new FileStream(Path.GetFullPath(copy), FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                try
+                {
+                    using (output)
+                    {
+                        output.Write(archive);
+                        output.Flush(flushToDisk: true);
+                    }
+                }
+                catch
+                {
+                    // A partly written copy holds plaintext and would read as a finished one.
+                    File.Delete(output.Name);
+                    throw;
+                }
+                Console.WriteLine($"Verified workspace backup format {manifest.FormatVersion}. Notes included: {manifest.NotesIncluded}.");
+                Console.WriteLine($"Wrote a plaintext copy to {Path.GetFullPath(copy)}. Recover from the copy, then delete it.");
+                return 0;
+            }
+            finally { CryptographicOperations.ZeroMemory(archive); }
+        }
+        catch (Exception exception) when (exception is WorkspaceBackupException or IOException or UnauthorizedAccessException or
+                                              ArgumentException or InvalidDataException)
+        {
+            if (exception is WorkspaceBackupException { Problem: BackupProblem.WrongPassphrase } wrong) Console.Error.WriteLine(wrong.Message);
+            Console.Error.WriteLine("No copy was written. Do not copy any workspace files from this archive.");
+            return 1;
+        }
+    }
+
+    // Typed at the console without echo; piped input is read up to the end of its first line. Longer than the dialog's
+    // fields allow is refused rather than cut, as a cut passphrase could never open the backup.
+    private static BackupPassphrase AskPassphrase()
+    {
+        Console.Error.Write("Backup passphrase (not shown): ");
+        var typed = GC.AllocateArray<char>(BackupPassphrase.MaxLength + 1, pinned: true);
+        var length = 0;
+        try
+        {
+            while (true)
+            {
+                char next;
+                if (Console.IsInputRedirected)
+                {
+                    var read = Console.In.Read();
+                    if (read is -1 or '\n') break;
+                    next = (char)read;
+                }
+                else
+                {
+                    var key = Console.ReadKey(intercept: true);
+                    if (key.Key == ConsoleKey.Enter) break;
+                    if (key.Key == ConsoleKey.Backspace)
+                    {
+                        if (length > 0) typed[--length] = '\0';
+                        continue;
+                    }
+                    next = key.KeyChar;
+                }
+                if (!char.IsControl(next) && length < typed.Length) typed[length++] = next;
+            }
+            Console.Error.WriteLine();
+            if (length > BackupPassphrase.MaxLength)
+            {
+                Console.Error.WriteLine($"A backup passphrase has at most {BackupPassphrase.MaxLength:N0} characters.");
+                throw new ArgumentException("The passphrase is too long.");
+            }
+            return BackupPassphrase.From(typed.AsSpan(0, length));
+        }
+        finally { Array.Clear(typed); }
     }
 }

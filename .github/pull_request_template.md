@@ -11,4 +11,4 @@
 - [ ] New behaviour has a check, or the PR says why it can't have one without an RDP host
 - [ ] Tests, logs and screenshots use fictional data only: no real hosts, accounts or passwords
 - [ ] README.md and the screenshots still describe what RDPlex does
-- [ ] Commits have no co-author or AI attribution trailers ([contributing](https://github.com/behnamfaghih/RDCM/blob/main/CONTRIBUTING.md#commits))
+- [ ] Commits have no co-author or AI attribution trailers ([contributing](https://github.com/behnamfaghih/RDPlex/blob/main/CONTRIBUTING.md#commits))

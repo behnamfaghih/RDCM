@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        RDPlex is a Windows Remote Desktop (RDP) manager for one person's own connections. Some things are out of scope on purpose: other protocols such as SSH or VNC, storing passwords (Windows keeps sign-ins), accounts, sync and telemetry. The [feature backlog](https://github.com/behnamfaghih/RDCM/blob/main/docs/FEATURE-BACKLOG.md) says what's planned, deferred or ruled out.
+        RDPlex is a Windows Remote Desktop (RDP) manager for one person's own connections. Some things are out of scope on purpose: other protocols such as SSH or VNC, storing passwords (Windows keeps sign-ins), accounts, sync and telemetry. The [feature backlog](https://github.com/behnamfaghih/RDPlex/blob/main/docs/FEATURE-BACKLOG.md) says what's planned, deferred or ruled out.
   - type: textarea
     id: workflow
     attributes:

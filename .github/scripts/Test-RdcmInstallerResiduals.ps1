@@ -28,7 +28,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 # Same pin as Test-RdcmInstallerMatrix.ps1.
-$BaselineUrl  = 'https://github.com/behnamfaghih/RDCM/releases/download/v1.5.3/RDCM-1.5.3-win-x64.msi'
+$BaselineUrl  = 'https://github.com/behnamfaghih/RDPlex/releases/download/v1.5.3/RDCM-1.5.3-win-x64.msi'
 $BaselineSha  = '53815a0f409c0ce35618fc977570141a6e8255b91ebeb8cb29cc4d3aa8852d27'
 $BaselineCode = '{3A40C512-2A3B-4937-8605-F7435A07BC5F}'
 # The published 1.5.3 runs as Programs\RDCM\RDCM.exe (process RDCM); the candidate, built from this source, as
