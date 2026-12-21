@@ -124,6 +124,7 @@ internal static class LiveSoakChecks
                 "the remote desktop takes keyboard focus");
             var root = new System.Windows.Interop.WindowInteropHelper(window).Handle;
             var native = session.Controls.OfType<System.Windows.Forms.AxHost>().Single();
+            var nativeHandle = native.Handle;
             var generation = session.ControlGeneration;
             var generationWhenFocusLeft = 0;
             var focusWhenLeft = IntPtr.Zero;
@@ -139,7 +140,8 @@ internal static class LiveSoakChecks
             session.Dispose();
             Require(generation > 0 && generationWhenFocusLeft == generation,
                 $"keyboard focus leaves the control before it is released (generation {generationWhenFocusLeft} of {generation})");
-            Require(IsWithin(root, focusWhenLeft), $"keyboard focus goes to RDCM's window (0x{focusWhenLeft:X})");
+            Require(IsWithin(root, focusWhenLeft) && !IsWithin(nativeHandle, focusWhenLeft),
+                $"keyboard focus goes to RDCM's window (0x{focusWhenLeft:X})");
         }
         finally
         {

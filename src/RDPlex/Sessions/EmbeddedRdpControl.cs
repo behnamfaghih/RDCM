@@ -1013,9 +1013,10 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
 
     /// <summary>
     /// Keyboard focus leaves the current control for RDCM's window before the control is asked to disconnect and released.
-    /// Released with focus in it, a connected control kept its session's memory for good: about 100 MB, 70 to 90 handles and
-    /// a GDI object per closed tab, even when released only once it no longer reported a connection. With focus moved out
-    /// first, none of it (hosted soak, 21 December 2026).
+    /// Released without having lost focus, a connected control kept its session's memory for good: about 100 MB, 70 to 90
+    /// handles and a GDI object per closed tab, even when released only once it no longer reported a connection. Seeing
+    /// focus leave first is enough, even though WPF hands focus straight back to the session's host: none of that growth
+    /// remained (hosted soak, 21 December 2026).
     /// </summary>
     private void MoveFocusOutOfControl()
     {
