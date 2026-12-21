@@ -1608,8 +1608,8 @@ internal static partial class LiveScenarioChecks
         bool InFullScreen() => tab.Session.IsFullScreen && ReadSetting(() => (object)client.FullScreen) == "True";
         bool Left() => !tab.Session.IsFullScreen && ReadSetting(() => (object)client.FullScreen) == "False";
         // The remote monitors' bounding box (right and bottom inclusive) and whether it matches the local layout. Before full
-        // screen it is the desktop the session has in its tab, which it keeps in full screen when the host lays out one monitor,
-        // because RDPlex sends no display update in full screen (TD-05).
+        // screen it is the desktop the session has in its tab, which it keeps in full screen when the host lays out one monitor
+        // and refuses the update RDPlex then sends for the monitor (TD-05).
         (System.Drawing.Rectangle? Box, bool? Matches) RemoteBox()
         {
             try
@@ -1649,6 +1649,13 @@ internal static partial class LiveScenarioChecks
                                    $"remote monitors {remote?.ToString() ?? "unavailable"}; layout {RemoteLayout(Ocx(tab.Session)!)}");
         // Phase 8: monitors at different scales. Geometry, DPI awareness and the pointer's client coordinates, no screen content.
         LiveLabChecks.Enter("b3: measuring each monitor", TimeSpan.FromSeconds(30));
+        // When the host laid out one monitor at the tab's size, RDPlex asks it to fill the monitor: time for the answer.
+        var fitting = Stopwatch.StartNew();
+        while (fitting.Elapsed < TimeSpan.FromSeconds(8) && RemoteBox().Box?.Size != expected.Size)
+        {
+            System.Windows.Forms.Application.DoEvents();
+            Thread.Sleep(50);
+        }
         var (remoteBox, layoutMatches) = RemoteBox();
         var scale = MixedScaleProbe.Measure(Root(), expected, remoteBox, layoutMatches, tabDesktop, allGiven, length =>
         {
@@ -1659,6 +1666,13 @@ internal static partial class LiveScenarioChecks
                 Thread.Sleep(20);
             }
         });
+        result.Note("full-screen updates", $"{display.FullScreenUpdatesTried} tried, {display.FullScreenUpdatesAccepted} accepted");
+        // Black bars pass only where the host refused the update RDPlex sent for the monitor.
+        if (scale.KeptTabDesktop is not null && (display.FullScreenUpdatesTried == 0 || display.FullScreenUpdatesAccepted > 0))
+        {
+            scale.Problems.Add(display.FullScreenUpdatesTried == 0 ? "RDPlex didn't ask the host to fill the monitor"
+                : "the host accepted the update for the monitor, yet the tab's desktop stayed");
+        }
         result.Note("monitor scales", string.Join("; ", scale.Lines));
         result.Note("monitor scale problems", scale.Problems.Count == 0 ? "none" : string.Join("; ", scale.Problems));
         var updatesBeforeLeaving = display.UpdatesSent;
@@ -1714,7 +1728,7 @@ internal static partial class LiveScenarioChecks
                         $"; the control's own leave put the session back in its tab{(fitted ? ", fitted to it as one monitor" : " (the host refused the display update)")}; " +
                         "the same full screen after a reconnect, leaving through RDPlex; every covered monitor had " +
                         (scale.KeptTabDesktop is null ? "an exact, per-monitor aware output"
-                            : "a per-monitor aware output at the tab's desktop size (no display update in full screen: black bars)") +
+                            : "a per-monitor aware output at the tab's desktop size (the host refused the update for the monitor: black bars)") +
                         " that got the pointer's physical offset");
         }
         else

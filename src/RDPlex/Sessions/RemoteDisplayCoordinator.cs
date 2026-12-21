@@ -95,6 +95,8 @@ public sealed class RemoteDisplayCoordinator
     private bool _failureReported;
     private bool _suspended;
     private bool _resyncPending;
+    // B3: the size asked for the monitor full screen covers, once per full screen (a host that refuses isn't asked again).
+    private (int Width, int Height)? _fullScreenAsked;
     // B3: the remote layout may not be the size sent (across the monitors); the next settle sends the resolution once.
     private bool _acrossMonitorsFitPending;
     // B3: the last size reported that differed from the size sent, answered once; a host that clamps isn't asked again.
@@ -128,6 +130,10 @@ public sealed class RemoteDisplayCoordinator
 
     /// <summary>Display updates sent to a connected session (diagnostics and tests).</summary>
     public int UpdatesSent { get; private set; }
+
+    /// <summary>B3: updates tried, and accepted, for the monitor full screen covers (diagnostics and tests).</summary>
+    public int FullScreenUpdatesTried { get; private set; }
+    public int FullScreenUpdatesAccepted { get; private set; }
 
     /// <summary>Physical size and DPI of the session area, measured from layout; falls back to the control's own size.</summary>
     public SessionAreaMetrics Area => _area ?? _fallbackArea();
@@ -174,7 +180,7 @@ public sealed class RemoteDisplayCoordinator
     /// B3: a session that spans the monitors in full screen reports a remote desktop size. A size other than the one sent
     /// (a layout across the monitors again, after a host's hand-over or a reconnect) gets its resolution once more after
     /// the settle delay, but the same size again only after the host has shown the size sent: a host that clamps the
-    /// size isn't asked again. Nothing is sent while full screen, where leaving re-syncs anyway.
+    /// size isn't asked again. Nothing is sent from here while full screen, where leaving re-syncs anyway.
     /// </summary>
     public void OnRemoteSizeAcrossMonitors(int width, int height)
     {
@@ -230,6 +236,43 @@ public sealed class RemoteDisplayCoordinator
     {
         _suspended = true;
         _resyncPending = false;
+        _fullScreenAsked = null;
+    }
+
+    /// <summary>
+    /// B3: in full screen across the monitors the host laid out one monitor at another size (the tab's), so the monitor
+    /// showed it with black bars around it. With Fit to tab, asks once for the monitor full screen covers; a fixed resolution
+    /// stays as chosen. Leaving full screen re-syncs to the tab as usual. A refusal is only logged: the session keeps its
+    /// size until it leaves.
+    /// </summary>
+    public void FitFullScreen(SessionAreaMetrics monitor)
+    {
+        if (!_suspended || !_isConnected() || !Resolution.IsFitToTab)
+        {
+            return;
+        }
+        var settings = RemoteDisplayPlan.For(Resolution, Scale, monitor);
+        var size = (settings.DesktopWidth, settings.DesktopHeight);
+        if (_sentDesktopSize == size || _fullScreenAsked == size)
+        {
+            return;
+        }
+        _fullScreenAsked = size;
+        FullScreenUpdatesTried++;
+        try
+        {
+            _client.Apply(settings);
+        }
+        catch (RemoteDisplayUpdateException exception)
+        {
+            AppLog.Information($"Full screen: the remote computer kept its size (0x{(exception.InnerException ?? exception).HResult:X8}).");
+            return;
+        }
+        UpdatesSent++;
+        FullScreenUpdatesAccepted++;
+        _sentDesktopSize = size;
+        AppLog.Information($"Remote display update {UpdatesSent} (full screen): {settings.DesktopWidth} × {settings.DesktopHeight} for a " +
+                           $"{monitor.Width} × {monitor.Height} monitor at {monitor.Dpi}.");
     }
 
     /// <summary>

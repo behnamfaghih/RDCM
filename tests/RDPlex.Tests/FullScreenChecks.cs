@@ -37,7 +37,8 @@ internal static class FullScreenChecks
             ForegroundRules);
         run("B3 monitors: both container-handled full-screen requests reach the session, never as entry or exit, and a failing " +
             "receiver stays out of COM", SpanningRequests);
-        run("B3 monitors: a session connected across every monitor gets one display update that fits it to its tab", SpanningConnectFitsTab);
+        run("B3 monitors: a session connected across every monitor gets one display update that fits it to its tab, and one for the " +
+            "monitor full screen covers when the host laid out the tab's size", SpanningConnectFitsTab);
         run("B3 monitors: full screen covers every monitor when the host gives them all, else the one it gave, else the monitor RDPlex is on",
             SpanningBounds);
         run("B3 monitors: the spanning window covers the virtual screen, is owned by RDPlex, ignores scale changes, turns a close into " +
@@ -97,6 +98,23 @@ internal static class FullScreenChecks
         display.OnRemoteSizeAcrossMonitors(3440, 2520);
         delay.Elapse(display);
         Require(client.Applied.Count == 2, "Nothing is sent while full screen.");
+        // The host laid out one monitor at the tab's size: one update for the monitor full screen covers, then the tab again.
+        display.FitFullScreen(new SessionAreaMetrics(1920, 1080, new Dpi(120)));
+        display.FitFullScreen(new SessionAreaMetrics(1920, 1080, new Dpi(120)));
+        Require(client.Applied is [_, _, { DesktopWidth: 1920, DesktopHeight: 1080 }] && display.FullScreenUpdatesAccepted == 1,
+            $"In full screen on one monitor, one update fills it ({string.Join(", ", client.Applied.Select(s => $"{s.DesktopWidth}x{s.DesktopHeight}"))}).");
+        display.ResumeAfterFullScreen(resync: true);
+        delay.Elapse(display);
+        Require(client.Applied is [_, _, _, { DesktopWidth: 1024, DesktopHeight: 768 }], "Leaving full screen fits the tab again.");
+        display.FitFullScreen(new SessionAreaMetrics(1920, 1080, new Dpi(120)));
+        Require(client.Applied.Count == 4, "Out of full screen, nothing is sent for a monitor.");
+        display.SuspendForFullScreen();
+        client.Reject = true;
+        display.FitFullScreen(new SessionAreaMetrics(1920, 1080, new Dpi(120)));
+        display.FitFullScreen(new SessionAreaMetrics(1920, 1080, new Dpi(120)));
+        Require(display.FullScreenUpdatesTried == 2 && display.FullScreenUpdatesAccepted == 1 && client.Applied.Count == 4,
+            $"A host that refuses is asked once a full screen ({display.FullScreenUpdatesTried} tried, {display.FullScreenUpdatesAccepted} accepted).");
+        client.Reject = false;
 
         var clampClient = new FakeDisplayClient { Connected = true };
         var clampDelay = new FakeSettleDelay();

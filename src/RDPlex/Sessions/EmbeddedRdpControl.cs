@@ -566,6 +566,13 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
                 AppLog.Information($"Session {_controller.Identity.SessionId}: full screen covers {bounds.Width} × {bounds.Height} " +
                                    $"({(matches ? "every monitor" : "the monitors the computer gave")}).");
             }
+            // A desktop smaller than the one monitor covered (the tab's, centred with black bars): ask the host to fill it.
+            // A larger layout (several monitors that don't match) is left as the host gave it.
+            if (box.Size != bounds.Size && box.Width <= bounds.Width && box.Height <= bounds.Height
+                && MonitorLayout.GetMonitors().FirstOrDefault(monitor => monitor.Bounds == bounds) is { } covered)
+            {
+                _display.FitFullScreen(new SessionAreaMetrics(bounds.Width, bounds.Height, covered.Dpi));
+            }
         }
         catch (Exception exception) when (NativeClient.IsNativeFailure(exception))
         {
