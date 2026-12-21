@@ -37,6 +37,8 @@ $NewFiles     = 'RDPlex.exe', 'RDPlex.dll', 'RDPlex.runtimeconfig.json', 'RDPlex
 $AppProcesses = 'RDPlex', 'RDCM'
 # Package.wxs CloseRdcm: the running 1.5.3 is RDCM.exe, so the candidate asks with this text.
 $CloseText    = "RDCM (now RDPlex) is running. Close it, then select Retry. (Ignore asks it to close itself; you'll be asked to confirm if remote sessions are open.)"
+# The published package's own removal, nested in the upgrade, still asks in its own words (seen in run 50722883652).
+$BaselineCloseText = "RDCM is running. Close RDCM, then select Retry. (Ignore asks RDCM to close itself; you'll be asked to confirm if remote sessions are open.)"
 $installDir   = Join-Path $env:LOCALAPPDATA 'Programs\RDCM'
 $userdata     = Join-Path $env:LOCALAPPDATA 'RDCM'
 $LabName      = 'Residual lab (synthetic)'
@@ -414,7 +416,7 @@ function Assert-NoRdcmDialog([string] $Step, $P) {
 # --- Installer windows: read, capture and answer each one as it opens ----------------------------------------------
 function Get-WindowKind([string] $Owner, [string] $Title, $Content) {
     $text = (@($Content.Texts) + $Title) -join "`n"
-    if ($Owner -eq 'msiexec' -and $text.Contains($CloseText)) { return 'installer-close-prompt' }
+    if ($Owner -eq 'msiexec' -and ($text.Contains($CloseText) -or $text.Contains($BaselineCloseText))) { return 'installer-close-prompt' }
     if ($Owner -eq 'msiexec' -and $text -match 'should be closed before continuing|close applications|files in use|being used by') { return 'installer-files-in-use' }
     if ($Owner -eq 'RDCM' -and $Title -eq 'Remote sessions are still active') { return 'rdcm-sessions-active' }
     if ($Owner -eq 'msiexec') { return 'installer-other' }
