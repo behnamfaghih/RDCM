@@ -177,6 +177,81 @@ internal static class TabOrderChecks
         }
     }
 
+    /// <summary>
+    /// Phase 8: where keyboard focus lands after switching tabs. The keyboard routes leave it on the tab they select, not on
+    /// the first button of its toolbar (WPF's choice), and leave focus outside the tabs alone; a click on a tab that isn't
+    /// connected keeps it on the tab. The tf live scenario clicks a connected session's tab, which sends the keyboard into it.
+    /// </summary>
+    public static void FocusAfterSwitch()
+    {
+        using var reserved = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        reserved.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        var port = ((IPEndPoint)reserved.LocalEndPoint!).Port;
+        var folder = Directory.CreateTempSubdirectory("rdcm-tab-focus-");
+        var profiles = new ProfileStore(Path.Combine(folder.FullName, "connections.json"));
+        profiles.Save(new[] { "Alpha", "Bravo", "Charlie" }.Select(name =>
+            new ConnectionProfile { Name = name, Host = "127.0.0.1", Port = port }).ToArray());
+        var window = new MainWindow(profiles, new AppSettingsStore(Path.Combine(folder.FullName, "settings.json")))
+            { ShowActivated = false, ShowInTaskbar = false };
+        window.Show();
+        try
+        {
+            var open = typeof(MainWindow).GetMethod("OpenTab", NonPublicInstance, [typeof(ConnectionProfile)])!;
+            foreach (var profile in window.Profiles.OrderBy(item => item.Name).ToArray()) open.Invoke(window, [profile]);
+            var strip = (TabControl)window.FindName("WorkspaceTabs");
+            var commands = (CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(window)!;
+            var (alpha, bravo, charlie) = (window.Tabs[0], window.Tabs[1], window.Tabs[2]);
+            string Focused() => Keyboard.FocusedElement is FrameworkElement element
+                ? $"{element.GetType().Name} '{System.Windows.Automation.AutomationProperties.GetName(element)}'" : "nothing";
+
+            strip.SelectedItem = alpha.Container;
+            window.Activate();
+            Idle(window);
+            var view = (FrameworkElement)alpha.Container.Content;
+            view.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+            Idle(window);
+            Require(view.IsKeyboardFocusWithin && !alpha.Container.IsKeyboardFocused, $"Focus starts in Alpha's toolbar ({Focused()}).");
+            commands.Get("session.next").Execute();
+            Idle(window);
+            Require(ReferenceEquals(strip.SelectedItem, bravo.Container) && bravo.Container.IsKeyboardFocused,
+                $"Ctrl+Tab from a tab's toolbar leaves focus on the tab it selects ({Focused()}).");
+            commands.Get("session.previous").Execute();
+            Idle(window);
+            Require(ReferenceEquals(strip.SelectedItem, alpha.Container) && alpha.Container.IsKeyboardFocused,
+                $"Ctrl+Shift+Tab leaves focus on the tab it selects ({Focused()}).");
+            commands.Get("session.goto.3").Execute();
+            Idle(window);
+            Require(ReferenceEquals(strip.SelectedItem, charlie.Container) && charlie.Container.IsKeyboardFocused,
+                $"Ctrl+3 leaves focus on the tab it selects ({Focused()}).");
+
+            var search = (UIElement)window.FindName("SearchBox");
+            search.Focus();
+            Idle(window);
+            commands.Get("session.next").Execute();
+            Idle(window);
+            Require(ReferenceEquals(strip.SelectedItem, alpha.Container) && search.IsKeyboardFocused,
+                $"Ctrl+Tab with focus outside the tabs leaves it there ({Focused()}).");
+
+            // A click on Bravo's tab (Bravo isn't connected), after WPF moved focus into its toolbar.
+            strip.SelectedItem = bravo.Container;
+            ((FrameworkElement)bravo.Container.Content).MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+            Idle(window);
+            typeof(MainWindow).GetMethod("FocusSessionAfterTabClick", NonPublicInstance)!.Invoke(window, [bravo]);
+            Idle(window);
+            Require(bravo.Session.Snapshot.State != RdpSessionState.Connected && bravo.Container.IsKeyboardFocused,
+                $"A click on a tab that isn't connected leaves focus on the tab ({bravo.Session.Snapshot.State}, {Focused()}).");
+
+            var close = typeof(MainWindow).GetMethod("CloseTab", NonPublicInstance)!;
+            foreach (var tab in window.Tabs.ToArray()) close.Invoke(window, [tab, false]);
+        }
+        finally
+        {
+            window.Close();
+            window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, () => { });
+            folder.Delete(recursive: true);
+        }
+    }
+
     // The tabs' names in Tabs order, which must also be the strip's order.
     private static string Order(MainWindow window, TabControl strip)
     {

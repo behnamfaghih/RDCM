@@ -225,7 +225,7 @@ public partial class MainWindow
                 Id = $"session.goto.{number}", Title = $"Go to session tab {number}", Category = SessionsCategory,
                 Shortcut = new(Key.D0 + number, ModifierKeys.Control), ShowInPalette = false, ShowInReference = false,
                 CanExecute = () => index < Tabs.Count,
-                Execute = () => WorkspaceTabs.SelectedItem = Tabs[index].Container
+                Execute = () => SelectTabFromKeyboard(() => WorkspaceTabs.SelectedItem = Tabs[index].Container)
             });
         }
         _commands.Add(new AppCommand
@@ -450,7 +450,24 @@ public partial class MainWindow
     private void SelectTabByOffset(int offset)
     {
         var current = WorkspaceTabs.SelectedIndex;
-        WorkspaceTabs.SelectedIndex = (current + offset + Tabs.Count) % Tabs.Count;
+        SelectTabFromKeyboard(() => WorkspaceTabs.SelectedIndex = (current + offset + Tabs.Count) % Tabs.Count);
+    }
+
+    /// <summary>
+    /// Ctrl+Tab, Ctrl+Shift+Tab and Ctrl+1 to 9 leave keyboard focus on the tab they select when it was in the tabs, as
+    /// Go to… does, rather than on the first button of the tab's toolbar, where WPF would put it (and a typed Space or Enter
+    /// would open the connection security details). They don't send the keyboard into the session: Ctrl+Tab typed there
+    /// belongs to the remote desktop, so a keyboard user could go no further, and not every host lets Ctrl+Alt+Left or Right
+    /// bring the keyboard back. A click on a tab sends it (<see cref="FocusSessionAfterTabClick"/>).
+    /// </summary>
+    private void SelectTabFromKeyboard(Action select)
+    {
+        var inTabs = WorkspaceTabs.IsKeyboardFocusWithin;
+        select();
+        if (inTabs && WorkspaceTabs.SelectedItem is TabItem selected)
+        {
+            selected.Focus();
+        }
     }
 
     /// <summary>
