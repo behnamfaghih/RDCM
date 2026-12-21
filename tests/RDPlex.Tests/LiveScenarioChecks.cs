@@ -1721,7 +1721,7 @@ internal static partial class LiveScenarioChecks
                         $"{entered}, at the expected place {spanned}, every monitor given {allGiven}, remote monitors {remote?.ToString() ?? "unavailable"} " +
                         $"for {local} local; left {left}, back in its tab {home}, update {fitted}, then remote monitors {windowedAfter?.ToString() ?? "unavailable"}; " +
                         $"after the reconnect entered {enteredAgain}, at the expected place {spannedAgain}, left {leftAgain}; " +
-                        $"monitor scale problems: {(scale.Problems.Count == 0 ? "none" : string.Join("; ", scale.Problems))}"));
+                        $"monitor scale problems: {(scale.Problems.Count == 0 ? "none" : string.Join("; ", scale.Problems))}");
         }
     }
 
