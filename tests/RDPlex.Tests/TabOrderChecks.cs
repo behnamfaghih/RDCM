@@ -232,11 +232,21 @@ internal static class TabOrderChecks
             Require(ReferenceEquals(strip.SelectedItem, alpha.Container) && search.IsKeyboardFocused,
                 $"Ctrl+Tab with focus outside the tabs leaves it there ({Focused()}).");
 
-            // A click on Bravo's tab (Bravo isn't connected), after WPF moved focus into its toolbar.
+            // A left click released on Bravo's tab (Bravo isn't connected), after WPF moved focus into its toolbar; one released
+            // in its session view, which routes through the tab too, isn't a click on the tab.
             strip.SelectedItem = bravo.Container;
-            ((FrameworkElement)bravo.Container.Content).MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
             Idle(window);
-            typeof(MainWindow).GetMethod("FocusSessionAfterTabClick", NonPublicInstance)!.Invoke(window, [bravo]);
+            var bravoView = (SessionView)bravo.Container.Content;
+            void LeftUp(UIElement from) => from.RaiseEvent(
+                new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.MouseUpEvent });
+            bravoView.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+            Idle(window);
+            Require(bravoView.IsKeyboardFocusWithin, $"Focus starts in Bravo's toolbar ({Focused()}).");
+            LeftUp(bravoView.StatusTextBlock);
+            Idle(window);
+            Require(bravoView.IsKeyboardFocusWithin && !bravo.Container.IsKeyboardFocused,
+                $"A click released in the session view leaves focus where it was ({Focused()}).");
+            LeftUp(((Panel)bravo.Container.Header).Children.OfType<TextBlock>().First());
             Idle(window);
             Require(bravo.Session.Snapshot.State != RdpSessionState.Connected && bravo.Container.IsKeyboardFocused,
                 $"A click on a tab that isn't connected leaves focus on the tab ({bravo.Session.Snapshot.State}, {Focused()}).");

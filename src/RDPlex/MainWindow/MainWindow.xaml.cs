@@ -626,10 +626,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 args.Handled = true;
             }
         };
-        // Only a click on the tab itself: events from its session view pass through the tab too (B12), outside its bounds.
+        // Only a click on the tab itself: events from its session view pass through the tab too (B12), but the view is only
+        // its logical child, never part of the tab's visuals.
         tab.Container.MouseLeftButtonUp += (_, args) =>
         {
-            if (new Rect(tab.Container.RenderSize).Contains(args.GetPosition(tab.Container)))
+            if (args.OriginalSource is System.Windows.Media.Visual source && tab.Container.IsAncestorOf(source))
             {
                 FocusSessionAfterTabClick(tab);
             }
@@ -1230,7 +1231,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             {
                 return;
             }
-            if (tab.Session.Snapshot.State == RdpSessionState.Connected)
+            if (tab.Session.Snapshot.State == RdpSessionState.Connected && !tab.Session.IsFullScreen)
             {
                 tab.Session.FocusRemoteDesktop();
             }
