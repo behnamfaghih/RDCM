@@ -297,6 +297,10 @@
                                     <MenuItem x:Name="CheckConnectionMenuItem" Header="Check connection" Tag="selection"
                                               Click="CheckSelected_Click" local:UiAssist.Icon="&#xE9D9;"
                                               AutomationProperties.Name="Check the selected connections' names and ports" />
+                                    <!-- A13: shown only while a selected connection has a MAC address. -->
+                                    <MenuItem x:Name="WakeMenuItem" Header="Wake" Tag="selection" Click="WakeSelected_Click"
+                                              local:UiAssist.Icon="&#xE7E8;" Visibility="Collapsed"
+                                              AutomationProperties.Name="Wake the selected computers with Wake-on-LAN" />
                                     <MenuItem Header="Duplicate…" Tag="single" Click="Duplicate_Click"
                                               local:UiAssist.Icon="&#xE8C8;"
                                               AutomationProperties.Name="Duplicate selected profile" />

@@ -43,6 +43,7 @@
                 <ListBoxItem Content="General" />
                 <ListBoxItem Content="Sign-in" />
                 <ListBoxItem Content="RD Gateway" />
+                <ListBoxItem Content="Wake-on-LAN" />
                 <ListBoxItem Content="Display" />
                 <ListBoxItem Content="Local resources" />
                 <ListBoxItem Content="Notes" />
@@ -217,6 +218,27 @@
                             <CheckBox x:Name="GatewayShareBox" Content="Use the gateway sign-_in for the remote computer" Margin="0,8,0,0"
                                       AutomationProperties.Name="Use the gateway sign-in for the remote computer"
                                       AutomationProperties.HelpText="As mstsc's &quot;Use my RD Gateway credentials for the remote computer&quot;: one sign-in for both. Clear it when the gateway and the computer need different accounts." />
+                        </StackPanel>
+                    </Expander>
+
+                    <!-- A13: Wake-on-LAN, sent only when asked (Wake, or Wake and reconnect on a failed tab). Like the RD
+                         Gateway expander, its header is the section's level 2 heading. -->
+                    <Expander x:Name="WakeExpander" Header="Wake-on-LAN" Margin="0,24,0,0"
+                              AutomationProperties.Name="Wake-on-LAN for this connection"
+                              AutomationProperties.HeadingLevel="Level2">
+                        <StackPanel Margin="0,8,0,0">
+                            <TextBlock Style="{StaticResource CaptionText}" TextWrapping="Wrap"
+                                       Text="Leave empty for a computer that's always on. Wake sends a wake-up packet on your network; the computer's network card and firmware must have Wake-on-LAN turned on." />
+                            <Label Content="Networ_k card MAC address" Target="{Binding ElementName=WakeMacBox}" Margin="0,8,0,0" />
+                            <TextBox x:Name="WakeMacBox" AutomationProperties.Name="Network card MAC address (optional)"
+                                     AutomationProperties.HelpText="Optional. 12 hexadecimal digits, as ipconfig /all shows the computer's Physical Address, for example 00-00-5E-00-53-01. Colons or Cisco's dotted form work too."
+                                     local:UiAssist.Placeholder="Optional, e.g. 00-00-5E-00-53-01" />
+                            <TextBlock x:Name="WakeMacError" Style="{StaticResource FieldErrorText}" />
+                            <Label Content="Broadcast address" Target="{Binding ElementName=WakeBroadcastBox}" Margin="0,8,0,0" />
+                            <TextBox x:Name="WakeBroadcastBox" AutomationProperties.Name="Broadcast address (optional)"
+                                     AutomationProperties.HelpText="Optional. Where the wake-up packet goes: an IPv4 address, with :port only if it isn't 9. Empty sends to 255.255.255.255, which reaches only the network this PC is on; for another subnet, or a PC with several network adapters, enter the computer's network broadcast address, such as 192.0.2.255."
+                                     local:UiAssist.Placeholder="Optional, 255.255.255.255 when empty" />
+                            <TextBlock x:Name="WakeBroadcastError" Style="{StaticResource FieldErrorText}" />
                         </StackPanel>
                     </Expander>
 

@@ -323,6 +323,9 @@ public static class ConnectionRecovery
 
     public const string CheckCancelled = "Check cancelled.";
 
+    /// <summary>A13: shown while Wake and reconnect waits, until the first check's result replaces it.</summary>
+    public const string WakeSent = "Wake-up packet sent. Waiting for the computer to start; this can take a minute or two.";
+
     public const string WaitFailed = "Stopped waiting because the check couldn't run. Select Try again, or check the connection details.";
 
     public static string NormalizeHost(string? host) => (host ?? "").Trim().Trim('[', ']').Trim();

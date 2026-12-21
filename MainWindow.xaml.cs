@@ -361,6 +361,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
 
         _profileView.Refresh();
+        // A13: a failed tab's panel offers Wake and reconnect from the saved MAC address, so it follows the edit.
+        foreach (var tab in matchingTabs)
+        {
+            ShowRecovery(tab);
+        }
         if (reconnect)
         {
             var reconnectTargets = (activeTabs.Count > 0 ? activeTabs : matchingTabs).ToList();
@@ -1450,6 +1455,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             }
             AutomationProperties.SetName(ListRemoveMenuItem,
                 count > 1 ? $"Remove {count} selected profiles" : "Remove selected profile");
+            UpdateWakeMenuItem();
             ConnectSelectedMenuItem.Header = count > 1 ? $"Connect to all {count} selected" : "Connect to all selected";
             AutomationProperties.SetName(ConnectSelectedMenuItem,
                 count > 1 ? $"Connect to all {count} selected profiles" : "Connect to all selected profiles");
@@ -1738,7 +1744,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (_store.PreservedNewerDataPath is not { } kept) return;
         ChoiceDialog.ShowMessage(owner, "Previous connections file kept",
             _store.PreservedBackupHadDroppedDetails
-                ? "RDCM saved your change. The connections backup had multi-line notes, display preferences, environment labels, administrative session choices, RD Gateways or maximum reconnect attempts that your connections no longer have; an older version of RDCM may have saved over them. RDCM kept that backup unchanged under a new name in the same folder and didn't merge it. Compare it with your connections and re-enter any details you need."
+                ? "RDCM saved your change. The connections backup had multi-line notes, display preferences, environment labels, administrative session choices, RD Gateways, maximum reconnect attempts or Wake-on-LAN settings that your connections no longer have; an older version of RDCM may have saved over them. RDCM kept that backup unchanged under a new name in the same folder and didn't merge it. Compare it with your connections and re-enter any details you need."
                 : "RDCM saved your change. The previous file had details from a newer version of RDCM, so RDCM kept it unchanged under a new name in the same folder.",
             ChoiceDialogKind.Information, $"Kept file: {kept}");
     }
@@ -1768,6 +1774,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         target.AdminSession = source.AdminSession;
         target.Gateway = source.Gateway;
         target.ReconnectAttempts = source.ReconnectAttempts;
+        target.WakeOnLan = source.WakeOnLan;
     }
 
     private void Window_Closing(object? sender, CancelEventArgs e)

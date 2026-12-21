@@ -106,7 +106,8 @@ public sealed class ProfileChangePlan
                 rows.Add(new(title, "Skip", issue));
                 continue;
             }
-            var details = $"{DescribeResources(profile!.LocalResources)}{DescribeTags(profile.Tags)}{DescribeAddedGateway(profile.Gateway)}";
+            var details = $"{DescribeResources(profile!.LocalResources)}{DescribeTags(profile.Tags)}{DescribeAddedGateway(profile.Gateway)}" +
+                DescribeAddedWake(profile.WakeOnLan);
             if (byName.TryGetValue(profile.Name.Trim(), out var named))
             {
                 var saved = savedIds.Contains(named.Id);
@@ -456,7 +457,7 @@ public sealed class ProfileChangePlan
             if (!previous.TryGetValue(profile!.Id, out var old))
             {
                 added++;
-                rows.Add(new(title, "Add", $"Bring back this connection in {PreviewLabel(DisplayGroup(profile.Group))}.{DescribeResources(profile.LocalResources)}{DescribeTags(profile.Tags)}{DescribeAddedGateway(profile.Gateway)}"));
+                rows.Add(new(title, "Add", $"Bring back this connection in {PreviewLabel(DisplayGroup(profile.Group))}.{DescribeResources(profile.LocalResources)}{DescribeTags(profile.Tags)}{DescribeAddedGateway(profile.Gateway)}{DescribeAddedWake(profile.WakeOnLan)}"));
             }
             else if (DescribeReplacement(old, profile) is { } changes)
             {
@@ -832,12 +833,22 @@ public sealed class ProfileChangePlan
     private static string DescribeReconnectAttempts(int? previous, int? saved) =>
         previous == saved ? "" : $" Maximum reconnect attempts: {ReconnectLabel(previous)} → {ReconnectLabel(saved)}.";
 
+    // A13: likewise Wake-on-LAN, so the before-2.5.0 checkpoint can undo it.
+    private static string DescribeWakeOnLan(ProfileWakeOnLan? previous, ProfileWakeOnLan? saved) => previous == saved ? ""
+        : $" Wake-on-LAN: {WakeLabel(previous)} → {WakeLabel(saved)}.";
+
+    private static string WakeLabel(ProfileWakeOnLan? wake) =>
+        wake is null ? "none" : $"“{PreviewLabel(ProfileWakeOnLan.Describe(wake))}”";
+
     internal static string ReconnectLabel(int? attempts) =>
         attempts?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "Remote Desktop's setting";
 
     // B13: an added connection's gateway, so a JSON import or a restore never adds one unseen.
     private static string DescribeAddedGateway(ProfileGateway? gateway) =>
         gateway is null ? "" : $" Connects through RD Gateway {GatewayLabel(gateway)}.";
+
+    // A13: likewise an added connection's Wake-on-LAN, so where Wake would send is never added unseen.
+    private static string DescribeAddedWake(ProfileWakeOnLan? wake) => wake is null ? "" : $" Wake-on-LAN {WakeLabel(wake)}.";
 
     private static string GatewayLabel(ProfileGateway? gateway) => gateway is null ? "none" : $"“{PreviewLabel(gateway.Address)}”" +
         (gateway.BypassForLocalAddresses ? ", bypassed for local addresses" : "") + (gateway.UseGatewaySignInForComputer ? ", sign-in shared" : "");
@@ -856,7 +867,8 @@ public sealed class ProfileChangePlan
         var metadataChanges = DescribeResources(saved.LocalResources, previous.LocalResources ?? RdpLocalResources.Defaults) +
             DescribeTags(saved.Tags, previous.Tags, compare: true) + DescribeDisplay(previous.Display, saved.Display) +
             DescribeEnvironment(previous.Environment, saved.Environment) + DescribeAdminSession(previous.AdminSession, saved.AdminSession) +
-            DescribeGateway(previous.Gateway, saved.Gateway) + DescribeReconnectAttempts(previous.ReconnectAttempts, saved.ReconnectAttempts);
+            DescribeGateway(previous.Gateway, saved.Gateway) + DescribeReconnectAttempts(previous.ReconnectAttempts, saved.ReconnectAttempts) +
+            DescribeWakeOnLan(previous.WakeOnLan, saved.WakeOnLan);
         var fields = new[]
         {
             previous.Name != saved.Name ? $"name (was {PreviewLabel(previous.Name)})" : null,

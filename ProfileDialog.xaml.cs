@@ -54,12 +54,12 @@ public partial class ProfileDialog : Window
         [
             (NameBox, NameError), (HostBox, HostError), (PortBox, PortError),
             (UsernameBox, UsernameError), (GroupBox, GroupError), (NotesBox, NotesError), (GatewayBox, GatewayError),
-            (ReconnectAttemptsBox, ReconnectAttemptsError)
+            (ReconnectAttemptsBox, ReconnectAttemptsError), (WakeMacBox, WakeMacError), (WakeBroadcastBox, WakeBroadcastError)
         ];
         _sections =
         [
-            (GeneralSection, NameBox), (SignInSection, UsernameBox), (GatewayExpander, GatewayBox), (DisplayExpander, DisplayResolution),
-            (LocalResourcesExpander, ClipboardPreference), (NotesSection, NotesBox)
+            (GeneralSection, NameBox), (SignInSection, UsernameBox), (GatewayExpander, GatewayBox), (WakeExpander, WakeMacBox),
+            (DisplayExpander, DisplayResolution), (LocalResourcesExpander, ClipboardPreference), (NotesSection, NotesBox)
         ];
         SectionList.SelectedIndex = 0;
         SectionsPanel.GotKeyboardFocus += SectionsPanel_GotKeyboardFocus;
@@ -103,7 +103,8 @@ public partial class ProfileDialog : Window
                 Environment = profile.Environment,
                 AdminSession = profile.AdminSession,
                 Gateway = profile.Gateway,
-                ReconnectAttempts = profile.ReconnectAttempts
+                ReconnectAttempts = profile.ReconnectAttempts,
+                WakeOnLan = profile.WakeOnLan
             };
             NameBox.Text = Profile.Name;
             HostBox.Text = Profile.Host;
@@ -134,6 +135,10 @@ public partial class ProfileDialog : Window
         GatewayShareBox.IsChecked = Profile.Gateway?.UseGatewaySignInForComputer ?? true;
         GatewayExpander.IsExpanded = Profile.Gateway is not null;
         ReconnectAttemptsBox.Text = Profile.ReconnectAttempts?.ToString(CultureInfo.InvariantCulture) ?? "";
+        // A13: the broadcast field is empty for 255.255.255.255 on port 9.
+        WakeMacBox.Text = Profile.WakeOnLan?.MacAddress ?? "";
+        WakeBroadcastBox.Text = Profile.WakeOnLan?.Destination ?? "";
+        WakeExpander.IsExpanded = Profile.WakeOnLan is not null;
         UpdateTagCount(announce: false);
         foreach (var (input, error) in _fields)
         {
@@ -333,7 +338,7 @@ public partial class ProfileDialog : Window
         NameBox.Text, HostBox.Text, PortBox.Text, UsernameBox.Text, GroupBox.Text, NotesBox.Text,
         ReadResourcePreferences(), TagBox.Text, string.Join("\u001F", _assignedTags), ReadDisplayPreferences(),
         EnvironmentBox.SelectedItem, AdminSessionBox.IsChecked, GatewayBox.Text, GatewayBypassBox.IsChecked, GatewayShareBox.IsChecked,
-        ReconnectAttemptsBox.Text);
+        ReconnectAttemptsBox.Text, WakeMacBox.Text, WakeBroadcastBox.Text);
 
     private void AddTag_Click(object sender, RoutedEventArgs e) => AddTag();
 
@@ -562,6 +567,8 @@ public partial class ProfileDialog : Window
         var reconnectText = ReconnectAttemptsBox.Text.Trim();
         int? reconnectAttempts = reconnectText.Length == 0 ? null
             : reconnectText.Length <= 3 && int.TryParse(reconnectText, NumberStyles.None, CultureInfo.InvariantCulture, out var attempts) ? attempts : -1;
+        // A13: likewise Wake-on-LAN; a field that doesn't read is reported after the others.
+        var wake = ProfileWakeOnLan.Read(WakeMacBox.Text, WakeBroadcastBox.Text, out var wakeMacError, out var wakeBroadcastError);
         var candidate = new ConnectionProfile
         {
             Id = Profile.Id,
@@ -578,7 +585,8 @@ public partial class ProfileDialog : Window
             Environment = ProfileEnvironment.FromChoice(EnvironmentBox.SelectedItem),
             AdminSession = AdminSessionBox.IsChecked == true,
             Gateway = gateway,
-            ReconnectAttempts = reconnectAttempts
+            ReconnectAttempts = reconnectAttempts,
+            WakeOnLan = wake
         };
         var issue = ProfileValidation.Validate(candidate, _existingProfiles);
         if (issue is not null)
@@ -607,9 +615,11 @@ public partial class ProfileDialog : Window
                 "notes" => _fields[5],
                 "gateway" => _fields[6],
                 "reconnect" => _fields[7],
+                "wake" => _fields[8],
                 _ => _fields[0]
             };
             if (issue.Field == "gateway") GatewayExpander.IsExpanded = true;
+            if (issue.Field == "wake") ExpandForError(WakeExpander);
             ShowValidationError(issue.Message, control, error);
             return;
         }
@@ -617,6 +627,13 @@ public partial class ProfileDialog : Window
         {
             GatewayExpander.IsExpanded = true;
             ShowValidationError(ProfileGateway.Limits, GatewayBox, GatewayError);
+            return;
+        }
+        if (wakeMacError is not null || wakeBroadcastError is not null)
+        {
+            ExpandForError(WakeExpander);
+            if (wakeMacError is not null) ShowValidationError(wakeMacError, WakeMacBox, WakeMacError);
+            else ShowValidationError(wakeBroadcastError!, WakeBroadcastBox, WakeBroadcastError);
             return;
         }
 
@@ -657,6 +674,13 @@ public partial class ProfileDialog : Window
         errorText.Text = "";
         UiAssist.SetHasError(control, false);
         AutomationProperties.SetHelpText(control, control.Tag as string ?? "");
+    }
+
+    // A13: a field in a closed section can take focus only once the section is open and laid out.
+    private static void ExpandForError(Expander section)
+    {
+        section.IsExpanded = true;
+        section.UpdateLayout();
     }
 
     private static void ShowValidationError(string message, Control control, TextBlock errorText)

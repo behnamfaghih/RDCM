@@ -18,6 +18,8 @@ public partial class SessionView : System.Windows.Controls.UserControl
     private EmbeddedRdpControl? _session;
     private WindowsFormsHost? _host;
     private RdpSessionSnapshot? _snapshot;
+    // A13: the action that started the current wait, so Cancel returns focus to it.
+    private System.Windows.Controls.Button? _waitStartedBy;
     private readonly System.Windows.Threading.DispatcherTimer _copyFeedbackTimer = new() { Interval = TimeSpan.FromSeconds(2) };
 
     public SessionView()
@@ -175,12 +177,14 @@ public partial class SessionView : System.Windows.Controls.UserControl
     /// and why not. The text never names the host or user. When the focused action is replaced, focus moves to its
     /// replacement; announcements are polite.
     /// </summary>
-    internal void ShowRecovery(string? results, string? waiting, bool checking, string? editUnavailableReason, bool announce)
+    internal void ShowRecovery(string? results, string? waiting, bool checking, string? editUnavailableReason, bool announce,
+        bool canWake = false)
     {
         var failed = _snapshot?.State == RdpSessionState.Failed;
         var isWaiting = failed && waiting is not null;
         var isChecking = failed && checking && !isWaiting;
-        var waitFocused = WaitButton.IsKeyboardFocusWithin;
+        var wakeFocused = WakeButton.IsKeyboardFocusWithin;
+        var waitFocused = WaitButton.IsKeyboardFocusWithin || wakeFocused;
         var stopFocused = StopWaitingButton.IsKeyboardFocusWithin;
         var checkFocused = CheckConnectionButton.IsKeyboardFocusWithin;
         var cancelCheckFocused = CancelCheckButton.IsKeyboardFocusWithin;
@@ -200,19 +204,29 @@ public partial class SessionView : System.Windows.Controls.UserControl
         WaitingText.Text = isWaiting ? waiting ?? "" : "";
         WaitingPanel.Visibility = isWaiting ? Visibility.Visible : Visibility.Collapsed;
         RecoveryActions.Visibility = failed && !isWaiting ? Visibility.Visible : Visibility.Collapsed;
+        WakeButton.Visibility = failed && canWake ? Visibility.Visible : Visibility.Collapsed;
+        if (wakeFocused && !isWaiting && !canWake && failed)
+        {
+            WaitButton.Focus();
+        }
         var editHelp = editUnavailableReason ?? "Edit this connection's saved profile. Save & connect tries again in this tab.";
         EditProfileButton.IsEnabled = editUnavailableReason is null;
         EditProfileButton.ToolTip = editHelp;
         AutomationProperties.SetHelpText(EditProfileButton, editHelp);
         if (isWaiting && waitFocused)
         {
+            _waitStartedBy = wakeFocused ? WakeButton : WaitButton;
             StopWaitingButton.Focus();
         }
         else if (!isWaiting && stopFocused)
         {
-            UIElement target = failed ? WaitButton
-                : PanelCancelButton.Visibility == Visibility.Visible ? PanelCancelButton : FocusTargetWhenSessionHides;
+            UIElement target = !failed ? PanelCancelButton.Visibility == Visibility.Visible ? PanelCancelButton : FocusTargetWhenSessionHides
+                : _waitStartedBy is { Visibility: Visibility.Visible } started ? started : WaitButton;
             target.Focus();
+        }
+        if (!isWaiting)
+        {
+            _waitStartedBy = null;
         }
         if (announce)
         {
