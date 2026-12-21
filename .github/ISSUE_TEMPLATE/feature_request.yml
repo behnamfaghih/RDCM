@@ -1,17 +1,27 @@
 name: Feature request
 description: Suggest an improvement to RDCM.
+labels: ["enhancement"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        RDCM is a Windows Remote Desktop (RDP) manager for one person's own connections. Some things are out of scope on purpose: other protocols such as SSH or VNC, storing passwords (Windows keeps sign-ins), accounts, sync and telemetry. The [feature backlog](https://github.com/behnamfaghih/RDCM/blob/main/docs/FEATURE-BACKLOG.md) says what's planned, deferred or ruled out.
   - type: textarea
     id: workflow
     attributes:
       label: What are you trying to do?
-      description: Describe your workflow and where you run into difficulty.
+      description: Describe your workflow and where RDCM gets in the way.
     validations:
       required: true
   - type: textarea
     id: improvement
     attributes:
       label: What would help?
-      description: Describe the improvement you’d like and any workaround you use today.
+      description: Describe the change you'd like and any workaround you use today. If another tool does it well, say how it behaves there.
     validations:
       required: true
+  - type: input
+    id: rdcm-version
+    attributes:
+      label: RDCM version you use
+      placeholder: "2.4.0"

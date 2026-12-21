@@ -65,7 +65,7 @@ Run the built-in, dependency-free model and persistence checks with:
 dotnet run --project .\RDCM.Tests\RDCM.Tests.csproj
 ```
 
-The suite runs without contacting an RDP host. It checks that saved profiles and settings contain no password or credential fields. It exercises profile migration and recovery, workspace changes, keyboard routing, WPF windows, the native control and scripted session failures. The runner reports display checks it skips when monitors with different scaling are unavailable. See [local release checks](ARCHITECTURE.md#local-release-checks-14-december-2026) for both build configurations and the remaining manual work.
+On your own PC, you can also build and then run `.\RDCM.Tests\bin\<Configuration>\net10.0-windows\RDCM.Tests.exe` directly, as [CONTRIBUTING.md](../CONTRIBUTING.md#run-the-checks) describes. The suite runs without contacting an RDP host. It checks that saved profiles and settings contain no password or credential fields. It exercises profile migration and recovery, workspace changes, keyboard routing, WPF windows, the native control and scripted session failures. The runner reports display checks it skips when monitors with different scaling are unavailable. See [local release checks](ARCHITECTURE.md#local-release-checks-14-december-2026) for both build configurations and the remaining manual work.
 
 ## Releasing
 
