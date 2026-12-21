@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 /// B3 with monitors at different scales (Phase 8): what a full-screen session across monitors looks like to Windows, judged
 /// from geometry and DPI awareness only, never from the remote screen's content. For each local monitor the full screen
 /// covers: the control's output window there must cover the monitor's physical rectangle exactly (otherwise black bars),
-/// unless the host refused display updates and kept the desktop it had in the tab (TD-05), every
+/// unless the host kept the desktop size it had in the tab (a host that refuses display updates, TD-05), every
 /// window under the full-screen window must be per-monitor aware (v2), so Windows never stretches it as a bitmap or scales
 /// the pointer's coordinates, and a pointer moved onto the monitor must reach the control as the same physical offset
 /// (otherwise the remote cursor is offset). When the host gave every monitor, its layout must be the virtual screen.
@@ -22,18 +22,25 @@ internal sealed class MixedScaleProbe
     /// <param name="root">The full-screen window (the spanning window, or the control's own when it covers one monitor).</param>
     /// <param name="covered">Where full screen must be, in physical pixels.</param>
     /// <param name="remoteBox">The control's remote monitors' bounding box, right and bottom exclusive, when it has one.</param>
+    /// <param name="tabDesktop">The remote desktop's size in the tab, before full screen.</param>
     /// <param name="allGiven">The host gave every local monitor.</param>
     public static MixedScaleProbe Measure(IntPtr root, System.Drawing.Rectangle covered, System.Drawing.Rectangle? remoteBox, bool? layoutMatches,
-        bool allGiven, Action<TimeSpan> pump)
+        System.Drawing.Size? tabDesktop, bool allGiven, Action<TimeSpan> pump)
     {
         var probe = new MixedScaleProbe();
-        probe.Run(root, covered, remoteBox, layoutMatches, allGiven, pump);
+        probe.Run(root, covered, remoteBox, layoutMatches, tabDesktop, allGiven, pump);
         return probe;
     }
 
-    private void Run(IntPtr root, System.Drawing.Rectangle covered, System.Drawing.Rectangle? remoteBox, bool? layoutMatches, bool allGiven,
-        Action<TimeSpan> pump)
+    private void Run(IntPtr root, System.Drawing.Rectangle covered, System.Drawing.Rectangle? remoteBox, bool? layoutMatches,
+        System.Drawing.Size? tabDesktop, bool allGiven, Action<TimeSpan> pump)
     {
+        if (root == IntPtr.Zero)
+        {
+            // EnumChildWindows would list every top-level window on the desktop.
+            Problems.Add("no full-screen window to measure");
+            return;
+        }
         var monitors = System.Windows.Forms.Screen.AllScreens
             .Select(screen => (Bounds: screen.Bounds, Dpi: DpiOf(screen.Bounds))).ToList();
         Lines.Add("monitors " + string.Join(", ", monitors.Select(monitor => $"{Describe(monitor.Bounds)} at {monitor.Dpi} dpi ({monitor.Dpi * 100 / 96} %)")));
@@ -72,7 +79,9 @@ internal sealed class MixedScaleProbe
         {
             if (outputs.Contains(monitor.Bounds))
                 continue;
-            var kept = outputs.FirstOrDefault(output => monitor.Bounds.Contains(output) && remoteBox?.Size == output.Size && !allGiven);
+            // Exempt only the size the session had in the tab: a DPI-scaled size the host accepted is a scaling bug.
+            var kept = outputs.FirstOrDefault(output => monitor.Bounds.Contains(output) && remoteBox?.Size == output.Size &&
+                                                        tabDesktop == output.Size && !allGiven);
             if (!kept.IsEmpty)
             {
                 HostKeptSize = $"the host kept its {kept.Width}×{kept.Height} desktop on the {monitor.Dpi} dpi monitor {Describe(monitor.Bounds)}, " +
@@ -96,6 +105,7 @@ internal sealed class MixedScaleProbe
         GetCursorPos(out var home);
         var threads = windows.Select(window => GetWindowThreadProcessId(window, out _)).Where(thread => thread != 0).Distinct().ToList();
         using var hook = new MoveHook(threads);
+        Lines.Add($"pointer hooks on {hook.Count} of {threads.Count} threads");
         try
         {
             foreach (var (bounds, dpi) in monitors)
@@ -107,6 +117,11 @@ internal sealed class MixedScaleProbe
                 SetCursorPos(target.X, target.Y);
                 pump(TimeSpan.FromMilliseconds(400));
                 GetCursorPos(out var at);
+                if (!bounds.Contains(at.X, at.Y))
+                {
+                    Problems.Add($"the pointer was at {at.X},{at.Y}, not on the {dpi} dpi monitor {Describe(bounds)} (moved or clipped)");
+                    continue;
+                }
                 var moves = hook.Moves.Where(move => windows.Contains(move.Window)).ToList();
                 if (moves.Count == 0)
                 {
@@ -168,6 +183,8 @@ internal sealed class MixedScaleProbe
                 if (hook != IntPtr.Zero) _hooks.Add(hook);
             }
         }
+
+        public int Count => _hooks.Count;
 
         public List<(IntPtr Window, int X, int Y, int PointX, int PointY)> Moves { get { lock (_moves) return [.. _moves]; } }
 

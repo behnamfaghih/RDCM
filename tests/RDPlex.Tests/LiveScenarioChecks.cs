@@ -1606,6 +1606,23 @@ internal static partial class LiveScenarioChecks
 
         bool InFullScreen() => tab.Session.IsFullScreen && ReadSetting(() => (object)client.FullScreen) == "True";
         bool Left() => !tab.Session.IsFullScreen && ReadSetting(() => (object)client.FullScreen) == "False";
+        // The remote monitors' bounding box (right and bottom inclusive) and whether it matches the local layout. Before full
+        // screen it is the desktop the session has in its tab: a host that refuses display updates keeps that size.
+        (System.Drawing.Rectangle? Box, bool? Matches) RemoteBox()
+        {
+            try
+            {
+                var layout = (IMsRdpClientNonScriptable5)Ocx(tab.Session)!;
+                layout.GetRemoteMonitorsBoundingBox(out var boxLeft, out var boxTop, out var boxRight, out var boxBottom);
+                layout.GetRemoteMonitorLayoutMatchesLocal(out var matches);
+                return (System.Drawing.Rectangle.FromLTRB(boxLeft, boxTop, boxRight + 1, boxBottom + 1), matches);
+            }
+            catch (COMException)
+            {
+                return (null, null);
+            }
+        }
+        var tabDesktop = RemoteBox().Box?.Size;
         // No click into the session: nothing on the remote screen (a sign-in screen, perhaps) is touched.
         LiveLabChecks.Enter("b3: entering full screen", TimeSpan.FromSeconds(50));
         typeof(MainWindow).GetMethod("EnterFullScreen", NonPublicInstance)!.Invoke(lab.Window, [tab]);
@@ -1630,18 +1647,8 @@ internal static partial class LiveScenarioChecks
                                    $"remote monitors {remote?.ToString() ?? "unavailable"}; layout {RemoteLayout(Ocx(tab.Session)!)}");
         // Phase 8: monitors at different scales. Geometry, DPI awareness and the pointer's client coordinates, no screen content.
         LiveLabChecks.Enter("b3: measuring each monitor", TimeSpan.FromSeconds(30));
-        System.Drawing.Rectangle? remoteBox = null;
-        bool? layoutMatches = null;
-        try
-        {
-            var layout = (IMsRdpClientNonScriptable5)Ocx(tab.Session)!;
-            layout.GetRemoteMonitorsBoundingBox(out var boxLeft, out var boxTop, out var boxRight, out var boxBottom);
-            remoteBox = System.Drawing.Rectangle.FromLTRB(boxLeft, boxTop, boxRight + 1, boxBottom + 1);
-            layout.GetRemoteMonitorLayoutMatchesLocal(out var matches);
-            layoutMatches = matches;
-        }
-        catch (COMException) { }
-        var scale = MixedScaleProbe.Measure(Root(), expected, remoteBox, layoutMatches, allGiven, length =>
+        var (remoteBox, layoutMatches) = RemoteBox();
+        var scale = MixedScaleProbe.Measure(Root(), expected, remoteBox, layoutMatches, tabDesktop, allGiven, length =>
         {
             var pumped = Stopwatch.StartNew();
             while (pumped.Elapsed < length)
@@ -1698,13 +1705,13 @@ internal static partial class LiveScenarioChecks
         var leftAgain = LiveLabChecks.PumpUntil(() => Left() && Root() == mainHandle, TimeSpan.FromSeconds(15));
         result.Note("full screen after the reconnect: entered, at the expected place, left", $"{enteredAgain}, {spannedAgain}, {leftAgain}");
         if (first && again && declined && entered && spanned && (!allGiven || remote == local) && left && home && (!fitted || windowedAfter == 1) &&
-            enteredAgain && spannedAgain && leftAgain && scale.Problems.Count == 0)
+            enteredAgain && spannedAgain && leftAgain && scale.Problems.Count == 0 && (scale.HostKeptSize is null || !fitted))
         {
             result.Pass((allGiven ? $"Full screen spanned every monitor ({remote} remote for {local} local)"
                                   : $"The host gave {remote} monitor(s) for {local} local, and full screen covered {expected.Width}×{expected.Height}") +
                         $"; the control's own leave put the session back in its tab{(fitted ? ", fitted to it as one monitor" : " (the host refused the display update)")}; " +
                         "the same full screen after a reconnect, leaving through RDPlex; every covered monitor had " +
-                        (scale.HostKeptSize is null ? "an exact" : "the host's unchanged (it refused the display update)") +
+                        (scale.HostKeptSize is null ? "an exact" : "the desktop it had in the tab (the host kept its size), and a") +
                         ", per-monitor aware output that got the pointer's physical offset");
         }
         else
@@ -1713,7 +1720,8 @@ internal static partial class LiveScenarioChecks
                         $"{entered}, at the expected place {spanned}, every monitor given {allGiven}, remote monitors {remote?.ToString() ?? "unavailable"} " +
                         $"for {local} local; left {left}, back in its tab {home}, update {fitted}, then remote monitors {windowedAfter?.ToString() ?? "unavailable"}; " +
                         $"after the reconnect entered {enteredAgain}, at the expected place {spannedAgain}, left {leftAgain}; " +
-                        $"monitor scale problems: {(scale.Problems.Count == 0 ? "none" : string.Join("; ", scale.Problems))}");
+                        $"monitor scale problems: {(scale.Problems.Count == 0 ? "none" : string.Join("; ", scale.Problems))}" +
+                        (scale.HostKeptSize is not null && fitted ? "; the host kept its tab desktop in full screen yet accepted the update after" : ""));
         }
     }
 
