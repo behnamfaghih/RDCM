@@ -90,6 +90,8 @@ public static class ProfileIdentity
         if (saved.ReconnectAttempts != incoming.ReconnectAttempts)
             rows.Add(Row("Maximum reconnect attempts", ProfileChangePlan.ReconnectLabel(saved.ReconnectAttempts),
                 ProfileChangePlan.ReconnectLabel(incoming.ReconnectAttempts)));
+        if (saved.WakeOnLan != incoming.WakeOnLan)
+            rows.Add(Row("Wake-on-LAN", ProfileWakeOnLan.Describe(saved.WakeOnLan), ProfileWakeOnLan.Describe(incoming.WakeOnLan)));
         return rows;
     }
 

@@ -43,10 +43,13 @@ public sealed partial class ProfileStore
     internal const string AdminSessionCheckpointVersion = "2.1.0";
     // TD-01 rule 3 for B13: the release that first writes a profile's Gateway member, as planned (the next after 2.3.0).
     internal const string GatewayCheckpointVersion = "2.4.0";
+    // TD-01 rule 3 for A13: the release that first writes a profile's WakeOnLan member, as planned (the next after 2.4.0).
+    internal const string WakeOnLanCheckpointVersion = "2.5.0";
     private bool _displayCheckpointChecked;
     private bool _environmentCheckpointChecked;
     private bool _adminSessionCheckpointChecked;
     private bool _gatewayCheckpointChecked;
+    private bool _wakeOnLanCheckpointChecked;
     private string RecoveryDirectory => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(FilePath))!, "profile-recovery");
 
     /// <summary>The folder holding recovery points and upgrade checkpoints, which an export must never replace.</summary>
@@ -68,7 +71,8 @@ public sealed partial class ProfileStore
     }
 
     public IReadOnlyList<ProfileRecoveryPoint> GetRecoveryPoints() =>
-        EnumerateRecoveryPoints(RecoveryDirectory).Take(MaxRecoveryPoints).Concat(UpgradePoints(GatewayCheckpointVersion))
+        EnumerateRecoveryPoints(RecoveryDirectory).Take(MaxRecoveryPoints).Concat(UpgradePoints(WakeOnLanCheckpointVersion))
+            .Concat(UpgradePoints(GatewayCheckpointVersion))
             .Concat(UpgradePoints(AdminSessionCheckpointVersion))
             .Concat(UpgradePoints(EnvironmentCheckpointVersion))
             .Concat(UpgradePoints(DisplayCheckpointVersion))
@@ -162,6 +166,7 @@ public sealed partial class ProfileStore
         var path = Path.GetFullPath(point.FilePath);
         var directory = Path.GetDirectoryName(path);
         if ((!string.Equals(directory, RecoveryDirectory, StringComparison.OrdinalIgnoreCase) &&
+             !string.Equals(directory, UpgradeDirectory(WakeOnLanCheckpointVersion), StringComparison.OrdinalIgnoreCase) &&
              !string.Equals(directory, UpgradeDirectory(GatewayCheckpointVersion), StringComparison.OrdinalIgnoreCase) &&
              !string.Equals(directory, UpgradeDirectory(AdminSessionCheckpointVersion), StringComparison.OrdinalIgnoreCase) &&
              !string.Equals(directory, UpgradeDirectory(EnvironmentCheckpointVersion), StringComparison.OrdinalIgnoreCase) &&
@@ -278,6 +283,9 @@ public sealed partial class ProfileStore
         // B13: the same rule for the Gateway member, under before-2.4.0; B10's ReconnectAttempts is new in the same release.
         PreserveMemberCheckpoint(inventory, GatewayCheckpointVersion, profile => profile.Gateway is null && profile.ReconnectAttempts is null,
             ref _gatewayCheckpointChecked);
+        // A13: the same rule for the WakeOnLan member, under before-2.5.0.
+        PreserveMemberCheckpoint(inventory, WakeOnLanCheckpointVersion, profile => profile.WakeOnLan is null,
+            ref _wakeOnLanCheckpointChecked);
     }
 
     private void PreserveMemberCheckpoint(IReadOnlyCollection<ConnectionProfile> inventory, string version,

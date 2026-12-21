@@ -8,7 +8,8 @@ namespace RDCM;
 /// Failure recovery on a failed tab (B5, B6): Check connection, Reconnect when available and Edit…. Every probe follows a
 /// user action and targets only the endpoint Try again would use. Checks and waits stop when the tab retries, leaves the
 /// failed state, is edited or closed, or RDCM exits, and late answers are ignored. Nothing is saved or logged. B6 on
-/// request: the same check for the selected rows, in <see cref="ConnectionCheckDialog"/>.
+/// request: the same check for the selected rows, in <see cref="ConnectionCheckDialog"/>. A13: Wake for the selected rows, and
+/// Wake and reconnect on a failed tab, which sends the packet and then waits as Reconnect when available does.
 /// </summary>
 public partial class MainWindow
 {
@@ -19,6 +20,9 @@ public partial class MainWindow
 
     /// <summary>Spacing and the 30-minute limit of Reconnect when available. Checks replace it with a controlled clock.</summary>
     internal IRecoveryClock RecoveryClock { get; set; } = SystemRecoveryClock.Instance;
+
+    /// <summary>A13: sends Wake-on-LAN packets. Checks replace it with a recording sender.</summary>
+    internal IWakeOnLanSender WakeSender { get; set; } = new SystemWakeOnLanSender();
 
     /// <summary>Connects a tab's recovery actions, named with its private-safe label.</summary>
     internal void WireRecovery(WorkspaceTab tab)
@@ -32,10 +36,12 @@ public partial class MainWindow
         view.CancelCheckButton.Click += (_, _) => CancelCheckByUser(tab);
         AutomationProperties.SetName(view.CancelCheckButton, $"Cancel connection check for {label}");
         view.WaitButton.Click += (_, _) => StartWaiting(tab);
+        view.WakeButton.Click += (_, _) => WakeAndWait(tab);
         view.StopWaitingButton.Click += (_, _) => StopWaiting(tab);
         view.EditProfileButton.Click += (_, _) => EditTabProfile(tab);
         AutomationProperties.SetName(view.CheckConnectionButton, $"Check connection to {label}");
         AutomationProperties.SetName(view.WaitButton, $"Reconnect {label} when available");
+        AutomationProperties.SetName(view.WakeButton, $"Wake {label} and reconnect when available");
         AutomationProperties.SetName(view.StopWaitingButton, $"Stop waiting for {label}");
         AutomationProperties.SetName(view.EditProfileButton, $"Edit {label} profile");
     }
@@ -91,6 +97,26 @@ public partial class MainWindow
         new ConnectionCheckDialog(selected, ReachabilityProbe) { Owner = this }.ShowDialog();
     }
 
+    private void WakeSelected_Click(object sender, RoutedEventArgs e) => WakeSelectedConnections();
+
+    /// <summary>A13: sends the packet for each selected connection that has a MAC address, once, when the user asks. Nothing waits or connects.</summary>
+    private void WakeSelectedConnections()
+    {
+        var selected = SelectedProfilesOnScreen;
+        var wakeable = selected.Where(profile => profile.WakeOnLan is not null).ToArray();
+        if (wakeable.Length == 0) return;
+        var problems = wakeable.Select(profile => WakeSender.Send(profile.WakeOnLan!)).OfType<string>().ToArray();
+        var sent = wakeable.Length - problems.Length;
+        var skipped = selected.Count - wakeable.Length;
+        var text = problems.Length > 0 ? problems[0] + (sent > 0 ? $" It was sent for {sent} of {wakeable.Length}." : "")
+            : sent == 1 ? $"Wake-up packet sent for {wakeable[0].Name}." : $"Wake-up packets sent for {sent} connections.";
+        StatusText.Text = skipped == 0 ? text : $"{text} {skipped} selected {(skipped == 1 ? "has" : "have")} no MAC address.";
+    }
+
+    /// <summary>A13: shows Wake in the list's menu only while a selected connection has a MAC address.</summary>
+    private void UpdateWakeMenuItem() =>
+        WakeMenuItem.Visibility = SelectedProfiles.Any(profile => profile.WakeOnLan is not null) ? Visibility.Visible : Visibility.Collapsed;
+
     private ConnectionProfile? SavedProfile(WorkspaceTab tab) =>
         tab.Identity.ProfileId is Guid id ? Profiles.FirstOrDefault(profile => profile.Id == id) : null;
 
@@ -101,6 +127,15 @@ public partial class MainWindow
     // B13: the gateway Try again would use: the saved profile's, or the tab's own without one.
     private bool RecoversThroughGateway(WorkspaceTab tab) =>
         (SavedProfile(tab) is { } saved ? saved.Gateway : tab.Identity.Gateway) is not null;
+
+    /// <summary>
+    /// A13: the Wake-on-LAN that Wake and reconnect would send: offered when the computer didn't answer and its saved
+    /// connection has a MAC address and connects directly. Waiting probes the computer, which a connection through an RD
+    /// Gateway never does (B13).
+    /// </summary>
+    private ProfileWakeOnLan? RecoveryWake(WorkspaceTab tab) =>
+        SavedProfile(tab) is { WakeOnLan: { } wake } && !RecoversThroughGateway(tab) &&
+        tab.Snapshot?.Failure?.Category is RdpFailureCategory.Unreachable or RdpFailureCategory.TimedOut ? wake : null;
 
     private bool CanRecover(WorkspaceTab tab) =>
         Tabs.Contains(tab) && !tab.PendingClose && tab.Snapshot?.State == RdpSessionState.Failed;
@@ -150,7 +185,33 @@ public partial class MainWindow
         ShowRecovery(tab, announce: true);
     }
 
-    private void StartWaiting(WorkspaceTab tab)
+    /// <summary>A13: sends the packet, then waits as Reconnect when available does; a packet that can't be sent says why and waits for nothing.</summary>
+    private void WakeAndWait(WorkspaceTab tab)
+    {
+        if (!CanRecover(tab) || tab.Recovery.Wait is not null)
+        {
+            return;
+        }
+        if (RecoveryWake(tab) is not { } wake)
+        {
+            // The connection changed since the panel was shown (a restore or import removed its MAC address, or added a
+            // gateway): the action goes, and focus moves to Reconnect when available.
+            ShowRecovery(tab);
+            return;
+        }
+        CancelCheck(tab);
+        if (WakeSender.Send(wake) is { } problem)
+        {
+            tab.Recovery.Results = problem;
+            ShowRecovery(tab, announce: true);
+            return;
+        }
+        StartWaiting(tab, ConnectionRecovery.WakeSent);
+        // The panel announces the wait; the status bar, which is announced too, says the packet went.
+        StatusText.Text = $"Wake-up packet sent for {SessionLabel(tab)}.";
+    }
+
+    private void StartWaiting(WorkspaceTab tab, string? results = null)
     {
         if (!CanRecover(tab) || tab.Recovery.Wait is not null)
         {
@@ -166,7 +227,7 @@ public partial class MainWindow
         var endpoint = RecoveryEndpoint(tab);
         var wait = new AvailabilityWait(endpoint.Host, endpoint.Port, ReachabilityProbe, RecoveryClock);
         tab.Recovery.Wait = wait;
-        tab.Recovery.Results = null;
+        tab.Recovery.Results = results;
         wait.Progress += attemptStarted =>
         {
             if (!ReferenceEquals(tab.Recovery.Wait, wait))
@@ -249,7 +310,8 @@ public partial class MainWindow
         var waiting = tab.Recovery.Wait is { IsRunning: true } wait
             ? ConnectionRecovery.Waiting(SessionLabel(tab), wait.Attempts, wait.Elapsed)
             : null;
-        view.ShowRecovery(tab.Recovery.Results, waiting, tab.Recovery.Check is not null, EditUnavailableReason(tab), announce);
+        view.ShowRecovery(tab.Recovery.Results, waiting, tab.Recovery.Check is not null, EditUnavailableReason(tab), announce,
+            canWake: RecoveryWake(tab) is not null);
     }
 
     /// <summary>Cancel check: ends a standalone check at once, says so, and ignores its answer.</summary>
@@ -295,6 +357,13 @@ public partial class MainWindow
             Icon = "", Keywords = "wait retry restarting failed", ShowInReference = false,
             CanExecute = () => CurrentTab is { } tab && CanRecover(tab) && tab.Recovery.Wait is null,
             Execute = () => { if (CurrentTab is { } tab) StartWaiting(tab); }
+        });
+        _commands.Add(new AppCommand
+        {
+            Id = "session.wakeandreconnect", Title = "Wake current session's computer and reconnect when available", Category = SessionsCategory,
+            Icon = "\uE7E8", Keywords = "wake on lan wol magic packet sleep asleep power on turn on failed", ShowInReference = false,
+            CanExecute = () => CurrentTab is { } tab && CanRecover(tab) && tab.Recovery.Wait is null && RecoveryWake(tab) is not null,
+            Execute = () => { if (CurrentTab is { } tab) WakeAndWait(tab); }
         });
         _commands.Add(new AppCommand
         {

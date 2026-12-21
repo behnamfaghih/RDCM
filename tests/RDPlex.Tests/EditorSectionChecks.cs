@@ -26,13 +26,13 @@ internal static class EditorSectionChecks
     // "General fits without scrolling at 100%": the smallest common display, 1280 × 720 at 100%, less a 48-pixel taskbar.
     private const double SmallWorkAreaHeight = 672;
 
-    private static readonly string[] SectionNames = ["General", "Sign-in", "RD Gateway", "Display", "Local resources", "Notes"];
+    private static readonly string[] SectionNames = ["General", "Sign-in", "RD Gateway", "Wake-on-LAN", "Display", "Local resources", "Notes"];
     private static readonly int NotesIndex = Array.IndexOf(SectionNames, "Notes");
 
     private static readonly (string Section, string Target)[] Sections =
     [
-        ("GeneralSection", "NameBox"), ("SignInSection", "UsernameBox"), ("GatewayExpander", "GatewayBox"), ("DisplayExpander", "DisplayResolution"),
-        ("LocalResourcesExpander", "ClipboardPreference"), ("NotesSection", "NotesBox")
+        ("GeneralSection", "NameBox"), ("SignInSection", "UsernameBox"), ("GatewayExpander", "GatewayBox"), ("WakeExpander", "WakeMacBox"),
+        ("DisplayExpander", "DisplayResolution"), ("LocalResourcesExpander", "ClipboardPreference"), ("NotesSection", "NotesBox")
     ];
 
     private static readonly (string Heading, string Text)[] TextHeadings =
@@ -68,7 +68,7 @@ internal static class EditorSectionChecks
                               peer.GetHeadingLevel() == AutomationHeadingLevel.Level2,
                             $"the {text} section starts with a visible level 2 heading");
                     }
-                    foreach (var name in new[] { "GatewayExpander", "DisplayExpander", "LocalResourcesExpander" })
+                    foreach (var name in new[] { "GatewayExpander", "WakeExpander", "DisplayExpander", "LocalResourcesExpander" })
                     {
                         Check(HeadingLevel(Find<Expander>(editor, name)) == AutomationHeadingLevel.Level2,
                             $"{name} is its section's level 2 heading");

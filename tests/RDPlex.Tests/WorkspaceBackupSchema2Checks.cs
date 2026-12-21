@@ -15,7 +15,7 @@ internal static partial class WorkspaceBackupChecks
     {
         run("workspace backup D11/D12: display preferences, environment, admin session and exact multi-line Notes survive a backup and its recovery; a plain workspace stays schema 1",
             Schema2RoundTrip);
-        run("workspace backup D11/D12, B13: schema 2 members in a schema 1 payload, a gateway outside schema 3, mismatched multi-line Notes, defaults and unknown versions are rejected; a gateway survives as profiles schema 3",
+        run("workspace backup D11/D12, B13, A13: schema 2 members in a schema 1 payload, a gateway outside schema 3, Wake-on-LAN outside schema 4, mismatched multi-line Notes, defaults and unknown versions are rejected; a gateway survives as profiles schema 3 and Wake-on-LAN as schema 4",
             Schema2Adversarial);
     }
 
@@ -104,7 +104,7 @@ internal static partial class WorkspaceBackupChecks
         Require(WorkspaceBackupArchive.Verify(candidate, CancellationToken.None).Payloads
             .Single(payload => payload.Name == "profiles.json").SchemaVersion == 2, "The repacked schema 2 bundle verifies.");
         Reject("schema 1 descriptor over schema 2 members", Manifest(manifest => Profiles(manifest)["schemaVersion"] = 1));
-        Reject("unknown profiles schema", Manifest(manifest => Profiles(manifest)["schemaVersion"] = 4));
+        Reject("unknown profiles schema", Manifest(manifest => Profiles(manifest)["schemaVersion"] = 5));
         Reject("schema 3 descriptor over schema 2 content", Manifest(manifest => Profiles(manifest)["schemaVersion"] = 3));
         // B13: only profiles schema 3 carries a gateway.
         Reject("a gateway in a schema 2 payload", Payload(rich => rich["Gateway"] = new JsonObject
@@ -169,6 +169,34 @@ internal static partial class WorkspaceBackupChecks
         Reject("reconnect attempts over 200", Payload(rich => rich["ReconnectAttempts"] = 201));
         Reject("negative reconnect attempts", Payload(rich => rich["ReconnectAttempts"] = -1));
         Reject("reconnect attempts as text", Payload(rich => rich["ReconnectAttempts"] = "5"));
+        // A13: only profiles schema 4 carries Wake-on-LAN.
+        Reject("Wake-on-LAN in a schema 3 payload", Payload(rich => rich["WakeOnLan"] = new JsonObject
+        {
+            ["MacAddress"] = "00-00-5E-00-53-01", ["BroadcastAddress"] = "255.255.255.255", ["Port"] = 9
+        }));
+
+        // A13: Wake-on-LAN is written as connections.json writes it, in profiles schema 4, and comes back on recovery.
+        var woken = RichProfile();
+        woken.WakeOnLan = new ProfileWakeOnLan { MacAddress = "00-00-5E-00-53-01", BroadcastAddress = "192.0.2.255", Port = 7 };
+        var schema4 = Path.Combine(folder, "schema4.rdcmbackup");
+        WorkspaceBackupArchive.Export(schema4, CaptureWith(fixture, fixture.Profile, woken), true, CancellationToken.None);
+        good = ReadEntries(schema4);
+        Pack(good);
+        Require(ProfilesSchemaOf(candidate) == 4, "A workspace with Wake-on-LAN is written as profiles schema 4, and it verifies.");
+        var wakeNode = JsonNode.Parse(good.Single(entry => entry.Name == "profiles.json").Data)!.AsArray()
+            .Single(node => (string?)node!["Name"] == "Fictional production")!["WakeOnLan"]!;
+        Require(wakeNode.ToJsonString() == """{"MacAddress":"00-00-5E-00-53-01","BroadcastAddress":"192.0.2.255","Port":7}""",
+            $"Wake-on-LAN is written as connections.json writes it ({wakeNode.ToJsonString()}).");
+        var cleanWake = Directory.CreateDirectory(Path.Combine(folder, "clean-schema4")).FullName;
+        using (var zip = ZipFile.OpenRead(schema4))
+            zip.GetEntry("profiles.json")!.ExtractToFile(Path.Combine(cleanWake, "connections.json"));
+        Require(new ProfileStore(Path.Combine(cleanWake, "connections.json")).Load().Single(profile => profile.Id == woken.Id).WakeOnLan ==
+                woken.WakeOnLan, "The recovered connections.json has Wake-on-LAN.");
+        Reject("schema 3 descriptor over Wake-on-LAN", Manifest(manifest => Profiles(manifest)["schemaVersion"] = 3));
+        Reject("a group MAC address", Payload(rich => rich["WakeOnLan"]!["MacAddress"] = "FF-FF-FF-FF-FF-FF"));
+        Reject("an IPv6 broadcast address", Payload(rich => rich["WakeOnLan"]!["BroadcastAddress"] = "2001:db8::ff"));
+        Reject("a Wake-on-LAN port out of range", Payload(rich => rich["WakeOnLan"]!["Port"] = 0));
+        Reject("an unknown Wake-on-LAN member", Payload(rich => rich["WakeOnLan"]!["Password"] = "canary"));
 
         // A multi-line note over the Notes limit stops a backup with Notes and not one without them, as a single-line note does.
         var longNote = RichProfile();

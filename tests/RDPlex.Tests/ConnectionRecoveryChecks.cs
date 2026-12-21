@@ -397,6 +397,130 @@ internal static class ConnectionRecoveryChecks
         owner.StopRecovery(tab);
     }
 
+    /// <summary>
+    /// A13: a failed tab whose computer didn't answer offers Wake and reconnect when its saved connection has a MAC address.
+    /// One action sends the packet (to a recording sender; nothing goes on the network) and then waits as Reconnect when
+    /// available does, with the same scripted probe and controlled clock. It isn't offered for other failures, without a MAC
+    /// address, or through an RD Gateway, whose computer is never probed directly.
+    /// </summary>
+    public static void WakeThenReconnect()
+    {
+        using var fixture = new Fixture();
+        var owner = fixture.Owner;
+        var clock = new FakeClock();
+        var probe = new ScriptedProbe(clock);
+        var sender = new RecordingWakeSender();
+        owner.ReachabilityProbe = probe;
+        owner.RecoveryClock = clock;
+        owner.WakeSender = sender;
+        var refused = new ReachabilityResult(NameCheck.Resolved, PortCheck.Refused);
+        var open = new ReachabilityResult(NameCheck.Resolved, PortCheck.Open);
+        var wake = new ProfileWakeOnLan { MacAddress = "00-00-5E-00-53-01", BroadcastAddress = "192.0.2.255" };
+        var sleeper = new ConnectionProfile { Name = "Recovery sleeper", Host = SavedHost, Port = 3390, WakeOnLan = wake };
+        var awake = new ConnectionProfile { Name = "Recovery awake", Host = "recovery-awake.example.invalid", Port = 3389 };
+        owner.Profiles.Add(sleeper);
+        owner.Profiles.Add(awake);
+        var reconnect = new FakeReconnect();
+        var tab = fixture.Add(SessionIdentity.Capture(sleeper), reconnect);
+        reconnect.Reconnected = _ => fixture.Apply(tab, RdpSessionState.Connecting);
+        var view = tab.View!;
+        var other = fixture.Add(SessionIdentity.Capture(awake), new FakeReconnect());
+        fixture.Select(tab);
+        Require(probe.Calls.Count == 0 && sender.Sent.Count == 0, "Failing and selecting a tab sends and probes nothing.");
+        Require(view.WakeButton.IsVisible && view.WakeButton.IsEnabled && Name(view.WakeButton) == "Wake Recovery sleeper and reconnect when available" &&
+                view.WakeButton.Focusable && KeyboardNavigation.GetIsTabStop(view.WakeButton) &&
+                (view.WakeButton.ToolTip as string)?.Contains("Wake-on-LAN", StringComparison.Ordinal) == true &&
+                other.View!.WakeButton.Visibility == Visibility.Collapsed,
+            "A computer that didn't answer, with a MAC address, offers Wake and reconnect, named and keyboard reachable; one without doesn't.");
+
+        view.WakeButton.Focus();
+        Click(view.WakeButton);
+        Idle(owner);
+        Require(sender.Sent.SequenceEqual([wake]) && probe.Calls.Count == 1 && probe.Calls[0].Host == SavedHost && probe.Calls[0].Port == 3390 &&
+                view.WaitingPanel.IsVisible && view.StopWaitingButton.IsKeyboardFocused && view.RecoveryResults.Text == ConnectionRecovery.WakeSent &&
+                view.WaitingText.Text == "Waiting for Recovery sleeper · checked 1 time · 0:00" &&
+                owner.StatusText.Text == "Wake-up packet sent for Recovery sleeper.",
+            "One action sends the packet, then waits on this tab's endpoint, with Cancel focused; the status bar says it was sent.");
+        probe.Complete(0, refused);
+        Idle(owner);
+        clock.Advance(TimeSpan.FromSeconds(5));
+        Idle(owner);
+        Require(probe.Calls.Count == 2 && sender.Sent.Count == 1 && view.RecoveryResults.Text == ConnectionRecovery.Describe(refused, 3390) &&
+                view.WaitingText.Text == "Waiting for Recovery sleeper · checked 2 times · 0:05",
+            "The wait checks again 5 seconds later, shows the last result, and doesn't send again.");
+        probe.Complete(1, open);
+        Idle(owner);
+        Require(reconnect.Calls.Count == 1 && tab.Recovery.Wait is null && !view.WaitingPanel.IsVisible, "It connects once, when the port answers.");
+
+        fixture.Apply(tab, RdpSessionState.Failed);
+        view.WakeButton.Focus();
+        Click(view.WakeButton);
+        Idle(owner);
+        Click(view.StopWaitingButton);
+        Idle(owner);
+        Require(view.WakeButton.IsKeyboardFocused && probe.Calls[^1].Token.IsCancellationRequested && sender.Sent.Count == 2 &&
+                view.RecoveryResults.Text == "Stopped waiting after 1 check.", "Cancel stops at once and returns focus to Wake and reconnect.");
+
+        sender.Problem = SystemWakeOnLanSender.NoRoute;
+        var calls = probe.Calls.Count;
+        Click(view.WakeButton);
+        Idle(owner);
+        Require(sender.Sent.Count == 3 && tab.Recovery.Wait is null && probe.Calls.Count == calls &&
+                view.RecoveryResults.Text == SystemWakeOnLanSender.NoRoute && view.RecoveryActions.IsVisible,
+            "A packet that couldn't be sent says why and waits for nothing.");
+        sender.Problem = null;
+
+        var commands = (CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(owner)!;
+        var command = commands.Get("session.wakeandreconnect");
+        Require(command.CanExecute(), "Go to… offers it for the current failed tab.");
+        command.Execute();
+        Idle(owner);
+        Require(sender.Sent.Count == 4 && tab.Recovery.Wait is not null && probe.Calls.Count == calls + 1, "Go to… sends and waits the same way.");
+        Require(!command.CanExecute(), "Not while it already waits.");
+        owner.StopRecovery(tab);
+
+        fixture.Apply(tab, RdpSessionState.Failed, RdpFailureCategory.SignInFailed);
+        Require(view.WakeButton.Visibility == Visibility.Collapsed && !command.CanExecute(), "A failure other than no answer doesn't offer it.");
+        fixture.Apply(tab, RdpSessionState.Failed, RdpFailureCategory.TimedOut);
+        Require(view.WakeButton.IsVisible && command.CanExecute(), "A connection that timed out does.");
+        sleeper.Gateway = new ProfileGateway { Host = "gw.example.invalid" };
+        fixture.Apply(tab, RdpSessionState.Failed);
+        Click(view.WakeButton);
+        Idle(owner);
+        Require(view.WakeButton.Visibility == Visibility.Collapsed && !command.CanExecute() && sender.Sent.Count == 4 && probe.Calls.Count == calls + 1,
+            "Through an RD Gateway it isn't offered, so the computer behind it is never probed.");
+        sleeper.Gateway = null;
+        fixture.Apply(tab, RdpSessionState.Failed);
+        Require(view.WakeButton.IsVisible, "Without the gateway it's offered again.");
+
+        // The panel follows an edit saved through Edit…, without waiting for the next failure.
+        WithModal<ProfileDialog>(owner, () => Click(view.EditProfileButton), dialog =>
+        {
+            ((TextBox)dialog.FindName("WakeMacBox")).Text = "";
+            ((TextBox)dialog.FindName("WakeBroadcastBox")).Text = "";
+            typeof(ProfileDialog).GetMethod("Save_Click", NonPublicInstance)!.Invoke(dialog, [dialog, new RoutedEventArgs()]);
+        });
+        Idle(owner);
+        Require(sleeper.WakeOnLan is null && view.WakeButton.Visibility == Visibility.Collapsed && !command.CanExecute() && sender.Sent.Count == 4,
+            "Removing the MAC address in the editor removes the action at once.");
+        WithModal<ProfileDialog>(owner, () => Click(view.EditProfileButton), dialog =>
+        {
+            ((TextBox)dialog.FindName("WakeMacBox")).Text = "00:00:5e:00:53:01";
+            typeof(ProfileDialog).GetMethod("Save_Click", NonPublicInstance)!.Invoke(dialog, [dialog, new RoutedEventArgs()]);
+        });
+        Idle(owner);
+        Require(sleeper.WakeOnLan?.MacAddress == "00-00-5E-00-53-01" && view.WakeButton.IsVisible && command.CanExecute(),
+            "Adding one there offers it at once.");
+
+        // A change the panel hasn't shown yet (as a restore or import makes): the action goes, sends nothing and focus moves on.
+        sleeper.WakeOnLan = null;
+        view.WakeButton.Focus();
+        Click(view.WakeButton);
+        Idle(owner);
+        Require(view.WakeButton.Visibility == Visibility.Collapsed && view.WaitButton.IsKeyboardFocused && sender.Sent.Count == 4 &&
+                tab.Recovery.Wait is null && !command.CanExecute(), "Once the MAC address is removed, it isn't offered and sends nothing.");
+    }
+
     public static void EditingAndTeardown()
     {
         using var fixture = new Fixture();
@@ -748,6 +872,18 @@ internal static class ConnectionRecoveryChecks
             Task.FromException<ReachabilityResult>(new InvalidOperationException("synthetic"));
     }
 
+    private sealed class RecordingWakeSender : IWakeOnLanSender
+    {
+        public List<ProfileWakeOnLan> Sent { get; } = [];
+        public string? Problem { get; set; }
+
+        public string? Send(ProfileWakeOnLan wake)
+        {
+            Sent.Add(wake);
+            return Problem;
+        }
+    }
+
     private sealed class FakeReconnect : ISessionReconnectTarget
     {
         public List<SessionIdentity?> Calls { get; } = [];
@@ -791,11 +927,11 @@ internal static class ConnectionRecoveryChecks
             return tab;
         }
 
-        public void Apply(WorkspaceTab tab, RdpSessionState state) =>
+        public void Apply(WorkspaceTab tab, RdpSessionState state, RdpFailureCategory failure = RdpFailureCategory.Unreachable) =>
             typeof(MainWindow).GetMethod("ApplySnapshot", NonPublicInstance)!.Invoke(Owner,
             [
                 tab, new RdpSessionSnapshot((tab.Snapshot?.Sequence ?? 0) + 1, state, RdpEndReason.None, $"Synthetic {state}", null, tab.Identity,
-                    state == RdpSessionState.Failed ? new RdpFailureInfo(RdpFailureCategory.Unreachable, 516) : null)
+                    state == RdpSessionState.Failed ? new RdpFailureInfo(failure, 516) : null)
             ]);
 
         public void Select(WorkspaceTab tab)
