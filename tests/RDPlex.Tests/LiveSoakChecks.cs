@@ -39,19 +39,23 @@ internal static class LiveSoakChecks
     internal sealed record Sample(int Round, double Seconds, int Tabs, long PrivateBytes, long ManagedBytes, int GdiObjects,
         int UserObjects, int Handles, int Threads, int TabsKept);
 
-    internal sealed record Allowance(string Resource, Func<Sample, long> Read, long Allowed, string Unit);
+    /// <param name="PerClosedTab">Added to <paramref name="Allowed"/> for each tab closed between the two compared rounds.</param>
+    internal sealed record Allowance(string Resource, Func<Sample, long> Read, long Allowed, string Unit, double PerClosedTab = 0);
 
     /// <summary>
     /// How much each resource may rise between the start and the end of the measured rounds. Small next to what one leaked
     /// object per tab adds over a run (at least three rounds of tabs between the compared rounds), large next to the noise of
     /// a healthy run. "Closed tabs kept" counts closed tabs whose session is still in memory: RDPlex's own objects.
+    /// Handles also allow 3 for each closed tab: the Remote Desktop control keeps about 3 (a named event and two semaphores)
+    /// for every connection it made, even after a clean disconnect and after RDPlex released it (2.5.0 known issues). The
+    /// hosted soaks measured 59 a round of 20 tabs; one more leaked handle a closed tab still fails.
     /// </summary>
     internal static readonly Allowance[] Allowances =
     [
         new("private bytes", sample => sample.PrivateBytes, 96L * 1024 * 1024, "bytes"),
         new("GDI objects", sample => sample.GdiObjects, 40, "objects"),
         new("USER objects", sample => sample.UserObjects, 40, "objects"),
-        new("handles", sample => sample.Handles, 400, "handles"),
+        new("handles", sample => sample.Handles, 100, "handles", PerClosedTab: 3),
         new("threads", sample => sample.Threads, 8, "threads"),
         new("closed tabs kept", sample => sample.TabsKept, 2, "tabs"),
     ];
@@ -213,6 +217,18 @@ internal static class LiveSoakChecks
                 $"steady {resource} growth fails on {resource} alone: {string.Join("; ", problems)}");
         }
 
+        // The hosted soaks of 21 December 2026 (runs 50731071773 and 50736577382) closed 20 tabs a round and gained 59 handles
+        // a round (2.95 a closed tab) inside the Remote Desktop control, while everything else stayed flat, over 11 rounds in
+        // 15 minutes. That passes however many rounds fit in the run; one more handle a closed tab doesn't.
+        foreach (var roundCount in new[] { 12, 13, 15 })
+        {
+            var residual = Enumerable.Range(0, roundCount).Select(round => At(round, handles: 1077 + 59 * round)).ToList();
+            Require(Growth(residual).Count == 0, $"the control's 59 handles a round pass over {roundCount} rounds: {string.Join("; ", Growth(residual))}");
+            var more = Growth(Enumerable.Range(0, roundCount).Select(round => At(round, handles: 1077 + 79 * round)).ToList());
+            Require(more.Count == 1 && more[0].StartsWith("handles grew", StringComparison.Ordinal),
+                $"one more handle a closed tab fails over {roundCount} rounds: {string.Join("; ", more)}");
+        }
+
         var tooFew = Growth(rounds.Take(rounds.Count - 1).Select(round => At(round)).ToList());
         Require(tooFew.Count == 1 && tooFew[0].Contains("rounds after the warm-up", StringComparison.Ordinal),
             $"one round fewer than needed isn't enough to judge: {string.Join("; ", tooFew)}");
@@ -234,12 +250,14 @@ internal static class LiveSoakChecks
         var problems = new List<string>();
         foreach (var allowance in Allowances)
         {
-            var start = first.Min(allowance.Read);
-            var end = last.Min(allowance.Read);
-            if (end - start > allowance.Allowed)
+            var start = first.MinBy(allowance.Read)!;
+            var end = last.MinBy(allowance.Read)!;
+            var growth = allowance.Read(end) - allowance.Read(start);
+            var allowed = allowance.Allowed + (long)Math.Round(allowance.PerClosedTab * Math.Max(0, end.Tabs - start.Tabs));
+            if (growth > allowed)
             {
-                problems.Add($"{allowance.Resource} grew by {Amount(end - start, allowance)} from round {first[0].Round} to round " +
-                             $"{last[^1].Round} (allowed {Amount(allowance.Allowed, allowance)})");
+                problems.Add($"{allowance.Resource} grew by {Amount(growth, allowance)} from round {first[0].Round} to round " +
+                             $"{last[^1].Round} (allowed {Amount(allowed, allowance)})");
             }
         }
         return problems;
@@ -297,7 +315,7 @@ internal static class LiveSoakChecks
         File.WriteAllText(Path.Combine(outputDirectory, "summary.json"), JsonSerializer.Serialize(new
         {
             passed, minutes, tabsPerRound, tabs, seconds = Math.Round(clock.Elapsed.TotalSeconds), warmUpRounds = WarmUpRounds,
-            allowances = Allowances.Select(allowance => new { allowance.Resource, allowance.Allowed, allowance.Unit }),
+            allowances = Allowances.Select(allowance => new { allowance.Resource, allowance.Allowed, allowance.Unit, allowance.PerClosedTab }),
             growth, failures, samples
         }, new JsonSerializerOptions { WriteIndented = true }));
 
