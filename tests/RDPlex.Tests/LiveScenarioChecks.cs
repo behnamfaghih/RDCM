@@ -1608,7 +1608,8 @@ internal static partial class LiveScenarioChecks
         bool InFullScreen() => tab.Session.IsFullScreen && ReadSetting(() => (object)client.FullScreen) == "True";
         bool Left() => !tab.Session.IsFullScreen && ReadSetting(() => (object)client.FullScreen) == "False";
         // The remote monitors' bounding box (right and bottom inclusive) and whether it matches the local layout. Before full
-        // screen it is the desktop the session has in its tab: a host that refuses display updates keeps that size.
+        // screen it is the desktop the session has in its tab, which it keeps in full screen when the host lays out one monitor,
+        // because RDPlex sends no display update in full screen (TD-05).
         (System.Drawing.Rectangle? Box, bool? Matches) RemoteBox()
         {
             try
@@ -1712,8 +1713,9 @@ internal static partial class LiveScenarioChecks
                                   : $"The host gave {remote} monitor(s) for {local} local, and full screen covered {expected.Width}×{expected.Height}") +
                         $"; the control's own leave put the session back in its tab{(fitted ? ", fitted to it as one monitor" : " (the host refused the display update)")}; " +
                         "the same full screen after a reconnect, leaving through RDPlex; every covered monitor had " +
-                        (scale.KeptTabDesktop is null ? "an exact" : "the desktop it had in the tab (no display update in full screen: black bars), and a") +
-                        ", per-monitor aware output that got the pointer's physical offset");
+                        (scale.KeptTabDesktop is null ? "an exact, per-monitor aware output"
+                            : "a per-monitor aware output at the tab's desktop size (no display update in full screen: black bars)") +
+                        " that got the pointer's physical offset");
         }
         else
         {

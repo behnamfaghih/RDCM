@@ -44,7 +44,8 @@ internal sealed class MixedScaleProbe
         var monitors = System.Windows.Forms.Screen.AllScreens
             .Select(screen => (Bounds: screen.Bounds, Dpi: DpiOf(screen.Bounds))).ToList();
         Lines.Add("monitors " + string.Join(", ", monitors.Select(monitor => $"{Describe(monitor.Bounds)} at {monitor.Dpi} dpi ({monitor.Dpi * 100 / 96} %)")));
-        Lines.Add($"scales differ {monitors.Select(monitor => monitor.Dpi).Distinct().Count() > 1}; this thread {Awareness(GetThreadDpiAwarenessContext())}");
+        Lines.Add($"scales differ {monitors.Select(monitor => monitor.Dpi).Distinct().Count() > 1}; this thread {Awareness(GetThreadDpiAwarenessContext())}; " +
+                  $"tab desktop before full screen {(tabDesktop is { } size ? $"{size.Width}×{size.Height}" : "unknown")}");
 
         var windows = new List<IntPtr> { root };
         EnumChildWindows(root, (window, _) => { if (IsWindowVisible(window)) windows.Add(window); return true; }, IntPtr.Zero);
