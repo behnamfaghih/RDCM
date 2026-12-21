@@ -35,7 +35,7 @@ A **Microsoft Store** version is on its way. It's the same RDCM, signed by Micro
 
 ## Does RDCM store my passwords?
 
-No. RDCM has no password box and never stores, shows or logs a password. Its saved files, exports, backups and diagnostic log hold none.
+No. A connection list that holds passwords is worth stealing, so RDCM leaves sign-in to Windows. RDCM has no password box and never stores, shows or logs a password. Its saved files, exports, backups and diagnostic log hold none.
 
 When a computer needs a sign-in, Windows asks for it in its own **Windows Security** window, exactly as Remote Desktop Connection (mstsc) does. Its **Remember me** box is ticked by default. If you keep it ticked, Windows saves the sign-in in Credential Manager (as `TERMSRV/<computer>`) and reuses it for a computer whose identity Windows can verify (a trusted certificate or Kerberos); for other computers you sign in on the remote computer's own sign-in screen. RDCM never sees the saved sign-in. To remove one, open **Control Panel > Credential Manager > Windows Credentials**; Remote Desktop Connection uses the same entries, so remove only the ones you no longer need. If your organisation turns on the policy *Do not allow passwords to be saved*, or RDCM can't read that policy, the offer to remember is turned off.
 
@@ -43,7 +43,7 @@ Imports never take passwords: a password or saved sign-in in an `.rdp`, RDCMan o
 
 ## Does RDCM send anything anywhere?
 
-RDCM itself doesn't. There's no telemetry, analytics, crash reporting, update check or account. (For the Store version, Windows may send crash reports to Microsoft depending on your Windows diagnostic settings, as the privacy policy explains.) RDCM connects only to the computers you open, and their RD Gateway. **Check connection** and **Reconnect when available** contact a computer's Remote Desktop port only when you ask. See the [privacy policy](../store/privacy-policy.md).
+RDCM itself doesn't. There's no telemetry, analytics, crash reporting, update check or account. (Windows itself may send a crash report to Microsoft, depending on your Windows diagnostic settings, as it does for any app; for the Store version, Microsoft can pass such reports to the developer, as the privacy policy explains.) RDCM connects only to the computers you open, and their RD Gateway. **Check connection** and **Reconnect when available** contact a computer's Remote Desktop port only when you ask. See the [privacy policy](../store/privacy-policy.md).
 
 ## How do I move from RDCMan, mRemoteNG or mstsc?
 
@@ -53,7 +53,7 @@ Use **Import connections…** and pick the files. Every import shows a review of
 - **mRemoteNG:** `confCons.xml` from mRemoteNG 1.75 or later. RDCM takes Remote Desktop connections with their folders, ports, user names, descriptions and, when you choose it, the RD Gateway. SSH, VNC and other protocols are listed as skipped. A file with full-file encryption has to be exported from mRemoteNG without it first. [Coming from mRemoteNG](USER-GUIDE.md#coming-from-mremoteng)
 - **mstsc:** `.rdp` files, several at once. RDCM takes the computer, port and user name (and, if you choose, the RD Gateway), and lists the settings it didn't apply. For one-off connections, **Quick Connect** (`Ctrl+Shift+N`) works like mstsc's box. RDCM uses the same Windows Remote Desktop control as mstsc, so the connection itself behaves as it does there. [Coming from mstsc](USER-GUIDE.md#coming-from-mstsc)
 
-One import takes up to 1,000 connections. **Export connections…** writes RDCM JSON, a spreadsheet inventory, or one `.rdp` file per connection that mstsc opens, all without passwords.
+One import takes up to 1,000 connections from these files. **Export connections…** writes RDCM JSON, a spreadsheet inventory, or one `.rdp` file per connection that mstsc opens, all without passwords.
 
 ## Does it work with RD Gateway?
 
@@ -74,7 +74,7 @@ Everything RDCM saves is in one folder for your Windows account:
 
 It holds your connections, preferences, templates, saved views, recovery points and, only if you turn it on, the diagnostic log. RDCM never writes to its program folder.
 
-The simplest full backup is a copy of that folder made while RDCM is closed. **Back up workspace** writes one checked `.rdcmbackup` file instead, with your connections, templates, saved views, favourites and portable preferences, but not recovery points; notes are left out unless you include them. The file isn't encrypted, so keep it private. Restoring a whole backup is a manual procedure for an empty workspace ([workspace backup](workspace-backup.md)). To copy connections to another PC, **Export connections…** (RDCM JSON) and **Import connections…** there are simpler.
+The simplest full backup is a copy of that folder made while RDCM is closed. **Back up workspace** writes one checked `.rdcmbackup` file instead, with your connections, templates, saved views, favourites and portable preferences, but not recovery points; notes are left out unless you include them. The file isn't encrypted, so keep it private. Restoring a whole backup is a manual procedure for an empty workspace that needs a source checkout and the .NET 10 SDK, and it restores into the MSI and ZIP folder ([workspace backup](workspace-backup.md)). To copy connections to another PC, **Export connections…** (RDCM JSON) and **Import connections…** there are simpler.
 
 ## How do I uninstall it?
 
@@ -82,7 +82,7 @@ The simplest full backup is a copy of that folder made while RDCM is closed. **B
 - **ZIP:** close RDCM and delete its folder.
 - **Microsoft Store** (once it's listed): uninstall it like any Store app.
 
-Uninstalling keeps your data folder, so a reinstall picks up where you left off. To remove everything, also delete the data folder above (both folders if you moved from the MSI to the Store version), and remove the sign-ins Windows remembered that you no longer need from **Credential Manager > Windows Credentials**: `TERMSRV/<computer>` entries, and entries named after an RD Gateway. Remote Desktop Connection shares these entries, so keep the ones it still uses. Windows also keeps RDCM's taskbar jump list, which shows connection names, in your profile.
+Uninstalling keeps your data folder, so a reinstall picks up where you left off. To remove everything, also delete the data folder above (both folders if you moved from the MSI to the Store version), and remove the sign-ins Windows remembered that you no longer need from **Credential Manager > Windows Credentials**: `TERMSRV/<computer>` entries, and entries named after an RD Gateway. Remote Desktop Connection shares these entries, so keep the ones it still uses. Windows also keeps RDCM's taskbar jump list, which shows connection names, in your profile; delete your connections in RDCM before uninstalling to empty it.
 
 ## What doesn't it do?
 
