@@ -167,7 +167,7 @@ $exitCode = 1
 $package = $null
 $script:sessionReports = 0
 try {
-    Check 'Preconditions: no RDPlex installed and no data in %LOCALAPPDATA%\RDCM' (-not (Test-Path $installDir) -and -not (Test-Path $installerData) -and
+    Check 'Preconditions: no RDPlex installed and no data in %LOCALAPPDATA%\RDCM or %USERPROFILE%\.rdcm' (-not (Test-Path $installDir) -and -not (Test-Path $installerData) -and
         -not (Test-Path $storeData) -and -not (Get-AppxPackage -Name $IdentityName))
 
     # 1. The GitHub MSI and its data.
