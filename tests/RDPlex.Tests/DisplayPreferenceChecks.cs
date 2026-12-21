@@ -361,7 +361,7 @@ internal static class DisplayPreferenceChecks
                         keys.Focusable && keys.IsTabStop,
                     "The picker is named, explained, labelled with an access key and keyboard reachable.");
                 Require(DialogTemplateChecks.SelectedName(keys) == "On this computer", $"Screen readers hear the choice ({DialogTemplateChecks.SelectedName(keys)}).");
-                Require(AutomationProperties.GetHelpText(keys).Contains("Release keyboard", StringComparison.Ordinal), "The help names the way back to RDCM.");
+                Require(AutomationProperties.GetHelpText(keys).Contains("Release keyboard", StringComparison.Ordinal), "The help names the way back to RDPlex.");
                 Require(keys.SelectedItem is WindowsKeyChoice { Target: WindowsKeyTarget.Local, Label: "On this computer" } &&
                         keys.Items.Cast<WindowsKeyChoice>().Select(item => item.Label).SequenceEqual(["Only in full screen", "On the remote computer", "On this computer"]),
                     "The saved choice is selected from mstsc's three.");
@@ -416,7 +416,7 @@ internal static class DisplayPreferenceChecks
         var fit = RemoteDisplayOptions.Resolutions[0];
         var hundred = RemoteDisplayOptions.Scales[0];
         Require(ProfileDisplay.From(fit, hundred, false, WindowsKeyTarget.FullScreen, FullScreenMonitors.Current) is null,
-            "The monitor RDCM is on is the default and isn't saved.");
+            "The monitor RDPlex is on is the default and isn't saved.");
         var spanning = new ConnectionProfile { Name = "Span", Host = "span.example.invalid",
             Display = ProfileDisplay.From(fit, hundred, false, WindowsKeyTarget.FullScreen, FullScreenMonitors.All) };
         var json = Member(spanning);
@@ -477,7 +477,7 @@ internal static class DisplayPreferenceChecks
                         monitors.Focusable && monitors.IsTabStop,
                     "The picker is named, explained, labelled with an access key and keyboard reachable.");
                 Require(DialogTemplateChecks.SelectedName(monitors) == "All monitors", $"Screen readers hear the choice ({DialogTemplateChecks.SelectedName(monitors)}).");
-                Require(monitors.Items.Cast<MonitorChoice>().Select(item => item.Label).SequenceEqual(["The monitor RDCM is on", "All monitors"]),
+                Require(monitors.Items.Cast<MonitorChoice>().Select(item => item.Label).SequenceEqual(["The monitor RDPlex is on", "All monitors"]),
                     "The two choices are offered, the default first.");
                 monitors.SelectedItem = RemoteDisplayOptions.MonitorChoices[0];
                 ((ComboBox)dialog.FindName("DisplayWindowsKeys")).SelectedItem =

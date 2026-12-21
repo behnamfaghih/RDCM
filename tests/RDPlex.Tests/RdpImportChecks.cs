@@ -186,11 +186,11 @@ internal static class RdpImportChecks
             "A username with invisible formatting characters skips the file.");
 
         Check(RdpFileImport.Parse("bad.rdp", [0x66, 0x75, 0xC3, 0x28, 0x0A]).SkipReason == RdpFileImport.NotTextReason,
-            "Invalid UTF-8 without a BOM is not text RDCM can read.");
+            "Invalid UTF-8 without a BOM is not text RDPlex can read.");
         Check(RdpFileImport.Parse("nobom.rdp", Encoding.Unicode.GetBytes("full address:s:x.example.test\r\n")).SkipReason == RdpFileImport.NotTextReason,
-            "UTF-16 without a BOM is not text RDCM can read.");
+            "UTF-16 without a BOM is not text RDPlex can read.");
         Check(RdpFileImport.Parse("odd.rdp", [0xFF, 0xFE, 0x66, 0x00, 0x75]).SkipReason == RdpFileImport.NotTextReason,
-            "A truncated UTF-16 file is not text RDCM can read.");
+            "A truncated UTF-16 file is not text RDPlex can read.");
         Check(RdpFileImport.Parse("big.rdp", new byte[RdpFileImport.MaxFileBytes + 1]).SkipReason == RdpFileImport.TooLargeReason,
             "Files over 1 MiB are skipped.");
     }
@@ -211,11 +211,11 @@ internal static class RdpImportChecks
 
         var plan = ProfileChangePlan.ImportRdp([], [mstsc, result]);
         Check(plan.CanApply && plan.Rows.All(row => row.Action == "Add"), "Both files should be added.");
-        Check(plan.Rows[0].Reason.Contains("Not applied, RDCM keeps its own settings: sign-in and authentication, local resources, display.") &&
+        Check(plan.Rows[0].Reason.Contains("Not applied, RDPlex keeps its own settings: sign-in and authentication, local resources, display.") &&
             plan.Rows[1].Reason.Contains("signature isn't checked") && plan.Rows[1].Reason.Contains("5 other setting(s) ignored."),
             "The review lists what isn't applied, the unverified signature and the ignored count.");
         Check(plan.Summary.Contains("never applied") && plan.After.All(profile => profile.LocalResources is null),
-            "Imported profiles keep RDCM's own resource defaults.");
+            "Imported profiles keep RDPlex's own resource defaults.");
     }
 
     private static void PasswordNeverLeaks() => WithStore((store, directory) =>
@@ -368,7 +368,7 @@ internal static class RdpImportChecks
             }
             var jsonPlan = ReviewFromWindow(window, () => window.ImportFiles([json]));
             Check(jsonPlan.CanApply && jsonPlan.After.Any(profile => profile is { Name: "Json server", Host: "json.example.test" }),
-                "A lone .json export still takes the RDCM JSON import route.");
+                "A lone .json export still takes the RDPlex JSON import route.");
             Check(window.Profiles.Count == 1 && File.ReadAllBytes(store.FilePath).SequenceEqual(storeBefore) &&
                 store.GetRecoveryPoints().Count == 0 && Unchanged(paths, before),
                 "Cancelling each review leaves the inventory and every selected file unchanged.");

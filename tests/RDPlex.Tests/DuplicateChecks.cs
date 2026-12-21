@@ -180,7 +180,7 @@ internal static class DuplicateChecks
                 "Group: saved “Production”, imported “General”"
             ]), $"Unexpected comparison: {string.Join(" | ", row.Comparison)}");
         Check(row.Reason.Contains("Tags, favourites and local resources of “Web” are not changed.") &&
-              row.AccessibleName.Contains(row.Comparison[1]), "The row notes untouched RDCM-only data, and Narrator reads the comparison.");
+              row.AccessibleName.Contains(row.Comparison[1]), "The row notes untouched RDPlex-only data, and Narrator reads the comparison.");
         Check(!plan.CanApply && plan.HasChoices && plan.After.Count == 1 && plan.Summary.Contains("1 exact duplicate, 0 similar"),
             "Nothing is added by default; the summary counts the duplicate.");
 

@@ -141,7 +141,7 @@ public static class RemoteDisplayOptions
     /// <summary>B3: the choices, the default first.</summary>
     public static IReadOnlyList<MonitorChoice> MonitorChoices { get; } =
     [
-        new("The monitor RDCM is on", FullScreenMonitors.Current),
+        new("The monitor RDPlex is on", FullScreenMonitors.Current),
         new("All monitors", FullScreenMonitors.All)
     ];
 

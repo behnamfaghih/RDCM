@@ -7,16 +7,16 @@ namespace RDCM;
 public sealed class ProfileSourceChangedException : InvalidOperationException
 {
     public ProfileSourceChangedException()
-        : base("The saved connections changed outside RDCM or could not be verified. Your profile changes were not saved. Reopen RDCM and try again.")
+        : base("The saved connections changed outside RDPlex or could not be verified. Your profile changes were not saved. Reopen RDPlex and try again.")
     {
     }
 
     /// <summary>The save failed after the connections backup was kept aside, and the backup couldn't safely go back.
     /// <paramref name="keptFileName"/> is the name RDCM generated for it, never text from the file.</summary>
     internal ProfileSourceChangedException(string keptFileName, Exception innerException)
-        : base("The saved connections changed outside RDCM or could not be verified. Your profile changes were not saved. " +
+        : base("The saved connections changed outside RDPlex or could not be verified. Your profile changes were not saved. " +
             $"The connections backup was kept unchanged as {keptFileName} in the same folder, so a later save can't replace it; " +
-            "compare it with your connections. Reopen RDCM and try again.", innerException)
+            "compare it with your connections. Reopen RDPlex and try again.", innerException)
     {
     }
 }
@@ -170,7 +170,7 @@ public sealed partial class ProfileStore
              !string.Equals(directory, UpgradeDirectory(PreviousCheckpointVersion), StringComparison.OrdinalIgnoreCase)) ||
             ParseRecoveryPoint(path, out var expectedRevision) is null)
         {
-            throw new InvalidDataException("Choose a recovery point created by this RDCM profile store.");
+            throw new InvalidDataException("Choose a recovery point created by this RDPlex profile store.");
         }
         var data = File.ReadAllBytes(path);
         if (Revision(data) != expectedRevision)

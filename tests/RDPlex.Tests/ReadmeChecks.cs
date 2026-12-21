@@ -24,7 +24,7 @@ internal static class ReadmeChecks
     {
         run($"README: at most {MaxReadmeLines} lines, and every relative link and image in README, the screenshot gallery, the user and install guides and the pages that link into them resolves, with GitHub's case-sensitive names (files and #anchors)",
             Links);
-        run("demo data set: docs/screenshots/demo-profiles.json imports through RDCM's JSON import as 20 to 28 fictional connections (hosts under example.com, example.net or .test, IPv4 only from the documentation ranges) in nested groups with every environment",
+        run("demo data set: docs/screenshots/demo-profiles.json imports through RDPlex's JSON import as 20 to 28 fictional connections (hosts under example.com, example.net or .test, IPv4 only from the documentation ranges) in nested groups with every environment",
             DemoData);
         run("README links: GitHub heading anchors, duplicate headings, links in code ignored (also with CRLF line ends), external links skipped, missing files, wrongly cased names and missing anchors reported",
             LinkParsing);
@@ -167,8 +167,8 @@ internal static class ReadmeChecks
         Require(Slug("Demo mode (not yet in a release)") == "demo-mode-not-yet-in-a-release", "brackets");
         Require(Slug("**Go to…** and `Ctrl+Shift+P`") == "go-to-and-ctrlshiftp", "emphasis, code and an ellipsis");
         Require(Slug("See [the guide](docs/USER-GUIDE.md)") == "see-the-guide", "link text");
-        var anchors = Anchors("# RDCM\n\n## Install\n\n```\n## Not a heading\n```\n\n## Install\n<a id=\"kept\"></a>\n");
-        Require(anchors.SetEquals(["rdcm", "install", "install-1", "kept"]), $"anchors {string.Join(", ", anchors)}");
+        var anchors = Anchors("# RDPlex\n\n## Install\n\n```\n## Not a heading\n```\n\n## Install\n<a id=\"kept\"></a>\n");
+        Require(anchors.SetEquals(["rdplex", "install", "install-1", "kept"]), $"anchors {string.Join(", ", anchors)}");
         var crlf = Targets("```\r\n[fenced](in-fence.md)\r\n```\r\n[real](outside-fence.md)\r\n").ToList();
         Require(crlf.SequenceEqual(["outside-fence.md"]), $"CRLF fences: {string.Join(", ", crlf)}");
 
@@ -255,7 +255,7 @@ internal static class ReadmeChecks
             if (File.Exists(Path.Combine(directory.FullName, "RDPlex.sln")) && File.Exists(Path.Combine(directory.FullName, "README.md")))
                 return directory.FullName;
         }
-        throw new InvalidOperationException("The RDCM source folder (RDPlex.sln with README.md) wasn't found above the test runner.");
+        throw new InvalidOperationException("The RDPlex source folder (RDPlex.sln with README.md) wasn't found above the test runner.");
     }
 
     private static void Require(bool condition, string scenario)

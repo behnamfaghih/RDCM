@@ -141,7 +141,7 @@ internal static partial class WorkspaceBackupChecks
             Require(!File.Exists(cancelled) && !Directory.EnumerateFiles(folder, "*.tmp").Any(),
                 "Shutdown cancels before publishing and waits for cleanup.");
             Console.WriteLine($"Workspace backup desktop: {monitor.Dpi.Value * 100 / 96}% DPI, " +
-                              $"{(monitor.Dpi.Value == 168 ? "RDCM High Contrast" : "default")}.");
+                              $"{(monitor.Dpi.Value == 168 ? "RDPlex High Contrast" : "default")}.");
         }
         finally
         {
@@ -164,7 +164,7 @@ internal static partial class WorkspaceBackupChecks
         fixture.SettingsStore.Save(fixture.Settings);
         var owner = new MainWindow(fixture.ProfileStore, fixture.SettingsStore)
         {
-            Title = "RDCM workspace backup Narrator check", ShowInTaskbar = true
+            Title = "RDPlex workspace backup Narrator check", ShowInTaskbar = true
         };
         owner.Show();
         if (dpi == 168) ApplyBackupHighContrast();

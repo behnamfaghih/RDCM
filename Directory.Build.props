@@ -5,7 +5,7 @@
   -->
   <PropertyGroup>
     <Version>2.4.0</Version>
-    <Product>RDCM - Remote Connection Manager</Product>
+    <Product>RDPlex</Product>
     <Company>Ben Faghih</Company>
     <Copyright>© 2026 Ben Faghih</Copyright>
   </PropertyGroup>

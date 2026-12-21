@@ -182,7 +182,7 @@ internal static class DiagnosticsChecks
             Check(!everything.Contains(SyntheticHost) && !everything.Contains("synthetic failure"), "the message never repeats the exception text");
 
             var written = File.ReadAllText(log.FilePath);
-            Check(written.Contains("Unexpected error (user interface). RDCM is closing.") && written.Contains("System.InvalidOperationException") &&
+            Check(written.Contains("Unexpected error (user interface). RDPlex is closing.") && written.Contains("System.InvalidOperationException") &&
                   written.Contains("Another unexpected error") && written.Contains("System.IO.IOException"),
                 $"both errors are logged with their types: {written}");
             Check(!written.Contains(SyntheticHost) && !written.Contains("avery.synthetic") && !written.Contains("synthetic failure") &&
@@ -308,7 +308,7 @@ internal static class DiagnosticsChecks
             Check(handler.HasHandled, "the background error is handled");
             var written = File.ReadAllText(log.FilePath);
             Check(written.Contains("System.InvalidOperationException"), $"the original fatal error keeps its type: {written}");
-            var original = written.IndexOf("Unexpected error (background thread). RDCM is closing.", StringComparison.Ordinal);
+            var original = written.IndexOf("Unexpected error (background thread). RDPlex is closing.", StringComparison.Ordinal);
             var timeout = written.IndexOf("didn't show the closing message", StringComparison.Ordinal);
             Check(original >= 0 && timeout >= 0 && original < timeout,
                 $"the original error is logged without UI access, before the timeout entry: original at {original}, timeout at {timeout}: {written}");

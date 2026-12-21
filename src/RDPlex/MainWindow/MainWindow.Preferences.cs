@@ -124,7 +124,7 @@ public partial class MainWindow
         if (TrySaveSettings(out var error))
         {
             var kept = _settingsStore.PreservedNewerDataPath is { } path
-                ? $"RDCM kept the previous preferences file, which had details from a newer version, as {Path.GetFileName(path)} in the same folder."
+                ? $"RDPlex kept the previous preferences file, which had details from a newer version, as {Path.GetFileName(path)} in the same folder."
                 : null;
             if ((kept is null ? success : success is null ? kept : $"{success}. {kept}") is { } status) StatusText.Text = status;
             return true;
@@ -154,11 +154,11 @@ public partial class MainWindow
 
     private static string SettingsSaveMessage(Exception error, bool closing)
     {
-        var outcome = closing ? "RDCM couldn't save your preference changes."
-            : "Preferences changed in this session, but RDCM couldn't save them.";
+        var outcome = closing ? "RDPlex couldn't save your preference changes."
+            : "Preferences changed in this session, but RDPlex couldn't save them.";
         var action = error is SettingsSaveBlockedException blocked ? blocked.Message
             : closing ? "Check access to the preferences file before trying again."
-            : "Check file access. RDCM will retry when it closes.";
+            : "Check file access. RDPlex will retry when it closes.";
         return $"{outcome} {action}";
     }
 

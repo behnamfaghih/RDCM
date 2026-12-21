@@ -25,7 +25,7 @@ internal static class FocusReleaseChecks
             Sink);
         run("focus release: -1 goes to the connection list, +1 to the session tab, any other value safely to the session tab",
             Directions);
-        run("focus release: only the selected tab's current, connected, windowed control moves focus, with RDCM active and nothing modal",
+        run("focus release: only the selected tab's current, connected, windowed control moves focus, with RDPlex active and nothing modal",
             Conditions);
         run("focus release: the session tab's screen reader name follows its identity and current status",
             EnvironmentLabelChecks.DesktopResult(TabAutomationName));
@@ -103,8 +103,8 @@ internal static class FocusReleaseChecks
         Require(Reason(open: false) is not null, "A closed tab's late event is ignored.");
         Require(Reason(selected: false) is not null, "A hidden tab never takes focus.");
         Require(Reason(closing: true) is not null, "A closing tab or window never takes focus.");
-        Require(Reason(active: false) is not null, "An inactive RDCM never takes focus.");
-        Require(Reason(modal: true) is not null, "An open RDCM dialog keeps focus.");
+        Require(Reason(active: false) is not null, "An inactive RDPlex never takes focus.");
+        Require(Reason(modal: true) is not null, "An open RDPlex dialog keeps focus.");
         foreach (var state in Enum.GetValues<RdpSessionState>().Where(state => state != RdpSessionState.Connected))
         {
             source.State = state;
@@ -218,19 +218,19 @@ internal static class FocusReleaseChecks
             Unchanged(first, 3, 1, "The control's sign-in dialog keeps focus.");
             firstSource.NativeDialogOpen = false;
             firstSource.FullScreen = true;
-            Unchanged(first, 3, 1, "A full-screen session doesn't move RDCM's focus.");
+            Unchanged(first, 3, 1, "A full-screen session doesn't move RDPlex's focus.");
             firstSource.FullScreen = false;
             first.PendingClose = true;
             Unchanged(first, 3, 1, "A tab waiting to close is ignored.");
             first.PendingClose = false;
             var closing = typeof(MainWindow).GetField("_closeAfterNativeDialogs", NonPublicInstance)!;
             closing.SetValue(owner, true);
-            Unchanged(first, 3, 1, "RDCM closing is ignored.");
+            Unchanged(first, 3, 1, "RDPlex closing is ignored.");
             closing.SetValue(owner, false);
             ComponentDispatcher.PushModal();
             try
             {
-                Unchanged(first, 3, 1, "An open RDCM dialog keeps focus.");
+                Unchanged(first, 3, 1, "An open RDPlex dialog keeps focus.");
             }
             finally
             {
@@ -246,7 +246,7 @@ internal static class FocusReleaseChecks
             {
                 Release(owner, first, 3, 1);
                 Require(ReferenceEquals(FocusManager.GetFocusedElement(owner), search) && other.IsActive,
-                    "An inactive RDCM never takes focus.");
+                    "An inactive RDPlex never takes focus.");
             }
             other.Close();
             other = null;
@@ -277,7 +277,7 @@ internal static class FocusReleaseChecks
             var registry = (CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(owner)!;
             Require(!registry.Commands.Any(command => command.Shortcut is { } shortcut && shortcut.Key is Key.Left or Key.Right &&
                     shortcut.Modifiers.HasFlag(ModifierKeys.Control) && shortcut.Modifiers.HasFlag(ModifierKeys.Alt)),
-                "RDCM never routes Ctrl+Alt+Left or Ctrl+Alt+Right itself.");
+                "RDPlex never routes Ctrl+Alt+Left or Ctrl+Alt+Right itself.");
             var reference = registry.Commands.Where(command => command.ShortcutText is SessionFocusRelease.LeftKeys or SessionFocusRelease.RightKeys)
                 .ToArray();
             Require(reference.Length == 2 && reference.All(command => command.Shortcut is null && !command.ShowInPalette &&
@@ -312,7 +312,7 @@ internal static class FocusReleaseChecks
             Idle(owner);
             Require(button.IsKeyboardFocused && UiAssist.GetIcon(button) == "\uE73E" &&
                     Equals(button.Background, button.FindResource("AccentButtonBackground")) &&
-                    button.ToolTip is string confirmation && confirmation.Contains("RDCM has keyboard focus", StringComparison.Ordinal) &&
+                    button.ToolTip is string confirmation && confirmation.Contains("RDPlex has keyboard focus", StringComparison.Ordinal) &&
                     AutomationProperties.GetHelpText(button) == confirmation && button.RenderSize == originalSize,
                 "A successful focus transfer shows and describes the check mark without resizing the toolbar.");
             Start(search);
@@ -369,7 +369,7 @@ internal static class FocusReleaseChecks
     {
         element.Focus();
         Idle(element);
-        Require(element.IsKeyboardFocused, "The check starts with keyboard focus in RDCM.");
+        Require(element.IsKeyboardFocused, "The check starts with keyboard focus in RDPlex.");
     }
 
     private static bool FocusedRowHolds(object item) =>

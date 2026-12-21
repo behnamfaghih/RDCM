@@ -221,7 +221,7 @@ public partial class MainWindow
     {
         if (_profilesLoaded) return true;
         ChoiceDialog.ShowMessage(this, "Connections are unavailable",
-            "RDCM could not load the saved inventory. Restore a verified recovery point or repair the profile file before saving changes.",
+            "RDPlex could not load the saved inventory. Restore a verified recovery point or repair the profile file before saving changes.",
             ChoiceDialogKind.Warning);
         return false;
     }

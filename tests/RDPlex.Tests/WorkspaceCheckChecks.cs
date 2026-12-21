@@ -123,7 +123,7 @@ internal static class WorkspaceCheckChecks
         Check(findings.All(finding => finding.ProfileId != alpha.Id),
             "the first of a duplicate pair, and a connection with a unique name and tidy group, aren't flagged");
         Check(result.Summary.Contains("3 connections have no recorded connection date, so they weren't judged against 180 days", StringComparison.Ordinal) &&
-              result.Summary.Contains("RDCM records the date of every connection from the next one on", StringComparison.Ordinal) &&
+              result.Summary.Contains("RDPlex records the date of every connection from the next one on", StringComparison.Ordinal) &&
               !result.Summary.Contains("hidden", StringComparison.Ordinal),
             "connections without a recorded date are counted in the summary, not flagged");
 
@@ -427,7 +427,7 @@ internal static class WorkspaceCheckChecks
         var recent = WorkspaceCheck.Run(input with { ConnectionDatesSince = Now.AddDays(-30) });
         Check(recent.Findings.Select(finding => finding.ProfileId).SequenceEqual([profiles[10].Id, profiles[11].Id]) &&
               recent.Summary.Contains("2 connections have no recorded connection date, so they weren't judged against 180 days", StringComparison.Ordinal) &&
-              recent.Summary.Contains("RDCM has recorded the date of every connection since", StringComparison.Ordinal),
+              recent.Summary.Contains("RDPlex has recorded the date of every connection since", StringComparison.Ordinal),
             "while dates have been kept for under 180 days, undated connections are unknown, counted and not flagged");
 
         var none = WorkspaceCheck.Run(new(profiles, [], [], recents, Now));

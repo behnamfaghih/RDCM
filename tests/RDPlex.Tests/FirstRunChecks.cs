@@ -63,9 +63,9 @@ internal static class FirstRunChecks
             var title = Find<TextBlock>(window, "FirstRunTitle");
             Check(window.Profiles.Count == 0 && welcome.IsVisible && intro.Visibility == Visibility.Collapsed,
                 "With no profiles the workspace shows the welcome instead of No open sessions.");
-            Check(title.Text == "Welcome to RDCM" &&
+            Check(title.Text == "Welcome to RDPlex" &&
                   AutomationProperties.GetHeadingLevel(title) == AutomationHeadingLevel.Level1 &&
-                  AutomationProperties.GetName(welcome) == "Welcome to RDCM",
+                  AutomationProperties.GetName(welcome) == "Welcome to RDPlex",
                 "The welcome is a named group with a level 1 heading.");
             Check(Find<TextBlock>(window, "FirstRunPasswordNote").Text.Contains("never stores passwords", StringComparison.Ordinal),
                 "The welcome repeats the no-passwords promise.");

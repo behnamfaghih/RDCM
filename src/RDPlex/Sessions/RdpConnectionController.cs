@@ -120,7 +120,7 @@ public sealed class RdpConnectionController
     /// <summary>E6: the tab's message after the control raised a native error from one of its own windows.</summary>
     public const string NativeWindowErrorMessage = "Remote Desktop stopped unexpectedly";
     public const string NativeWindowErrorDetail =
-        "The Remote Desktop control ran into an internal error, so RDCM ended this connection. Other tabs aren't affected. Connect again, or close the tab.";
+        "The Remote Desktop control ran into an internal error, so RDPlex ended this connection. Other tabs aren't affected. Connect again, or close the tab.";
 
     private readonly IRdpNativeClient _client;
     private readonly Func<long> _clock;

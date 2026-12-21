@@ -162,7 +162,7 @@ internal static class GatewayChecks
             "A port other than 443 is kept and written with the name, 3389 included; IPv6 always has brackets and its port.");
         Require(ProfileGateway.TryParse("[2001:db8::1]:4443", false, false, out var ipv6) && ipv6 is { Host: "2001:db8::1", Port: 4443 } &&
                 ipv6.Address == "[2001:db8::1]:4443" && ProfileGateway.TryParse("198.51.100.010", false, false, out var ipv4) &&
-                ipv4 is { Host: "198.51.100.8" }, "Addresses are saved in the form RDCM saves for computers.");
+                ipv4 is { Host: "198.51.100.8" }, "Addresses are saved in the form RDPlex saves for computers.");
         foreach (var bad in new[] { "gw example.test", "https://gw.example.test", $"{GatewayHost}:0", $"{GatewayHost}:70000",
                      ":443", $"{GatewayHost}/rpc", "gw\u202E.example.test", "-gw.example.test", "gw.example.test:443:1" })
         {
@@ -315,7 +315,7 @@ internal static class GatewayChecks
             "A gateway with a port and no sign-in setting is imported, named in the review, and not shared without promptcredentialonce.");
         Require(Parse(Explicit + "gatewaycredentialssource:i:2\r\npromptcredentialonce:i:1\r\n") is
                 { Profile.Gateway.UseGatewaySignInForComputer: true } shared && shared.NotApplied.Contains(RdpFileImport.GatewaySignInCategory),
-            "A sign-in method RDCM doesn't apply is listed; promptcredentialonce 1 shares the sign-in.");
+            "A sign-in method RDPlex doesn't apply is listed; promptcredentialonce 1 shares the sign-in.");
         foreach (var (text, reason, label) in new (string, string, string)[]
         {
             (Explicit.Replace("gatewayprofileusagemethod:i:1", "gatewayprofileusagemethod:i:0"), RdpFileImport.RoutingReason, "default gateway settings"),

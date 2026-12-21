@@ -65,7 +65,7 @@ internal static partial class LiveScenarioChecks
 
         result.Note("sign-in prompts", prompts.Describe());
         var files = lab.Folder.EnumerateFiles("*", SearchOption.AllDirectories).ToList();
-        result.Note("RDCM data files", string.Join(", ", files.Select(file => Path.GetRelativePath(lab.Folder.FullName, file.FullName))));
+        result.Note("RDPlex data files", string.Join(", ", files.Select(file => Path.GetRelativePath(lab.Folder.FullName, file.FullName))));
         string? leaks = null;
         if (SecretProbe is { } probe)
         {
@@ -74,11 +74,11 @@ internal static partial class LiveScenarioChecks
                 .Append((Place: "Copy details", Text: details))
                 .Where(place => probe(place.Text)).Select(place => place.Place).ToList();
             leaks = places.Count == 0 ? null : string.Join(", ", places);
-            result.Note("password in RDCM data, trace or Copy details", leaks ?? $"none ({files.Count + 2} places)");
+            result.Note("password in RDPlex data, trace or Copy details", leaks ?? $"none ({files.Count + 2} places)");
         }
         else
         {
-            result.Note("password in RDCM data, trace or Copy details", "not checked (no password known to this run)");
+            result.Note("password in RDPlex data, trace or Copy details", "not checked (no password known to this run)");
         }
 
         var signedIn = result.Observations["first connection"].StartsWith("signed in") &&
@@ -90,7 +90,7 @@ internal static partial class LiveScenarioChecks
             result.Pass("the saved sign-in was reused with no prompt on connecting, reconnecting in the same tab and in a new tab; " +
                         $"AllowCredentialSaving {expected}; " + (SecretProbe is null
                             ? "the password wasn't looked for (no password known to this run)"
-                            : "the password wasn't in RDCM's data, trace or Copy details"));
+                            : "the password wasn't in RDPlex's data, trace or Copy details"));
         }
         else
         {

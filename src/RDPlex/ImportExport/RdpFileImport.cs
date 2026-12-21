@@ -35,22 +35,22 @@ public static class RdpFileImport
     public const int MaxFileBytes = 1024 * 1024;
     private const int MaxNameLength = 128;
 
-    public const string TooManyReason = "RDCM imports up to 1,000 files at a time. Import the rest separately.";
-    public const string NotRdpReason = "Not an .rdp, .rdg or mRemoteNG .xml file. Import an RDCM .json export on its own.";
+    public const string TooManyReason = "RDPlex imports up to 1,000 files at a time. Import the rest separately.";
+    public const string NotRdpReason = "Not an .rdp, .rdg or mRemoteNG .xml file. Import an RDPlex .json export on its own.";
     public const string LineBreakReason =
         "The file has a stray line break or control character, so its settings could be read more than one way.";
     public const string FolderReason = "Folders aren't imported. Choose or drop the .rdp files themselves.";
     public const string UnreadableReason = "This file could not be read. Check file access and try again.";
     public const string TooLargeReason = "This file is larger than 1 MiB, which no Remote Desktop connection file needs.";
-    public const string NotTextReason = "Not a text file RDCM can read.";
+    public const string NotTextReason = "Not a text file RDPlex can read.";
     public const string NoAddressReason = "The file has no computer address (full address).";
     public const string InvalidAddressReason = "The computer address (full address) isn't a valid computer name or IP address.";
     public const string InvalidPortReason = "The server port isn't a number between 1 and 65535.";
     public const string PortConflictReason = "The port in full address differs from server port.";
     public const string InvalidUserReason = "The username or domain isn't valid.";
     public const string RoutingReason =
-        "The file routes the connection in a way RDCM can't honour: through a Remote Desktop gateway with settings RDCM doesn't apply, a load balancer or a KDC proxy. Connecting directly could bypass the intended route or reach a different server.";
-    public const string ExecutionReason = "The file starts a RemoteApp program or a custom shell, which RDCM doesn't run.";
+        "The file routes the connection in a way RDPlex can't honour: through a Remote Desktop gateway with settings RDPlex doesn't apply, a load balancer or a KDC proxy. Connecting directly could bypass the intended route or reach a different server.";
+    public const string ExecutionReason = "The file starts a RemoteApp program or a custom shell, which RDPlex doesn't run.";
     public const string InvalidGatewayReason = "The RD Gateway server (gatewayhostname) isn't a valid computer name or IP address.";
     public const string GatewaySignInCategory = "RD Gateway sign-in method";
 

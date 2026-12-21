@@ -20,28 +20,28 @@ public partial class ProfileReviewDialog : Window
         {
             case ProfileChangeKind.BulkEdit:
                 Title = "Review changes to selected connections";
-                DescriptionText.Text = "RDCM saves a recovery point before changing the selected profiles. Open sessions stay connected; reconnect them to use the new values.";
+                DescriptionText.Text = "RDPlex saves a recovery point before changing the selected profiles. Open sessions stay connected; reconnect them to use the new values.";
                 ApplyButton.Content = "_Apply changes";
                 break;
             case ProfileChangeKind.BulkRemove:
                 Title = "Review removal of selected connections";
-                DescriptionText.Text = "RDCM saves a recovery point before removing the selected profiles. Removed profiles leave Favourites and Recent. Open sessions stay connected.";
+                DescriptionText.Text = "RDPlex saves a recovery point before removing the selected profiles. Removed profiles leave Favourites and Recent. Open sessions stay connected.";
                 ApplyButton.Content = "_Remove profiles";
                 break;
             case ProfileChangeKind.MoveToGroup:
                 Title = "Review moving connections to a group";
-                DescriptionText.Text = "RDCM saves a recovery point before moving the selected profiles. Only their group changes. Open sessions stay connected.";
+                DescriptionText.Text = "RDPlex saves a recovery point before moving the selected profiles. Only their group changes. Open sessions stay connected.";
                 ApplyButton.Content = "_Move connections";
                 break;
             case ProfileChangeKind.ApplyTemplate:
                 Title = "Review applying a template";
-                DescriptionText.Text = "RDCM saves a recovery point before copying the template's values into the selected profiles. They keep these copies if the template changes later. Open sessions stay connected; reconnect them to use the new values.";
+                DescriptionText.Text = "RDPlex saves a recovery point before copying the template's values into the selected profiles. They keep these copies if the template changes later. Open sessions stay connected; reconnect them to use the new values.";
                 ApplyButton.Content = "_Apply template";
                 break;
             case ProfileChangeKind.WorkspaceCheck:
                 // A18: findings as a list; each row offers its fix or Keep. Removals start as Keep.
                 Title = "Workspace check";
-                DescriptionText.Text = "RDCM checked your saved connections and views on this PC, without contacting any computer. Choose a fix for each finding you want to change. RDCM saves a recovery point before changing connections. Open sessions stay connected.";
+                DescriptionText.Text = "RDPlex checked your saved connections and views on this PC, without contacting any computer. Choose a fix for each finding you want to change. RDPlex saves a recovery point before changing connections. Open sessions stay connected.";
                 ApplyButton.Content = "_Apply fixes";
                 ChoiceLabel.Content = "Fix for the _selected finding";
                 ChoiceHint.Text = "Select a finding to choose its fix or Keep as it is. Removals start as Keep.";
@@ -68,8 +68,8 @@ public partial class ProfileReviewDialog : Window
         MonitorLayout.LimitHeightToMonitorWorkArea(this);
         Title = restore ? "Restore connection profiles" : "Review profile import";
         DescriptionText.Text = restore
-            ? "RDCM saves your current profiles before restoring. Removed profiles leave Favourites and Recent. Open sessions stay connected."
-            : "RDCM saves a recovery point before adding eligible profiles.";
+            ? "RDPlex saves your current profiles before restoring. Removed profiles leave Favourites and Recent. Open sessions stay connected."
+            : "RDPlex saves a recovery point before adding eligible profiles.";
         ApplyButton.Content = restore ? "_Restore profiles" : "_Apply import";
         Loaded += (_, _) => CancelButton.Focus();
     }

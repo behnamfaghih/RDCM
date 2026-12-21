@@ -209,7 +209,7 @@ public sealed class DiagnosticLog
             {
                 LastWriteFailed = true;
                 // Not through AppLog, which would come back here.
-                Trace.TraceWarning($"RDCM: the diagnostic log couldn't be written ({failure.GetType().Name}, 0x{failure.HResult:X8}).");
+                Trace.TraceWarning($"RDPlex: the diagnostic log couldn't be written ({failure.GetType().Name}, 0x{failure.HResult:X8}).");
             }
         }
     }

@@ -345,7 +345,7 @@ internal static class ScreenshotTour
 
     private static void Close(MainWindow window)
     {
-        Begin("closing RDCM", TimeSpan.FromSeconds(75));
+        Begin("closing RDPlex", TimeSpan.FromSeconds(75));
         foreach (var tab in window.Tabs.ToList())
         {
             tab.Session.DisconnectSession();
@@ -375,7 +375,7 @@ internal static class ScreenshotTour
     {
         if (SystemParameters.HighContrast)
             throw new InvalidOperationException(
-                "Windows High Contrast is on. The screenshots show RDCM's dark and light themes, so turn High Contrast off first.");
+                "Windows High Contrast is on. The screenshots show RDPlex's dark and light themes, so turn High Contrast off first.");
     }
 
     private static void RequireStandardScale(Window window)
@@ -383,7 +383,7 @@ internal static class ScreenshotTour
         var dpi = VisualTreeHelper.GetDpi(window);
         if (Math.Abs(dpi.PixelsPerInchX - 96) > 0.01 || Math.Abs(dpi.PixelsPerInchY - 96) > 0.01)
             throw new InvalidOperationException(
-                $"RDCM's window is on a monitor at {dpi.PixelsPerInchX:0} DPI; screenshots are taken at 100% (96 DPI) only.");
+                $"RDPlex's window is on a monitor at {dpi.PixelsPerInchX:0} DPI; screenshots are taken at 100% (96 DPI) only.");
     }
 
     /// <summary>Sizes the window so its visible frame (without the invisible resize borders) is exactly the tour's frame size.</summary>
@@ -396,7 +396,7 @@ internal static class ScreenshotTour
         Pump(TimeSpan.FromSeconds(1));
         (_, frame) = Bounds(handle);
         if (frame.Width != _frameWidth || frame.Height != _frameHeight)
-            throw new InvalidOperationException($"RDCM's window is {frame.Width} × {frame.Height}, not {_frameWidth} × {_frameHeight}.");
+            throw new InvalidOperationException($"RDPlex's window is {frame.Width} × {frame.Height}, not {_frameWidth} × {_frameHeight}.");
     }
 
     private static void SetTheme(MainWindow window, string appearance)
@@ -626,12 +626,12 @@ internal static class ScreenshotTour
             var shown = new Rect(width - 56 - picture.PixelWidth * scale, (height - picture.PixelHeight * scale) / 2,
                 picture.PixelWidth * scale, picture.PixelHeight * scale);
             var column = shown.X - left - 40;
-            var title = Text("RDCM", 76, FontWeights.Bold, Colors.White, column);
+            var title = Text("RDPlex", 76, FontWeights.Bold, Colors.White, column);
             context.DrawText(title, new Point(left - 2, 92));
             var subtitle = Text("Remote Connection Manager", 26, FontWeights.SemiBold, Color.FromRgb(0x9C, 0xC8, 0xFF), column);
             context.DrawText(subtitle, new Point(left, 92 + title.Height + 4));
             var pitch = Text("Saved Remote Desktop connections and their sessions in one window, every session in a tab. " +
-                             "Windows signs you in; RDCM stores no passwords.", 21, FontWeights.Normal, Color.FromRgb(0xDD, 0xE3, 0xEC), column);
+                             "Windows signs you in; RDPlex stores no passwords.", 21, FontWeights.Normal, Color.FromRgb(0xDD, 0xE3, 0xEC), column);
             context.DrawText(pitch, new Point(left, 92 + title.Height + subtitle.Height + 30));
             var footer = Text("Free and open source · Windows 10 and 11", 17, FontWeights.Normal, Color.FromRgb(0x9A, 0xA5, 0xB5), column);
             context.DrawText(footer, new Point(left, height - 64 - footer.Height));
@@ -666,7 +666,7 @@ internal static class ScreenshotTour
                 File.Exists(Path.Combine(directory.FullName, "docs", "screenshots", "demo-profiles.json")))
                 return directory.FullName;
         }
-        throw new InvalidOperationException("The RDCM source folder (RDPlex.sln with docs\\screenshots\\demo-profiles.json) wasn't found above the test runner.");
+        throw new InvalidOperationException("The RDPlex source folder (RDPlex.sln with docs\\screenshots\\demo-profiles.json) wasn't found above the test runner.");
     }
 
     // ------------------------------------------------------------------------------------------------------------

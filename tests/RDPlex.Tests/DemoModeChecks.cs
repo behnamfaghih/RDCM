@@ -18,7 +18,7 @@ internal static class DemoModeChecks
             FictionalData);
         run("S23 demo isolation: reject overlapping and network temporary roots before creation, and return synthetic recovery results for names and IP literals",
             Isolation);
-        run("S23 demo folder: a new folder under %TEMP% outside RDCM's data folder, its own single-instance name, seeded through the normal stores without credentials and removed on dispose",
+        run("S23 demo folder: a new folder under %TEMP% outside RDPlex's data folder, its own single-instance name, seeded through the normal stores without credentials and removed on dispose",
             Workspace);
     }
 
@@ -39,7 +39,8 @@ internal static class DemoModeChecks
         // --connect parsing is unchanged by --demo alone, and the refusal never quotes the arguments.
         Check(ConnectHandoff.Parse(["--demo"]) == StartupRequest.None, "--connect ignores --demo");
         Check(!DemoMode.InvalidMessage.Contains(id, StringComparison.OrdinalIgnoreCase), "message quotes nothing");
-        Check(DemoMode.IsDemoWindowTitle(DemoMode.WindowTitle) && !DemoMode.IsDemoWindowTitle("RDCM") && !DemoMode.IsDemoWindowTitle(null),
+        Check(DemoMode.IsDemoWindowTitle(DemoMode.WindowTitle) && DemoMode.IsDemoWindowTitle("RDCM - Demo (fictional connections)") &&
+              !DemoMode.IsDemoWindowTitle("RDPlex") && !DemoMode.IsDemoWindowTitle("RDCM") && !DemoMode.IsDemoWindowTitle(null),
             "demo window title is recognised exactly");
     }
 
@@ -98,7 +99,7 @@ internal static class DemoModeChecks
                       Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath())), StringComparison.OrdinalIgnoreCase),
                 "a new RDCM-Demo- folder directly under %TEMP%");
             Check(!DemoMode.IsWithinFolder(directory, ownDataFolder) && !DemoMode.IsWithinFolder(ownDataFolder, directory),
-                "the demo folder and RDCM's own data folder don't overlap");
+                "the demo folder and RDPlex's own data folder don't overlap");
             Check(first.DirectoryPath != second.DirectoryPath && first.InstanceName != second.InstanceName &&
                   first.InstanceName != SingleInstanceGuard.NameFor(ownDataFolder), "each demo has its own single-instance name");
             var files = Directory.GetFiles(directory, "*", SearchOption.AllDirectories);

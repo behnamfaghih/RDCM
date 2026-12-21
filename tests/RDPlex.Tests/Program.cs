@@ -323,9 +323,9 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         ExportSubsetChecks.Pure);
     Run("D3 export subset UI: Export connections… chooses all, the selected or a group, and JSON or CSV; the file has just those connections; Cancel and a cancelled file choice write nothing",
         ExportSubsetChecks.Desktop);
-    Run("A10 export as .rdp: one UTF-16 file per connection with its computer, port, user name, administrative session, reconnect attempts and route, never a password or over an existing file; names are safe and unique; RDCM's import reads them back",
+    Run("A10 export as .rdp: one UTF-16 file per connection with its computer, port, user name, administrative session, reconnect attempts and route, never a password or over an existing file; names are safe and unique; RDPlex's import reads them back",
         RdpExportChecks.Pure);
-    Run("A10 export as .rdp UI: Export connections… offers Remote Desktop files, writes them to the chosen folder and refuses RDCM's own folders",
+    Run("A10 export as .rdp UI: Export connections… offers Remote Desktop files, writes them to the chosen folder and refuses RDPlex's own folders",
         RdpExportChecks.Desktop);
     Run("A17 drag to group UI: a press keeps a multiple selection for dragging, a release without a drag selects one; group headers accept and highlight only a real move; the drop opens the Move to group review, and Apply saves with a recovery point",
         GroupDragChecks.Desktop);
@@ -341,11 +341,11 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         ConnectionRecoveryChecks.ThroughGateway);
     Run("B6 check selected UI: the command and list menu check the selected rows in the list's order, name each result, swap Cancel check and Check again with focus, cancel on Close and save nothing",
         ConnectionCheckChecks.Desktop);
-    Run("E6 native window error: a native exception from a session's own window ends only that tab, with its message and a fresh control, while RDCM and the other tab stay open",
+    Run("E6 native window error: a native exception from a session's own window ends only that tab, with its message and a fresh control, while RDPlex and the other tab stay open",
         NativeWindowErrorChecks.OnlyThatTabEnds);
     Run("E6 native window error: a native exception in the window procedure of the control's host window or its panel stays out of Windows Forms' error handling and ends only that tab",
         NativeWindowErrorChecks.HostWindowErrorStaysInItsTab);
-    Run("E6 native call error: a native exception during any kind of call into a session's control ends only that tab, with its message and a fresh control, while RDCM and the other tab stay open",
+    Run("E6 native call error: a native exception during any kind of call into a session's control ends only that tab, with its message and a fresh control, while RDPlex and the other tab stay open",
         NativeWindowErrorChecks.CallErrorsStayInTheirTab);
     Run("security UI: warning button opens accessible details and displays unknown NLA", SecurityChecks.Desktop);
     Run("security native: a saved block and Quick Connect defaults reach the real ActiveX control", SecurityChecks.NativeResources);
@@ -395,9 +395,9 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         DialogTemplateChecks.ShortcutPaging);
     Run("S14 accessibility audit: the auditor reports unnamed focusable controls, type names and buttons outside the Tab order, honours recorded exceptions and passes a clean window",
         AccessibilityAuditChecks.Auditor);
-    Run("S14 accessibility audit: every dialog, the main window and Go to… name each focusable control, use no type names and keep RDCM's own buttons in the Tab order",
+    Run("S14 accessibility audit: every dialog, the main window and Go to… name each focusable control, use no type names and keep RDPlex's own buttons in the Tab order",
         AccessibilityAuditChecks.Windows);
-    Run("S14 accessibility audit: with RDCM's High Contrast palette applied as application brushes, every dialog passes the same audit, keeps that palette while shown, and the prior resources are restored (not a Windows High Contrast pass)",
+    Run("S14 accessibility audit: with RDPlex's High Contrast palette applied as application brushes, every dialog passes the same audit, keeps that palette while shown, and the prior resources are restored (not a Windows High Contrast pass)",
         AccessibilityAuditChecks.HighContrastDialogs);
     Run("S15 selection UI: Extended selection, a polite 'N selected', Edit and Connect for one, the context menu, Enter with several, Select All, and every selection-dependent command declares single-only or all-selected with its reason",
         BulkEditChecks.SelectionDesktop);
@@ -475,7 +475,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         DiagnosticsChecks.FatalDispatchTimeout);
     Run("S20 fatal errors: when the diagnostic log write fails, the closing message says the details couldn't be saved instead of naming the file",
         DiagnosticsChecks.FatalLogWriteFailure);
-    Run("E3 fatal errors: an error that Windows Forms catches gets RDCM's closing message and one exit, never Windows Forms' own error dialog",
+    Run("E3 fatal errors: an error that Windows Forms catches gets RDPlex's closing message and one exit, never Windows Forms' own error dialog",
         DiagnosticsChecks.FatalHandlerWindowsForms);
     Run("S20 redaction timing: an added connection, an in-place rename, a new Quick Connect tab and a changed session identity are redacted in the very next entry, without waiting for the dispatcher",
         DiagnosticsChecks.IdentityChangesProtectedAtOnce);
@@ -541,10 +541,10 @@ GC.Collect();
 GC.WaitForPendingFinalizers();
 if (failedTests.Count == 0)
 {
-    Console.WriteLine($"Passed {testCount} RDCM checks.");
+    Console.WriteLine($"Passed {testCount} RDPlex checks.");
     return 0;
 }
-Console.WriteLine($"FAILED {failedTests.Count} of {testCount + failedTests.Count} RDCM checks (test host process {Environment.ProcessId}, exit code 1):");
+Console.WriteLine($"FAILED {failedTests.Count} of {testCount + failedTests.Count} RDPlex checks (test host process {Environment.ProcessId}, exit code 1):");
 failedTests.ForEach(name => Console.WriteLine($"  - {name}"));
 return 1;
 
@@ -709,7 +709,7 @@ void RunFeatureTests()
             "Remote Desktop can't find the computer \"db\". Check the name.", identity,
             new RdpFailureInfo(RdpFailureCategory.AddressNotFound, 260, 0));
         var report = RdpDiagnosticReport.Build(snapshot, new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero), "1.0.0", "Windows 11");
-        Assert(report.Contains("Time: 2026-01-02 03:04:05 UTC") && report.Contains("RDCM version: 1.0.0"));
+        Assert(report.Contains("Time: 2026-01-02 03:04:05 UTC") && report.Contains("RDPlex version: 1.0.0"));
         Assert(report.Contains("Category: AddressNotFound") && report.Contains("Disconnect reason: 260 (0x104)"));
         Assert(report.Contains("Port: custom (number omitted)") && !report.Contains("3390") && report.Contains("User name provided: Yes"));
         Assert(report.Contains("Summary: Couldn't find the remote computer") &&
@@ -1648,7 +1648,7 @@ void RunLifecycleTests()
                     var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
                     app.Resources.MergedDictionaries.Add(new System.Windows.ResourceDictionary
                     {
-                        Source = new Uri("pack://application:,,,/RDCM;component/Themes/Controls.xaml")
+                        Source = new Uri("pack://application:,,,/RDPlex;component/Themes/Controls.xaml")
                     });
                 }
                 var identity = SessionIdentity.Capture(Profile("View"));
@@ -1698,7 +1698,7 @@ void RunLifecycleTests()
                     var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
                     app.Resources.MergedDictionaries.Add(new System.Windows.ResourceDictionary
                     {
-                        Source = new Uri("pack://application:,,,/RDCM;component/Themes/Controls.xaml")
+                        Source = new Uri("pack://application:,,,/RDPlex;component/Themes/Controls.xaml")
                     });
                 }
                 var identity = SessionIdentity.Capture(Profile("Focus"));
@@ -1777,7 +1777,7 @@ void RunLifecycleTests()
                     var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
                     app.Resources.MergedDictionaries.Add(new System.Windows.ResourceDictionary
                     {
-                        Source = new Uri("pack://application:,,,/RDCM;component/Themes/Controls.xaml")
+                        Source = new Uri("pack://application:,,,/RDPlex;component/Themes/Controls.xaml")
                     });
                 }
                 static void Pump()
@@ -2487,7 +2487,7 @@ void RunDpiTests()
 
     Run("dpi: the application manifest declares PerMonitorV2 awareness (with system awareness as the fallback)", () =>
     {
-        var manifest = ReadEmbeddedManifest(Path.Combine(AppContext.BaseDirectory, "RDCM.exe"));
+        var manifest = ReadEmbeddedManifest(Path.Combine(AppContext.BaseDirectory, "RDPlex.exe"));
         var document = System.Xml.Linq.XDocument.Parse(manifest);
         var awareness = document.Descendants().Single(element => element.Name.LocalName == "dpiAwareness");
         var aware = document.Descendants().Single(element => element.Name.LocalName == "dpiAware");
@@ -2734,7 +2734,7 @@ void RunDpiTests()
                     var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
                     app.Resources.MergedDictionaries.Add(new System.Windows.ResourceDictionary
                     {
-                        Source = new Uri("pack://application:,,,/RDCM;component/Themes/Controls.xaml")
+                        Source = new Uri("pack://application:,,,/RDPlex;component/Themes/Controls.xaml")
                     });
                 }
                 static void Pump()
@@ -2864,7 +2864,7 @@ void ExitAfterStall(string name)
     failedTests.Add(name);
     Console.WriteLine($"FAIL {name}");
     Console.WriteLine($"  It still hadn't returned {CheckWatchdog.DefaultExitGrace.TotalSeconds:0} s after the STALLED report, so the run ends here.");
-    Console.WriteLine($"FAILED {failedTests.Count} of {testCount + failedTests.Count} RDCM checks (test host process {Environment.ProcessId}, exit code 1; later checks didn't run):");
+    Console.WriteLine($"FAILED {failedTests.Count} of {testCount + failedTests.Count} RDPlex checks (test host process {Environment.ProcessId}, exit code 1; later checks didn't run):");
     failedTests.ForEach(failed => Console.WriteLine($"  - {failed}"));
     CheckWatchdog.Terminate(1);
 }

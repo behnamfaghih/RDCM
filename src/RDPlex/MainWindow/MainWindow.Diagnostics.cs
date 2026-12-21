@@ -51,7 +51,7 @@ public partial class MainWindow
         if (!enabled) AppLog.Information("Diagnostic log turned off.");
         _settings.DiagnosticLogEnabled = enabled;
         ApplyDiagnosticLog();
-        if (enabled) AppLog.Information($"Diagnostic log turned on. RDCM {typeof(MainWindow).Assembly.GetName().Version}, {Environment.OSVersion.VersionString}.");
+        if (enabled) AppLog.Information($"Diagnostic log turned on. RDPlex {typeof(MainWindow).Assembly.GetName().Version}, {Environment.OSVersion.VersionString}.");
         SavePreferences(enabled ? "Diagnostic log turned on" : "Diagnostic log turned off");
     }
 
@@ -68,7 +68,7 @@ public partial class MainWindow
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or Win32Exception or InvalidOperationException)
         {
             AppLog.Warning("The diagnostics folder couldn't be opened.", exception);
-            return $"RDCM couldn't open the diagnostics folder. You can open it yourself: {_diagnosticLog.Folder}";
+            return $"RDPlex couldn't open the diagnostics folder. You can open it yourself: {_diagnosticLog.Folder}";
         }
     }
 

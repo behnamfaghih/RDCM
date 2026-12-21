@@ -12,7 +12,7 @@ public sealed partial class ProfileStore
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
     private static readonly JsonSerializerOptions StrictJsonOptions = new() { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
     private const string NewerFormatMessage =
-        "The connections file was saved in a newer format by a later version of RDCM. Open it with that version. RDCM won't change the file.";
+        "The connections file was saved in a newer format by a later version of RDPlex. Open it with that version. RDPlex won't change the file.";
     private string? _primaryRevision;
     private string? _backupRevision;
     private bool _sourceKnown;
@@ -408,7 +408,7 @@ public sealed partial class ProfileStore
             catch (JsonException) when (Classify(json) == StoredJson.Shape.Newer) { }
         }
         if (isBackup)
-            throw new JsonException("The recovery backup was saved in a newer format by a later version of RDCM.");
+            throw new JsonException("The recovery backup was saved in a newer format by a later version of RDPlex.");
         _newerFormat = true;
         throw new NotSupportedException(NewerFormatMessage);
     }

@@ -69,7 +69,7 @@ internal static class DesignTokenChecks
             Require(roles.Contains(role), $"colour role {role} is missing");
         }
 
-        var defaults = new ResourceDictionary { Source = new Uri("pack://application:,,,/RDCM;component/Themes/Colors.xaml") };
+        var defaults = new ResourceDictionary { Source = new Uri("pack://application:,,,/RDPlex;component/Themes/Colors.xaml") };
         foreach (var role in roles)
         {
             Require(defaults[role] is SolidColorBrush fallback && fallback.Color == dark[role],
@@ -903,7 +903,7 @@ internal static class DesignTokenChecks
     {
         var assembly = typeof(ThemeManager).Assembly;
         using var stream = assembly.GetManifestResourceStream($"{assembly.GetName().Name}.g.resources")
-            ?? throw new InvalidOperationException("The RDCM assembly has no compiled XAML resources.");
+            ?? throw new InvalidOperationException("The RDPlex assembly has no compiled XAML resources.");
         using var reader = new ResourceReader(stream);
         var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var entries = reader.GetEnumerator();

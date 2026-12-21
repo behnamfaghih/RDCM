@@ -49,7 +49,7 @@ public partial class MainWindow
         {
             Title = "Import connections",
             Filter = "Connection files (*.rdp;*.rdg;*.xml;*.json)|*.rdp;*.rdg;*.xml;*.json|Remote Desktop files (*.rdp)|*.rdp|" +
-                "RDCMan files (*.rdg)|*.rdg|mRemoteNG files (*.xml)|*.xml|RDCM profile JSON (*.json)|*.json|All files (*.*)|*.*",
+                "RDCMan files (*.rdg)|*.rdg|mRemoteNG files (*.xml)|*.xml|RDPlex profile JSON (*.json)|*.json|All files (*.*)|*.*",
             CheckFileExists = true,
             Multiselect = true
         };
@@ -125,7 +125,7 @@ public partial class MainWindow
         catch (JsonException)
         {
             ChoiceDialog.ShowMessage(this, "Import unavailable",
-                "The selected file is not a valid RDCM profile export.", ChoiceDialogKind.Warning);
+                "The selected file is not a valid RDPlex profile export.", ChoiceDialogKind.Warning);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -173,7 +173,7 @@ public partial class MainWindow
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             ChoiceDialog.ShowMessage(this, "Restore unavailable",
-                "RDCM could not read the recovery point folder. Check file access and try again.", ChoiceDialogKind.Warning);
+                "RDPlex could not read the recovery point folder. Check file access and try again.", ChoiceDialogKind.Warning);
             return;
         }
         if (points.Count == 0)
@@ -213,7 +213,7 @@ public partial class MainWindow
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
         {
             ChoiceDialog.ShowMessage(this, "Profile change could not be saved",
-                "RDCM could not save the profiles and their recovery point. Check file access and free disk space, then try again.",
+                "RDPlex could not save the profiles and their recovery point. Check file access and free disk space, then try again.",
                 ChoiceDialogKind.Error);
             return;
         }
@@ -280,7 +280,7 @@ public partial class MainWindow
         if (IsWorkspaceFile(path))
         {
             ChoiceDialog.ShowMessage(this, "Export unavailable",
-                "Choose a different file. RDCM uses this file for its own saved data.", ChoiceDialogKind.Warning);
+                "Choose a different file. RDPlex uses this file for its own saved data.", ChoiceDialogKind.Warning);
             return;
         }
 
@@ -313,7 +313,7 @@ public partial class MainWindow
         if (chosen.Any(profile => IsWorkspaceFile(Path.Combine(folder, RdpFileExport.BaseName(profile.Name) + ".rdp"))))
         {
             ChoiceDialog.ShowMessage(this, "Export unavailable",
-                "Choose a different folder. RDCM uses this folder for its own saved data.", ChoiceDialogKind.Warning);
+                "Choose a different folder. RDPlex uses this folder for its own saved data.", ChoiceDialogKind.Warning);
             return;
         }
         var results = RdpFileExport.Export(folder, chosen);
@@ -327,7 +327,7 @@ public partial class MainWindow
         var lines = failed.Take(listed).Select(result => $"• {result.Profile.Name}: {result.Error}")
             .Concat(failed.Length > listed ? [$"• and {failed.Length - listed} more"] : []);
         ChoiceDialog.ShowMessage(this, "Some files weren't written",
-            $"RDCM wrote {written} of {results.Count} .rdp files to {folder}. These connections have no file:\n\n{string.Join("\n", lines)}",
+            $"RDPlex wrote {written} of {results.Count} .rdp files to {folder}. These connections have no file:\n\n{string.Join("\n", lines)}",
             ChoiceDialogKind.Warning);
     }
 
@@ -341,8 +341,8 @@ public partial class MainWindow
         var csv = format == ExportFormat.Csv;
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
-            Title = csv ? "Export a connection inventory" : "Export RDCM profiles",
-            Filter = csv ? "Spreadsheet inventory (*.csv)|*.csv" : "RDCM profile JSON (*.json)|*.json",
+            Title = csv ? "Export a connection inventory" : "Export RDPlex profiles",
+            Filter = csv ? "Spreadsheet inventory (*.csv)|*.csv" : "RDPlex profile JSON (*.json)|*.json",
             DefaultExt = csv ? ".csv" : ".json",
             AddExtension = true,
             FileName = csv ? "rdcm-inventory.csv" : "rdcm-profiles.json"

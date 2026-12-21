@@ -565,7 +565,7 @@ internal static class ForwardCompatibilityChecks
         // Refused before anything moves: the primary changed after it was read.
         var stale = new ProfileStore(path);
         var staleProfiles = stale.Load();
-        Mutate(path, items => items[3]!["Name"] = "Changed outside RDCM");
+        Mutate(path, items => items[3]!["Name"] = "Changed outside RDPlex");
         Require(Try(() => stale.Save(staleProfiles)) is ProfileSourceChangedException && File.ReadAllBytes(backup).SequenceEqual(current) &&
             NewerCopies(folder).Length == 0, "A refused save moved the backup with the dropped details.");
 
@@ -1027,7 +1027,7 @@ internal static class ForwardCompatibilityChecks
         Mutate(path, profiles => profiles[0]!["Future"] = true);
         var store = new ProfileStore(path);
         var profiles = store.Load();
-        Mutate(path, profiles => profiles[0]!["Name"] = "Changed outside RDCM");
+        Mutate(path, profiles => profiles[0]!["Name"] = "Changed outside RDPlex");
         var external = Fingerprints(path, path + ".bak");
         profiles[0].Notes = "Stale edit";
         Require(Try(() => store.Save(profiles)) is ProfileSourceChangedException, "A stale save wasn't refused.");
@@ -1046,7 +1046,7 @@ internal static class ForwardCompatibilityChecks
         var stale = new ProfileStore(path);
         var profiles = stale.Load();
         profiles[0].Notes = "Stale edit";
-        Mutate(path, items => items[0]!["Name"] = "Changed outside RDCM");
+        Mutate(path, items => items[0]!["Name"] = "Changed outside RDPlex");
         Require(Try(() => stale.Save(profiles)) is ProfileSourceChangedException && File.ReadAllBytes(path + ".bak").SequenceEqual(backup) &&
             NewerCopies(folder).Length == 0, "A refused stale save moved the newer backup.");
         File.WriteAllBytes(path, primary);
@@ -1281,7 +1281,7 @@ internal static class ForwardCompatibilityChecks
             Require(window.Profiles.Single().Name == "Lab" && File.ReadAllBytes(path).SequenceEqual(profileBytes), "Opening the window changed the file.");
             Require(window.IsWorkspaceFile(path) && window.IsWorkspaceFile(path.ToUpperInvariant() + ".BAK") && window.IsWorkspaceFile(settingsPath) &&
                 window.IsWorkspaceFile(Path.Combine(folder, "savedviews.json")) && !window.IsWorkspaceFile(Path.Combine(folder, "export.json")),
-                "Export could replace RDCM's own data files.");
+                "Export could replace RDPlex's own data files.");
             var link = Path.Combine(Directory.CreateDirectory(Path.Combine(folder, "elsewhere")).FullName, "export.json");
             Require(CreateHardLink(link, path, IntPtr.Zero), "The test couldn't create a second path to the connections file.");
             try { Require(window.IsWorkspaceFile(link), "Export could replace the connections file through another path to it."); }
@@ -1308,7 +1308,7 @@ internal static class ForwardCompatibilityChecks
         window = Window(folder);
         try
         {
-            Require(Notices(window).Any(notice => notice.Title == "Connections need a newer version of RDCM") && window.Profiles.Count == 0,
+            Require(Notices(window).Any(notice => notice.Title == "Connections need a newer version of RDPlex") && window.Profiles.Count == 0,
                 "A newer-format file wasn't explained at startup.");
             var saved = true;
             WithDialogClosed(window, () => saved = (bool)saveProfiles.Invoke(window, null)!);

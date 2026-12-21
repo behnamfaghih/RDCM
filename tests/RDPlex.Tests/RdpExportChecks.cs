@@ -50,7 +50,7 @@ internal static class RdpExportChecks
             "No file has a password line.");
         Require(new[] { "a\r\nb", "a\tb", "a\u2028b", "a\u202Eb" }.All(user =>
                     Throws(() => RdpFileExport.Content(new ConnectionProfile { Name = "Bad", Host = "bad.example.test", Username = user }))),
-            "A value with a line break, tab or invisible character isn't written, so no file adds a setting or fails RDCM's own import.");
+            "A value with a line break, tab or invisible character isn't written, so no file adds a setting or fails RDPlex's own import.");
 
         Require(RdpFileExport.BaseName("Gate: east/1") == "Gate_ east_1" && RdpFileExport.BaseName("CON") == "CON_" &&
                 RdpFileExport.BaseName("con.backup") == "con_.backup" && RdpFileExport.BaseName("lpt1 .x") == "lpt1_ .x" &&
@@ -83,7 +83,7 @@ internal static class RdpExportChecks
                                                   profile.Host == pair.Second.Profile.Host && profile.Port == pair.Second.Profile.Port &&
                                                   profile.Username == pair.Second.Profile.Username &&
                                                   Equals(profile.Gateway, pair.Second.Profile.Gateway)),
-                "RDCM's import reads every file back to the same computer, port, user name and RD Gateway: " +
+                "RDPlex's import reads every file back to the same computer, port, user name and RD Gateway: " +
                 string.Join(", ", back.Select(result => result.SkipReason ?? result.Profile!.Address)));
             Require(back[0].Profile!.Name == "Web 1 (2)" && back[1].Profile!.Name == "Gate_ east_1",
                 "The import names each connection after its file.");
@@ -161,10 +161,10 @@ internal static class RdpExportChecks
                 dialog =>
                 {
                     var message = GroupTreeChecks.Expect<ChoiceDialog>(dialog);
-                    Require(message.Title == "Export unavailable", $"RDCM's own folder is refused, not '{message.Title}'.");
+                    Require(message.Title == "Export unavailable", $"RDPlex's own folder is refused, not '{message.Title}'.");
                     message.Close();
                 });
-            Require(!Directory.Exists(next), "Nothing is written into RDCM's own folders.");
+            Require(!Directory.Exists(next), "Nothing is written into RDPlex's own folders.");
         }
         finally
         {

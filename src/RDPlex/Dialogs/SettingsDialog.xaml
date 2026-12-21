@@ -31,14 +31,14 @@
                 <TextBlock x:Name="ConnectionsHeading" Text="Connections" Style="{StaticResource SubtitleText}"
                            AutomationProperties.HeadingLevel="Level2" Margin="0,20,0,12" />
                 <CheckBox x:Name="ConfirmProductionBox" Content="_Ask before connecting to Production"
-                          AutomationProperties.HelpText="RDCM asks before it connects to a connection labelled Production."
+                          AutomationProperties.HelpText="RDPlex asks before it connects to a connection labelled Production."
                           Checked="ConfirmProduction_Changed" Unchecked="ConfirmProduction_Changed" />
-                <TextBlock Text="RDCM asks before it connects to a connection labelled Production."
+                <TextBlock Text="RDPlex asks before it connects to a connection labelled Production."
                            Style="{StaticResource FieldHintText}" />
-                <CheckBox x:Name="ReopenSessionsBox" Content="_Reopen my sessions when RDCM starts" Margin="0,12,0,0"
-                          AutomationProperties.HelpText="Off by default. When RDCM starts, it reconnects the saved connections that had tabs when it last closed, up to 20. Quick Connect sessions aren't reopened, and RDCM still asks before connecting to Production."
+                <CheckBox x:Name="ReopenSessionsBox" Content="_Reopen my sessions when RDPlex starts" Margin="0,12,0,0"
+                          AutomationProperties.HelpText="Off by default. When RDPlex starts, it reconnects the saved connections that had tabs when it last closed, up to 20. Quick Connect sessions aren't reopened, and RDPlex still asks before connecting to Production."
                           Checked="ReopenSessions_Changed" Unchecked="ReopenSessions_Changed" />
-                <TextBlock x:Name="ReopenSessionsHint" Text="Off by default. When RDCM starts, it reconnects the saved connections that had tabs when it last closed, up to 20. Quick Connect sessions aren't reopened, and RDCM still asks before connecting to Production."
+                <TextBlock x:Name="ReopenSessionsHint" Text="Off by default. When RDPlex starts, it reconnects the saved connections that had tabs when it last closed, up to 20. Quick Connect sessions aren't reopened, and RDPlex still asks before connecting to Production."
                            Style="{StaticResource FieldHintText}" />
 
                 <TextBlock x:Name="KeyboardHeading" Text="Keyboard" Style="{StaticResource SubtitleText}"

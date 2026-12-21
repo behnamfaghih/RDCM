@@ -240,7 +240,7 @@ public static class WorkspaceCheck
         if (undated > 0)
         {
             summary += $" {undated} connection{(undated == 1 ? " has" : "s have")} no recorded connection date, so {(undated == 1 ? "it wasn't" : "they weren't")} judged against {StaleDays} days. " +
-                (since is { } start ? $"RDCM has recorded the date of every connection since {Date(start)}." : "RDCM records the date of every connection from the next one on.");
+                (since is { } start ? $"RDPlex has recorded the date of every connection since {Date(start)}." : "RDPlex records the date of every connection from the next one on.");
         }
         if (findings.Any(finding => finding.HidesName))
             summary += " Names that contain a computer name, address or username are hidden; connections and views are numbered in their saved order.";

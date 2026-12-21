@@ -383,7 +383,7 @@ internal static partial class LiveScenarioChecks
         result.Note("test-server tab", $"{snapshot.State}, '{snapshot.Message}', control generation {firstGeneration} -> {tab.Session.ControlGeneration}");
         result.Note("raw events", lab.RawEvents(tab));
         result.Note("other tab", $"{other.Session.Snapshot.State}, end reason {other.Session.Snapshot.EndReason}");
-        result.Note("RDCM window", $"visible {lab.Window.IsVisible}, enabled {IsWindowEnabled(windowHandle)}, tabs {lab.Window.Tabs.Count}");
+        result.Note("RDPlex window", $"visible {lab.Window.IsVisible}, enabled {IsWindowEnabled(windowHandle)}, tabs {lab.Window.Tabs.Count}");
         result.Note("visible windows of this process", string.Join("; ", LiveLabChecks.VisibleProcessWindows()
             .Select(handle => $"class {LiveLabChecks.WindowClass(handle)}{(IsWindowEnabled(handle) ? "" : " (disabled)")}")));
         var stayedOpen = lab.Window.IsVisible && IsWindowEnabled(windowHandle) && lab.Window.Tabs.Count == 2 &&
@@ -391,9 +391,9 @@ internal static partial class LiveScenarioChecks
         var connected = snapshot.State == RdpSessionState.Connected && lab.ConnectedCount(tab) >= 2;
         var contained = snapshot is { State: RdpSessionState.Failed, Message: RdpConnectionController.NativeWindowErrorMessage } &&
                         tab.Session.ControlGeneration != firstGeneration;
-        if (stayedOpen && expectConnected && connected) result.Pass("RDCM stayed open; the session stayed connected after the hand-over");
-        else if (stayedOpen && !expectConnected && contained) result.Pass("RDCM stayed open; only the test server's tab failed, with E6's message and a fresh control");
-        else result.Fail($"RDCM open and enabled with both tabs: {stayedOpen}; connected after the hand-over: {connected}; contained: {contained}");
+        if (stayedOpen && expectConnected && connected) result.Pass("RDPlex stayed open; the session stayed connected after the hand-over");
+        else if (stayedOpen && !expectConnected && contained) result.Pass("RDPlex stayed open; only the test server's tab failed, with E6's message and a fresh control");
+        else result.Fail($"RDPlex open and enabled with both tabs: {stayedOpen}; connected after the hand-over: {connected}; contained: {contained}");
     }
 
     private static void HandOverBareControl(string host, string user, ScenarioResult result, bool useRedirectionServerName)
@@ -618,9 +618,9 @@ internal static partial class LiveScenarioChecks
         result.Note("same control generation", tab.Session.ControlGeneration == generation);
         if (problems.Count == 0 && stayed)
         {
-            result.Pass($"entered through RDCM's command and its Full screen button with the full-screen window in the foreground, left by " +
-                        $"{string.Join(" and ", exits.Distinct())}, same tab without reconnecting, RDCM active with keyboard focus in the " +
-                        "session, Ctrl+Alt+Left then reached RDCM (synthetic input; injected Ctrl+Alt+Break recorded, see s6-bare)");
+            result.Pass($"entered through RDPlex's command and its Full screen button with the full-screen window in the foreground, left by " +
+                        $"{string.Join(" and ", exits.Distinct())}, same tab without reconnecting, RDPlex active with keyboard focus in the " +
+                        "session, Ctrl+Alt+Left then reached RDPlex (synthetic input; injected Ctrl+Alt+Break recorded, see s6-bare)");
         }
         else
         {
@@ -637,7 +637,7 @@ internal static partial class LiveScenarioChecks
         dynamic client = Ocx(tab.Session)!;
         bool InFullScreen() => tab.Session.IsFullScreen && ReadSetting(() => (object)client.FullScreen) == "True";
         bool Left() => !tab.Session.IsFullScreen && ReadSetting(() => (object)client.FullScreen) == "False";
-        string Describe() => $"{DescribeKeyboard(window, tab.Session)}; RDCM active {window.IsActive}";
+        string Describe() => $"{DescribeKeyboard(window, tab.Session)}; RDPlex active {window.IsActive}";
         leftBy = null;
 
         LiveLabChecks.Enter($"s6 {label}entering full screen", TimeSpan.FromSeconds(50));
@@ -691,9 +691,9 @@ internal static partial class LiveScenarioChecks
         }
         if (leftBy is null)
         {
-            LiveLabChecks.Enter($"s6 {label}leaving through RDCM (cleanup)", TimeSpan.FromSeconds(30));
+            LiveLabChecks.Enter($"s6 {label}leaving through RDPlex (cleanup)", TimeSpan.FromSeconds(30));
             (typeof(EmbeddedRdpControl).GetField("_fullScreen", NonPublicInstance)!.GetValue(tab.Session) as SessionFullScreen)?.RequestExit();
-            result.Note($"{label}cleanup", $"left through RDCM's own request, not a user exit: {LiveLabChecks.PumpUntil(Left, TimeSpan.FromSeconds(15))}");
+            result.Note($"{label}cleanup", $"left through RDPlex's own request, not a user exit: {LiveLabChecks.PumpUntil(Left, TimeSpan.FromSeconds(15))}");
         }
         LiveLabChecks.Pump(TimeSpan.FromMilliseconds(500));
         result.Note($"{label}0.5 s after leaving", Describe());
@@ -713,11 +713,11 @@ internal static partial class LiveScenarioChecks
         SyntheticInput.Chord(Keys.Control, Keys.Alt, Keys.Left);
         var released = LiveLabChecks.PumpUntil(() => !SessionHasKeyboard(tab.Session) && Keyboard.FocusedElement is System.Windows.Controls.ListBoxItem,
             TimeSpan.FromSeconds(5));
-        result.Note($"{label}Ctrl+Alt+Left after returning", $"{(released ? "keyboard in RDCM's connection list" : "keyboard didn't reach RDCM")}; " +
+        result.Note($"{label}Ctrl+Alt+Left after returning", $"{(released ? "keyboard in RDPlex's connection list" : "keyboard didn't reach RDPlex")}; " +
                                                              $"OnFocusReleased +{observer.FocusEntries - releases}; {Describe()}");
         return fullScreenWindowForeground && leftBy is not null && foreground && active && keyboardInSession && released ? null
-            : $"{label}full-screen window foreground {fullScreenWindowForeground}, left by {leftBy ?? "no user exit"}, RDCM foreground " +
-              $"{foreground} and active {active}, keyboard in the session {keyboardInSession}, Ctrl+Alt+Left reached RDCM {released}";
+            : $"{label}full-screen window foreground {fullScreenWindowForeground}, left by {leftBy ?? "no user exit"}, RDPlex foreground " +
+              $"{foreground} and active {active}, keyboard in the session {keyboardInSession}, Ctrl+Alt+Left reached RDPlex {released}";
     }
 
     /// <summary>
@@ -787,7 +787,7 @@ internal static partial class LiveScenarioChecks
             .FirstOrDefault(window => Win.ClassOf(window).Contains("IHWindow", StringComparison.OrdinalIgnoreCase));
         if (input == IntPtr.Zero)
         {
-            return "no input window (IHWindowClass) outside RDCM's main window";
+            return "no input window (IHWindowClass) outside RDPlex's main window";
         }
         var root = Win.Root(input);
         var foreground = SetForegroundWindow(root);
@@ -949,7 +949,7 @@ internal static partial class LiveScenarioChecks
             SyntheticInput.Chord(keys);
             LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
             var after = State();
-            result.Note($"{name} typed in the session", after == baseline ? "RDCM didn't act" : $"RDCM acted: {after}");
+            result.Note($"{name} typed in the session", after == baseline ? "RDPlex didn't act" : $"RDPlex acted: {after}");
             if (after == baseline)
             {
                 continue;
@@ -962,7 +962,7 @@ internal static partial class LiveScenarioChecks
         }
         result.Note("keyboard still in the session", SessionHasKeyboard(tab.Session));
 
-        LiveLabChecks.Enter("s11: keyboard back to RDCM", TimeSpan.FromSeconds(30));
+        LiveLabChecks.Enter("s11: keyboard back to RDPlex", TimeSpan.FromSeconds(30));
         SyntheticInput.Chord(Keys.Control, Keys.Alt, Keys.Left);
         var route = "Ctrl+Alt+Left (focus release)";
         var released = LiveLabChecks.PumpUntil(() => !SessionHasKeyboard(tab.Session) && Keyboard.FocusedElement is not null, TimeSpan.FromSeconds(4));
@@ -973,15 +973,15 @@ internal static partial class LiveScenarioChecks
             SyntheticInput.ClickAt((int)centre.X, (int)centre.Y);
             released = LiveLabChecks.PumpUntil(() => !SessionHasKeyboard(tab.Session) && Keyboard.FocusedElement is not null, TimeSpan.FromSeconds(4));
         }
-        result.Note("keyboard back in RDCM", $"{released} through {route}; {DescribeKeyboard(window, tab.Session)}");
+        result.Note("keyboard back in RDPlex", $"{released} through {route}; {DescribeKeyboard(window, tab.Session)}");
 
-        LiveLabChecks.Enter("s11: shortcuts in RDCM", TimeSpan.FromSeconds(40));
+        LiveLabChecks.Enter("s11: shortcuts in RDPlex", TimeSpan.FromSeconds(40));
         SyntheticInput.Chord(Keys.Control, Keys.F);
         var searchFocused = LiveLabChecks.PumpUntil(() => search.IsKeyboardFocused, TimeSpan.FromSeconds(3));
-        result.Note("Ctrl+F in RDCM", searchFocused ? "search box focused" : $"no effect ({State()})");
+        result.Note("Ctrl+F in RDPlex", searchFocused ? "search box focused" : $"no effect ({State()})");
         SyntheticInput.Chord(Keys.Control, Keys.Shift, Keys.P);
         var paletteOpened = LiveLabChecks.PumpUntil(() => Palette() is not null, TimeSpan.FromSeconds(3));
-        result.Note("Ctrl+Shift+P in RDCM", paletteOpened ? "Go to… opened" : $"no effect ({State()})");
+        result.Note("Ctrl+Shift+P in RDPlex", paletteOpened ? "Go to… opened" : $"no effect ({State()})");
         if (paletteOpened)
         {
             LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
@@ -994,11 +994,11 @@ internal static partial class LiveScenarioChecks
         var connected = tab.Session.Snapshot.State == RdpSessionState.Connected;
         if (inSession && leaked.Count == 0 && released && searchFocused && paletteOpened && connected)
         {
-            result.Pass("Ctrl+B, Ctrl+Shift+P and Ctrl+F typed in the session left RDCM alone; back in RDCM, Ctrl+F and Ctrl+Shift+P acted (synthetic keys)");
+            result.Pass("Ctrl+B, Ctrl+Shift+P and Ctrl+F typed in the session left RDPlex alone; back in RDPlex, Ctrl+F and Ctrl+Shift+P acted (synthetic keys)");
         }
         else
         {
-            result.Fail($"keyboard in the session {inSession}, RDCM acted on {(leaked.Count == 0 ? "none" : string.Join(", ", leaked))}, " +
+            result.Fail($"keyboard in the session {inSession}, RDPlex acted on {(leaked.Count == 0 ? "none" : string.Join(", ", leaked))}, " +
                         $"released {released}, Ctrl+F {searchFocused}, Ctrl+Shift+P {paletteOpened}, still connected {connected}");
         }
     }
@@ -1019,14 +1019,14 @@ internal static partial class LiveScenarioChecks
         if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
             Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") != "github-hosted")
         {
-            result.Fail("BLOCKED: s19 isolates RDCM's data folder by redirecting this user's Local AppData folder, so it runs only on a " +
+            result.Fail("BLOCKED: s19 isolates RDPlex's data folder by redirecting this user's Local AppData folder, so it runs only on a " +
                         "disposable GitHub-hosted runner");
             return;
         }
-        var exe = Path.Combine(AppContext.BaseDirectory, "RDCM.exe");
+        var exe = Path.Combine(AppContext.BaseDirectory, "RDPlex.exe");
         if (!File.Exists(exe))
         {
-            result.Fail("RDCM.exe isn't next to the checks");
+            result.Fail("RDPlex.exe isn't next to the checks");
             return;
         }
         var ownData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RDCM");
@@ -1057,37 +1057,37 @@ internal static partial class LiveScenarioChecks
                 : $"not isolated, a new process resolved '{probe}'");
             if (!isolated)
             {
-                result.Fail("RDCM's data folder couldn't be isolated, so RDCM.exe wasn't started");
+                result.Fail("RDPlex's data folder couldn't be isolated, so RDPlex.exe wasn't started");
                 return;
             }
 
-            LiveLabChecks.Enter("s19: starting RDCM.exe", TimeSpan.FromSeconds(90));
+            LiveLabChecks.Enter("s19: starting RDPlex.exe", TimeSpan.FromSeconds(90));
             first = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory })!;
             var mainHandle = WaitForMainWindow(first, TimeSpan.FromSeconds(45));
             var app = mainHandle == IntPtr.Zero ? null : AutomationElement.FromHandle(mainHandle);
             var listed = app is not null &&
                          LiveLabChecks.PumpUntil(() => Named(app, ControlType.ListItem).Contains(profile.Name), TimeSpan.FromSeconds(30));
-            result.Note("first RDCM.exe", listed
+            result.Note("first RDPlex.exe", listed
                 ? $"running; its list shows '{profile.Name}', which exists only in the temporary data folder"
                 : "its window or the seeded connection didn't appear");
             if (!listed || app is null)
             {
-                result.Fail("the first RDCM.exe didn't show the temporary data folder's connection");
+                result.Fail("the first RDPlex.exe didn't show the temporary data folder's connection");
                 return;
             }
 
-            LiveLabChecks.Enter("s19: --connect from a second RDCM.exe", TimeSpan.FromSeconds(180));
+            LiveLabChecks.Enter("s19: --connect from a second RDPlex.exe", TimeSpan.FromSeconds(180));
             var second = RunProcess(exe, "--connect", profile.Id.ToString("D"));
-            result.Note("second RDCM.exe --connect <id>", $"exit {second.Exit}");
+            result.Note("second RDPlex.exe --connect <id>", $"exit {second.Exit}");
             string? connectedTab = null;
             LiveLabChecks.PumpUntil(() => (connectedTab = Named(app, ControlType.TabItem)
                 .FirstOrDefault(name => name.StartsWith($"{profile.Name} session tab", StringComparison.Ordinal) &&
                                         name.Contains(", Connected", StringComparison.Ordinal))) is not null, TimeSpan.FromSeconds(120));
             var tabs = SessionTabs(app);
-            result.Note("tabs in the first RDCM.exe", tabs.Count == 0 ? "none" : string.Join(" | ", tabs));
+            result.Note("tabs in the first RDPlex.exe", tabs.Count == 0 ? "none" : string.Join(" | ", tabs));
             var established = EstablishedRemoteDesktopConnections(first.Id);
-            result.Note("established Remote Desktop connections of the first RDCM.exe", established);
-            result.Note("RDCM.exe processes", Process.GetProcessesByName("RDCM").Length);
+            result.Note("established Remote Desktop connections of the first RDPlex.exe", established);
+            result.Note("RDPlex.exe processes", Process.GetProcessesByName("RDPlex").Length);
             LiveLabChecks.ScreenshotOf(mainHandle, folder, "s19-connected.png");
 
             LiveLabChecks.Enter("s19: --connect with an unknown identifier", TimeSpan.FromSeconds(90));
@@ -1100,7 +1100,7 @@ internal static partial class LiveScenarioChecks
             result.Note("the runner's own Local AppData\\RDCM during s19", ownUnchanged ? $"unchanged ({(ownBefore == "absent" ? "absent" : "present")})" : "changed");
             if (connectedTab is not null && second.Exit == 0 && established > 0 && tabs.Count == 1 && refused && tabsAfter.Count == 1 && ownUnchanged)
             {
-                result.Pass("--connect from a second RDCM.exe opened a connected tab in the running RDCM.exe; an unknown identifier opened nothing");
+                result.Pass("--connect from a second RDPlex.exe opened a connected tab in the running RDPlex.exe; an unknown identifier opened nothing");
             }
             else
             {
@@ -1440,7 +1440,7 @@ internal static partial class LiveScenarioChecks
         dynamic client = Ocx(tab.Session)!;
         var size = ReadSetting(() => $"{(int)client.DesktopWidth} × {(int)client.DesktopHeight}");
         result.Note("control desktop size", size);
-        result.Note("RDCM logged 1024 × 768 from the host", reported);
+        result.Note("RDPlex logged 1024 × 768 from the host", reported);
         Lab.Screenshot(lab.Window, folder, "s8-connected.png");
         if (reported && size == "1024 × 768")
         {
@@ -1576,7 +1576,7 @@ internal static partial class LiveScenarioChecks
         {
             var root = Root();
             Win.RectOf(root, out var left, out var top, out var right, out var bottom);
-            return $"{(root == mainHandle ? "RDCM's window" : Win.ClassOf(root))} {right - left}×{bottom - top} at {left},{top}";
+            return $"{(root == mainHandle ? "RDPlex's window" : Win.ClassOf(root))} {right - left}×{bottom - top} at {left},{top}";
         }
         // Where full screen must be: every monitor when the host gave them all, else the monitor it gave, else RDCM's.
         System.Drawing.Rectangle Expected()
@@ -1676,7 +1676,7 @@ internal static partial class LiveScenarioChecks
             result.Pass((allGiven ? $"Full screen spanned every monitor ({remote} remote for {local} local)"
                                   : $"The host gave {remote} monitor(s) for {local} local, and full screen covered {expected.Width}×{expected.Height}") +
                         $"; the control's own leave put the session back in its tab{(fitted ? ", fitted to it as one monitor" : " (the host refused the display update)")}; " +
-                        "the same full screen after a reconnect, leaving through RDCM");
+                        "the same full screen after a reconnect, leaving through RDPlex");
         }
         else
         {
@@ -2146,7 +2146,7 @@ internal static partial class LiveScenarioChecks
             RdpLocalResources? resources = null, string name = "Live lab", IReadOnlyList<ConnectionProfile>? others = null,
             AppSettings? settings = null, bool adminSession = false, ProfileGateway? gateway = null, int? reconnectAttempts = null)
         {
-            LiveLabChecks.Enter("opening RDCM", TimeSpan.FromSeconds(30));
+            LiveLabChecks.Enter("opening RDPlex", TimeSpan.FromSeconds(30));
             var folder = Directory.CreateTempSubdirectory("rdcm-live-scenario-");
             var profile = new ConnectionProfile { Name = name, Host = host, Port = 3389, Username = user, Group = "Lab",
                 Display = display, Environment = environment, LocalResources = resources, AdminSession = adminSession, Gateway = gateway,
@@ -2213,7 +2213,7 @@ internal static partial class LiveScenarioChecks
 
         public void Dispose()
         {
-            LiveLabChecks.Enter("closing RDCM", TimeSpan.FromSeconds(60));
+            LiveLabChecks.Enter("closing RDPlex", TimeSpan.FromSeconds(60));
             foreach (var tab in Window.Tabs.ToList())
             {
                 tab.Session.DisconnectSession();
@@ -2225,7 +2225,7 @@ internal static partial class LiveScenarioChecks
             {
                 // A session still connecting (for example waiting on a sign-in the lab can't give) would otherwise stop the
                 // lab at "Remote sessions are still active"; the lab's cleanup is not what that prompt protects.
-                Trace.WriteLine($"Live lab: closing RDCM with sessions still {string.Join(", ", stillActive)}; raw events " +
+                Trace.WriteLine($"Live lab: closing RDPlex with sessions still {string.Join(", ", stillActive)}; raw events " +
                                 string.Join(" | ", Window.Tabs.Select(RawEvents)) + ".");
                 Window.PrepareForFatalExit();
             }
@@ -2368,7 +2368,7 @@ internal static partial class LiveScenarioChecks
     {
         var element = Keyboard.FocusedElement as DependencyObject;
         var name = element is null ? "" : AutomationProperties.GetName(element);
-        var foreground = GetForegroundWindow() == new WindowInteropHelper(window).Handle ? "RDCM foreground" : "RDCM not foreground";
+        var foreground = GetForegroundWindow() == new WindowInteropHelper(window).Handle ? "RDPlex foreground" : "RDPlex not foreground";
         return $"{element?.GetType().Name ?? "none"}{(string.IsNullOrEmpty(name) ? "" : $" '{name}'")} ({foreground})";
     }
 

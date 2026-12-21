@@ -26,56 +26,56 @@ public static class MremotengFileImport
     private const int DefaultPort = 3389;
     private const string Namespace = "http://mremoteng.org";
 
-    public const string TooLargeReason = "This mRemoteNG file is larger than 16 MiB, which RDCM doesn't read.";
+    public const string TooLargeReason = "This mRemoteNG file is larger than 16 MiB, which RDPlex doesn't read.";
     public const string MalformedReason =
         "This file isn't well-formed mRemoteNG XML, or it declares a document type (DTD), so nothing in it is imported.";
     public const string NotMremotengReason = "This .xml file isn't an mRemoteNG connection file (confCons.xml).";
     public const string EncryptedReason =
-        "mRemoteNG encrypted this whole file, and RDCM never decrypts mRemoteNG data. In mRemoteNG, choose File > Export to File… " +
+        "mRemoteNG encrypted this whole file, and RDPlex never decrypts mRemoteNG data. In mRemoteNG, choose File > Export to File… " +
         "(an export is never encrypted as a whole, and you can untick Password there), then import the exported file.";
-    public const string TooDeepReason = "The file nests its folders more than 32 levels deep, which RDCM doesn't read.";
-    public const string ElementsTooDeepReason = "The file nests its elements more than 64 levels deep, which RDCM doesn't read.";
+    public const string TooDeepReason = "The file nests its folders more than 32 levels deep, which RDPlex doesn't read.";
+    public const string ElementsTooDeepReason = "The file nests its elements more than 64 levels deep, which RDPlex doesn't read.";
     public const string TooComplexReason =
-        "The file has more elements or attributes than an mRemoteNG file holds, so RDCM doesn't read it.";
-    public const string TooManyReason = "The file has more than 1,000 connections. RDCM imports up to 1,000 connections at a time.";
+        "The file has more elements or attributes than an mRemoteNG file holds, so RDPlex doesn't read it.";
+    public const string TooManyReason = "The file has more than 1,000 connections. RDPlex imports up to 1,000 connections at a time.";
     public const string NoConnectionsReason = "The file has no connections.";
     public const string NoHostReason = "The connection has no computer name (Hostname).";
     public const string InvalidHostReason = "The connection's computer name isn't a valid computer name or IP address.";
     public const string InvalidPortReason = "The connection's port isn't a number between 1 and 65535.";
     public const string InheritReason =
-        "The connection or one of its folders marks a setting as inherited in a way RDCM can't read one way only.";
+        "The connection or one of its folders marks a setting as inherited in a way RDPlex can't read one way only.";
     public const string UnknownKindReason = "mRemoteNG stores this entry as neither a connection nor a folder.";
     public const string GatewayReason =
-        "mRemoteNG connects to this computer through an RD Gateway whose settings RDCM can't read one way only. Connecting directly could bypass the intended route.";
+        "mRemoteNG connects to this computer through an RD Gateway whose settings RDPlex can't read one way only. Connecting directly could bypass the intended route.";
     public const string InvalidGatewayReason = "The RD Gateway server isn't a valid computer name or IP address.";
     public const string LoadBalanceReason =
-        "mRemoteNG connects to this computer with load-balancing information, which RDCM can't honour. Connecting directly could reach a different computer.";
+        "mRemoteNG connects to this computer with load-balancing information, which RDPlex can't honour. Connecting directly could reach a different computer.";
     public const string VmConsoleReason =
-        "mRemoteNG connects to this virtual machine's console through its Hyper-V host, which RDCM can't honour. Connecting directly would reach the host instead.";
-    public const string ProgramReason = "mRemoteNG starts a program on this computer instead of the desktop, which RDCM doesn't run.";
+        "mRemoteNG connects to this virtual machine's console through its Hyper-V host, which RDPlex can't honour. Connecting directly would reach the host instead.";
+    public const string ProgramReason = "mRemoteNG starts a program on this computer instead of the desktop, which RDPlex doesn't run.";
     public const string TunnelReason =
-        "mRemoteNG connects to this computer through an SSH tunnel, which RDCM doesn't. Connecting directly could bypass the intended route.";
+        "mRemoteNG connects to this computer through an SSH tunnel, which RDPlex doesn't. Connecting directly could bypass the intended route.";
     public const string AddressProviderReason =
-        "mRemoteNG looks up this computer's address through an external provider, such as Amazon Web Services, which RDCM doesn't. The stored name may not be the computer mRemoteNG connects to.";
+        "mRemoteNG looks up this computer's address through an external provider, such as Amazon Web Services, which RDPlex doesn't. The stored name may not be the computer mRemoteNG connects to.";
     public const string RedirectionReason =
-        "mRemoteNG connects to this computer with connection-broker redirection, which RDCM can't honour. Connecting directly could reach a different computer.";
+        "mRemoteNG connects to this computer with connection-broker redirection, which RDPlex can't honour. Connecting directly could reach a different computer.";
     public const string ProtectedSignInReason =
-        "mRemoteNG connects to this computer with Restricted Admin mode or Remote Credential Guard, which RDCM doesn't offer. A normal connection would hand your sign-in to the computer.";
+        "mRemoteNG connects to this computer with Restricted Admin mode or Remote Credential Guard, which RDPlex doesn't offer. A normal connection would hand your sign-in to the computer.";
     public const string ProtocolNotStoredNote =
-        "The file doesn't store the protocol, so RDCM treats this as a Remote Desktop connection; mRemoteNG used its own default on the PC that saved the file.";
+        "The file doesn't store the protocol, so RDPlex treats this as a Remote Desktop connection; mRemoteNG used its own default on the PC that saved the file.";
     public const string GatewayNotStoredNote =
-        "The file doesn't store RD Gateway settings, so RDCM connects directly; mRemoteNG used its own default on the PC that saved the file, which may name a gateway.";
+        "The file doesn't store RD Gateway settings, so RDPlex connects directly; mRemoteNG used its own default on the PC that saved the file, which may name a gateway.";
     public const string DescriptionCutNote = "The description is cut to 4,096 characters.";
     public const string GatewaySignInNotStoredNote =
         "The file doesn't store which sign-in the RD Gateway uses, so Windows asks for the gateway sign-in separately; mRemoteNG used its own default on the PC that saved the file, usually the connection's own sign-in.";
     public const string GatewaySignInCategory = "RD Gateway sign-in";
 
     public static string SchemaReason(string version) => version == "unknown"
-        ? "This file doesn't say which mRemoteNG format it was saved in, so RDCM doesn't read it. Open and save it in mRemoteNG 1.75 or later, then import it again."
-        : $"This file was saved in mRemoteNG's format {version}, which RDCM doesn't read. Open and save it in mRemoteNG 1.75 or later, then import it again.";
+        ? "This file doesn't say which mRemoteNG format it was saved in, so RDPlex doesn't read it. Open and save it in mRemoteNG 1.75 or later, then import it again."
+        : $"This file was saved in mRemoteNG's format {version}, which RDPlex doesn't read. Open and save it in mRemoteNG 1.75 or later, then import it again.";
 
     public static string ProtocolReason(string protocol) =>
-        $"mRemoteNG connects to this computer with {protocol}, which RDCM doesn't support: RDCM opens Windows Remote Desktop connections only.";
+        $"mRemoteNG connects to this computer with {protocol}, which RDPlex doesn't support: RDPlex opens Windows Remote Desktop connections only.";
 
     // The attributes RDCM reads or lists. Everything else on a node is passed over unread.
     private static readonly HashSet<string> Kept = new(StringComparer.Ordinal)
@@ -355,7 +355,7 @@ public static class MremotengFileImport
         var rowNotes = new List<string>();
         if (Resolve(connection, "Protocol", out var protocol) is not { } protocolStored) return Skip(InheritReason);
         if (!protocolStored) rowNotes.Add(ProtocolNotStoredNote);
-        else if (Protocol(protocol) is var known && known?.Number != 0) return Skip(ProtocolReason(known?.Shown ?? "a protocol RDCM doesn't know"));
+        else if (Protocol(protocol) is var known && known?.Number != 0) return Skip(ProtocolReason(known?.Shown ?? "a protocol RDPlex doesn't know"));
 
         var hostText = connection["Hostname"]?.Trim();
         if (string.IsNullOrEmpty(hostText)) return Skip(NoHostReason);

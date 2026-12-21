@@ -27,20 +27,20 @@ internal static class FullScreenChecks
             Unavailable);
         run("full screen: the watchdog recovers a lost enter or leave event once and gives up an unconfirmed request", Watchdog);
         run("full screen: the connection bar shows a safe profile name, never a Quick Connect address", ConnectionBarText);
-        run("full screen: a temporary session's bar and title are protected before connecting; unprotected, RDCM never requests " +
+        run("full screen: a temporary session's bar and title are protected before connecting; unprotected, RDPlex never requests " +
             "full screen and retries exit after an unexpected event", PrivateLabel);
         run("full screen: windowed-only fallback is confirmed before Connect, including on retry", WindowedOnly);
         run("full screen: native events use DISPIDs 5 and 6 and the connection bar text is vtable slot 35", NativeContract);
         run("B3 monitors: UseMultimon is declared at the vtable slots mstscax's type library gives IMsRdpClientNonScriptable5",
             MultimonContract);
-        run("full screen: RDCM activates the control's full-screen window and returns to the tab only from its own foreground (R1-D4)",
+        run("full screen: RDPlex activates the control's full-screen window and returns to the tab only from its own foreground (R1-D4)",
             ForegroundRules);
         run("B3 monitors: both container-handled full-screen requests reach the session, never as entry or exit, and a failing " +
             "receiver stays out of COM", SpanningRequests);
         run("B3 monitors: a session connected across every monitor gets one display update that fits it to its tab", SpanningConnectFitsTab);
-        run("B3 monitors: full screen covers every monitor when the host gives them all, else the one it gave, else the monitor RDCM is on",
+        run("B3 monitors: full screen covers every monitor when the host gives them all, else the one it gave, else the monitor RDPlex is on",
             SpanningBounds);
-        run("B3 monitors: the spanning window covers the virtual screen, is owned by RDCM, ignores scale changes, turns a close into " +
+        run("B3 monitors: the spanning window covers the virtual screen, is owned by RDPlex, ignores scale changes, turns a close into " +
             "leaving full screen and gives the session's control back to its tab", SpanningWindowHoldsAndReturns);
     }
 
@@ -150,10 +150,10 @@ internal static class FullScreenChecks
         Require(SpanningWindow.BoundsFor(all, monitors, primary, matchesLocal: true, System.Drawing.Rectangle.FromLTRB(-702, -1440, 2738, 1080)) == all,
             "A remote layout that matches the local monitors spans the virtual screen.");
         Require(SpanningWindow.BoundsFor(all, monitors, top, matchesLocal: false, primary) == primary,
-            "A host that gave one monitor, at the primary monitor's place, gets that monitor, wherever RDCM is.");
+            "A host that gave one monitor, at the primary monitor's place, gets that monitor, wherever RDPlex is.");
         Require(SpanningWindow.BoundsFor(all, monitors, top, matchesLocal: false, new System.Drawing.Rectangle(0, 0, 944, 620)) == top &&
                 SpanningWindow.BoundsFor(all, monitors, primary, matchesLocal: false, null) == primary,
-            "A layout at no monitor's place (a host that kept the tab's size), or none known, gets the monitor RDCM is on.");
+            "A layout at no monitor's place (a host that kept the tab's size), or none known, gets the monitor RDPlex is on.");
     }
 
     private const int WmDpiChanged = 0x02E0;
@@ -168,7 +168,7 @@ internal static class FullScreenChecks
 
     private static void SpanningWindowHoldsAndReturns()
     {
-        using var main = new System.Windows.Forms.Form { Text = "RDCM stand-in", StartPosition = System.Windows.Forms.FormStartPosition.Manual,
+        using var main = new System.Windows.Forms.Form { Text = "RDPlex stand-in", StartPosition = System.Windows.Forms.FormStartPosition.Manual,
             Bounds = new System.Drawing.Rectangle(40, 40, 640, 480), ShowInTaskbar = false };
         var home = new System.Windows.Forms.Panel { Dock = System.Windows.Forms.DockStyle.Fill };
         var session = new System.Windows.Forms.Panel { Dock = System.Windows.Forms.DockStyle.Fill };
@@ -185,7 +185,7 @@ internal static class FullScreenChecks
                 $"The session's control is in the window, which covers the virtual screen ({spanning.Bounds} for {virtualScreen}).");
             Require(spanning.FormBorderStyle == System.Windows.Forms.FormBorderStyle.None && !spanning.ShowInTaskbar &&
                     GetWindow(spanning.Handle, GwOwner) == main.Handle && spanning.Text == "Web 01",
-                "Borderless, owned by RDCM's main window (so not in the taskbar or Alt+Tab on its own), named for the connection.");
+                "Borderless, owned by RDPlex's main window (so not in the taskbar or Alt+Tab on its own), named for the connection.");
 
             var suggested = Marshal.AllocHGlobal(16);
             try
@@ -241,21 +241,21 @@ internal static class FullScreenChecks
     {
         IntPtr main = 0x100, fullScreen = 0x200, other = 0x300;
         Require(SessionFullScreen.WindowToActivateAfterEntering(main, main, fullScreen, focusRootIsOwn: true) == fullScreen,
-            "RDCM's main window in the foreground hands it to the control's full-screen window, which has keyboard focus.");
+            "RDPlex's main window in the foreground hands it to the control's full-screen window, which has keyboard focus.");
         Require(SessionFullScreen.WindowToActivateAfterEntering(main, other, fullScreen, focusRootIsOwn: true) == IntPtr.Zero,
             "Another program in the foreground keeps it.");
         Require(SessionFullScreen.WindowToActivateAfterEntering(main, fullScreen, fullScreen, focusRootIsOwn: true) == IntPtr.Zero,
             "Nothing changes once the full-screen window is the foreground window.");
         Require(SessionFullScreen.WindowToActivateAfterEntering(main, main, main, focusRootIsOwn: true) == IntPtr.Zero &&
                 SessionFullScreen.WindowToActivateAfterEntering(main, main, IntPtr.Zero, focusRootIsOwn: false) == IntPtr.Zero,
-            "Keyboard focus still in RDCM's main window, or nowhere, activates nothing.");
+            "Keyboard focus still in RDPlex's main window, or nowhere, activates nothing.");
         Require(SessionFullScreen.WindowToActivateAfterEntering(main, main, other, focusRootIsOwn: false) == IntPtr.Zero,
             "Another process's window is never activated.");
         Require(SessionFullScreen.WindowToActivateAfterEntering(IntPtr.Zero, IntPtr.Zero, fullScreen, focusRootIsOwn: true) == IntPtr.Zero,
             "Without a main window nothing is activated.");
 
         Require(SessionFullScreen.ReturnsToTabAfterLeaving(connected: true, tabSelected: true, foregroundIsOwn: true),
-            "A connected session in the selected tab returns RDCM to the foreground with keyboard focus in the session.");
+            "A connected session in the selected tab returns RDPlex to the foreground with keyboard focus in the session.");
         Require(!SessionFullScreen.ReturnsToTabAfterLeaving(connected: true, tabSelected: true, foregroundIsOwn: false) &&
                 !SessionFullScreen.ReturnsToTabAfterLeaving(connected: true, tabSelected: false, foregroundIsOwn: true) &&
                 !SessionFullScreen.ReturnsToTabAfterLeaving(connected: false, tabSelected: true, foregroundIsOwn: true),
@@ -515,7 +515,7 @@ internal static class FullScreenChecks
         Require(!c.FullScreen.PrepareBeforeConnect(1, label) && !c.FullScreen.IsProtected(1), "Neither protection is available.");
         Require(c.FullScreen.Enter(1, RdpSessionState.Connected, true, label) == SessionFullScreen.PrivateLabelUnavailableMessage &&
                 c.Control.Requests.Count == 0 && !c.FullScreen.IsActive && !c.Display.IsSuspended,
-            "RDCM never requests full screen while the address could show; windowed updates continue.");
+            "RDPlex never requests full screen while the address could show; windowed updates continue.");
 
         // Unexpected event despite the entry guard: flagged in the callback, left outside it until the control leaves.
         Require(c.FullScreen.OnEntered(1) && c.FullScreen.ExitRequired && c.FullScreen.ExitReason == SessionFullScreen.PrivateLabelExitMessage &&

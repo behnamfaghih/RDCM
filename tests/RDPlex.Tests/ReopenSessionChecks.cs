@@ -223,7 +223,7 @@ internal static class ReopenSessionChecks
             dialog.Show();
             var option = (CheckBox)dialog.FindName("ReopenSessionsBox");
             Require(option.IsChecked == false && option.IsEnabled && changes.Count == 0, "Settings shows the option off without saving anything.");
-            Require(new CheckBoxAutomationPeer(option).GetName() == "Reopen my sessions when RDCM starts" &&
+            Require(new CheckBoxAutomationPeer(option).GetName() == "Reopen my sessions when RDPlex starts" &&
                     AutomationProperties.GetHelpText(option).Contains("Production", StringComparison.Ordinal) &&
                     option.Focusable && option.IsTabStop, "The option is named, explained and keyboard reachable.");
             option.IsChecked = true;
