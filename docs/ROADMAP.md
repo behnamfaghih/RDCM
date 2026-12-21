@@ -1,4 +1,4 @@
-# RDCM roadmap
+# RDPlex roadmap
 
 > Release plan from 1.6 to 2.0 · reviewed 12 December 2026 · items are defined in the [Feature backlog](FEATURE-BACKLOG.md); quality gates are in the [Definition of Done](DEFINITION-OF-DONE.md)
 
@@ -97,8 +97,8 @@ The rules are in [TD-01](TECHNICAL-DECISIONS.md#rules-for-every-future-data-chan
 
 | Stage | Scope | Acceptance criteria | Stops when |
 |---|---|---|---|
-| **S5** | E1 | Recorded whether Windows' redirection warning appears for RDCM sessions with default and with blocked redirections, on the current Windows build; follow-up backlog item if action is needed | The result is recorded; code only for a P1 regression |
-| **S6** | B1 | Available from the toolbar, tab menu and Go to…; disabled with a reason when not connected; leaving restores the tab without reconnecting (attempt count unchanged) and fits within one display update; opens on RDCM's monitor at 100% and 175%; Windows keys go remote only in full screen; a dropped connection ends in the failure panel with focus in RDCM | The criteria are met; B3 is not included |
+| **S5** | E1 | Recorded whether Windows' redirection warning appears for RDPlex sessions with default and with blocked redirections, on the current Windows build; follow-up backlog item if action is needed | The result is recorded; code only for a P1 regression |
+| **S6** | B1 | Available from the toolbar, tab menu and Go to…; disabled with a reason when not connected; leaving restores the tab without reconnecting (attempt count unchanged) and fits within one display update; opens on RDPlex's monitor at 100% and 175%; Windows keys go remote only in full screen; a dropped connection ends in the failure panel with focus in RDPlex | The criteria are met; B3 is not included |
 | **S7** | B4 | Ctrl+Alt+Left and Ctrl+Alt+Right move focus to the connection list and the tab strip (or the documented mapping if the event's direction values differ); works after reconnect and control replacement; Narrator announces the target; F1 reference and ACCESSIBILITY.md updated | The criteria are met |
 | **S8** | B2 (+B7, B8) | Resolution, remote scale and "start in full screen" are saved per profile and used by new tabs; default values are omitted from the file; a checkpoint precedes the first save with a new member; the 1.6 reader reports the new members; Quick Connect is unchanged | The criteria are met |
 | **S9** | B5, B6 (+A5) | The failure panel shows name-resolution and port results within 5 s; **Edit…** opens the editor and **Save & connect** retries in the same tab; **Reconnect when available** probes at least 5 s apart, shows attempts and elapsed time, connects on the first open port, stops at once on Cancel, and gives up after 30 minutes with a message; no probe runs without a user action | The criteria are met |

@@ -4,12 +4,9 @@ Paste each field into Partner Center: **Store listings > English (Australia)**. 
 
 ## Product name
 
-Reserved in Partner Center (step 2 of the submission guide). Reserve the first name that's free:
+`RDPlex`, the name in the package and on the Start menu from 2.5.0, reserved for this app in Partner Center. Choose it in the listing's **Product name** ([submitting 2.5.0](../docs/STORE-SUBMISSION.md#submitting-250-under-the-name-rdplex)). Submission 1 (2.2.0) is listed as `RDCM - Remote Connection Manager`.
 
-1. `RDCM - Remote Connection Manager`, the name in the package and on the Start menu
-2. `RDCM Remote Connection Manager`
-
-If the reserved name differs from the first, the display name in `installer/msix/AppxManifest.xml` must be changed to match before the upload.
+The display name in `installer/msix/AppxManifest.xml` must be one of the app's reserved names.
 
 ## Short description
 
@@ -24,45 +21,45 @@ Keep your Windows Remote Desktop connections in one window and open every sessio
 Up to 10,000 characters. No links.
 
 ```text
-RDCM (Remote Connection Manager) is a free, open-source manager for Windows Remote Desktop connections. It keeps your saved connections in one window and opens each session in a tab, so a day spent across dozens of servers and desktops stays in one place.
+RDPlex (formerly RDCM) is a free, open-source manager for Windows Remote Desktop connections. It keeps your saved connections in one window and opens each session in a tab, so a day spent across dozens of servers and desktops stays in one place.
 
 Every session in a tab
-RDCM hosts the Windows Remote Desktop control itself, so there are no separate Remote Desktop Connection windows to juggle. Drag tabs into the order you want, reopen a closed tab with Ctrl+Shift+T, go full screen on the monitor RDCM is on or across all of them, and, if you like, get yesterday's sessions back when RDCM starts.
+RDPlex hosts the Windows Remote Desktop control itself, so there are no separate Remote Desktop Connection windows to juggle. Drag tabs into the order you want, reopen a closed tab with Ctrl+Shift+T, go full screen on the monitor RDPlex is on or across all of them, and, if you like, get yesterday's sessions back when RDPlex starts.
 
 Through an RD Gateway when you need one
-Give a connection an RD Gateway, with bypass for local addresses and one shared sign-in when you want it. Windows does the gateway sign-in too, and RDCM's own connection checks never contact a computer behind a gateway directly.
+Give a connection an RD Gateway, with bypass for local addresses and one shared sign-in when you want it. Windows does the gateway sign-in too, and RDPlex's own connection checks never contact a computer behind a gateway directly.
 
-No passwords in RDCM
-Windows Security signs you in and can remember the sign-in in Credential Manager, as Remote Desktop Connection does. RDCM never stores, shows or logs a password, and its saved files hold none.
+No passwords in RDPlex
+Windows Security signs you in and can remember the sign-in in Credential Manager, as Remote Desktop Connection does. RDPlex never stores, shows or logs a password, and its saved files hold none.
 
 Find any computer from the keyboard
 Search highlights what matched in each name, address and user name. Filters such as tag: and group: narrow the list, saved views pin to the sidebar, and Go to… (Ctrl+Shift+P) reaches every connection, open session and command.
 
 Know where you're connecting
-Label connections Production, Staging, Test or Development. The label shows on the row and the tab, and RDCM asks before it connects to Production.
+Label connections Production, Staging, Test or Development. The label shows on the row and the tab, and RDPlex asks before it connects to Production.
 
 Recover in the same tab
 When a connection fails, the tab says what went wrong. Check connection tests the name and port, and Reconnect when available reconnects as soon as the computer answers again.
 
 Changes you can review and undo
-Imports, bulk edits and workspace fixes show exactly what will change and save a recovery point first. Ctrl+Z undoes the last connection change. A file written by a newer version of RDCM is kept aside, never lost.
+Imports, bulk edits and workspace fixes show exactly what will change and save a recovery point first. Ctrl+Z undoes the last connection change. A file written by a newer version of RDPlex is kept aside, never lost.
 
 Bring your connections with you
-Import Remote Desktop Connection Manager (.rdg) and mRemoteNG files with their groups and folders, and .rdp files, up to 1,000 connections at once. You review every import before anything is saved, and RDCM never keeps or decrypts the passwords those files may hold. Add a list or a range such as web[01-12].example.com in one go, and export everything or just a group as RDCM JSON, a spreadsheet inventory or .rdp files.
+Import Remote Desktop Connection Manager (.rdg) and mRemoteNG files with their groups and folders, and .rdp files, up to 1,000 connections at once. You review every import before anything is saved, and RDPlex never keeps or decrypts the passwords those files may hold. Add a list or a range such as web[01-12].example.com in one go, and export everything or just a group as RDPlex JSON, a spreadsheet inventory or .rdp files.
 
 Built for everyday use
-RDCM is keyboard-first, follows Windows High Contrast, and stays sharp on monitors with different scaling. Press F1 to see every shortcut.
+RDPlex is keyboard-first, follows Windows High Contrast, and stays sharp on monitors with different scaling. Press F1 to see every shortcut.
 
 Private by design
-No account, no cloud service, no telemetry and no ads. Your connections are kept in the .rdcm folder in your user profile, and RDCM never sends them anywhere. It connects only to the computers you open, and to their RD Gateway when you set one.
+No account, no cloud service, no telemetry and no ads. Your connections are kept in the .rdcm folder in your user profile, and RDPlex never sends them anywhere. It connects only to the computers you open, and to their RD Gateway when you set one.
 
 Moving from the GitHub version
 The first time the Store version starts, it copies the connections, settings, recovery points and backups of the GitHub (MSI) version, checks every file, and leaves the original folder as it was. After that the two versions keep separate folders, so uninstall the GitHub version once you've moved.
 
 Good to know
-RDCM is for Windows Remote Desktop (RDP) only: it doesn't do SSH, VNC or other protocols, and imports only the Remote Desktop connections from mRemoteNG. It runs on 64-bit Windows 10 (version 2004 or later) and Windows 11, and the interface is in English.
+RDPlex is for Windows Remote Desktop (RDP) only: it doesn't do SSH, VNC or other protocols, and imports only the Remote Desktop connections from mRemoteNG. It runs on 64-bit Windows 10 (version 2004 or later) and Windows 11, and the interface is in English.
 
-RDCM is MIT licensed. The source code, release notes and issue tracker are on GitHub; the support link below goes there.
+RDPlex is MIT licensed. The source code, release notes and issue tracker are on GitHub; the support link below goes there.
 ```
 
 ## What's new in this version (release notes)
@@ -94,13 +91,13 @@ Up to 20, 200 characters each.
 9. Full screen on one monitor or across all of them
 10. Reopen closed tabs, drag tabs into order, and connect to a whole group at once
 11. Groups, tags, favourites and notes for every connection
-12. Export all connections or a group, as RDCM JSON, a spreadsheet inventory or .rdp files
+12. Export all connections or a group, as RDPlex JSON, a spreadsheet inventory or .rdp files
 13. Keyboard-first, with Windows High Contrast and mixed monitor scaling supported
 14. Dark and light themes
 15. No account, no cloud service, no telemetry, no ads
 16. Free and open source (MIT licence)
 17. RD Gateway per connection, with bypass for local addresses and one shared sign-in
-18. Reopen your last set of sessions when RDCM starts (optional)
+18. Reopen your last set of sessions when RDPlex starts (optional)
 19. Maximum reconnect attempts per connection
 
 ## Search terms (keywords)
@@ -126,7 +123,7 @@ Desktop, PNG, from `store/screenshots/` (made by the screenshot script at 1600 �
 | `overview-light.png` | Every session in a tab, with groups, labels, favourites and saved views in the sidebar |
 | `go-to-dark.png` | Go to… reaches every connection, session and command from the keyboard |
 | `search-light.png` | Search highlights what matched; tag: and group: filters narrow the list |
-| `production-confirmation-light.png` | RDCM asks before it connects to a Production computer |
+| `production-confirmation-light.png` | RDPlex asks before it connects to a Production computer |
 | `failure-recovery-dark.png` | A failed tab says what went wrong and reconnects when the computer answers |
 | `import-review-light.png` | Every import, from RDCMan, mRemoteNG or .rdp files, is reviewed before anything is saved |
 | `add-several-review-dark.png` | Add a list or a range of computers in one go |
@@ -142,7 +139,7 @@ Desktop, PNG, from `store/screenshots/` (made by the screenshot script at 1600 �
 
 | Field | Value |
 |---|---|
-| Copyright and trademark info | © 2026 Ben Faghih. RDCM is open-source software under the MIT licence. |
+| Copyright and trademark info | © 2026 Ben Faghih. RDPlex is open-source software under the MIT licence. |
 | Additional licence terms | MIT License: the full text is in the LICENSE file in the source repository. |
 | Website | https://github.com/behnamfaghih/RDCM |
 | Support contact info | https://github.com/behnamfaghih/RDCM/issues |

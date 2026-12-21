@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a problem with RDCM.
+description: Report a problem with RDPlex.
 labels: ["bug"]
 body:
   - type: markdown
@@ -9,7 +9,7 @@ body:
   - type: input
     id: rdcm-version
     attributes:
-      label: RDCM version
+      label: RDPlex version
       description: "Shown in Settings > Apps > Installed apps (Apps & features on Windows 10), in the ZIP's file name, or in a failed tab's **Copy details**."
       placeholder: "2.4.0"
     validations:
@@ -25,7 +25,7 @@ body:
   - type: dropdown
     id: install-type
     attributes:
-      label: How did you install RDCM?
+      label: How did you install RDPlex?
       options:
         - MSI from GitHub releases
         - No-install ZIP from GitHub releases
@@ -48,11 +48,11 @@ body:
     id: result
     attributes:
       label: What you expected and what happened
-      description: Include the exact text of any message RDCM or Windows showed.
+      description: Include the exact text of any message RDPlex or Windows showed.
     validations:
       required: true
   - type: textarea
     id: details
     attributes:
       label: Anything else
-      description: "Redacted **Copy details** from a failed tab, lines from the diagnostic log (**Settings > Troubleshooting > Keep a diagnostic log**), screenshots of RDCM's window, your display scale for layout problems, or your assistive technology for accessibility problems."
+      description: "Redacted **Copy details** from a failed tab, lines from the diagnostic log (**Settings > Troubleshooting > Keep a diagnostic log**), screenshots of RDPlex's window, your display scale for layout problems, or your assistive technology for accessibility problems."
