@@ -79,6 +79,8 @@ internal static class BulkConnectChecks
 
             // Two selected: Enter still connects nothing and names the shortcut that does.
             Select("Web 1", "Web 2");
+            list.ScrollIntoView(Named("Web 1")); // the list virtualises: at 175 % the row can start off screen
+            Idle(window);
             var row = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(Named("Web 1"));
             row.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(row)!, Environment.TickCount, Key.Enter)
                 { RoutedEvent = Keyboard.KeyDownEvent });
