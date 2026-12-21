@@ -39,7 +39,7 @@ Nested groups with environment labels, favourites, recent connections and three 
 
 ## Connection editor
 
-Name, address, port, group, environment and tags, then sign-in, RD Gateway, display, local resources and notes. There is no password field: Windows asks when you connect.
+Name, address, port, group, environment and tags, then sign-in, RD Gateway, Wake-on-LAN, display, local resources and notes. There is no password field: Windows asks when you connect.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="connection-editor-dark.png">

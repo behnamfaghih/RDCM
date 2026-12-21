@@ -8,7 +8,7 @@ For apps from the Microsoft Store, Microsoft shows developers summary reports in
 
 ## What stays on your PC
 
-RDPlex saves what you enter (connection names, computer names and addresses, user names, groups, tags, notes and your preferences), with your recent connections and when and how each connection was last opened, in files in your own Windows profile:
+RDPlex saves what you enter (connection names, computer names and addresses, user names, groups, tags, notes, Wake-on-LAN MAC and broadcast addresses, and your preferences), with your recent connections and when and how each connection was last opened, in files in your own Windows profile:
 
 - the Microsoft Store version: the `.rdcm` folder in your user profile (`%USERPROFILE%\.rdcm`);
 - the GitHub version (MSI): `%LOCALAPPDATA%\RDCM`.
@@ -23,7 +23,7 @@ RDPlex never asks for, stores, shows or logs a password. Windows Security signs 
 
 ## Network connections
 
-RDPlex connects only to the computers you open, using Windows Remote Desktop. **Check connection** and **Reconnect when available** look up the computer's name and test its port, and only when you ask. RDPlex doesn't check for updates or contact any other server. The Microsoft Store updates the Store version.
+RDPlex connects only to the computers you open, using Windows Remote Desktop. **Check connection** and **Reconnect when available** look up the computer's name and test its port, and only when you ask. **Wake** sends a Wake-on-LAN packet on your network to the address you set for a connection, also only when you ask. RDPlex doesn't check for updates or contact any other server. The Microsoft Store updates the Store version.
 
 ## Children
 

@@ -51,7 +51,7 @@ Built for everyday use
 RDPlex is keyboard-first, follows Windows High Contrast, and stays sharp on monitors with different scaling. Press F1 to see every shortcut.
 
 Private by design
-No account, no cloud service, no telemetry and no ads. Your connections are kept in the .rdcm folder in your user profile, and RDPlex never sends them anywhere. It connects only to the computers you open, and to their RD Gateway when you set one.
+No account, no cloud service, no telemetry and no ads. Your connections are kept in the .rdcm folder in your user profile, and RDPlex never sends them anywhere. It connects only to the computers you open, and to their RD Gateway when you set one, and sends a Wake-on-LAN packet only when you ask.
 
 Moving from the GitHub version
 The first time the Store version starts, it copies the connections, settings, recovery points and backups of the GitHub (MSI) version, checks every file, and leaves the original folder as it was. After that the two versions keep separate folders, so uninstall the GitHub version once you've moved.
@@ -64,7 +64,13 @@ RDPlex is MIT licensed. The source code, release notes and issue tracker are on 
 
 ## What's new in this version (release notes)
 
-Leave this blank for the first submission. For later updates, paste the matching section of the release notes, shortened to 1,500 characters at most and without links. The text for 2.4.0, the update after 2.2.0 (see [submitting 2.4.0](../docs/STORE-SUBMISSION.md#submitting-240-as-an-update)):
+Leave this blank for the first submission. For later updates, paste the matching section of the release notes, shortened to 1,500 characters at most and without links. The text for 2.5.0, the first update under the name RDPlex (see [submitting 2.5.0](../docs/STORE-SUBMISSION.md#submitting-250-under-the-name-rdplex)):
+
+```text
+RDCM is now RDPlex. The old name was easy to mistake for Microsoft's Remote Desktop Connection Manager, so the app has a new name. It's the same app: your connections, settings and recovery points stay where they were, and there's nothing to reinstall. New in 2.5: Wake-on-LAN per connection. Give a connection its network card's MAC address, then wake it from the list or Go to, or choose Wake and reconnect when a computer doesn't answer. Workspace backups can now be protected with a passphrase: the whole backup is encrypted with AES-256-GCM, and the passphrase is never stored, so keep it somewhere safe. Damaged or unexpected saved files are refused more carefully and never overwritten, and closing session tabs frees more memory.
+```
+
+The text for 2.4.0, should it be needed:
 
 ```text
 RDCM 2.4 connects through RD Gateways: give a connection a gateway, with bypass for local addresses and one shared sign-in if you want it. Import now brings your connections over from Remote Desktop Connection Manager (.rdg) and mRemoteNG files as well as .rdp files, keeping their groups and folders; you review everything before it's saved, and RDCM never reads the passwords those files may hold. RDCM can reopen your last set of sessions when it starts (Settings), set the maximum reconnect attempts per connection, and export connections as .rdp files for Remote Desktop Connection. Check connection now tests many selected connections at once. Imported names and groups are tidier: long group paths fit, and a group that differs only by case joins the existing one.
@@ -127,7 +133,7 @@ Desktop, PNG, from `store/screenshots/` (made by the screenshot script at 1600 Ã
 | `failure-recovery-dark.png` | A failed tab says what went wrong and reconnects when the computer answers |
 | `import-review-light.png` | Every import, from RDCMan, mRemoteNG or .rdp files, is reviewed before anything is saved |
 | `add-several-review-dark.png` | Add a list or a range of computers in one go |
-| `connection-editor-light.png` | Each connection's sign-in, RD Gateway, display and device settings in one editor |
+| `connection-editor-light.png` | Each connection's sign-in, RD Gateway, Wake-on-LAN, display and device settings in one editor |
 | `sessions-dark.png` | Switch between open sessions from Go toâ€¦ |
 | `overview-dark.png` | Dark theme |
 

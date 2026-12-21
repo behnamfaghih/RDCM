@@ -43,7 +43,7 @@ With these answers the expected result is the lowest rating in each region (for 
 Partner Center asks why the package declares `runFullTrust`. Paste:
 
 ```text
-RDPlex is a WPF desktop (Win32) application that hosts the Windows Remote Desktop ActiveX control (mstscax.dll) in its own window to show Remote Desktop sessions in tabs. It needs full trust as a desktop application. It runs without administrator rights, writes only to the user's own profile (the .rdcm folder) and to files the user chooses, such as exports and backups, starts no other programs except File Explorer to show its log folder when asked, and connects only to the Remote Desktop computers the user opens. It has no services, drivers or background tasks.
+RDPlex is a WPF desktop (Win32) application that hosts the Windows Remote Desktop ActiveX control (mstscax.dll) in its own window to show Remote Desktop sessions in tabs. It needs full trust as a desktop application. It runs without administrator rights, writes only to the user's own profile (the .rdcm folder) and to files the user chooses, such as exports and backups, starts no other programs except File Explorer to show its log folder when asked, and connects only to the Remote Desktop computers the user opens (and sends a Wake-on-LAN packet on the local network when the user asks). It has no services, drivers or background tasks.
 ```
 
 ## Notes for certification

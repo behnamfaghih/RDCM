@@ -15,7 +15,7 @@
 - **Bring your connections over.** Import RDCMan `.rdg` and mRemoteNG files with their groups, and `.rdp` files. You review every import before it's saved, and RDPlex never keeps or decrypts the passwords those files may hold.
 - **RD Gateway per connection.** Reach computers behind a Remote Desktop Gateway, with bypass for local addresses and one shared sign-in when you want it.
 - **No passwords in RDPlex.** Windows Security signs you in and can remember the sign-in. RDPlex never stores, shows or logs a password, and its saved files hold none.
-- **Recover in the same tab.** A failed tab says what went wrong, **Check connection** tests the name and port (for many connections at once too), and **Reconnect when available** reconnects once the computer answers.
+- **Recover in the same tab.** A failed tab says what went wrong, **Check connection** tests the name and port (for many connections at once too), **Reconnect when available** reconnects once the computer answers, and **Wake and reconnect** wakes it first with Wake-on-LAN.
 - **Changes you can review and undo.** Imports and bulk edits show what will change and save a recovery point first, `Ctrl+Z` undoes the last connection change, and a file written by a newer RDPlex is kept aside, never lost.
 
 RDPlex is keyboard-first (**Go to…**, `Ctrl+Shift+P`, reaches every connection, session and command), labels Production connections and asks before connecting to them, follows Windows High Contrast and draws sharply on every monitor's scale ([accessibility](docs/ACCESSIBILITY.md)). It's free, open source and has no cloud service, telemetry or third-party runtime dependency.
@@ -46,7 +46,7 @@ To look around with fictional connections first, start `RDPlex.exe --demo` (from
 - [Coming from mstsc](docs/USER-GUIDE.md#coming-from-mstsc) · [Coming from RDCMan](docs/USER-GUIDE.md#coming-from-rdcman) · [Coming from mRemoteNG](docs/USER-GUIDE.md#coming-from-mremoteng)
 - [Screenshots](docs/screenshots/README.md): every main surface in the dark and light themes
 - [Install, upgrade and build](docs/INSTALL.md): the MSI and the no-install ZIP, upgrades and removal, building, checking and releasing
-- Release notes: [2.4.0](docs/releases/v2.4.0.md) is the current release ([all notes](docs/releases/)).
+- Release notes: [2.5.0](docs/releases/v2.5.0.md) is the current release ([all notes](docs/releases/)).
 - Design: [architecture](docs/ARCHITECTURE.md) · [product vision](docs/PRODUCT-VISION.md) · [roadmap](docs/ROADMAP.md) · [feature backlog](docs/FEATURE-BACKLOG.md) · [UI and UX](docs/UI-UX-DESIGN.md) · [technical decisions](docs/TECHNICAL-DECISIONS.md) · [Definition of Done](docs/DEFINITION-OF-DONE.md)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 
