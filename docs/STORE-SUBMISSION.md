@@ -45,11 +45,13 @@ In Partner Center, open the app and choose **Start your submission**. Work throu
 
 ## 5. After it's published
 
-- **Store ID.** **Product management > Product identity** shows it: 12 characters, starting with `9`. Pass it on (for example in a GitHub issue or in `.autopilot/PLAN.md`). The README then gets the Store badge and link, made with Microsoft's badge maker (<https://apps.microsoft.com/badge>), and the launch posts get their Store link. The badge isn't added before the app is live.
+- **Store ID.** **Product management > Product identity** shows it: 12 characters, starting with `9`. Pass it on (for example in a GitHub issue or in `.autopilot/PLAN.md`). The README then gets the Store badge and link, made with Microsoft's badge maker (<https://apps.microsoft.com/badge>), and the launch posts get their Store link. The badge isn't added before the app is live. Done for Store ID `9NQ3HGJ5HB60` after the listing went live on 21 December 2026. The badge maker's page draws its snippet in the browser, so the README uses the HTML-only form from the same maker's source, Microsoft's [app-store-badge](https://github.com/microsoft/app-store-badge) project: Microsoft's hosted dark and light images, linked to the Store page without `?mode=direct` (which would download Microsoft's installer instead of opening the listing).
 - **Store link:** `https://apps.microsoft.com/detail/<Store ID>`.
 - Add `STORE_PRODUCT_ID` (the Store ID) as a repository variable too, if you want automatic submissions (below).
 
 ## Submitting 2.4.0 as an update
+
+Skipped: 2.2.0 went live on 21 December 2026, after 2.5.0 was released, so the next Store update is 2.5.0 (next section).
 
 2.2.0 was the first submission. Submit 2.4.0 only after 2.2.0 has passed certification and is live in the Store; until then, leave the 2.2.0 submission as it is, and leave [automatic submissions](#automatic-submissions-optional) unset. If 2.2.0 fails certification, fix what the report names first.
 
