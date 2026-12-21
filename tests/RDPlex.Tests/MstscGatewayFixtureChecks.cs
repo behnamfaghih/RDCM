@@ -6,7 +6,7 @@ using RDCM;
 
 /// <summary>
 /// G8 (S2, TD-02): RD Gateway choices in files saved by mstsc itself, not written by hand. Each fixture under
-/// RDCM.Tests/Fixtures/mstsc-gateway was produced by .github/scripts/New-RdcmGatewayFixtures.ps1 on a hosted windows-2022
+/// tests/RDPlex.Tests/Fixtures/mstsc-gateway was produced by .github/scripts/New-RdcmGatewayFixtures.ps1 on a hosted windows-2022
 /// runner (mstsc 10.0.20348.5386, runs 49986469169 and 49986903537, byte-identical): a seed holding only a fictional
 /// address and username was opened with "mstsc /edit", the choice was set in mstsc's own RD Gateway Server Settings
 /// dialog, and mstsc's Save wrote the file. Only .example.test names appear.
@@ -65,7 +65,7 @@ internal static class MstscGatewayFixtureChecks
 
     private static void MstscGatewayFiles()
     {
-        var source = Path.Combine(RepositoryRoot(), "RDCM.Tests", "Fixtures", "mstsc-gateway");
+        var source = Path.Combine(RepositoryRoot(), "tests", "RDPlex.Tests", "Fixtures", "mstsc-gateway");
         Check(Directory.GetFiles(source).Select(Path.GetFileName).Order(StringComparer.Ordinal)
                 .SequenceEqual(Fixtures.Select(fixture => fixture.File).Order(StringComparer.Ordinal)),
             "Every mstsc fixture has an expectation here, and every expectation has its fixture.");
@@ -175,13 +175,13 @@ internal static class MstscGatewayFixtureChecks
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            if (File.Exists(Path.Combine(directory.FullName, "RDCM.sln")) &&
-                Directory.Exists(Path.Combine(directory.FullName, "RDCM.Tests", "Fixtures", "mstsc-gateway")))
+            if (File.Exists(Path.Combine(directory.FullName, "RDPlex.sln")) &&
+                Directory.Exists(Path.Combine(directory.FullName, "tests", "RDPlex.Tests", "Fixtures", "mstsc-gateway")))
             {
                 return directory.FullName;
             }
         }
-        throw new InvalidOperationException("The RDCM source folder (RDCM.sln with RDCM.Tests/Fixtures/mstsc-gateway) wasn't found above the test runner.");
+        throw new InvalidOperationException("The RDCM source folder (RDPlex.sln with tests/RDPlex.Tests/Fixtures/mstsc-gateway) wasn't found above the test runner.");
     }
 
     private static void Check(bool condition, string message)

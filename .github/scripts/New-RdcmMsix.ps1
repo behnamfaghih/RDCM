@@ -4,7 +4,7 @@
     Builds RDCM's Microsoft Store package (MSIX) with the Windows SDK's MakePri and MakeAppx (TD-12). Signs nothing.
 
 .DESCRIPTION
-    1. Publishes RDCM.csproj from clean, self-contained for win-x64, into -LayoutDir (no symbols, English resources only).
+    1. Publishes src\RDPlex\RDPlex.csproj from clean, self-contained for win-x64, into -LayoutDir (no symbols, English resources only).
        With -ReuseLayout an existing layout that has RDCM.exe is kept, so a second package with another identity doesn't
        publish again.
     2. Draws the package logos from Assets\RDCM.ico into <layout>\Images (New-RdcmStoreImages.ps1).
@@ -29,7 +29,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$project = Join-Path $repoRoot 'RDCM.csproj'
+$project = Join-Path $repoRoot 'src\RDPlex\RDPlex.csproj'
 
 # Identity rules from the package manifest schema (Name: 3 to 50 letters, digits, dots and hyphens).
 if ($IdentityName -notmatch '^[A-Za-z0-9][A-Za-z0-9.\-]{1,48}[A-Za-z0-9]$') { throw "IdentityName '$IdentityName' isn't a valid package name." }

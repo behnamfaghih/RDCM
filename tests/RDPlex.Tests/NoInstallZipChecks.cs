@@ -193,11 +193,11 @@ internal static class NoInstallZipChecks
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            if (File.Exists(Path.Combine(directory.FullName, "RDCM.sln")) &&
+            if (File.Exists(Path.Combine(directory.FullName, "RDPlex.sln")) &&
                 File.Exists(Path.Combine(directory.FullName, "installer", "Package.wxs")))
                 return directory.FullName;
         }
-        throw new InvalidOperationException("The RDCM source folder (RDCM.sln with installer\\Package.wxs) wasn't found above the test runner.");
+        throw new InvalidOperationException("The RDCM source folder (RDPlex.sln with installer\\Package.wxs) wasn't found above the test runner.");
     }
 
     private static void DirectoryBoundaries()

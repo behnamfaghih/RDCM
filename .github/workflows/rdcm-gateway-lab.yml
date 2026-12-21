@@ -16,11 +16,11 @@ on:
       - '.github/scripts/Initialize-RdcmGatewayLab.ps1'
       - '.github/scripts/Initialize-RdcmLiveLab.ps1'
       - '.github/scripts/Test-RdcmGatewayRoute.ps1'
-      - 'ProfileGateway.cs'
-      - 'EmbeddedRdpControl.cs'
-      - 'RdpConnectionController.cs'
-      - 'SessionIdentity.cs'
-      - 'RDCM.Tests/LiveScenarioChecks.cs'
+      - 'src/RDPlex/Connections/ProfileGateway.cs'
+      - 'src/RDPlex/Sessions/EmbeddedRdpControl.cs'
+      - 'src/RDPlex/Sessions/RdpConnectionController.cs'
+      - 'src/RDPlex/Sessions/SessionIdentity.cs'
+      - 'tests/RDPlex.Tests/LiveScenarioChecks.cs'
   workflow_dispatch:
     inputs:
       confirm:
@@ -44,7 +44,7 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Build the checks
-        run: dotnet build .\RDCM.Tests\RDCM.Tests.csproj -c Release --nologo
+        run: dotnet build .\tests\RDPlex.Tests\RDPlex.Tests.csproj -c Release --nologo
 
       - name: Prepare the runner as its own Remote Desktop host
         id: lab
@@ -68,7 +68,7 @@ jobs:
         timeout-minutes: 10
         shell: pwsh
         run: |
-          & .\RDCM.Tests\bin\Release\net10.0-windows\RDCM.Tests.exe --live-scenarios (Join-Path $env:LAB_LOG 'scenarios') b13
+          & .\tests\RDPlex.Tests\bin\Release\net10.0-windows\RDPlex.Tests.exe --live-scenarios (Join-Path $env:LAB_LOG 'scenarios') b13
           exit $LASTEXITCODE
 
       - name: Diagnose with the bare control (only after a failure)

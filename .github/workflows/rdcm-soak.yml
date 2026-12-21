@@ -14,13 +14,13 @@ on:
     paths:
       - '.github/workflows/rdcm-soak.yml'
       - '.github/scripts/Initialize-RdcmLiveLab.ps1'
-      - 'RDCM.Tests/LiveSoakChecks.cs'
-      - 'RDCM.Tests/LiveLabChecks.cs'
-      - 'RDCM.Tests/Program.cs'
-      - 'SessionHost.cs'
-      - 'EmbeddedRdpControl.cs'
-      - 'RdpClientEvents.cs'
-      - 'RdpControlSlot.cs'
+      - 'tests/RDPlex.Tests/LiveSoakChecks.cs'
+      - 'tests/RDPlex.Tests/LiveLabChecks.cs'
+      - 'tests/RDPlex.Tests/Program.cs'
+      - 'src/RDPlex/Sessions/SessionHost.cs'
+      - 'src/RDPlex/Sessions/EmbeddedRdpControl.cs'
+      - 'src/RDPlex/Sessions/RdpClientEvents.cs'
+      - 'src/RDPlex/Sessions/RdpControlSlot.cs'
   workflow_dispatch:
     inputs:
       confirm:
@@ -70,7 +70,7 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Build the checks
-        run: dotnet build .\RDCM.Tests\RDCM.Tests.csproj -c Release --nologo
+        run: dotnet build .\tests\RDPlex.Tests\RDPlex.Tests.csproj -c Release --nologo
 
       - name: Prepare the runner as its own Remote Desktop host
         id: lab
@@ -85,7 +85,7 @@ jobs:
         # The run takes the minutes asked for plus the round in progress; the harness's watchdog ends a stalled run.
         timeout-minutes: 140
         run: |
-          & .\RDCM.Tests\bin\Release\net10.0-windows\RDCM.Tests.exe --soak (Join-Path $env:SOAK_LOG 'soak') $env:SOAK_MINUTES $env:SOAK_TABS
+          & .\tests\RDPlex.Tests\bin\Release\net10.0-windows\RDPlex.Tests.exe --soak (Join-Path $env:SOAK_LOG 'soak') $env:SOAK_MINUTES $env:SOAK_TABS
           exit $LASTEXITCODE
 
       - name: Upload soak evidence

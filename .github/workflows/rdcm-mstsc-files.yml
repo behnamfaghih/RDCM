@@ -12,8 +12,8 @@ on:
     paths:
       - '.github/workflows/rdcm-mstsc-files.yml'
       - '.github/scripts/Test-RdcmMstscFiles.ps1'
-      - 'RDCM.Tests/MstscFileLab.cs'
-      - 'RdpFileExport.cs'
+      - 'tests/RDPlex.Tests/MstscFileLab.cs'
+      - 'src/RDPlex/ImportExport/RdpFileExport.cs'
   workflow_dispatch:
     inputs:
       confirm:
@@ -37,7 +37,7 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Build the checks
-        run: dotnet build .\RDCM.Tests\RDCM.Tests.csproj -c Release --nologo
+        run: dotnet build .\tests\RDPlex.Tests\RDPlex.Tests.csproj -c Release --nologo
 
       - name: Prepare the runner as its own Remote Desktop host
         shell: pwsh
@@ -54,7 +54,7 @@ jobs:
       - name: Export the lab's connections with RDCM
         shell: pwsh
         run: |
-          & .\RDCM.Tests\bin\Release\net10.0-windows\RDCM.Tests.exe --mstsc-files (Join-Path $env:LAB_LOG 'files')
+          & .\tests\RDPlex.Tests\bin\Release\net10.0-windows\RDPlex.Tests.exe --mstsc-files (Join-Path $env:LAB_LOG 'files')
           exit $LASTEXITCODE
 
       - name: Open RDCM's files in Remote Desktop Connection

@@ -13,8 +13,8 @@ on:
     paths:
       - '.github/workflows/rdcm-high-contrast.yml'
       - '.github/scripts/Test-RdcmHighContrast.ps1'
-      - 'ThemeManager.cs'
-      - 'RDCM.Tests/AccessibilityAuditChecks.cs'
+      - 'src/RDPlex/Themes/ThemeManager.cs'
+      - 'tests/RDPlex.Tests/AccessibilityAuditChecks.cs'
   workflow_dispatch:
     inputs:
       confirm:

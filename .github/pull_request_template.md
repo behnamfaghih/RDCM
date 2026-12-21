@@ -6,8 +6,8 @@
 
 <!-- Say which checks you ran and where (your PC, a VM, CI), and what you couldn't verify. For RDP, installer or UI changes, describe the manual check: keyboard, focus, High Contrast or display scale where relevant. -->
 
-- [ ] `dotnet build .\RDCM.sln` gives 0 warnings in Debug and Release
-- [ ] `RDCM.Tests.exe` reports no failures (Passed N RDCM checks)
+- [ ] `dotnet build .\RDPlex.sln` gives 0 warnings in Debug and Release
+- [ ] `RDPlex.Tests.exe` reports no failures (Passed N RDCM checks)
 - [ ] New behaviour has a check, or the PR says why it can't have one without an RDP host
 - [ ] Tests, logs and screenshots use fictional data only: no real hosts, accounts or passwords
 - [ ] README.md and the screenshots still describe what RDCM does

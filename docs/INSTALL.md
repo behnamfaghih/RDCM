@@ -39,10 +39,10 @@ From RDCM 2.3, each release also publishes `RDCM-<version>-win-x64.zip` with its
 
 ## Build and run from source
 
-Open `RDCM.csproj` in Visual Studio, or run:
+Open `src\RDPlex\RDPlex.csproj` in Visual Studio, or run:
 
 ```powershell
-dotnet run --project .\RDCM.csproj
+dotnet run --project .\src\RDPlex\RDPlex.csproj
 ```
 
 Requires Windows, the .NET 10 SDK, and the registered Windows Remote Desktop ActiveX component (`mstscax.dll`). To build the installer (WiX Toolset v7 is restored from NuGet; see [Releasing](#releasing)):
@@ -55,17 +55,17 @@ The MSI is written to `installer\bin\x64\Release\RDCM-<version>-win-x64.msi`.
 
 ### Demo mode
 
-To try RDCM with fictional connections in a temporary folder, without your own data, start `RDCM.exe --demo`, or from source `dotnet run --project .\RDCM.csproj -- --demo`. See [Demo mode](USER-GUIDE.md#demo-mode).
+To try RDCM with fictional connections in a temporary folder, without your own data, start `RDCM.exe --demo`, or from source `dotnet run --project .\src\RDPlex\RDPlex.csproj -- --demo`. See [Demo mode](USER-GUIDE.md#demo-mode).
 
 ## Verification
 
 Run the built-in, dependency-free model and persistence checks with:
 
 ```powershell
-dotnet run --project .\RDCM.Tests\RDCM.Tests.csproj
+dotnet run --project .\tests\RDPlex.Tests\RDPlex.Tests.csproj
 ```
 
-On your own PC, you can also build and then run `.\RDCM.Tests\bin\<Configuration>\net10.0-windows\RDCM.Tests.exe` directly, as [CONTRIBUTING.md](../CONTRIBUTING.md#run-the-checks) describes. The suite runs without contacting an RDP host. It checks that saved profiles and settings contain no password or credential fields. It exercises profile migration and recovery, workspace changes, keyboard routing, WPF windows, the native control and scripted session failures. The runner reports display checks it skips when monitors with different scaling are unavailable. See [local release checks](ARCHITECTURE.md#local-release-checks-14-december-2026) for both build configurations and the remaining manual work.
+On your own PC, you can also build and then run `.\tests\RDPlex.Tests\bin\<Configuration>\net10.0-windows\RDPlex.Tests.exe` directly, as [CONTRIBUTING.md](../CONTRIBUTING.md#run-the-checks) describes. The suite runs without contacting an RDP host. It checks that saved profiles and settings contain no password or credential fields. It exercises profile migration and recovery, workspace changes, keyboard routing, WPF windows, the native control and scripted session failures. The runner reports display checks it skips when monitors with different scaling are unavailable. See [local release checks](ARCHITECTURE.md#local-release-checks-14-december-2026) for both build configurations and the remaining manual work.
 
 ## Releasing
 

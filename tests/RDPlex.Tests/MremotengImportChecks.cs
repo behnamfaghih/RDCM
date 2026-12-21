@@ -5,7 +5,7 @@ using RDCM;
 
 /// <summary>
 /// A12 (TD-13): mRemoteNG connection files (confCons.xml) are read as inert data. The fixtures in
-/// RDCM.Tests/Fixtures/mremoteng are fictional; every malformed or hostile variant is built in memory here. Nothing is
+/// tests/RDPlex.Tests/Fixtures/mremoteng are fictional; every malformed or hostile variant is built in memory here. Nothing is
 /// resolved, contacted or decrypted.
 /// </summary>
 internal static class MremotengImportChecks
@@ -344,10 +344,10 @@ internal static class MremotengImportChecks
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            var folder = Path.Combine(directory.FullName, "RDCM.Tests", "Fixtures", "mremoteng");
-            if (File.Exists(Path.Combine(directory.FullName, "RDCM.sln")) && Directory.Exists(folder)) return folder;
+            var folder = Path.Combine(directory.FullName, "tests", "RDPlex.Tests", "Fixtures", "mremoteng");
+            if (File.Exists(Path.Combine(directory.FullName, "RDPlex.sln")) && Directory.Exists(folder)) return folder;
         }
-        throw new DirectoryNotFoundException("RDCM.Tests/Fixtures/mremoteng wasn't found above the test folder.");
+        throw new DirectoryNotFoundException("tests/RDPlex.Tests/Fixtures/mremoteng wasn't found above the test folder.");
     }
 
     private static void WithStore(Action<ProfileStore, string> check)

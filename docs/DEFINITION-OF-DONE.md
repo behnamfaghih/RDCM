@@ -10,9 +10,9 @@ A stage or release is done only when every applicable item below is met **with e
 
 - [ ] **Scope.** Only the backlog IDs approved for the stage were implemented. The in-scope and out-of-scope lists were written before work started.
 - [ ] **Acceptance criteria.** Each criterion in the [roadmap](ROADMAP.md) is met, and the evidence is listed next to it.
-- [ ] **Build.** `dotnet build .\RDCM.sln --nologo` reports 0 warnings and 0 errors. Zero warnings is the lint gate.
+- [ ] **Build.** `dotnet build .\RDPlex.sln --nologo` reports 0 warnings and 0 errors. Zero warnings is the lint gate.
 - [ ] **New checks.** New behaviour has checks in `RDCM.Tests`, written to fail first where it can be tested without an RDP host.
-- [ ] **Full suite.** `dotnet run --project .\RDCM.Tests\RDCM.Tests.csproj` has no failures. The reported count is the actual one, with the monitor setup, because mixed-scale monitors add checks.
+- [ ] **Full suite.** `dotnet run --project .\tests\RDPlex.Tests\RDPlex.Tests.csproj` has no failures. The reported count is the actual one, with the monitor setup, because mixed-scale monitors add checks.
 - [ ] **No regressions.** Existing checks change only where behaviour changed on purpose, and each such change is explained.
 - [ ] **Existing behaviour.** Unchanged unless the stage changes it explicitly; intentional changes are listed for the release notes.
 - [ ] **Privacy.** No password or credential appears in saved data, logs, messages, exports or **Copy details**. Any new file is covered by the no-credentials check. Any new diagnostic output uses the existing redaction.

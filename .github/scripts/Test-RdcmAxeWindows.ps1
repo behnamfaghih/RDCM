@@ -9,7 +9,7 @@
     2. Downloads AxeWindowsCLI-2.4.2.zip from the microsoft/axe-windows release, requires the pinned SHA-256 below and
        extracts it into a new RUNNER_TEMP folder. The CLI is a scanner run from outside; RDCM never references it.
     3. Builds RDCM.Tests (Release) into RUNNER_TEMP; tracked files must stay unchanged.
-    4. Starts RDCM.Tests --axe-surfaces <signals> (RDCM.Tests/AxeScanHost.cs). The host shows one window at a time: the main
+    4. Starts RDCM.Tests --axe-surfaces <signals> (tests/RDPlex.Tests/AxeScanHost.cs). The host shows one window at a time: the main
        window with the demo workspace's fictional profiles, then each dialog from DialogTemplateChecks.Dialogs with synthetic
        data. For each it writes NN.ready; this script runs AxeWindowsCLI --processid <host> --verbosity verbose
        --alwayssavetestfile and writes NN.done. Only that window is visible in the host, so the process scan covers that
@@ -23,7 +23,7 @@
 param(
     [Parameter(Mandatory)][string]$RepoRoot,
     [Parameter(Mandatory)][string]$LogRoot,
-    # Below the 3 minutes RDCM.Tests/AxeScanHost.cs holds each window, so a scan never outlives its window.
+    # Below the 3 minutes tests/RDPlex.Tests/AxeScanHost.cs holds each window, so a scan never outlives its window.
     [ValidateRange(30, 170)][int]$ScanTimeoutSeconds = 150
 )
 
@@ -136,9 +136,9 @@ try {
     Step "Axe.Windows CLI $AxeVersion downloaded, SHA-256 verified, product version $($summary.axe.fileVersion)."
 
     $testsOut = Join-Path $work 'tests'
-    & dotnet build (Join-Path $repo 'RDCM.Tests\RDCM.Tests.csproj') -c Release --nologo -o $testsOut *> (Join-Path $LogRoot 'tests-build.log')
+    & dotnet build (Join-Path $repo 'tests\RDPlex.Tests\RDPlex.Tests.csproj') -c Release --nologo -o $testsOut *> (Join-Path $LogRoot 'tests-build.log')
     if ($LASTEXITCODE -ne 0) { throw "BUILD: RDCM.Tests build failed ($LASTEXITCODE); see tests-build.log" }
-    $testsExe = Join-Path $testsOut 'RDCM.Tests.exe'
+    $testsExe = Join-Path $testsOut 'RDPlex.Tests.exe'
     if (-not (Test-Path -LiteralPath $testsExe)) { throw "BUILD: $testsExe not found" }
     $dirty = git -C $repo status --porcelain --untracked-files=no
     if ($LASTEXITCODE -ne 0) { throw "BUILD: git status failed ($LASTEXITCODE)" }

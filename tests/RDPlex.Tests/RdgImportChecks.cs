@@ -5,7 +5,7 @@ using System.Text.Json;
 using RDCM;
 
 /// <summary>
-/// A1b (TD-03, reopened for 2.3): RDCMan .rdg files are read as inert data. The fixtures in RDCM.Tests/Fixtures/rdcman
+/// A1b (TD-03, reopened for 2.3): RDCMan .rdg files are read as inert data. The fixtures in tests/RDPlex.Tests/Fixtures/rdcman
 /// are fictional; every malformed or hostile variant is built in memory here. Nothing is resolved or contacted.
 /// </summary>
 internal static class RdgImportChecks
@@ -354,10 +354,10 @@ internal static class RdgImportChecks
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            var folder = Path.Combine(directory.FullName, "RDCM.Tests", "Fixtures", "rdcman");
-            if (File.Exists(Path.Combine(directory.FullName, "RDCM.sln")) && Directory.Exists(folder)) return folder;
+            var folder = Path.Combine(directory.FullName, "tests", "RDPlex.Tests", "Fixtures", "rdcman");
+            if (File.Exists(Path.Combine(directory.FullName, "RDPlex.sln")) && Directory.Exists(folder)) return folder;
         }
-        throw new DirectoryNotFoundException("RDCM.Tests/Fixtures/rdcman wasn't found above the test folder.");
+        throw new DirectoryNotFoundException("tests/RDPlex.Tests/Fixtures/rdcman wasn't found above the test folder.");
     }
 
     private static void WithStore(Action<ProfileStore, string> check)

@@ -40,7 +40,7 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Build the checks
-        run: dotnet build .\RDCM.Tests\RDCM.Tests.csproj -c Release --nologo
+        run: dotnet build .\tests\RDPlex.Tests\RDPlex.Tests.csproj -c Release --nologo
 
       - name: Set the display to 1920x1080 at 100 %
         run: ./.github/scripts/Set-RdcmDisplayScale.ps1 -Percent 100 -Width 1920 -Height 1080

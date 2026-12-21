@@ -1,11 +1,11 @@
 # RDCM accessibility
 
-RDCM aims to make connection management usable with keyboard navigation and Windows accessibility settings. RDCM supports 64-bit Windows 10 and 11 with the .NET 10 Desktop Runtime and the Windows Remote Desktop control. [System requirements](docs/INSTALL.md#install)
+RDCM aims to make connection management usable with keyboard navigation and Windows accessibility settings. RDCM supports 64-bit Windows 10 and 11 with the .NET 10 Desktop Runtime and the Windows Remote Desktop control. [System requirements](INSTALL.md#install)
 
 ## Using RDCM
 
 - Press `F1` for keyboard shortcuts. The list takes focus so you can use `Page Down` and `Page Up` immediately. `Tab` moves to **Close**. Press `Esc` to return to the previous window. Use `Ctrl+Shift+P` for the command palette.
-- RDCM respects Windows High Contrast and adapts its interface to each monitor’s display scaling. [Display scaling](docs/USER-GUIDE.md#monitors-with-different-scaling)
+- RDCM respects Windows High Contrast and adapts its interface to each monitor’s display scaling. [Display scaling](USER-GUIDE.md#monitors-with-different-scaling)
 - Pinned saved views in the sidebar are named buttons in a group named "Pinned saved views": one Tab stop, arrow keys between them, Enter or Space to open, and **Unpin from sidebar** on each one's context menu (Menu key or Shift+F10). Each button's help text says what the view shows. In **Saved views…**, **Pin to sidebar** / **Unpin from sidebar** (`Alt+P`) acts on the selected view and the status line announces the change; at 10 pins it's unavailable and its help text says why. Not yet verified: Narrator, High Contrast, and 100% and 175% monitors.
 - While you search the connection list, each row's matched text is bold on a highlight background, so it isn't shown by colour alone; the match colours reach 4.5:1 in Light and Dark, and High Contrast uses the system Highlight and HighlightText colours. The row's text and accessible name don't change. Not yet verified: what Narrator reads in a highlighted row, a live High Contrast theme, and 100% and 175% monitors.
 - In the Light and Dark themes, text reaches at least 4.5:1 contrast, and resting text boxes, drop-downs and search fields have a boundary of at least 3:1. High Contrast uses only Windows system colours. The connection editor's **Tags** and **Local resources** headings and every check box and option button caption (for example in **Settings**, **Filters** and **Export connections**) use the theme's text colour; an unavailable one shows the disabled text colour.
@@ -49,7 +49,7 @@ Each pass is recorded with the Windows build it ran on. A pass that hasn't been 
 
 **What the automated audit covers.** It opens every dialog, the main window with one synthetic connection, and **Go to…**, and walks WPF's UI Automation tree. It fails when an enabled, visible control that takes keyboard focus has no name, when any control's name is a programming type name (such as `RDCM.ConnectionProfile`), or when a button RDCM places itself is outside the `Tab` order. One button RDCM places itself is outside the `Tab` order on purpose: the connection search box's clear button, because `Esc` in the search box clears the search. Buttons inside a row template, such as the favourite star on each connection row, aren't checked by this rule; the star is a pointer shortcut for **Add to favourites** (`Ctrl+D`). The audit can't tell what Narrator says, whether names are meaningful, how High Contrast looks, or anything inside a remote session.
 
-**Keyboard findings on Windows build 26300.10253** (14 December 2026). See the [feature backlog](docs/FEATURE-BACKLOG.md).
+**Keyboard findings on Windows build 26300.10253** (14 December 2026). See the [feature backlog](FEATURE-BACKLOG.md).
 
 - **C11**. Page Down and Page Up did not scroll the F1 reference because Close had focus and the list could not take it. The list now takes initial focus. In a separate test window the scroll offset moved from the top to the bottom and back. The regression check verifies both directions and tabbing to Close.
 - **C12**, now a documented limitation (see 17 December 2026 below). Neither focus-release shortcut worked in a windowed Windows XP test session, before or after reconnect. RDCM recorded no focus-release notification. Clicking **Release keyboard** returned focus to the local toolbar.

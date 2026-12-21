@@ -33,7 +33,7 @@ It stays small on purpose. It is a Windows-native RDP connection manager, not a 
 2. **Windows owns security.** Sign-in goes through Windows Security. RDCM never collects, stores, logs or exports passwords.
 3. **Never lose data.** Saves are atomic, changes are previewed, recovery points come before risky operations, and data written by a newer version is never silently overwritten.
 4. **Native and light.** WPF, .NET and supported Windows APIs only. No third-party runtime code.
-5. **Accessible by design.** Keyboard, Narrator, High Contrast and mixed-DPI monitors are requirements, not polish ([ACCESSIBILITY.md](../ACCESSIBILITY.md)).
+5. **Accessible by design.** Keyboard, Narrator, High Contrast and mixed-DPI monitors are requirements, not polish ([ACCESSIBILITY.md](ACCESSIBILITY.md)).
 6. **Calm and professional.** Restrained visuals where colour carries meaning (state, environment, errors) rather than decoration.
 7. **Maintainable by one person.** Reuse the existing architecture, add no speculative abstractions, and keep scope honest.
 

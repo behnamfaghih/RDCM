@@ -4,7 +4,7 @@
 
 ## Method
 
-Reviewed: every window and dialog in the repository (`MainWindow.xaml`, `SessionView.xaml`, `ProfileDialog.xaml`, `CommandPalette.xaml`, `QuickConnectDialog.xaml`, `ProfileReviewDialog.xaml`, `WorkspaceBackupDialog.xaml`, `ChoiceDialog.cs`, the saved-view, tag, template, filter, security and shortcut dialogs), the shared styles in `Themes/Controls.xaml` and `Themes/Colors.xaml`, the palettes in `ThemeManager.cs`, and the screenshots in `docs/screenshots/` (which show the 1.0-era layout). Contrast ratios were calculated with the WCAG 2.2 relative-luminance formula. Usage and known limitations are in [ACCESSIBILITY.md](../ACCESSIBILITY.md) and aren't repeated here.
+Reviewed: every window and dialog in the repository (`MainWindow.xaml`, `SessionView.xaml`, `ProfileDialog.xaml`, `CommandPalette.xaml`, `QuickConnectDialog.xaml`, `ProfileReviewDialog.xaml`, `WorkspaceBackupDialog.xaml`, `ChoiceDialog.cs`, the saved-view, tag, template, filter, security and shortcut dialogs), the shared styles in `Themes/Controls.xaml` and `Themes/Colors.xaml`, the palettes in `ThemeManager.cs`, and the screenshots in `docs/screenshots/` (which show the 1.0-era layout). Contrast ratios were calculated with the WCAG 2.2 relative-luminance formula. Usage and known limitations are in [ACCESSIBILITY.md](ACCESSIBILITY.md) and aren't repeated here.
 
 ## Design constraints
 

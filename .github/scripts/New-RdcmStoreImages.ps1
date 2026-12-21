@@ -23,7 +23,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot '..\..')
-$iconPath = Join-Path $repoRoot 'Assets\RDCM.ico'
+$iconPath = Join-Path $repoRoot 'src\RDPlex\Assets\RDCM.ico'
 
 # Colours measured from the icon's 256 × 256 frame.
 $Blue = [System.Drawing.Color]::FromArgb(255, 46, 107, 209)

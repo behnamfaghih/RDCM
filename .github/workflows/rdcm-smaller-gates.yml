@@ -2,7 +2,7 @@ name: RDCM smaller gates (opt-in)
 
 # PLAN L8, on hosted runners only (each VM is discarded afterwards).
 # G8: mstsc itself saves .rdp files with RD Gateway settings (.github/scripts/New-RdcmGatewayFixtures.ps1). They are the
-#     source of RDCM.Tests/Fixtures/mstsc-gateway, which RDCM.Tests imports offline; each new file is compared with
+#     source of tests/RDPlex.Tests/Fixtures/mstsc-gateway, which RDCM.Tests imports offline; each new file is compared with
 #     the committed one.
 # G11: the built RDCM.exe starts with fictional profiles and publishes its taskbar jump list; the job finds the
 #     CustomDestinations file Windows writes for it and checks RDCM's entries are in it (.github/scripts/Test-RdcmJumpList.ps1).
@@ -14,10 +14,10 @@ on:
       - '.github/workflows/rdcm-smaller-gates.yml'
       - '.github/scripts/New-RdcmGatewayFixtures.ps1'
       - '.github/scripts/Test-RdcmJumpList.ps1'
-      - 'RDCM.Tests/Fixtures/mstsc-gateway/**'
-      - 'JumpListContent.cs'
-      - 'MainWindow.JumpList.cs'
-      - 'ConnectHandoff.cs'
+      - 'tests/RDPlex.Tests/Fixtures/mstsc-gateway/**'
+      - 'src/RDPlex/App/JumpListContent.cs'
+      - 'src/RDPlex/MainWindow/MainWindow.JumpList.cs'
+      - 'src/RDPlex/App/ConnectHandoff.cs'
   workflow_dispatch:
 
 permissions:
@@ -43,7 +43,7 @@ jobs:
         run: |
           ./.github/scripts/New-RdcmGatewayFixtures.ps1 `
             -OutputDirectory (Join-Path $env:RUNNER_TEMP 'rdcm-mstsc-gateway') `
-            -CommittedDirectory (Join-Path $env:GITHUB_WORKSPACE 'RDCM.Tests\Fixtures\mstsc-gateway')
+            -CommittedDirectory (Join-Path $env:GITHUB_WORKSPACE 'tests\RDPlex.Tests\Fixtures\mstsc-gateway')
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -68,12 +68,12 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Build RDCM
-        run: dotnet build .\RDCM.csproj -c Release --nologo
+        run: dotnet build .\src\RDPlex\RDPlex.csproj -c Release --nologo
       - name: Start RDCM and read its jump list registration
         timeout-minutes: 5
         run: |
           ./.github/scripts/Test-RdcmJumpList.ps1 `
-            -RdcmPath .\bin\Release\net10.0-windows\RDCM.exe `
+            -RdcmPath .\src\RDPlex\bin\Release\net10.0-windows\RDCM.exe `
             -EvidenceDirectory (Join-Path $env:RUNNER_TEMP 'rdcm-jump-list')
       - name: Upload evidence
         if: always()
