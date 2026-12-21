@@ -9,7 +9,7 @@ The application is one project, [`src/RDPlex/RDPlex.csproj`](../src/RDPlex/RDPle
 | Folder | What it holds |
 |---|---|
 | `App/` | Start-up, single instance, the `--connect` handoff, the jump list, demo mode and window placement. `App.xaml` and `app.manifest` stay at the project root. |
-| `MainWindow/` | The main window, split into partial files by concern (`MainWindow.Tabs.cs`, `MainWindow.Recovery.cs` and so on), and Go to. |
+| `MainWindow/` | The main window, split into partial files by concern (`MainWindow.Commands.cs`, `MainWindow.Recovery.cs` and so on), and Go to. |
 | `Sessions/` | A session tab: the native control's host and its events, the connection controller, reconnect and recovery, display and full screen, keyboard routing, and the security details. |
 | `Connections/` | The saved connection and what is derived from it: identity, environment, gateway, tags, validation, search, bulk edit and undo. |
 | `ImportExport/` | `.rdp`, `.rdg` and mRemoteNG imports, `.rdp` export and CSV. |

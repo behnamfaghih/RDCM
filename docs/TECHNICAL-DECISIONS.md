@@ -503,7 +503,7 @@ Microsoft documents the behaviour this relies on. New files and folders that a p
 - **`tests/RDPlex.Tests/`:** `RDPlex.Tests.csproj`, the check runner and its fixtures. The runner is `RDPlex.Tests.exe`.
 - `installer/`, `docs/`, `store/` and `.github/` stay where they are.
 
-The move changes nothing that ships: while it is on its own, the project keeps `AssemblyName` and `RootNamespace` `RDCM`, so the built files are `RDCM.exe` and the rest, with the same names and versions as before, which the move PR checks. `Themes/` keeps its path inside the project, so the pack URIs of the theme dictionaries don't change; `MainWindow.xaml` names its icon as `../Assets/...`, because the same relative path would now resolve inside its folder.
+The move changes no shipped file's name or version: while it is on its own, the project keeps `AssemblyName` and `RootNamespace` `RDCM`, so the built files are `RDCM.exe` and the rest, with the same names and versions as before, which the move PR checks. Only `RDCM.dll`'s bytes differ: compiled pages carry their folder (`dialogs/settingsdialog.baml`) and `InternalsVisibleTo` names `RDPlex.Tests`. `Themes/` keeps its path inside the project, so the pack URIs of the theme dictionaries don't change; `MainWindow.xaml` names its icon as `../Assets/...`, because the same relative path would now resolve inside its folder.
 
 ---
 

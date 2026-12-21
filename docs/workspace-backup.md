@@ -10,7 +10,7 @@ The file is a plaintext ZIP containing sensitive configuration. It can reveal se
 
 Use this technical procedure only on a Windows account with a genuinely absent RDCM workspace directory. This is typically a new account or workstation. Keep RDCM closed throughout. If RDCM has already created profiles, settings, recovery files, or any other workspace data, stop. The application has no in-app workspace Restore.
 
-1. Copy the backup to a regular folder on a local drive. Use the RDCM source checkout corresponding to the backup's format and build with the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). In PowerShell, open the source checkout with `RDCM.Tests` in it.
+1. Copy the backup to a regular folder on a local drive. Use the RDCM source checkout corresponding to the backup's format and build with the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). In PowerShell, open the source checkout: its check runner is `tests\RDPlex.Tests` from 2.5 and `RDCM.Tests` at the root in 2.4 and earlier, so use the command paths that match your checkout.
 2. Set `$backup` below to the absolute path of your backup. Run the block as one operation. It holds the backup open as read-only while the production validator checks it and while the approved entries are copied. It stages four exact files next to the absent workspace and moves the complete staged directory into place.
 3. Start RDCM after PowerShell reports success. Check profile counts, Favourites, a template, and a Saved View. Open-session history starts empty. Notes excluded from a backup appear blank in the clean workspace.
 

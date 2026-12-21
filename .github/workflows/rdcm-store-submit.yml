@@ -103,8 +103,9 @@ jobs:
           msstore reconfigure --tenantId $env:TENANT --sellerId $env:SELLER --clientId $env:CLIENT --clientSecret $env:SECRET
           if ($LASTEXITCODE -ne 0) { throw "msstore reconfigure exit $LASTEXITCODE." }
           # Uploads the package to a new submission and commits it for certification. The argument is the project
-          # folder and -i the finished package (Microsoft's msstore command reference). Not yet run end to end.
-          msstore publish $env:GITHUB_WORKSPACE -i $env:PACKAGE -id $env:PRODUCT
+          # folder (src/RDPlex, which holds the .csproj) and -i the finished package (Microsoft's msstore command
+          # reference). Not yet run end to end.
+          msstore publish (Join-Path $env:GITHUB_WORKSPACE 'src\RDPlex') -i $env:PACKAGE -id $env:PRODUCT
           if ($LASTEXITCODE -ne 0) { throw "msstore publish exit $LASTEXITCODE." }
 
       - name: Upload the submitted package

@@ -73,7 +73,7 @@ jobs:
         timeout-minutes: 5
         run: |
           ./.github/scripts/Test-RdcmJumpList.ps1 `
-            -RdcmPath .\bin\Release\net10.0-windows\RDCM.exe `
+            -RdcmPath .\src\RDPlex\bin\Release\net10.0-windows\RDCM.exe `
             -EvidenceDirectory (Join-Path $env:RUNNER_TEMP 'rdcm-jump-list')
       - name: Upload evidence
         if: always()
