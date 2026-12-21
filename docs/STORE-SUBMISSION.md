@@ -1,8 +1,8 @@
-# Publishing RDCM in the Microsoft Store
+# Publishing RDPlex in the Microsoft Store
 
 The steps only the owner can take, in order. Everything Partner Center asks for is ready in [store/](../store/README.md). The package, and why the Store version keeps its data in `%USERPROFILE%\.rdcm`, are explained in [TD-12](TECHNICAL-DECISIONS.md#td-12-microsoft-store-package-and-where-it-keeps-data). The GitHub MSI and ZIP releases carry on as before; the Store is an extra channel.
 
-What the Store does for RDCM: Microsoft signs the package, so Windows shows a known publisher and no unknown-publisher warning, and the Store installs updates. Registration and listing are free for an individual developer.
+What the Store does for RDPlex: Microsoft signs the package, so Windows shows a known publisher and no unknown-publisher warning, and the Store installs updates. Registration and listing are free for an individual developer.
 
 ## 1. Create a free individual developer account
 
@@ -14,7 +14,7 @@ What the Store does for RDCM: Microsoft signs the package, so Windows shows a kn
 ## 2. Reserve the name
 
 1. In Partner Center: **Apps and games > New product > MSIX or PWA app**.
-2. Type `RDCM - Remote Connection Manager`, choose **Check availability**, then **Reserve product name**. If it's taken, try `RDCM Remote Connection Manager` (see [store/listing.md](../store/listing.md#product-name)). A reserved name lapses if no submission uses it within three months.
+2. Type `RDCM - Remote Connection Manager`, choose **Check availability**, then **Reserve product name**. If it's taken, try `RDCM Remote Connection Manager` (see [store/listing.md](../store/listing.md#product-name)). A reserved name lapses if no submission uses it within three months. Submission 1 (2.2.0) uses `RDCM - Remote Connection Manager`; the name `RDPlex` is reserved too, for 2.5.0 and later ([below](#submitting-250-under-the-name-rdplex)).
 3. Open **Product management > Product identity** and copy three values. They're case-sensitive:
    - `Package/Identity/Name`, for example `12345BenFaghih.RDCM-RemoteConnectionManager`
    - `Package/Identity/Publisher`, for example `CN=ABCD1234-...`
@@ -26,7 +26,7 @@ If you reserved the second name, the display name in `installer/msix/AppxManifes
 ## 3. Build the upload package
 
 1. In GitHub: **Actions > RDCM Microsoft Store package (MSIX) > Run workflow**, on `main` (or on the release tag's commit).
-2. When it finishes, download the artifact `RDCM-<version>-msix-store-upload`. It holds `RDCM-<version>-win-x64-store.msix` and its `.sha256`. If the file name ends in `-preview.msix`, the variables from step 2 weren't picked up, and Partner Center will reject it.
+2. When it finishes, download the artifact `RDPlex-<version>-msix-store-upload`. It holds `RDPlex-<version>-win-x64-store.msix` and its `.sha256` (both named `RDCM-<version>-...` up to 2.4.0). If the file name ends in `-preview.msix`, the variables from step 2 weren't picked up, and Partner Center will reject it.
 3. The same run installs a test-signed copy on a disposable runner after the GitHub MSI, connects it to the runner's own Remote Desktop host, and checks the data copy, removal and reinstall. Its log should end with every MSIX check passed.
 
 The package is unsigned on purpose: the Store signs it. You can't install it yourself, because Windows installs only signed packages.
@@ -59,13 +59,23 @@ In Partner Center, open the app and choose **Start your submission**. Work throu
 4. **Store listings (English (Australia)):** paste the new **Short description**, **Description** and **Product features** from [store/listing.md](../store/listing.md), and the 2.4.0 text into **What's new in this version**. Replace the screenshots with the current `store/screenshots/` set and its captions.
 5. **Submit to the Store.** Store users get 2.4.0 as an ordinary update, and their `.rdcm` folder stays as it is.
 
+## Submitting 2.5.0 under the name RDPlex
+
+2.5.0 renames the app RDPlex ([TD-14](TECHNICAL-DECISIONS.md#td-14-rename-to-rdplex-and-the-source-layout)). The name `RDPlex` is already reserved for this app in Partner Center. Only the name changes: the package identity (`BenFaghih.RDCM-RemoteConnectionManager` and its Publisher) and the Store ID, `9NQ3HGJ5HB60`, stay as they are, so Store users get 2.5.0 as an ordinary update and keep their `.rdcm` folder and Start pins. As for 2.4.0, submit it only once the earlier submission is live.
+
+1. **Build the package from the release:** step 3 on the tag `v2.5.0`. The artifact `RDPlex-2.5.0-msix-store-upload` holds `RDPlex-2.5.0-win-x64-store.msix` and its `.sha256`. The package is named RDPlex; its identity still comes from the repository variables of step 2. Never change the identity to make an upload work.
+2. **Update the submission.** In Partner Center, open the app and choose **Update** on its submission.
+3. **Packages:** upload the 2.5.0 `.msix`. Partner Center checks that its identity matches, that its version is higher, and that its name, RDPlex, is one of the app's reserved names.
+4. **Store listings (English (Australia)):** in **Product name**, choose **RDPlex** instead of `RDCM - Remote Connection Manager` (after the upload, Partner Center usually selects the package's name already). Paste the new **Short description**, **Description** and **Product features** from [store/listing.md](../store/listing.md), and the 2.5.0 text into **What's new in this version**. Replace the screenshots with the current `store/screenshots/` set and its captions.
+5. **Submit to the Store.** The listing and the app's name in Start change to RDPlex; nobody needs to reinstall.
+
 ## Each release after that
 
 1. Release as usual (the D1 gates and the GitHub release).
 2. Build the package for the release (step 3), then **Update** the submission in Partner Center: upload the new package and paste the release notes, at most 1,500 characters and without links, into **What's new in this version**.
 3. Or set up automatic submissions once, below.
 
-**Security updates for .NET.** The Store package includes the .NET runtime, so a .NET security fix reaches Store users only through a new RDCM package. Microsoft releases .NET servicing updates on Patch Tuesday, the second Tuesday of each month. When one of them fixes a security issue in the .NET 10 Desktop Runtime, release an RDCM patch version so the next package carries it. The GitHub MSI uses the shared runtime that the user or Microsoft Update keeps current, so it doesn't need a new release for this.
+**Security updates for .NET.** The Store package includes the .NET runtime, so a .NET security fix reaches Store users only through a new RDPlex package. Microsoft releases .NET servicing updates on Patch Tuesday, the second Tuesday of each month. When one of them fixes a security issue in the .NET 10 Desktop Runtime, release an RDPlex patch version so the next package carries it. The GitHub MSI uses the shared runtime that the user or Microsoft Update keeps current, so it doesn't need a new release for this.
 
 ## Automatic submissions (optional)
 

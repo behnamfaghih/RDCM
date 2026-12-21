@@ -1,24 +1,24 @@
 # Workspace backup
 
-In RDCM, choose **Back up workspace** in the command bar or open **Go to…** and run **Create workspace backup…**. Review the category counts, choose whether to include profile Notes, then select a new filename on a local drive. RDCM verifies the file before publishing it. To keep any previous backup, choose a different filename.
+In RDPlex, choose **Back up workspace** in the command bar or open **Go to…** and run **Create workspace backup…**. Review the category counts, choose whether to include profile Notes, then select a new filename on a local drive. RDPlex verifies the file before publishing it. To keep any previous backup, choose a different filename.
 
-To work by keyboard, press Tab through the review and Space to change the Notes checkbox. Activate **Choose location**, then enter a filename and confirm **Save** in the Windows dialog. RDCM reports **Workspace backup created and verified** after publication.
+To work by keyboard, press Tab through the review and Space to change the Notes checkbox. Activate **Choose location**, then enter a filename and confirm **Save** in the Windows dialog. RDPlex reports **Workspace backup created and verified** after publication.
 
-The file is a plaintext ZIP containing sensitive configuration. It can reveal server addresses, Windows account names, groups, Tags, Saved View queries, template names, and any Notes you include. RDCM exports no RDP passwords, stored credentials, or credential-store data. Free-text fields can still contain information you entered. Keep the backup private.
+The file is a plaintext ZIP containing sensitive configuration. It can reveal server addresses, Windows account names, groups, Tags, Saved View queries, template names, and any Notes you include. RDPlex exports no RDP passwords, stored credentials, or credential-store data. Free-text fields can still contain information you entered. Keep the backup private.
 
 ## Clean-directory recovery
 
-Use this technical procedure only on a Windows account with a genuinely absent RDCM workspace directory. This is typically a new account or workstation. Keep RDCM closed throughout. If RDCM has already created profiles, settings, recovery files, or any other workspace data, stop. The application has no in-app workspace Restore.
+Use this technical procedure only on a Windows account with a genuinely absent RDPlex workspace directory (`%LOCALAPPDATA%\RDCM`). This is typically a new account or workstation. Keep RDPlex closed throughout. If RDPlex has already created profiles, settings, recovery files, or any other workspace data, stop. The application has no in-app workspace Restore.
 
-1. Copy the backup to a regular folder on a local drive. Use the RDCM source checkout corresponding to the backup's format and build with the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). In PowerShell, open the source checkout: its check runner is `tests\RDPlex.Tests` from 2.5 and `RDCM.Tests` at the root in 2.4 and earlier, so use the command paths that match your checkout.
+1. Copy the backup to a regular folder on a local drive. Use the RDPlex source checkout corresponding to the backup's format and build with the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). In PowerShell, open the source checkout: its check runner is `tests\RDPlex.Tests` from 2.5 and `RDCM.Tests` at the root in 2.4 and earlier, so use the command paths that match your checkout.
 2. Set `$backup` below to the absolute path of your backup. Run the block as one operation. It holds the backup open as read-only while the production validator checks it and while the approved entries are copied. It stages four exact files next to the absent workspace and moves the complete staged directory into place.
-3. Start RDCM after PowerShell reports success. Check profile counts, Favourites, a template, and a Saved View. Open-session history starts empty. Notes excluded from a backup appear blank in the clean workspace.
+3. Start RDPlex after PowerShell reports success. Check profile counts, Favourites, a template, and a Saved View. Open-session history starts empty. Notes excluded from a backup appear blank in the clean workspace.
 
 ```powershell
 $backup = 'C:\Backups\RDCM-workspace-2026-12-07.rdcmbackup'
 $workspace = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'RDCM'
 if (Get-Item -LiteralPath $workspace -Force -ErrorAction SilentlyContinue) {
-    throw 'Stop. The RDCM workspace directory already exists.'
+    throw 'Stop. The RDPlex workspace directory already exists.'
 }
 
 Add-Type -AssemblyName System.IO.Compression
@@ -56,12 +56,12 @@ try {
 
     # Directory.Move fails if a workspace appeared during staging.
     [IO.Directory]::Move($stage, $workspace)
-    'Recovery files are ready. Start RDCM.'
+    'Recovery files are ready. Start RDPlex.'
 }
 finally { $readOnly.Dispose() }
 ```
 
-If validation fails, obtain a known-good backup before continuing. If the final move fails, leave the existing RDCM directory alone. The sibling `RDCM-recovery-…` directory may contain sensitive configuration from the attempted recovery.
+If validation fails, obtain a known-good backup before continuing. If the final move fails, leave the existing RDPlex directory alone. The sibling `RDCM-recovery-…` directory may contain sensitive configuration from the attempted recovery.
 
 ## Format v1
 
@@ -77,10 +77,10 @@ The archive is a single-disk ZIP with exactly five case-sensitive ASCII root ent
 
 The bundle version is 1. Each descriptor's `schemaVersion` versions its native-compatible payload and is 1, except for profiles, which can be 1, 2 or 3. RDCM 2.3 writes profiles as schema 2 only when at least one profile sets a schema 2 member, so a workspace without them gives a file that RDCM 2.2 and older verify; they refuse a schema 2 file rather than misread it. A schema 1 payload may not set a schema 2 member, and a schema 2 descriptor must have at least one profile that sets one. From RDCM 2.4.0 (B13, B10), profiles are schema 3 when at least one profile has an RD Gateway or (B10) a maximum number of reconnect attempts: schema 3 may hold every schema 2 member plus `Gateway` and `ReconnectAttempts`, must have at least one profile with one of them, and RDCM 2.3.0 refuses it rather than misread it. A schema 1 or 2 payload may not set either. Each descriptor has `name`, `schema`, `schemaVersion`, `bytes`, `count`, and `sha256`. SHA-256 is uppercase hexadecimal over the exact UTF-8 payload bytes. The count for preferences is 1. Digests establish integrity within the bundle. Anyone who changes the bundle can rebuild its digests.
 
-`createdUtc` is an ISO 8601 date and time with UTC offset `+00:00` and optional fractional seconds. `createdByVersion` is the RDCM product version. The archive and combined expanded content each have a 48 MiB cap. Profile names, account names, groups, and collapsed group names have a portable limit of 64 KiB of UTF-8 apiece. Each Note can be up to 256 KiB of UTF-8. Profile Tags, collapsed group count, templates, and Saved Views use RDCM's product limits.
+`createdUtc` is an ISO 8601 date and time with UTC offset `+00:00` and optional fractional seconds. `createdByVersion` is the RDPlex product version. The archive and combined expanded content each have a 48 MiB cap. Profile names, account names, groups, and collapsed group names have a portable limit of 64 KiB of UTF-8 apiece. Each Note can be up to 256 KiB of UTF-8. Profile Tags, collapsed group count, templates, and Saved Views use RDPlex's product limits.
 
 When Notes are excluded, the `Notes` property is absent from every profile. When included, it is present for every profile, including an empty string for an intentionally blank Note. `LocalResources` preserves the current Clipboard, Drives, Printers, and Microphone preferences or their absence.
 
 Schema 2 members appear only when set, exactly as `connections.json` writes them. `MultilineNotes` holds a note of several lines exactly, with `\n` line breaks, while `Notes` holds its one-line form (non-blank lines, trimmed, joined by " / "); it appears only when Notes are included and must match `Notes`. `Display` holds the profile's display preferences (resolution, remote scale, start in full screen, Windows key combinations, monitors), each value only when it differs from its default. `Environment` holds the environment label, and `AdminSession` is written only when it's `true`. The schema 3 member `Gateway` holds the RD Gateway's `Host`, `Port` (443 unless set), `BypassForLocalAddresses` and `UseGatewaySignInForComputer`, as `connections.json` writes it; it never holds a sign-in. The schema 3 member `ReconnectAttempts` is a whole number from 0 (never reconnect) to 200, absent to leave Remote Desktop's own setting. Recents, session state, current search and active Saved View, layout and DPI, sidebar width, and recovery files are excluded.
 
-RDCM uses the workspace captured at review time. If a source changed outside the current window or has unresolved recovery, resolve the source issue and create a new backup. Cancellation before publication and a destination conflict leave earlier backups intact. After an abrupt process or power interruption, a sibling `.rdcm-backup-….tmp` may remain in the selected folder. Treat it as sensitive.
+RDPlex uses the workspace captured at review time. If a source changed outside the current window or has unresolved recovery, resolve the source issue and create a new backup. Cancellation before publication and a destination conflict leave earlier backups intact. After an abrupt process or power interruption, a sibling `.rdcm-backup-….tmp` may remain in the selected folder. Treat it as sensitive.
