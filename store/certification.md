@@ -48,7 +48,7 @@ RDPlex (formerly RDCM) is a WPF desktop (Win32) app that hosts the Windows Remot
 
 ## Notes for certification
 
-Paste into **Submission options > Notes for certification**. The first paragraph, entered for the 2.5.0 update, stays while the Store still shows the old name:
+Paste into **Submission options > Notes for certification**. The first paragraph was entered for the 2.5.0 update, the one that renamed the app; a later submission can leave it out:
 
 ```text
 This update renames the app from RDCM to RDPlex, a name reserved for this app. The package identity and the user's data folder are unchanged.
