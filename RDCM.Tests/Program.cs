@@ -86,6 +86,17 @@ if (args is ["--live-lab", ..])
         : 2;
 }
 
+// Soak on the same hosted lab only (.github/workflows/rdcm-soak.yml): open and close tabs for the given minutes and fail on
+// resource growth. Opt-in, never part of the ordinary suite. Bad arguments exit 2.
+if (args is ["--soak", ..])
+{
+    return args is [_, var soakOutput, var soakMinutes, var soakTabs] &&
+           int.TryParse(soakMinutes, out var soakMinuteCount) && soakMinuteCount is > 0 and <= 120 &&
+           int.TryParse(soakTabs, out var soakTabCount) && soakTabCount is > 0 and <= 100
+        ? LiveSoakChecks.Run(soakOutput, soakMinuteCount, soakTabCount)
+        : 2;
+}
+
 // L2 and L3 live scenarios on the same hosted lab only (refused anywhere else). Opt-in, never part of the ordinary suite.
 if (args is ["--live-scenarios", var scenarioOutput, .. var scenarioNames])
     return LiveScenarioChecks.Run(scenarioOutput, scenarioNames);
@@ -500,6 +511,7 @@ FullScreenChecks.RunAll(Run);
 DisplayPreferenceChecks.RunAll(Run);
 FocusReleaseChecks.RunAll(Run);
 LiveTestServerChecks.RunAll(Run);
+LiveSoakChecks.RunAll(Run);
 ConnectionRecoveryChecks.RunAll(Run);
 Run("B6 check selected: at most four checks at once, each row once with its saved port, short results without the host, Check again, and Cancel that ignores late answers", ConnectionCheckChecks.Pure);
 BulkEditChecks.RunAll(Run);
