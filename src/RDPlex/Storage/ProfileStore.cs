@@ -494,4 +494,14 @@ internal static class StoredJson
         if (root == JsonTokenType.None) return Shape.Damaged;
         return root == JsonTokenType.StartObject || deepest > SupportedDepth ? Shape.Newer : Shape.Damaged;
     }
+
+    /// <summary>Looks a member up as <see cref="JsonElement.TryGetProperty(string, out JsonElement)"/> does, which unescapes
+    /// the member names it passes. A name the reader accepted but can't unescape, such as an unpaired surrogate escape, makes
+    /// that throw InvalidOperationException; here it is damaged data like any other, a JsonException without the reader's
+    /// text. Path "$" and no line give ProfileStore.SafeJsonMessage's plain "The data isn't in a form this version can read."</summary>
+    internal static bool TryGetMember(JsonElement element, string name, out JsonElement value)
+    {
+        try { return element.TryGetProperty(name, out value); }
+        catch (InvalidOperationException exception) { throw new JsonException(null, "$", null, null, exception); }
+    }
 }

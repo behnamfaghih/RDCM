@@ -293,7 +293,7 @@ public sealed class AppSettingsStore
             buffer.Position = 0;
             using var document = JsonDocument.Parse(reader.ReadToEnd());
             // The supported settings object is unversioned. A versioned envelope needs its own reader.
-            if (document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("Version", out _))
+            if (document.RootElement.ValueKind == JsonValueKind.Object && StoredJson.TryGetMember(document.RootElement, "Version", out _))
                 throw new NotSupportedException("The preferences use an unsupported format.");
             var settings = Read(document.RootElement, out var unrecognised);
             settings.Normalize();

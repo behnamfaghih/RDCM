@@ -511,6 +511,7 @@ DiscoveryChecks.RunAll(Run);
 WorkspaceBackupChecks.RunAll(Run);
 WorkspaceBackupChecks.RunSchema2(Run);
 ForwardCompatibilityChecks.RunAll(Run);
+HostileFileChecks.RunAll(Run);
 NoInstallZipChecks.RunAll(Run);
 FullScreenChecks.RunAll(Run);
 DisplayPreferenceChecks.RunAll(Run);
