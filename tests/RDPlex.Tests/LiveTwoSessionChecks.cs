@@ -11,6 +11,22 @@ internal static partial class LiveScenarioChecks
     // (GetGUIThreadInfo) before and after typing, never from the remote screen. Keys, clicks and the drag are synthetic.
     // ------------------------------------------------------------------------------------------------------------
 
+    private static string Sessions()
+    {
+        try
+        {
+            using var query = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("qwinsta.exe")
+                { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!;
+            var text = query.StandardOutput.ReadToEnd();
+            query.WaitForExit(10000);
+            return string.Join(" | ", text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return $"qwinsta failed: {exception.Message}";
+        }
+    }
+
     private static void TwoSessions(string host, string user, ScenarioResult result)
     {
         var host2 = Environment.GetEnvironmentVariable("RDCM_LAB_HOST2")?.Trim();
@@ -45,6 +61,10 @@ internal static partial class LiveScenarioChecks
         using (var observer = new RawObserver(Ocx(b.Session)!))
         {
             result.Note("B login", WaitForLogin(observer));
+            // Why a second session might end before its login (the runner's sessions, with the throwaway accounts only).
+            result.Note("B events", string.Join(", ", observer.Events.TakeLast(12)));
+            result.Note("B state", $"{b.Session.Snapshot.State} ({b.Session.Snapshot.EndReason}) {b.Session.Snapshot.Detail}");
+            result.Note("runner sessions", Sessions());
         }
         bool BothConnected() => a.Session.Snapshot.State == RdpSessionState.Connected && b.Session.Snapshot.State == RdpSessionState.Connected;
         result.Note("both connected", BothConnected());
