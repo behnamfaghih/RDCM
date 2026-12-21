@@ -3,7 +3,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <!-- The program files keep their names until the rename to RDPlex (TD-14). -->
-    <AssemblyName>RDCM</AssemblyName>
+    <AssemblyName>RDPlex</AssemblyName>
     <RootNamespace>RDCM</RootNamespace>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>

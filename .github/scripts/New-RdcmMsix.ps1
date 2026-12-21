@@ -1,13 +1,13 @@
 #Requires -Version 7.2
 <#
 .SYNOPSIS
-    Builds RDCM's Microsoft Store package (MSIX) with the Windows SDK's MakePri and MakeAppx (TD-12). Signs nothing.
+    Builds RDPlex's Microsoft Store package (MSIX) with the Windows SDK's MakePri and MakeAppx (TD-12). Signs nothing.
 
 .DESCRIPTION
     1. Publishes src\RDPlex\RDPlex.csproj from clean, self-contained for win-x64, into -LayoutDir (no symbols, English resources only).
-       With -ReuseLayout an existing layout that has RDCM.exe is kept, so a second package with another identity doesn't
+       With -ReuseLayout an existing layout that has RDPlex.exe is kept, so a second package with another identity doesn't
        publish again.
-    2. Draws the package logos from Assets\RDCM.ico into <layout>\Images (New-RdcmStoreImages.ps1).
+    2. Draws the package logos from src\RDPlex\Assets\RDCM.ico into <layout>\Images (New-RdcmStoreImages.ps1).
     3. Fills installer\msix\AppxManifest.xml with the identity and the four-part version: Directory.Build.props's
        version plus ".0", because the Store reserves the fourth part.
     4. Indexes the logos with MakePri (resources.pri) and packs the layout with MakeAppx (SHA-256 block map).
@@ -58,14 +58,14 @@ $PackagePath = [IO.Path]::GetFullPath($PackagePath)
 if ($PackagePath.StartsWith($LayoutDir.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'The package must not be inside the layout.' }
 
 # 1. Self-contained publish, always from clean (as the MSI's publish: an incremental WPF build can differ).
-if (-not ($ReuseLayout -and (Test-Path -LiteralPath (Join-Path $LayoutDir 'RDCM.exe')))) {
+if (-not ($ReuseLayout -and (Test-Path -LiteralPath (Join-Path $LayoutDir 'RDPlex.exe')))) {
     if (Test-Path -LiteralPath $LayoutDir) { Remove-Item -LiteralPath $LayoutDir -Recurse -Force }
     & dotnet msbuild $project -restore -nologo -v:minimal '-t:Clean;Publish' -p:Configuration=Release -p:RuntimeIdentifier=win-x64 `
         -p:SelfContained=true -p:ContinuousIntegrationBuild=true -p:DebugType=None -p:DebugSymbols=false `
         -p:SatelliteResourceLanguages=en "-p:PublishDir=$($LayoutDir.TrimEnd('\'))\"
     if ($LASTEXITCODE -ne 0) { throw "The self-contained publish failed (exit $LASTEXITCODE)." }
 }
-foreach ($required in 'RDCM.exe', 'RDCM.dll', 'hostfxr.dll', 'coreclr.dll', 'PresentationFramework.dll', 'System.Windows.Forms.dll') {
+foreach ($required in 'RDPlex.exe', 'RDPlex.dll', 'hostfxr.dll', 'coreclr.dll', 'PresentationFramework.dll', 'System.Windows.Forms.dll') {
     if (-not (Test-Path -LiteralPath (Join-Path $LayoutDir $required))) { throw "The layout has no $required, so it isn't a self-contained publish." }
 }
 if (Get-ChildItem -LiteralPath $LayoutDir -Recurse -File -Filter '*.pdb') { throw 'The layout contains symbol files.' }
