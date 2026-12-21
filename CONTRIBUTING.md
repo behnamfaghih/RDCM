@@ -1,27 +1,80 @@
 # Contributing to RDCM
 
-## Report a bug or suggest a feature
+Thanks for helping. RDCM is maintained by one person, so small, focused changes are the easiest to review and merge.
 
-Check for an existing issue before opening a new one. [RDCM issues](https://github.com/behnamfaghih/RDCM/issues)
+## Before you start
 
-For a bug, include the RDCM and Windows versions, steps to reproduce it, what you expected and what happened. For a connection failure, include the **Copy details** output if available. Redact credentials, hostnames, IP addresses and usernames from logs and screenshots. Use sample data if you need to share a connection profile.
+- **Bugs and ideas:** open an issue with the [bug or feature form](https://github.com/behnamfaghih/RDCM/issues/new/choose). Search the existing issues first.
+- **Something to work on:** issues labelled [good first issue](https://github.com/behnamfaghih/RDCM/labels/good%20first%20issue) are small and explain where to start. Say in the issue that you're taking it.
+- **Bigger changes:** open an issue first so we agree on the approach before you write code.
+- **Security problems:** never in a public issue. See [SECURITY.md](SECURITY.md).
 
-For a feature request, describe what you’re trying to do and where RDCM falls short.
+Some things RDCM won't take, whatever the quality of the code ([scope](docs/PRODUCT-VISION.md#scope) and [non-negotiable constraints](docs/PRODUCT-VISION.md#non-negotiable-constraints)):
 
-## Build and test
+- protocols other than Windows Remote Desktop (RDP);
+- storing, showing or asking for passwords (Windows owns the sign-in);
+- telemetry, accounts or a required cloud service;
+- a new third-party runtime dependency, or a new third-party build or test dependency (no NuGet packages for the app or the checks).
 
-Build RDCM on Windows with the .NET 10 SDK and the Remote Desktop ActiveX control included with Windows. [Build instructions](docs/INSTALL.md#build-and-run-from-source)
+## Build and run
 
-For code changes, run the existing checks in PowerShell from the repository root.
+You need 64-bit Windows 10 (version 2004 or later) or Windows 11, the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and Windows' built-in Remote Desktop client. In PowerShell, from the repository root:
 
 ```powershell
-dotnet run --project .\RDCM.Tests\RDCM.Tests.csproj
+dotnet restore .\RDCM.sln --locked-mode
+dotnet build .\RDCM.sln -c Debug --no-restore
+dotnet run --project .\RDCM.csproj -- --demo
 ```
 
-The automated checks don’t require an RDP host. [Verification](docs/INSTALL.md#verification)
+The build must finish with **0 warnings** in Debug and Release. A pull request that adds a warning isn't merged.
 
-## Open a pull request
+`--demo` opens fictional connections in a temporary folder. Without it, a build from source uses the same data folder as an installed RDCM (`%LOCALAPPDATA%\RDCM`), so use the demo, or **Back up workspace** first, while you develop. For the same reason, a source build started while an installed RDCM is open hands over to that window instead of opening its own; the demo runs alongside it.
 
-Explain what changed and why, link any related issues and list the checks you ran. For changes to RDP connections or the installer, test the affected workflow on Windows where possible and note anything you couldn’t verify.
+Building the installer and the release process are in [Install, upgrade and build](docs/INSTALL.md#build-and-run-from-source).
 
-Follow the project’s code of conduct in issues, pull requests and reviews. [RDCM Code of Conduct](CODE_OF_CONDUCT.md)
+## Run the checks
+
+RDCM's checks are a plain console program, not a unit test framework. Build, then run its executable directly so that Windows applies per-monitor DPI to it:
+
+```powershell
+dotnet build .\RDCM.sln -c Release --no-restore
+.\RDCM.Tests\bin\Release\net10.0-windows\RDCM.Tests.exe
+```
+
+- It ends with `Passed N RDCM checks` and exits with a non-zero code if any check fails. Run it in Debug and Release before opening a pull request.
+- It opens real RDCM windows for about three minutes. Don't type or click while it runs.
+- It never contacts an RDP host and never touches your own data: each check works in a folder under `%TEMP%`.
+- Two checks run only when your monitors use different display scales, so a single-monitor PC reports two fewer.
+- While you work, `$env:RDCM_CHECKS_MATCHING = 'import'` runs only the checks whose names contain that text. Clear it (`Remove-Item Env:RDCM_CHECKS_MATCHING`) before the full run.
+
+The live labs (real RDP sessions, RD Gateway, installer upgrades, High Contrast, display scale) run on GitHub-hosted runners in CI.
+
+## Writing checks
+
+- Each `RDCM.Tests/*Checks.cs` file has a `RunAll(Action<string, Action> run)` that registers its checks as `run("what it checks", () => { ... })`. Add yours to the matching file; a check fails by throwing, usually through the file's own `Require(condition, "what went wrong")` helper. A new file needs its `RunAll(Run)` call in `Program.cs`.
+- Write the failing check first where you can, and make sure it fails for the right reason.
+- Use **fictional data only**: names you invent, hosts under `example.com`, `example.net` or `.test`, and addresses from `192.0.2.0/24`, `198.51.100.0/24` or `203.0.113.0/24`. Never real hosts, accounts or passwords, even in a fixture.
+
+## Code style
+
+- Match the code around your change. Please don't run `dotnet format` on the repository: it reformats files you didn't touch.
+- The layout is flat: app sources sit at the repository root, and `MainWindow` is split into partial files by area. Keep changes small, and don't move or split files only because they're long.
+- Saved files stay readable by older and newer versions ([TD-01](docs/TECHNICAL-DECISIONS.md)). Passwords and other secrets never reach saved files, logs or **Copy details** (see `DiagnosticRedactor` and `RdpDiagnosticReport`).
+- New UI works with the keyboard alone, has names for screen readers, and follows High Contrast and display scaling ([ACCESSIBILITY.md](ACCESSIBILITY.md)). Messages say what happened and what to do next.
+
+## Commits
+
+- Write one short sentence in the imperative, without a type prefix, for example `Explain a refused RD Gateway in the failed tab`. Add a body after a blank line if the reason isn't obvious.
+- Don't add co-author or AI attribution trailers (`Co-authored-by:` and similar). A required check refuses Copilot attribution in commits. Whatever tools you use, you're the author and answer for the change.
+- No sign-off line is needed.
+
+## Pull requests
+
+- Branch from `main` and keep one change per pull request.
+- Fill in the template: **Summary** (what and why) and **Verification** (what you ran and where, and what you couldn't check).
+- Two checks must pass before a merge: **Windows build and validation (MSI candidate only)**, which builds RDCM in Release, runs every check on a hosted runner and builds the MSI, and **check-copilot-attribution**. Other workflows run when the files they cover change. Run the Debug build and checks yourself.
+- If your change alters something the README describes or a screenshot shows, update README.md in the same pull request. Screenshots come only from the screenshot workflow (`rdcm-screenshots.yml`) with the demo data; mention it in the pull request and the maintainer can run it.
+
+## Licence and conduct
+
+By contributing, you agree that your contribution is licensed under the [MIT License](LICENSE), like the rest of RDCM. Please follow the [code of conduct](CODE_OF_CONDUCT.md) in issues, pull requests and reviews.

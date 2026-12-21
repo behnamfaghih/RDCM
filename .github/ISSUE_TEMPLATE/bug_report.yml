@@ -1,34 +1,58 @@
 name: Bug report
 description: Report a problem with RDCM.
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Redact credentials, usernames, hostnames and IP addresses from anything you share. For a security concern, use private vulnerability reporting. [RDCM advisories](https://github.com/behnamfaghih/RDCM/security/advisories)
+        Thanks for taking the time to report this. Please remove passwords, user names, computer names and IP addresses from anything you paste or attach. For a security problem, don't open an issue: [report it privately](https://github.com/behnamfaghih/RDCM/security/advisories/new) instead.
   - type: input
-    id: environment
+    id: rdcm-version
     attributes:
-      label: RDCM and Windows versions
-      description: Use the release or installer version if RDCM won’t start.
-      placeholder: RDCM 1.0.0 on Windows 11 24H2
+      label: RDCM version
+      description: "Shown in Settings > Apps > Installed apps (Apps & features on Windows 10), in the ZIP's file name, or in a failed tab's **Copy details**."
+      placeholder: "2.4.0"
+    validations:
+      required: true
+  - type: input
+    id: windows-version
+    attributes:
+      label: Windows version
+      description: "Run `winver` and copy the edition, version and build."
+      placeholder: "Windows 11 Pro 24H2 (build 26100.2605)"
+    validations:
+      required: true
+  - type: dropdown
+    id: install-type
+    attributes:
+      label: How did you install RDCM?
+      options:
+        - MSI from GitHub releases
+        - No-install ZIP from GitHub releases
+        - Microsoft Store
+        - Built from source
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
       label: Steps to reproduce
-      description: Describe what you did before the problem occurred.
+      description: What did you do, step by step, before the problem happened? Does it happen every time?
+      placeholder: |
+        1. Import an .rdp file that uses an RD Gateway
+        2. Choose Add with its RD Gateway in the review
+        3. Connect to it
     validations:
       required: true
   - type: textarea
     id: result
     attributes:
-      label: Expected and actual behaviour
-      description: What did you expect and what happened?
+      label: What you expected and what happened
+      description: Include the exact text of any message RDCM or Windows showed.
     validations:
       required: true
   - type: textarea
     id: details
     attributes:
-      label: Additional details
-      description: Include redacted Copy details output from RDCM, logs or screenshots if relevant. For accessibility issues, include how you navigate and any assistive technology involved.
+      label: Anything else
+      description: "Redacted **Copy details** from a failed tab, lines from the diagnostic log (**Settings > Troubleshooting > Keep a diagnostic log**), screenshots of RDCM's window, your display scale for layout problems, or your assistive technology for accessibility problems."
