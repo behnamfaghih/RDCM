@@ -1153,6 +1153,7 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         : AxHost(RdpClientClassId), IRdpControlInstance
     {
         private ConnectionPointCookie? _cookie;
+        private SinkTarget? _sinkTarget;
 
         public int Generation { get; } = generation;
         internal RdpLocalResources ResourceOverrides = RdpLocalResources.Defaults;
@@ -1196,6 +1197,12 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         {
             _cookie?.Disconnect();
             _cookie = null;
+            // The native control can keep its event sink after Unadvise, and through it the whole session, tab and native
+            // control: one per closed tab (soak run of 21 December 2026). The sink stops reaching the session here.
+            if (_sinkTarget is { } target)
+            {
+                target.Owner = null;
+            }
         }
 
         protected override void CreateSink()
@@ -1204,14 +1211,16 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             {
                 var ocx = GetOcx() ?? throw new InvalidOperationException("The Remote Desktop control was not created.");
                 var generation = Generation;
+                // The sink reaches the session only through the target, which DetachEvents clears.
+                var target = _sinkTarget = new SinkTarget(owner);
                 _cookie = new ConnectionPointCookie(ocx,
                     new RdpClientEventSink(
-                        handler => owner.DispatchNativeEvent(generation, handler),
-                        attempt => owner.ContinueAutoReconnect(generation, attempt),
-                        (width, height) => owner.OnRemoteDesktopSizeChanged(generation, width, height),
-                        entered => owner.OnNativeFullScreenEvent(generation, entered),
-                        direction => owner.OnNativeFocusReleased(generation, direction),
-                        () => owner.OnNativeFullScreenRequested(generation)),
+                        handler => target.Owner?.DispatchNativeEvent(generation, handler),
+                        attempt => target.Owner?.ContinueAutoReconnect(generation, attempt) ?? false,
+                        (width, height) => target.Owner?.OnRemoteDesktopSizeChanged(generation, width, height),
+                        entered => target.Owner?.OnNativeFullScreenEvent(generation, entered),
+                        direction => target.Owner?.OnNativeFocusReleased(generation, direction),
+                        () => target.Owner?.OnNativeFullScreenRequested(generation)),
                     typeof(IMsTscAxEvents));
                 owner._controller.NativeEventsAvailable = true;
             }
@@ -1261,6 +1270,12 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             }
             base.Dispose(disposing);
         }
+    }
+
+    /// <summary>The session an event sink reports to, until its control generation's events are detached.</summary>
+    private sealed class SinkTarget(EmbeddedRdpControl owner)
+    {
+        public EmbeddedRdpControl? Owner = owner;
     }
 
     /// <summary>

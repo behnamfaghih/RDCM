@@ -419,6 +419,8 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         CopyAddressChecks.Desktop);
     Run("B17 reopen closed tab: Ctrl+Shift+T reopens the last closed saved connections, newest first, up to 10, never Quick Connect, skipping open or removed ones, through the Production confirmation",
         ReopenTabChecks.Desktop);
+    Run("soak: a closed tab's session, view and host are released (no RDP host: loopback port 1 refuses at once)",
+        LiveSoakChecks.ClosedTabsReleased);
     Run("A22 save Quick Connect: Save as connection on a Quick Connect tab opens the editor pre-filled, saves only on Save, never opens a second session and leaves the tab private",
         SaveQuickConnectChecks.Desktop);
     Run("B18 session duration: a connected tab's tooltip and, for the current tab, the status bar say how long it has been connected, through automatic reconnection, with no timer when not needed",

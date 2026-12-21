@@ -13,7 +13,11 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/rdcm-soak.yml'
+      - '.github/scripts/Initialize-RdcmLiveLab.ps1'
       - 'RDCM.Tests/LiveSoakChecks.cs'
+      - 'RDCM.Tests/LiveLabChecks.cs'
+      - 'SessionHost.cs'
+      - 'EmbeddedRdpControl.cs'
   workflow_dispatch:
     inputs:
       confirm:
