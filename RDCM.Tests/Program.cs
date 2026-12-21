@@ -108,6 +108,9 @@ if (args is ["--mstsc-files", var mstscFolder])
 // The same scenarios against the owner's two test servers (D7), from the owner's PC only. Opt-in, never run by CI.
 if (args is ["--test-servers", var serverOutput, var serverChoice, .. var serverScenarios])
     return LiveTestServerChecks.Run(serverOutput, serverChoice, serverScenarios);
+// The scenario watchdog's own check runs this in a child process, because the watchdog ends the process it watches.
+if (args is ["--lab-watchdog-stall", var stallFolder])
+    return LiveLabChecks.StallSelfTest(stallFolder);
 
 // README screenshots only (.github/scripts/New-RdcmScreenshots.ps1 on rdcm-screenshots.yml): opens RDCM's real window with the
 // demo data set in a temporary workspace and saves PNGs of RDCM's own windows. Opt-in, never part of the ordinary suite.

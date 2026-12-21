@@ -28,6 +28,7 @@ internal static class LiveTestServerChecks
     private static readonly TimeSpan ReachTimeout = TimeSpan.FromSeconds(5);
     private static readonly object CleanupLock = new();
     private static Action? _pendingCleanup;
+    private static volatile bool _stalled;
 
     public static int Run(string outputDirectory, string choice, IReadOnlyList<string> names)
     {
@@ -56,6 +57,14 @@ internal static class LiveTestServerChecks
         AppDomain.CurrentDomain.ProcessExit += (_, _) => RunPendingCleanup();
         // A crash on any thread ends the process without ProcessExit: the lent sign-in entry and the raw folders go first.
         AppDomain.CurrentDomain.UnhandledException += (_, _) => RunPendingCleanup();
+        // A stalled run is ended by the scenario watchdog, which may have to terminate the process before ProcessExit runs,
+        // so the watchdog runs this cleanup itself first.
+        // On a stall the process ends right after, and a thread that was only slow may still print: the console stays redacted.
+        LiveLabChecks.OnStall(() =>
+        {
+            _stalled = true;
+            RunPendingCleanup();
+        });
         return RunOne(outputDirectory, number, servers[number - 1], names);
     }
 
@@ -100,7 +109,7 @@ internal static class LiveTestServerChecks
             }
             CopyRedacted(raw, finalFolder, redactor);
             DeleteScenarioProfiles(started);
-            Console.SetOut(console);
+            if (!_stalled) Console.SetOut(console);
         };
         try
         {
@@ -320,6 +329,51 @@ internal static class LiveTestServerChecks
                     !IsAdministratorName("labuser") && !IsAdministratorName(@"HOST\administrators-team") && !IsAdministratorName(null),
                 "administrator account names refused");
         });
+        run("test servers: the scenario watchdog reports, cleans up and ends a run whose window stopped responding, even when an exit handler never returns",
+            StalledRunEnds);
+    }
+
+    /// <summary>
+    /// On 21 December 2026 a run against test server 1 stopped responding after connecting and its watchdog never ended it:
+    /// listing this process's windows waited on the stopped window's thread. The child process reproduces that stall.
+    /// </summary>
+    private static void StalledRunEnds()
+    {
+        var folder = Directory.CreateTempSubdirectory("rdcm-lab-watchdog-");
+        try
+        {
+            var start = new ProcessStartInfo(Environment.ProcessPath!)
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true
+            };
+            if (Path.GetFileNameWithoutExtension(start.FileName).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+                start.ArgumentList.Add(typeof(LiveTestServerChecks).Assembly.Location);
+            start.ArgumentList.Add("--lab-watchdog-stall");
+            start.ArgumentList.Add(folder.FullName);
+            using var child = Process.Start(start)!;
+            var output = child.StandardOutput.ReadToEndAsync();
+            var ended = child.WaitForExit(30_000);
+            if (!ended)
+            {
+                child.Kill();
+                child.WaitForExit(5000);
+            }
+            var printed = output.Wait(5000) ? output.Result.Trim() : "(no output)";
+            Require(ended, $"the watchdog didn't end the stalled run within 30 s; it printed: {printed}");
+            Require(child.ExitCode == 3, $"exit code {child.ExitCode}, expected 3; it printed: {printed}");
+            var report = Path.Combine(folder.FullName, "stalled.txt");
+            var text = File.Exists(report) ? File.ReadAllText(report) : "";
+            Require(text.Contains("a synthetic stall", StringComparison.Ordinal), "stalled.txt names the phase that overran");
+            // The stopped window was listed, and its title asked for without waiting on it: the step that blocked before.
+            Require(text.Contains("'(no answer)' class", StringComparison.Ordinal),
+                $"stalled.txt lists the stopped window with no answer to its title; it says: {text}");
+            Require(File.Exists(Path.Combine(folder.FullName, "stall-cleanup.txt")), "the stall cleanups ran before the exit");
+        }
+        finally
+        {
+            try { folder.Delete(recursive: true); }
+            catch (IOException) { }
+        }
     }
 
     private static void Require(bool condition, string what)

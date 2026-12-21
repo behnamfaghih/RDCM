@@ -17,7 +17,7 @@ internal static class ReadmeChecks
     private static readonly string[] LinkedPages =
     [
         "README.md", "docs/screenshots/README.md", "docs/USER-GUIDE.md", "docs/INSTALL.md",
-        "ACCESSIBILITY.md", "CONTRIBUTING.md", "docs/ARCHITECTURE.md", "docs/DEFINITION-OF-DONE.md", "docs/FEATURE-BACKLOG.md"
+        "ACCESSIBILITY.md", "CONTRIBUTING.md", "docs/FAQ.md", "docs/ARCHITECTURE.md", "docs/DEFINITION-OF-DONE.md", "docs/FEATURE-BACKLOG.md"
     ];
 
     public static void RunAll(Action<string, Action> run)

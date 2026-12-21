@@ -39,6 +39,7 @@ To look around with fictional connections first, start `RDCM.exe --demo` (from s
 
 ## Learn more
 
+- [FAQ](docs/FAQ.md): passwords, the SmartScreen warning, moving from other tools, RD Gateway, Windows versions, backups and uninstalling
 - [User guide](docs/USER-GUIDE.md): every feature, from importing, RD Gateway and tags to display settings, full screen and the diagnostic log
 - [Coming from mstsc](docs/USER-GUIDE.md#coming-from-mstsc) · [Coming from RDCMan](docs/USER-GUIDE.md#coming-from-rdcman) · [Coming from mRemoteNG](docs/USER-GUIDE.md#coming-from-mremoteng)
 - [Screenshots](docs/screenshots/README.md): every main surface in the dark and light themes
