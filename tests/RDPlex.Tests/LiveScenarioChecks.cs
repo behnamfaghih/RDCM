@@ -2060,7 +2060,7 @@ internal static partial class LiveScenarioChecks
             }
 
             LiveLabChecks.Enter("s9: waiting with Reconnect when available", TimeSpan.FromSeconds(180));
-            typeof(MainWindow).GetMethod("StartWaiting", NonPublicInstance)!.Invoke(lab.Window, [tab]);
+            typeof(MainWindow).GetMethod("StartWaiting", NonPublicInstance)!.Invoke(lab.Window, [tab, null]); // A13 added an optional results argument
             LiveLabChecks.Pump(TimeSpan.FromSeconds(12));
             Lab.Screenshot(lab.Window, folder, "s9-waiting.png");
             result.Note("start", RunTool("net.exe", "start TermService"));
