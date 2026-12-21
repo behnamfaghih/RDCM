@@ -194,7 +194,7 @@ internal static class LiveLabChecks
             clean ? null : Describe(snapshot), connectedShot, snapshot.NativeDialogOpen, states);
     }
 
-    private static string Describe(RdpSessionSnapshot snapshot) =>
+    internal static string Describe(RdpSessionSnapshot snapshot) =>
         $"message '{snapshot.Message}'" + (snapshot.Detail is null ? "" : $", detail '{snapshot.Detail}'") +
         (snapshot.Failure is null ? "" : $", failure {snapshot.Failure}") +
         (snapshot.NativeDialogOpen ? ", the control's own dialog is open" : "");
