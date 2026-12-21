@@ -326,7 +326,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         ReopenSessionChecks.Desktop);
     Run("B12 tab order UI: Ctrl+Shift+Page Up/Page Down, the tab menu and a drop move a session tab, keep it selected with its session's windows where they were, follow Ctrl+1…9 and announce the position",
         TabOrderChecks.Desktop);
-    Run("Tab focus UI: Ctrl+Tab, Ctrl+Shift+Tab and Ctrl+1…9 leave keyboard focus on the tab they select, not its toolbar, and focus outside the tabs where it is; a click on a tab that isn't connected, or the end of a drag of a tab that wasn't selected, keeps focus on the tab",
+    Run("Tab focus UI: Ctrl+Tab, Ctrl+Shift+Tab and Ctrl+1…9 leave keyboard focus on the tab they select, not its toolbar, and focus outside the tabs where it is; a click on a tab that isn't connected, or the end of a drag of such a tab that wasn't selected, keeps focus on the tab",
         TabOrderChecks.FocusAfterSwitch);
     Run("C8 context Go to: with nothing typed the current item's actions come first; Actions mode lists only them, unavailable ones too, and typing filters them",
         ContextPaletteChecks.Ordering);
