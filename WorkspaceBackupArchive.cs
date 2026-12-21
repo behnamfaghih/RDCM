@@ -314,7 +314,10 @@ internal static class WorkspaceBackupArchive
             {
                 throw VerificationError();
             }
-            propertyLimit = token != JsonTokenType.PropertyName ? -1 : ArrayLimit(ref reader, spec);
+            // Matching a member name unescapes it. An escape the reader can't unescape, such as an unpaired surrogate, throws
+            // InvalidOperationException, which fails like any other malformed payload.
+            try { propertyLimit = token != JsonTokenType.PropertyName ? -1 : ArrayLimit(ref reader, spec); }
+            catch (InvalidOperationException) { throw VerificationError(); }
         }
     }
 
