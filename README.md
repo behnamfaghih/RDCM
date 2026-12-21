@@ -24,7 +24,7 @@ RDPlex is keyboard-first (**Go to…**, `Ctrl+Shift+P`, reaches every connection
 
 <a href="https://apps.microsoft.com/detail/9NQ3HGJ5HB60"><picture><source media="(prefers-color-scheme: dark)" srcset="https://get.microsoft.com/images/en-us%20light.svg"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Get it from Microsoft"></picture></a>
 
-The **Microsoft Store** version is signed by Microsoft, updated by the Store and includes the .NET runtime. Until the Store publishes the 2.5.0 update, it has version 2.2.0 under the old name, RDCM - Remote Connection Manager, without RDCMan and mRemoteNG import, RD Gateway or Wake-on-LAN. Or install the MSI from GitHub:
+The **Microsoft Store** version is signed by Microsoft, updated by the Store and includes the .NET runtime. It has RDPlex 2.5.0 since 22 December 2026; a GitHub release can reach the Store a few days later. Or install the MSI from GitHub:
 
 1. Install the **.NET 10 Desktop Runtime (x64)** from <https://dotnet.microsoft.com/download/dotnet/10.0>. RDPlex runs on 64-bit Windows 10 and 11 with the built-in Remote Desktop client.
 2. Download `RDPlex-<version>-win-x64.msi` and its SHA-256 checksum from the [latest release](https://github.com/behnamfaghih/RDPlex/releases/latest), and compare the checksum.
