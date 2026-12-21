@@ -10,7 +10,7 @@ on:
     paths:
       - '.github/workflows/rdcm-display-scale.yml'
       - '.github/scripts/Set-RdcmDisplayScale.ps1'
-      - 'app.manifest'
+      - 'src/RDPlex/app.manifest'
   workflow_dispatch:
     inputs:
       confirm:
@@ -42,14 +42,14 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Build the checks
-        run: dotnet build .\RDCM.Tests\RDCM.Tests.csproj -c Release --nologo
+        run: dotnet build .\tests\RDPlex.Tests\RDPlex.Tests.csproj -c Release --nologo
       - name: Run the suite at each scale
         timeout-minutes: 35
         run: |
           if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Hosted runners only.' }
           $log = Join-Path $env:RUNNER_TEMP 'rdcm-display-scale'
           New-Item -ItemType Directory -Force -Path $log | Out-Null
-          $exe = '.\RDCM.Tests\bin\Release\net10.0-windows\RDCM.Tests.exe'
+          $exe = '.\tests\RDPlex.Tests\bin\Release\net10.0-windows\RDPlex.Tests.exe'
           $results = @()
           ./.github/scripts/Set-RdcmDisplayScale.ps1 | Tee-Object -FilePath (Join-Path $log 'displays-initial.txt')
           foreach ($percent in 100, 150, 175) {

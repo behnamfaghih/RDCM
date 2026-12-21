@@ -21,9 +21,9 @@ Some things RDCM won't take, whatever the quality of the code ([scope](docs/PROD
 You need 64-bit Windows 10 (version 2004 or later) or Windows 11, the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and Windows' built-in Remote Desktop client. In PowerShell, from the repository root:
 
 ```powershell
-dotnet restore .\RDCM.sln --locked-mode
-dotnet build .\RDCM.sln -c Debug --no-restore
-dotnet run --project .\RDCM.csproj -- --demo
+dotnet restore .\RDPlex.sln --locked-mode
+dotnet build .\RDPlex.sln -c Debug --no-restore
+dotnet run --project .\src\RDPlex\RDPlex.csproj -- --demo
 ```
 
 The build must finish with **0 warnings** in Debug and Release. A pull request that adds a warning isn't merged.
@@ -37,8 +37,8 @@ Building the installer and the release process are in [Install, upgrade and buil
 RDCM's checks are a plain console program, not a unit test framework. Build, then run its executable directly so that Windows applies per-monitor DPI to it:
 
 ```powershell
-dotnet build .\RDCM.sln -c Release --no-restore
-.\RDCM.Tests\bin\Release\net10.0-windows\RDCM.Tests.exe
+dotnet build .\RDPlex.sln -c Release --no-restore
+.\tests\RDPlex.Tests\bin\Release\net10.0-windows\RDPlex.Tests.exe
 ```
 
 - It ends with `Passed N RDCM checks` and exits with a non-zero code if any check fails. Run it in Debug and Release before opening a pull request.
@@ -51,16 +51,16 @@ The live labs (real RDP sessions, RD Gateway, installer upgrades, High Contrast,
 
 ## Writing checks
 
-- Each `RDCM.Tests/*Checks.cs` file has a `RunAll(Action<string, Action> run)` that registers its checks as `run("what it checks", () => { ... })`. Add yours to the matching file; a check fails by throwing, usually through the file's own `Require(condition, "what went wrong")` helper. A new file needs its `RunAll(Run)` call in `Program.cs`.
+- Each `tests/RDPlex.Tests/*Checks.cs` file has a `RunAll(Action<string, Action> run)` that registers its checks as `run("what it checks", () => { ... })`. Add yours to the matching file; a check fails by throwing, usually through the file's own `Require(condition, "what went wrong")` helper. A new file needs its `RunAll(Run)` call in `Program.cs`.
 - Write the failing check first where you can, and make sure it fails for the right reason.
 - Use **fictional data only**: names you invent, hosts under `example.com`, `example.net` or `.test`, and addresses from `192.0.2.0/24`, `198.51.100.0/24` or `203.0.113.0/24`. Never real hosts, accounts or passwords, even in a fixture.
 
 ## Code style
 
 - Match the code around your change. Please don't run `dotnet format` on the repository: it reformats files you didn't touch.
-- The layout is flat: app sources sit at the repository root, and `MainWindow` is split into partial files by area. Keep changes small, and don't move or split files only because they're long.
+- The app is in `src/RDPlex`, one folder per area ([source layout](docs/ARCHITECTURE.md#source-layout)), and `MainWindow` is split into partial files by area. Put a new file in its area's folder. Keep changes small, and don't move or split files only because they're long.
 - Saved files stay readable by older and newer versions ([TD-01](docs/TECHNICAL-DECISIONS.md)). Passwords and other secrets never reach saved files, logs or **Copy details** (see `DiagnosticRedactor` and `RdpDiagnosticReport`).
-- New UI works with the keyboard alone, has names for screen readers, and follows High Contrast and display scaling ([ACCESSIBILITY.md](ACCESSIBILITY.md)). Messages say what happened and what to do next.
+- New UI works with the keyboard alone, has names for screen readers, and follows High Contrast and display scaling ([ACCESSIBILITY.md](docs/ACCESSIBILITY.md)). Messages say what happened and what to do next.
 
 ## Commits
 

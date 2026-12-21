@@ -1,6 +1,6 @@
 <Project Sdk="WixToolset.Sdk/7.0.1">
   <!--
-    Builds the per-user RDCM MSI from a framework-dependent win-x64 publish of RDCM.csproj:
+    Builds the per-user RDCM MSI from a framework-dependent win-x64 publish of src\RDPlex\RDPlex.csproj:
 
       dotnet build installer\RDCM.Installer.wixproj -c Release
 
@@ -15,7 +15,7 @@
     <AcceptEula>wix7</AcceptEula>
     <OutputName>RDCM-$(Version)-win-x64</OutputName>
     <RdcmPublishDir>$(MSBuildProjectDirectory)\obj\publish\$(Configuration)\</RdcmPublishDir>
-    <DefineConstants>ProductVersion=$(Version);ProductName=$(Product);Manufacturer=$(Company);PublishDir=$(RdcmPublishDir);AssetsDir=$(MSBuildProjectDirectory)\..\Assets</DefineConstants>
+    <DefineConstants>ProductVersion=$(Version);ProductName=$(Product);Manufacturer=$(Company);PublishDir=$(RdcmPublishDir);AssetsDir=$(MSBuildProjectDirectory)\..\src\RDPlex\Assets</DefineConstants>
     <!-- Pin exact package versions and their hashes for reproducible, auditable restores. -->
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <!--
@@ -39,12 +39,12 @@
 
   <Target Name="PublishRdcm" BeforeTargets="BeforeBuild">
     <RemoveDir Directories="$(RdcmPublishDir)" />
-    <MSBuild Projects="..\RDCM.csproj" Targets="Restore" Properties="RuntimeIdentifier=win-x64" />
+    <MSBuild Projects="..\src\RDPlex\RDPlex.csproj" Targets="Restore" Properties="RuntimeIdentifier=win-x64" />
     <!--
       Always built from clean: an incremental WPF build can produce a different (though equivalent) assembly than a clean
       one, depending on which XAML files changed, and a release must not depend on what was built before.
     -->
-    <MSBuild Projects="..\RDCM.csproj" Targets="Clean;Publish"
+    <MSBuild Projects="..\src\RDPlex\RDPlex.csproj" Targets="Clean;Publish"
              Properties="Configuration=$(Configuration);RuntimeIdentifier=win-x64;SelfContained=false;ContinuousIntegrationBuild=true;DebugType=None;DebugSymbols=false;PublishDir=$(RdcmPublishDir)" />
     <ItemGroup>
       <_PublishedFile Include="$(RdcmPublishDir)**\*" />

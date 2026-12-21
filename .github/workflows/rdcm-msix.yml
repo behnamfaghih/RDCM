@@ -18,12 +18,12 @@ on:
       - '.github/scripts/Initialize-RdcmLiveLab.ps1'
       - 'installer/**'
       - 'Directory.Build.props'
-      - '*.cs'
-      - '*.xaml'
-      - 'Themes/**'
-      - 'Assets/**'
-      - 'RDCM.csproj'
-      - 'app.manifest'
+      - 'src/RDPlex/**/*.cs'
+      - 'src/RDPlex/**/*.xaml'
+      - 'src/RDPlex/Themes/**'
+      - 'src/RDPlex/Assets/**'
+      - 'src/RDPlex/RDPlex.csproj'
+      - 'src/RDPlex/app.manifest'
   workflow_dispatch:
     inputs:
       install_test:
@@ -70,7 +70,7 @@ jobs:
       - name: Build the Store upload package (unsigned)
         id: store
         run: |
-          $version = (dotnet msbuild .\RDCM.csproj -getProperty:Version -nologo).Trim()
+          $version = (dotnet msbuild .\src\RDPlex\RDPlex.csproj -getProperty:Version -nologo).Trim()
           $out = Join-Path $env:RUNNER_TEMP 'msix-store'
           $layout = Join-Path $env:RUNNER_TEMP 'msix-layout'
           $identity = @{}

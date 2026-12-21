@@ -17,7 +17,7 @@ using Pen = System.Windows.Media.Pen;
 using Point = System.Windows.Point;
 
 /// <summary>
-/// The README screenshots (opt-in: <c>RDCM.Tests.exe --screenshots &lt;folder&gt;</c>, run by
+/// The README screenshots (opt-in: <c>RDPlex.Tests.exe --screenshots &lt;folder&gt;</c>, run by
 /// .github/scripts/New-RdcmScreenshots.ps1 on the rdcm-screenshots workflow; never part of the ordinary suite). Seeds a new
 /// temporary workspace from docs/screenshots/demo-profiles.json through RDCM's own JSON import, opens the real
 /// <see cref="MainWindow"/> with a visible frame of exactly 1280 × 800 (1600 × 900 for the Store) on a 100% display, and saves PNG captures of RDCM's own
@@ -662,11 +662,11 @@ internal static class ScreenshotTour
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            if (File.Exists(Path.Combine(directory.FullName, "RDCM.sln")) &&
+            if (File.Exists(Path.Combine(directory.FullName, "RDPlex.sln")) &&
                 File.Exists(Path.Combine(directory.FullName, "docs", "screenshots", "demo-profiles.json")))
                 return directory.FullName;
         }
-        throw new InvalidOperationException("The RDCM source folder (RDCM.sln with docs\\screenshots\\demo-profiles.json) wasn't found above the test runner.");
+        throw new InvalidOperationException("The RDCM source folder (RDPlex.sln with docs\\screenshots\\demo-profiles.json) wasn't found above the test runner.");
     }
 
     // ------------------------------------------------------------------------------------------------------------

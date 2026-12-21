@@ -40,7 +40,7 @@ $RepoRoot = (Resolve-Path -LiteralPath $RepoRoot).Path
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $OutDir = (Resolve-Path -LiteralPath $OutDir).Path
 
-$version = (dotnet msbuild (Join-Path $RepoRoot 'RDCM.csproj') -getProperty:Version -nologo).Trim()
+$version = (dotnet msbuild (Join-Path $RepoRoot 'src\RDPlex\RDPlex.csproj') -getProperty:Version -nologo).Trim()
 if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+$') { throw 'Could not resolve the three-part RDCM version.' }
 
 # 1. The MSI's payload, produced by the MSI's own target (no MSBuild node left running afterwards).

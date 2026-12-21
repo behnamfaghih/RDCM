@@ -24,7 +24,7 @@ if (Get-Item -LiteralPath $workspace -Force -ErrorAction SilentlyContinue) {
 Add-Type -AssemblyName System.IO.Compression
 $readOnly = [IO.File]::Open($backup, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
 try {
-    $verification = dotnet run --project .\RDCM.Tests\RDCM.Tests.csproj -c Release -- --verify-workspace-backup $backup
+    $verification = dotnet run --project .\tests\RDPlex.Tests\RDPlex.Tests.csproj -c Release -- --verify-workspace-backup $backup
     if ($LASTEXITCODE -ne 0) { throw 'Stop. The workspace backup did not verify.' }
     $heldDigest = (Get-FileHash -InputStream $readOnly -Algorithm SHA256).Hash
     if ($verification -notcontains "Archive SHA-256: $heldDigest") {

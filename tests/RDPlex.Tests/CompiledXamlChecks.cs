@@ -26,11 +26,12 @@ internal static class CompiledXamlChecks
     /// <summary>Every root page (x:Class) in the repository matches the classes compiled into the RDCM assembly.</summary>
     public static void SourceMatchesCompiledClasses()
     {
-        var root = RepositoryRoot();
+        var root = SourceFolder();
         var assembly = typeof(ThemeManager).Assembly;
         var findings = new List<string>();
         var pages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var file in Directory.GetFiles(root, "*.xaml", SearchOption.TopDirectoryOnly).Order(StringComparer.OrdinalIgnoreCase))
+        foreach (var file in Directory.GetFiles(root, "*.xaml", SearchOption.AllDirectories)
+                     .Where(file => !IsBuildOutput(root, file)).Order(StringComparer.OrdinalIgnoreCase))
         {
             var document = XDocument.Load(file);
             if (document.Root?.Attribute(Language + "Class")?.Value is not { } className) continue;
@@ -75,7 +76,7 @@ internal static class CompiledXamlChecks
         Require(!findings.Any(f => f.Contains("SyntheticTemplatePart")), "a template part, which has no field, was reported");
         Require(!findings.Any(f => f.Contains("AutomationProperties")), "an attached property was treated as an event");
 
-        var current = XDocument.Load(Path.Combine(RepositoryRoot(), "SettingsDialog.xaml"));
+        var current = XDocument.Load(Path.Combine(SourceFolder(), "Dialogs", "SettingsDialog.xaml"));
         var clean = Compare(current, typeof(SettingsDialog));
         Require(clean.Count == 0, "the current Settings page was reported: " + string.Join("; ", clean));
     }
@@ -164,17 +165,22 @@ internal static class CompiledXamlChecks
         return false;
     }
 
-    private static string RepositoryRoot()
+    private static bool IsBuildOutput(string root, string file) =>
+        Path.GetRelativePath(root, file).Split(Path.DirectorySeparatorChar)[0] is "bin" or "obj";
+
+    /// <summary>The application's source folder, src/RDPlex beside RDPlex.sln above the test runner.</summary>
+    private static string SourceFolder()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            if (File.Exists(Path.Combine(directory.FullName, "RDCM.sln")) &&
-                File.Exists(Path.Combine(directory.FullName, "SettingsDialog.xaml")))
+            var source = Path.Combine(directory.FullName, "src", "RDPlex");
+            if (File.Exists(Path.Combine(directory.FullName, "RDPlex.sln")) &&
+                File.Exists(Path.Combine(source, "Dialogs", "SettingsDialog.xaml")))
             {
-                return directory.FullName;
+                return source;
             }
         }
-        throw new InvalidOperationException("The RDCM source folder (RDCM.sln with SettingsDialog.xaml) wasn't found above the test runner.");
+        throw new InvalidOperationException("The source folder (src/RDPlex beside RDPlex.sln) wasn't found above the test runner.");
     }
 
     private static void Require(bool condition, string message)

@@ -13,12 +13,12 @@ on:
       - 'installer/**'
       - 'Directory.Build.props'
       # Application source: packaged files and RDCM's close behaviour (running-client upgrade) come from it.
-      - '*.cs'
-      - '*.xaml'
-      - 'Themes/**'
-      - 'Assets/**'
-      - 'RDCM.csproj'
-      - 'app.manifest'
+      - 'src/RDPlex/**/*.cs'
+      - 'src/RDPlex/**/*.xaml'
+      - 'src/RDPlex/Themes/**'
+      - 'src/RDPlex/Assets/**'
+      - 'src/RDPlex/RDPlex.csproj'
+      - 'src/RDPlex/app.manifest'
   workflow_dispatch:
     inputs:
       fail_on_not_proven:

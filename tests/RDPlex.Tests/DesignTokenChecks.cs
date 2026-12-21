@@ -365,12 +365,12 @@ internal static class DesignTokenChecks
     /// <summary>Scans every compiled application page (BAML in the RDCM assembly) mapped back to its source; only Themes/Colors.xaml is exempt.</summary>
     public static void NoColourLiterals()
     {
-        var root = RepositoryRoot();
+        var root = SourceFolder();
         var files = ApplicationXaml(root);
         var exempt = Path.GetFullPath(Path.Combine(root, "Themes", "Colors.xaml"));
         Require(files.Count >= 15 && files.Contains(exempt) &&
             files.Contains(Path.GetFullPath(Path.Combine(root, "Themes", "Controls.xaml"))) &&
-            files.Contains(Path.GetFullPath(Path.Combine(root, "MainWindow.xaml"))),
+            files.Contains(Path.GetFullPath(Path.Combine(root, "MainWindow", "MainWindow.xaml"))),
             $"compiled application XAML wasn't mapped to source ({files.Count} files)");
         var findings = files.Where(file => !string.Equals(file, exempt, StringComparison.OrdinalIgnoreCase))
             .SelectMany(file => ColourLiterals(XDocument.Load(file, LoadOptions.SetLineInfo), Path.GetRelativePath(root, file)))
@@ -380,7 +380,7 @@ internal static class DesignTokenChecks
 
     public static void XamlDialogTypography()
     {
-        var root = RepositoryRoot();
+        var root = SourceFolder();
         var dialogs = ApplicationXaml(root)
             .Where(file => file.EndsWith("Dialog.xaml", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(Path.GetFileName(file), "CommandPalette.xaml", StringComparison.OrdinalIgnoreCase))
@@ -968,17 +968,19 @@ internal static class DesignTokenChecks
         }
     }
 
-    private static string RepositoryRoot()
+    /// <summary>The application's source folder, src/RDPlex beside RDPlex.sln above the test runner.</summary>
+    private static string SourceFolder()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            if (File.Exists(Path.Combine(directory.FullName, "RDCM.sln")) &&
-                File.Exists(Path.Combine(directory.FullName, "Themes", "Colors.xaml")))
+            var source = Path.Combine(directory.FullName, "src", "RDPlex");
+            if (File.Exists(Path.Combine(directory.FullName, "RDPlex.sln")) &&
+                File.Exists(Path.Combine(source, "Themes", "Colors.xaml")))
             {
-                return directory.FullName;
+                return source;
             }
         }
-        throw new InvalidOperationException("The RDCM source folder (RDCM.sln with Themes/Colors.xaml) wasn't found above the test runner.");
+        throw new InvalidOperationException("The source folder (src/RDPlex beside RDPlex.sln) wasn't found above the test runner.");
     }
 
     private static void Require(bool condition, string message)

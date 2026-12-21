@@ -6,7 +6,7 @@
 .DESCRIPTION
     1. Refuses to run unless GITHUB_ACTIONS=true, RUNNER_ENVIRONMENT=github-hosted and -ConfirmDisposableRunner.
     2. Captures the initial HIGHCONTRAST flags and scheme (SPI_GETHIGHCONTRAST) and seven system colours.
-    3. Builds a small WPF probe (generated in a new unique RUNNER_TEMP folder; ProjectReference to the checkout's RDCM.csproj; no packages).
+    3. Builds a small WPF probe (generated in a new unique RUNNER_TEMP folder; ProjectReference to the checkout's src\RDPlex\RDPlex.csproj; no packages).
     4. Points the user's LastHighContrastTheme at the scheme's own theme file (hcwhite.theme for High Contrast White;
        Windows ignores the scheme name passed to SPI_SETHIGHCONTRAST and applies that theme), turns High Contrast on with
        SPI_SETHIGHCONTRAST + SPIF_SENDCHANGE and waits, bounded, until Windows reports it on with changed, stable system
@@ -211,7 +211,7 @@ try {
     if (Test-Path -LiteralPath $probeDir) { throw "BUILD: probe directory already exists: $probeDir" }
     New-Item -ItemType Directory -Path $probeDir | Out-Null
     $summary.probeDirectory = $probeDir
-    $rdcmProject = [Security.SecurityElement]::Escape((Join-Path $repo 'RDCM.csproj'))
+    $rdcmProject = [Security.SecurityElement]::Escape((Join-Path $repo 'src\RDPlex\RDPlex.csproj'))
     Set-Content -LiteralPath (Join-Path $probeDir 'RdcmHcProbe.csproj') -Encoding utf8 -Value @"
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -549,18 +549,18 @@ internal static class Program
     & dotnet build (Join-Path $probeDir 'RdcmHcProbe.csproj') -c Release --nologo *> $buildLog
     if ($LASTEXITCODE -ne 0) { throw "BUILD: probe build failed ($LASTEXITCODE); see probe-build.log" }
     # RDCM.Tests holds the dialog checks. Build it now, with the runner's normal theme, outside the checkout.
-    $testsProject = Join-Path $repo 'RDCM.Tests\RDCM.Tests.csproj'
+    $testsProject = Join-Path $repo 'tests\RDPlex.Tests\RDPlex.Tests.csproj'
     if (-not (Test-Path -LiteralPath $testsProject)) { throw "BUILD: $testsProject not found" }
     $testsOut = Join-Path $probeDir 'tests'
     & dotnet build $testsProject -c Release --nologo -o $testsOut *> (Join-Path $LogRoot 'tests-build.log')
     if ($LASTEXITCODE -ne 0) { throw "BUILD: RDCM.Tests build failed ($LASTEXITCODE); see tests-build.log" }
-    $testsExe = Join-Path $testsOut 'RDCM.Tests.exe'
+    $testsExe = Join-Path $testsOut 'RDPlex.Tests.exe'
     if (-not (Test-Path -LiteralPath $testsExe)) { throw "BUILD: $testsExe not found" }
     $dirty = git -C $repo status --porcelain --untracked-files=no
     if ($LASTEXITCODE -ne 0) { throw "BUILD: git status failed ($LASTEXITCODE)" }
     if ($dirty) { throw "BUILD: tracked files changed while building the probe: $($dirty -join '; ')" }
     $probeExe = Join-Path $probeDir 'bin\Release\net10.0-windows\RdcmHcProbe.exe'
-    Step 'Probe built against the checkout''s RDCM.csproj; tracked files unchanged.'
+    Step 'Probe built against the checkout''s src\RDPlex\RDPlex.csproj; tracked files unchanged.'
 
     # Turn High Contrast on and require Windows to report it with changed, stable colours.
     if ($themePath -and (Test-Path -LiteralPath $themePath)) {

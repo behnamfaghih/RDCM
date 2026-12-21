@@ -18,7 +18,7 @@
 - **Recover in the same tab.** A failed tab says what went wrong, **Check connection** tests the name and port (for many connections at once too), and **Reconnect when available** reconnects once the computer answers.
 - **Changes you can review and undo.** Imports and bulk edits show what will change and save a recovery point first, `Ctrl+Z` undoes the last connection change, and a file written by a newer RDCM is kept aside, never lost.
 
-RDCM is keyboard-first (**Go to…**, `Ctrl+Shift+P`, reaches every connection, session and command), labels Production connections and asks before connecting to them, follows Windows High Contrast and draws sharply on every monitor's scale ([accessibility](ACCESSIBILITY.md)). It's free, open source and has no cloud service, telemetry or third-party runtime dependency.
+RDCM is keyboard-first (**Go to…**, `Ctrl+Shift+P`, reaches every connection, session and command), labels Production connections and asks before connecting to them, follows Windows High Contrast and draws sharply on every monitor's scale ([accessibility](docs/ACCESSIBILITY.md)). It's free, open source and has no cloud service, telemetry or third-party runtime dependency.
 
 ## Install
 
@@ -35,7 +35,7 @@ The installer is **unsigned**, so Windows may show an Unknown Publisher or Smart
 3. Double-click a connection, or select it and press `Enter`. Windows asks you to sign in, and the desktop opens in a tab.
 4. Press `Ctrl+Shift+P` for **Go to…** and `F1` for every keyboard shortcut.
 
-To look around with fictional connections first, start `RDCM.exe --demo` (from source: `dotnet run --project .\RDCM.csproj -- --demo`). The demo uses a temporary folder, never your own data, and simulates a failure and its recovery.
+To look around with fictional connections first, start `RDCM.exe --demo` (from source: `dotnet run --project .\src\RDPlex\RDPlex.csproj -- --demo`). The demo uses a temporary folder, never your own data, and simulates a failure and its recovery.
 
 ## Learn more
 

@@ -19,7 +19,7 @@ The answers Partner Center asks for besides the listing text ([listing.md](listi
 | Privacy policy | Yes, the URL in [listing.md](listing.md) |
 | Website, support contact | As in [listing.md](listing.md) |
 | Display mode | Desktop only |
-| Product declarations | **This app has been tested to meet accessibility guidelines**: tick it only if you're satisfied with RDCM's keyboard, focus, screen reader and High Contrast work ([ACCESSIBILITY.md](../ACCESSIBILITY.md)) against Microsoft's guidelines for Store apps. Leave **customers can install this app to alternate drives** ticked. Leave the Xbox, pen and other device options unticked |
+| Product declarations | **This app has been tested to meet accessibility guidelines**: tick it only if you're satisfied with RDCM's keyboard, focus, screen reader and High Contrast work ([ACCESSIBILITY.md](../docs/ACCESSIBILITY.md)) against Microsoft's guidelines for Store apps. Leave **customers can install this app to alternate drives** ticked. Leave the Xbox, pen and other device options unticked |
 | System requirements | Minimum and recommended: **Keyboard** and **Mouse**. Leave memory, graphics and the rest unset |
 
 ## Age rating (IARC questionnaire)

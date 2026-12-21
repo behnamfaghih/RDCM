@@ -13,34 +13,34 @@ on:
     paths:
       - '.github/workflows/rdcm-live-lab.yml'
       - '.github/scripts/Initialize-RdcmLiveLab.ps1'
-      - 'RDCM.Tests/LiveLab*.cs'
-      - 'RDCM.Tests/LiveScenarioChecks.cs'
-      - 'RDCM.Tests/LiveSignInScenarios.cs'
-      - 'RdpExtendedSettings.cs'
-      - 'WindowsRdpPolicy.cs'
-      - 'MainWindow.Recovery.cs'
-      - 'ConnectionRecovery.cs'
+      - 'tests/RDPlex.Tests/LiveLab*.cs'
+      - 'tests/RDPlex.Tests/LiveScenarioChecks.cs'
+      - 'tests/RDPlex.Tests/LiveSignInScenarios.cs'
+      - 'src/RDPlex/Sessions/RdpExtendedSettings.cs'
+      - 'src/RDPlex/Sessions/WindowsRdpPolicy.cs'
+      - 'src/RDPlex/MainWindow/MainWindow.Recovery.cs'
+      - 'src/RDPlex/Sessions/ConnectionRecovery.cs'
       # The harness opens and closes tabs through MainWindow's own methods.
-      - 'MainWindow.xaml.cs'
-      - 'EmbeddedRdpControl.cs'
-      - 'RdpConnectionController.cs'
-      - 'RdpClientEvents.cs'
-      - 'RdpControlSlot.cs'
-      - 'RdpSessionModel.cs'
-      - 'RdpRedirection.cs'
-      - 'RemoteDisplayCoordinator.cs'
-      - 'SessionFullScreen.cs'
-      - 'SessionFocusRelease.cs'
-      - 'SessionKeyRouting.cs'
-      - 'SessionHost.cs'
-      - 'SessionView.xaml'
-      - 'SessionView.xaml.cs'
+      - 'src/RDPlex/MainWindow/MainWindow.xaml.cs'
+      - 'src/RDPlex/Sessions/EmbeddedRdpControl.cs'
+      - 'src/RDPlex/Sessions/RdpConnectionController.cs'
+      - 'src/RDPlex/Sessions/RdpClientEvents.cs'
+      - 'src/RDPlex/Sessions/RdpControlSlot.cs'
+      - 'src/RDPlex/Sessions/RdpSessionModel.cs'
+      - 'src/RDPlex/Sessions/RdpRedirection.cs'
+      - 'src/RDPlex/Sessions/RemoteDisplayCoordinator.cs'
+      - 'src/RDPlex/Sessions/SessionFullScreen.cs'
+      - 'src/RDPlex/Sessions/SessionFocusRelease.cs'
+      - 'src/RDPlex/Sessions/SessionKeyRouting.cs'
+      - 'src/RDPlex/Sessions/SessionHost.cs'
+      - 'src/RDPlex/Sessions/SessionView.xaml'
+      - 'src/RDPlex/Sessions/SessionView.xaml.cs'
       # S11 keyboard routing and S19 --connect hand-off.
-      - 'MainWindow.Commands.cs'
-      - 'MainWindow.JumpList.cs'
-      - 'App.xaml.cs'
-      - 'SingleInstance.cs'
-      - 'ConnectHandoff.cs'
+      - 'src/RDPlex/MainWindow/MainWindow.Commands.cs'
+      - 'src/RDPlex/MainWindow/MainWindow.JumpList.cs'
+      - 'src/RDPlex/App.xaml.cs'
+      - 'src/RDPlex/App/SingleInstance.cs'
+      - 'src/RDPlex/App/ConnectHandoff.cs'
   workflow_dispatch:
     inputs:
       confirm:
@@ -107,7 +107,7 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Build the checks
-        run: dotnet build .\RDCM.Tests\RDCM.Tests.csproj -c Release --nologo
+        run: dotnet build .\tests\RDPlex.Tests\RDPlex.Tests.csproj -c Release --nologo
 
       - name: Prepare the runner as its own Remote Desktop host
         id: lab
@@ -120,7 +120,7 @@ jobs:
       - name: Connect and disconnect with RDCM
         timeout-minutes: 15
         run: |
-          & .\RDCM.Tests\bin\Release\net10.0-windows\RDCM.Tests.exe --live-lab $env:LAB_LOG $env:LAB_CYCLES
+          & .\tests\RDPlex.Tests\bin\Release\net10.0-windows\RDPlex.Tests.exe --live-lab $env:LAB_LOG $env:LAB_CYCLES
           exit $LASTEXITCODE
 
       - name: Live scenarios (L2) and the C12 trace (L3)
@@ -132,7 +132,7 @@ jobs:
           $names = @('c12', 'c12-bare', 's5', 's6', 's6-bare', 's8', 'b8', 'b7', 'b10', 'b3', 'b12', 's11', 's18', 's19', 's9')
           if ($env:LAB_SCENARIOS) { $names = @($env:LAB_SCENARIOS -split '\s+' | Where-Object { $_ }) }
           foreach ($name in $names) { if ($name -notmatch '^[a-z0-9-]{1,20}$') { throw "Bad scenario name." } }
-          & .\RDCM.Tests\bin\Release\net10.0-windows\RDCM.Tests.exe --live-scenarios (Join-Path $env:LAB_LOG 'scenarios') @names
+          & .\tests\RDPlex.Tests\bin\Release\net10.0-windows\RDPlex.Tests.exe --live-scenarios (Join-Path $env:LAB_LOG 'scenarios') @names
           exit $LASTEXITCODE
 
       - name: G10 connected-session screenshots and video frames
@@ -148,7 +148,7 @@ jobs:
           $aside = New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP 'desktop-shortcuts')
           Get-ChildItem -Path 'C:\Users\Public\Desktop', 'C:\Users\*\Desktop' -Filter '*.lnk' -Force -ErrorAction SilentlyContinue |
             ForEach-Object { Move-Item -LiteralPath $_.FullName -Destination (Join-Path $aside "$([guid]::NewGuid()).lnk") -ErrorAction SilentlyContinue }
-          & .\RDCM.Tests\bin\Release\net10.0-windows\RDCM.Tests.exe --live-scenarios (Join-Path $env:LAB_LOG 'g10') g10
+          & .\tests\RDPlex.Tests\bin\Release\net10.0-windows\RDPlex.Tests.exe --live-scenarios (Join-Path $env:LAB_LOG 'g10') g10
           exit $LASTEXITCODE
 
       - name: Assemble the G10 video (ffmpeg fetched and checked in this job only, never used by RDCM)

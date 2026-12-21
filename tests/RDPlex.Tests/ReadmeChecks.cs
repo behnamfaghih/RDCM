@@ -17,7 +17,7 @@ internal static class ReadmeChecks
     private static readonly string[] LinkedPages =
     [
         "README.md", "docs/screenshots/README.md", "docs/USER-GUIDE.md", "docs/INSTALL.md",
-        "ACCESSIBILITY.md", "CONTRIBUTING.md", "docs/ARCHITECTURE.md", "docs/DEFINITION-OF-DONE.md", "docs/FEATURE-BACKLOG.md"
+        "docs/ACCESSIBILITY.md", "CONTRIBUTING.md", "docs/ARCHITECTURE.md", "docs/DEFINITION-OF-DONE.md", "docs/FEATURE-BACKLOG.md"
     ];
 
     public static void RunAll(Action<string, Action> run)
@@ -252,10 +252,10 @@ internal static class ReadmeChecks
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            if (File.Exists(Path.Combine(directory.FullName, "RDCM.sln")) && File.Exists(Path.Combine(directory.FullName, "README.md")))
+            if (File.Exists(Path.Combine(directory.FullName, "RDPlex.sln")) && File.Exists(Path.Combine(directory.FullName, "README.md")))
                 return directory.FullName;
         }
-        throw new InvalidOperationException("The RDCM source folder (RDCM.sln with README.md) wasn't found above the test runner.");
+        throw new InvalidOperationException("The RDCM source folder (RDPlex.sln with README.md) wasn't found above the test runner.");
     }
 
     private static void Require(bool condition, string scenario)

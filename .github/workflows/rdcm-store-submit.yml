@@ -79,7 +79,7 @@ jobs:
           PUBLISHER: ${{ vars.STORE_PUBLISHER }}
           PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
         run: |
-          $version = (dotnet msbuild .\RDCM.csproj -getProperty:Version -nologo).Trim()
+          $version = (dotnet msbuild .\src\RDPlex\RDPlex.csproj -getProperty:Version -nologo).Trim()
           $package = Join-Path $env:RUNNER_TEMP "msix-store\RDCM-$version-win-x64-store.msix"
           ./.github/scripts/New-RdcmMsix.ps1 -PackagePath $package -LayoutDir (Join-Path $env:RUNNER_TEMP 'msix-layout') `
             -IdentityName $env:IDENTITY -Publisher $env:PUBLISHER -PublisherDisplayName $env:PUBLISHER_NAME

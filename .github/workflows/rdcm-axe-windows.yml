@@ -11,11 +11,11 @@ on:
     paths:
       - '.github/workflows/rdcm-axe-windows.yml'
       - '.github/scripts/Test-RdcmAxeWindows.ps1'
-      - 'RDCM.Tests/AxeScanHost.cs'
-      - 'RDCM.Tests/DialogTemplateChecks.cs'
-      - '*.xaml'
-      - '*.xaml.cs'
-      - 'Themes/**'
+      - 'tests/RDPlex.Tests/AxeScanHost.cs'
+      - 'tests/RDPlex.Tests/DialogTemplateChecks.cs'
+      - 'src/RDPlex/**/*.xaml'
+      - 'src/RDPlex/**/*.xaml.cs'
+      - 'src/RDPlex/Themes/**'
   workflow_dispatch:
 
 permissions:

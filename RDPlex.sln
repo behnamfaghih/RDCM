@@ -3,9 +3,9 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RDCM", "RDCM.csproj", "{C3ACB401-AF26-4D51-910E-0A8C7EDCB485}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RDPlex", "src\RDPlex\RDPlex.csproj", "{C3ACB401-AF26-4D51-910E-0A8C7EDCB485}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RDCM.Tests", "RDCM.Tests\RDCM.Tests.csproj", "{785D0B07-1031-4DDB-9644-1AA2FA0D9591}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RDPlex.Tests", "tests\RDPlex.Tests\RDPlex.Tests.csproj", "{785D0B07-1031-4DDB-9644-1AA2FA0D9591}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
