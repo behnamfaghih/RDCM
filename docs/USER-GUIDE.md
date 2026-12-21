@@ -130,7 +130,7 @@ Open **Go to… > Check workspace…** to find duplicates, untidy groups, unused
 
 ## Workspace backup
 
-Use **Back up workspace** in the command bar or **Create workspace backup…** in **Go to…** to save one verified `.rdcmbackup` file. It includes profiles, connection templates, Saved Views, Favourites, and portable preferences. Profile Notes are off each time and can be included in the review. The backup holds sensitive configuration in plaintext. Keep it private.
+Use **Back up workspace** in the command bar or **Create workspace backup…** in **Go to…** to save one verified `.rdcmbackup` file. It includes profiles, connection templates, Saved Views, Favourites, and portable preferences. Profile Notes are off each time and can be included in the review. Without a passphrase, the backup holds sensitive configuration in plaintext; **Protect with a passphrase** encrypts it ([passphrase](workspace-backup.md#passphrase)). Keep it private either way.
 
 To encrypt the backup, select **Protect with a passphrase** in the review and type the same passphrase in **Passphrase** and **Confirm passphrase**. It's off each time. The whole file is then encrypted (AES-256-GCM), and nobody can open it without the passphrase. The passphrase isn't saved anywhere, so **a forgotten passphrase can't be recovered**, and neither can the backup. Keep the passphrase somewhere safe, apart from the backup. A wrong passphrase and a backup changed or damaged since it was made look the same, so both get one message. Versions 2.4 and earlier can't open an encrypted backup; they report that it couldn't be verified.
 

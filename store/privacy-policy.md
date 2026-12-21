@@ -23,7 +23,7 @@ RDPlex never asks for, stores, shows or logs a password. Windows Security signs 
 
 ## Network connections
 
-RDPlex connects only to the computers you open, using Windows Remote Desktop. **Check connection** and **Reconnect when available** look up the computer's name and test its port, and only when you ask. RDPlex doesn't check for updates or contact any other server. The Microsoft Store updates the Store version.
+RDPlex connects only to the computers you open, using Windows Remote Desktop. **Check connection** and **Reconnect when available** look up the computer's name and test its port, and only when you ask. **Wake** sends a Wake-on-LAN packet on your network to the address you set for a connection, also only when you ask. RDPlex doesn't check for updates or contact any other server. The Microsoft Store updates the Store version.
 
 ## Children
 

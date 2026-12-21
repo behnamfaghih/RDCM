@@ -43,7 +43,7 @@ Imports never take passwords: a password or saved sign-in in an `.rdp`, RDCMan o
 
 ## Does RDPlex send anything anywhere?
 
-RDPlex itself doesn't. There's no telemetry, analytics, crash reporting, update check or account. (Windows itself may send a crash report to Microsoft, depending on your Windows diagnostic settings, as it does for any app; for the Store version, Microsoft can pass such reports to the developer, as the privacy policy explains.) RDPlex connects only to the computers you open, and their RD Gateway. **Check connection** and **Reconnect when available** contact a computer's Remote Desktop port only when you ask. See the [privacy policy](../store/privacy-policy.md).
+RDPlex itself doesn't. There's no telemetry, analytics, crash reporting, update check or account. (Windows itself may send a crash report to Microsoft, depending on your Windows diagnostic settings, as it does for any app; for the Store version, Microsoft can pass such reports to the developer, as the privacy policy explains.) RDPlex connects only to the computers you open, and their RD Gateway. **Check connection** and **Reconnect when available** contact a computer's Remote Desktop port only when you ask. **Wake** sends a Wake-on-LAN packet on your network, only when you ask. See the [privacy policy](../store/privacy-policy.md).
 
 ## How do I move from RDCMan, mRemoteNG or mstsc?
 
@@ -74,7 +74,7 @@ Everything RDPlex saves is in one folder for your Windows account:
 
 It holds your connections, preferences, templates, saved views, recovery points and, only if you turn it on, the diagnostic log. RDPlex never writes to its program folder. RDPlex was called RDCM before 2.5, and the folders keep that name.
 
-The simplest full backup is a copy of that folder made while RDPlex is closed. **Back up workspace** writes one checked `.rdcmbackup` file instead, with your connections, templates, saved views, favourites and portable preferences, but not recovery points; notes are left out unless you include them. The file isn't encrypted, so keep it private. Restoring a whole backup is a manual procedure for an empty workspace that needs a source checkout and the .NET 10 SDK, and it restores into the MSI and ZIP folder ([workspace backup](workspace-backup.md)). To copy connections to another PC, **Export connections…** (RDPlex JSON) and **Import connections…** there are simpler.
+The simplest full backup is a copy of that folder made while RDPlex is closed. **Back up workspace** writes one checked `.rdcmbackup` file instead, with your connections, templates, saved views, favourites and portable preferences, but not recovery points; notes are left out unless you include them. Without a passphrase the file isn't encrypted, so keep it private; **Protect with a passphrase** (2.5 and later) encrypts it. Restoring a whole backup is a manual procedure for an empty workspace that needs a source checkout and the .NET 10 SDK, and it restores into the MSI and ZIP folder ([workspace backup](workspace-backup.md)). To copy connections to another PC, **Export connections…** (RDPlex JSON) and **Import connections…** there are simpler.
 
 ## How do I uninstall it?
 
