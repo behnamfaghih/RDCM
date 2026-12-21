@@ -147,6 +147,8 @@ internal static class BulkEditChecks
     public static void SelectionDesktop() => WithStore((store, directory) =>
     {
         var (alpha, beta, gamma) = Fixture();
+        // A13: Wake is offered only when a selected connection has a MAC address; alpha is in every non-empty selection here.
+        alpha.WakeOnLan = new ProfileWakeOnLan { MacAddress = "00-00-5E-00-53-01" };
         store.Save([alpha, beta, gamma]);
         var owner = new MainWindow(store, new AppSettingsStore(Path.Combine(directory, "settings.json"))) { ShowActivated = false, ShowInTaskbar = false };
         try
