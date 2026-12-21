@@ -37,7 +37,8 @@ internal static class FullScreenChecks
             ForegroundRules);
         run("B3 monitors: both container-handled full-screen requests reach the session, never as entry or exit, and a failing " +
             "receiver stays out of COM", SpanningRequests);
-        run("B3 monitors: a session connected across every monitor gets one display update that fits it to its tab", SpanningConnectFitsTab);
+        run("B3 monitors: a session connected across every monitor gets one display update that fits it to its tab, and one for the " +
+            "monitor full screen covers when the host laid out the tab's size", SpanningConnectFitsTab);
         run("B3 monitors: full screen covers every monitor when the host gives them all, else the one it gave, else the monitor RDPlex is on",
             SpanningBounds);
         run("B3 monitors: the spanning window covers the virtual screen, is owned by RDPlex, ignores scale changes, turns a close into " +
@@ -97,6 +98,34 @@ internal static class FullScreenChecks
         display.OnRemoteSizeAcrossMonitors(3440, 2520);
         delay.Elapse(display);
         Require(client.Applied.Count == 2, "Nothing is sent while full screen.");
+        // The host laid out one monitor at the tab's size: one update for the monitor full screen covers, then the tab again.
+        display.FitFullScreen(new SessionAreaMetrics(1920, 1080, new Dpi(120)));
+        display.FitFullScreen(new SessionAreaMetrics(1920, 1080, new Dpi(120)));
+        Require(client.Applied is [_, _, { DesktopWidth: 1920, DesktopHeight: 1080 }] && display.FullScreenUpdatesAccepted == 1,
+            $"In full screen on one monitor, one update fills it ({string.Join(", ", client.Applied.Select(s => $"{s.DesktopWidth}x{s.DesktopHeight}"))}).");
+        display.ResumeAfterFullScreen(resync: true);
+        delay.Elapse(display);
+        Require(client.Applied is [_, _, _, { DesktopWidth: 1024, DesktopHeight: 768 }], "Leaving full screen fits the tab again.");
+        display.SuspendForFullScreen();
+        client.Connected = false;
+        display.FitFullScreen(new SessionAreaMetrics(1920, 1080, new Dpi(120)));
+        client.Connected = true;
+        display.SetResolution(RemoteDisplayOptions.Resolutions.Single(item => item.Width == 1920));
+        display.FitFullScreen(new SessionAreaMetrics(2560, 1440, new Dpi(96)));
+        display.SetResolution(RemoteDisplayOptions.Resolutions[0]);
+        display.ResumeAfterFullScreen(resync: false);
+        delay.Elapse(display);
+        Require(display.FullScreenUpdatesTried == 1 && client.Applied.Count == 4,
+            $"Nothing is asked for a monitor while not connected or with a fixed resolution ({display.FullScreenUpdatesTried} tried).");
+        display.FitFullScreen(new SessionAreaMetrics(1920, 1080, new Dpi(120)));
+        Require(client.Applied.Count == 4, "Out of full screen, nothing is sent for a monitor.");
+        display.SuspendForFullScreen();
+        client.Reject = true;
+        display.FitFullScreen(new SessionAreaMetrics(1920, 1080, new Dpi(120)));
+        display.FitFullScreen(new SessionAreaMetrics(1920, 1080, new Dpi(120)));
+        Require(display.FullScreenUpdatesTried == 2 && display.FullScreenUpdatesAccepted == 1 && client.Applied.Count == 4,
+            $"A host that refuses is asked once a full screen ({display.FullScreenUpdatesTried} tried, {display.FullScreenUpdatesAccepted} accepted).");
+        client.Reject = false;
 
         var clampClient = new FakeDisplayClient { Connected = true };
         var clampDelay = new FakeSettleDelay();
@@ -154,6 +183,13 @@ internal static class FullScreenChecks
         Require(SpanningWindow.BoundsFor(all, monitors, top, matchesLocal: false, new System.Drawing.Rectangle(0, 0, 944, 620)) == top &&
                 SpanningWindow.BoundsFor(all, monitors, primary, matchesLocal: false, null) == primary,
             "A layout at no monitor's place (a host that kept the tab's size), or none known, gets the monitor RDPlex is on.");
+        System.Drawing.Rectangle left = new(-1920, 0, 1920, 1080);
+        Require(SpanningWindow.BoundsFor(new(-1920, 0, 3840, 1080), [left, primary], left, matchesLocal: false, primary) == left,
+            "A desktop filling a monitor the size of RDPlex's stays on RDPlex's, even at another same-size monitor's place.");
+        Require(SpanningWindow.ShowsSmallerDesktop(new(944, 620), new(1920, 1080)) && SpanningWindow.ShowsSmallerDesktop(new(1920, 620), new(1920, 1080)) &&
+                !SpanningWindow.ShowsSmallerDesktop(new(1920, 1080), new(1920, 1080)) && !SpanningWindow.ShowsSmallerDesktop(new(3440, 2520), new(1920, 1080)) &&
+                !SpanningWindow.ShowsSmallerDesktop(new(2000, 600), new(1920, 1080)),
+            "Only a desktop smaller than the covered monitor is asked to fill it; an exact or larger layout is left alone.");
     }
 
     private const int WmDpiChanged = 0x02E0;

@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 /// B3 with monitors at different scales (Phase 8): what a full-screen session across monitors looks like to Windows, judged
 /// from geometry and DPI awareness only, never from the remote screen's content. For each local monitor the full screen
 /// covers: the control's output window there must cover the monitor's physical rectangle exactly (otherwise black bars),
-/// unless the session kept the desktop size it had in the tab (RDPlex sends no display update in full screen, TD-05), every
+/// unless the session kept the desktop size it had in the tab (a host that refused the update for the monitor, TD-05), every
 /// window under the full-screen window must be per-monitor aware (v2), so Windows never stretches it as a bitmap or scales
 /// the pointer's coordinates, and a pointer moved onto the monitor must reach the control as the same physical offset
 /// (otherwise the remote cursor is offset). When the host gave every monitor, its layout must be the virtual screen.
@@ -87,7 +87,7 @@ internal sealed class MixedScaleProbe
             if (!kept.IsEmpty)
             {
                 KeptTabDesktop = $"the session kept its {kept.Width}×{kept.Height} tab desktop on the {monitor.Dpi} dpi monitor " +
-                                 $"{Describe(monitor.Bounds)} (no display update in full screen), centred with black bars around it";
+                                 $"{Describe(monitor.Bounds)}, centred with black bars around it";
                 Lines.Add(KeptTabDesktop);
                 continue;
             }
