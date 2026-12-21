@@ -99,6 +99,12 @@ if ($SecondUserName) {
         -AccountNeverExpires -Description 'RDCM live lab, second account, disposable runner' | Out-Null
     Add-LocalGroupMember -SID 'S-1-5-32-555' -Member $SecondUserName
     Add-Content -LiteralPath "$env:SystemRoot\System32\drivers\etc\hosts" -Value "127.0.0.2 $SecondHost" -Encoding ascii
+    # Windows refuses an NTLM sign-in to this machine under a name that isn't its own (the loopback check: "The logon
+    # attempt failed"), unless the name is listed here.
+    $msv = 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa\MSV1_0'
+    $backNames = @((Get-ItemProperty -Path $msv -Name BackConnectionHostNames -ErrorAction SilentlyContinue).BackConnectionHostNames |
+        Where-Object { $_ }) + $SecondHost
+    New-ItemProperty -Path $msv -Name BackConnectionHostNames -PropertyType MultiString -Value ([string[]]$backNames) -Force | Out-Null
     $listenerCertificate = New-SelfSignedCertificate -DnsName $LabHost, $SecondHost -CertStoreLocation 'Cert:\LocalMachine\My' `
         -KeyExportPolicy NonExportable -KeyAlgorithm RSA -KeyLength 2048 -KeyUsage DigitalSignature, KeyEncipherment `
         -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.1') -NotAfter (Get-Date).AddDays(2)
