@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem privately
+    url: https://github.com/behnamfaghih/RDCM/security/advisories/new
+    about: Please don't open a public issue for a vulnerability. SECURITY.md says what counts.
+  - name: User guide
+    url: https://github.com/behnamfaghih/RDCM/blob/main/docs/USER-GUIDE.md
+    about: How every feature works, including importing, RD Gateway, backups and the diagnostic log.
