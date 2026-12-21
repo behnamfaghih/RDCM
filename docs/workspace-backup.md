@@ -2,15 +2,26 @@
 
 In RDPlex, choose **Back up workspace** in the command bar or open **Go to…** and run **Create workspace backup…**. Review the category counts, choose whether to include profile Notes, then select a new filename on a local drive. RDPlex verifies the file before publishing it. To keep any previous backup, choose a different filename.
 
-To work by keyboard, press Tab through the review and Space to change the Notes checkbox. Activate **Choose location**, then enter a filename and confirm **Save** in the Windows dialog. RDPlex reports **Workspace backup created and verified** after publication.
+To work by keyboard, press Tab through the review and Space to change the Notes and passphrase checkboxes. With a passphrase, Tab then reaches **Passphrase** (`Alt+A`) and **Confirm passphrase** (`Alt+F`). Activate **Choose location**, then enter a filename and confirm **Save** in the Windows dialog. RDPlex reports **Workspace backup created and verified** after publication.
 
-The file is a plaintext ZIP containing sensitive configuration. It can reveal server addresses, Windows account names, groups, Tags, Saved View queries, template names, and any Notes you include. RDPlex exports no RDP passwords, stored credentials, or credential-store data. Free-text fields can still contain information you entered. Keep the backup private.
+Without a passphrase, the file is a plaintext ZIP containing sensitive configuration. It can reveal server addresses, Windows account names, groups, Tags, Saved View queries, template names, and any Notes you include. RDPlex exports no RDP passwords, stored credentials, or credential-store data. Free-text fields can still contain information you entered. Keep the backup private.
+
+## Passphrase
+
+Select **Protect with a passphrase** in the review (off each time), then type the same passphrase in **Passphrase** and **Confirm passphrase**. An empty passphrase or two that differ are refused before the location picker opens. The whole backup is encrypted with AES-256-GCM. The encrypted file is verified with the passphrase before it's published, and the dialog then reports **Encrypted workspace backup created and verified**.
+
+- The passphrase is never saved: not in the backup, settings, logs, diagnostics or recent lists, and the fields refuse copying. Both fields are cleared after the backup and when the dialog closes.
+- **A forgotten passphrase can't be recovered, and neither can the backup.** Keep the passphrase somewhere safe, apart from the backup.
+- A wrong passphrase and a file changed or damaged since it was made can't be told apart: both get the same message, and nothing is changed.
+- Versions 2.4 and earlier can't read an encrypted backup. They refuse it as a backup that couldn't be verified.
+- The encryption protects the contents. Anyone with the file can still see its size and that it's an encrypted workspace backup.
 
 ## Clean-directory recovery
 
 Use this technical procedure only on a Windows account with a genuinely absent RDPlex workspace directory (`%LOCALAPPDATA%\RDCM`). This is typically a new account or workstation. Keep RDPlex closed throughout. If RDPlex has already created profiles, settings, recovery files, or any other workspace data, stop. The application has no in-app workspace Restore.
 
 1. Copy the backup to a regular folder on a local drive. Use the RDPlex source checkout corresponding to the backup's format and build with the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). In PowerShell, open the source checkout: its check runner is `tests\RDPlex.Tests` from 2.5 and `RDCM.Tests` at the root in 2.4 and earlier, so use the command paths that match your checkout.
+   If the backup has a passphrase, first write a verified plaintext copy of it to a new file, typing the passphrase when asked (it isn't shown): `dotnet run --project .\tests\RDPlex.Tests\RDPlex.Tests.csproj -c Release -- --decrypt-workspace-backup 'C:\Backups\encrypted.rdcmbackup' 'C:\Backups\plaintext-copy.rdcmbackup'`. Use the copy in the next steps and delete it when recovery is finished: it holds the workspace in plaintext. A wrong passphrase or a changed file writes nothing. The block in step 2 stops at verification if it's given the encrypted backup itself.
 2. Set `$backup` below to the absolute path of your backup. Run the block as one operation. It holds the backup open as read-only while the production validator checks it and while the approved entries are copied. It stages four exact files next to the absent workspace and moves the complete staged directory into place.
 3. Start RDPlex after PowerShell reports success. Check profile counts, Favourites, a template, and a Saved View. Open-session history starts empty. Notes excluded from a backup appear blank in the clean workspace.
 
@@ -84,3 +95,22 @@ When Notes are excluded, the `Notes` property is absent from every profile. When
 Schema 2 members appear only when set, exactly as `connections.json` writes them. `MultilineNotes` holds a note of several lines exactly, with `\n` line breaks, while `Notes` holds its one-line form (non-blank lines, trimmed, joined by " / "); it appears only when Notes are included and must match `Notes`. `Display` holds the profile's display preferences (resolution, remote scale, start in full screen, Windows key combinations, monitors), each value only when it differs from its default. `Environment` holds the environment label, and `AdminSession` is written only when it's `true`. The schema 3 member `Gateway` holds the RD Gateway's `Host`, `Port` (443 unless set), `BypassForLocalAddresses` and `UseGatewaySignInForComputer`, as `connections.json` writes it; it never holds a sign-in. The schema 3 member `ReconnectAttempts` is a whole number from 0 (never reconnect) to 200, absent to leave Remote Desktop's own setting. Recents, session state, current search and active Saved View, layout and DPI, sidebar width, and recovery files are excluded.
 
 RDPlex uses the workspace captured at review time. If a source changed outside the current window or has unresolved recovery, resolve the source issue and create a new backup. Cancellation before publication and a destination conflict leave earlier backups intact. After an abrupt process or power interruption, a sibling `.rdcm-backup-….tmp` may remain in the selected folder. Treat it as sensitive.
+
+### Passphrase envelope (D4, 2.5)
+
+A backup with a passphrase is one envelope around the complete v1 archive above, with the same `.rdcmbackup` extension. Integers are little-endian.
+
+| Offset | Bytes | Field |
+| --- | --- | --- |
+| 0 | 8 | Magic `89 52 44 43 4D 45 4E 43` (`0x89` then `RDCMENC`). A v1 archive starts with `PK`. |
+| 8 | 1 | Envelope version, 1. |
+| 9 | 1 | Key derivation, 1: PBKDF2-HMAC-SHA256 of the passphrase's UTF-8 bytes. |
+| 10 | 1 | Cipher, 1: AES-256-GCM. |
+| 11 | 1 | Reserved, 0. |
+| 12 | 4 | PBKDF2 iterations. Version 2.5 writes 600,000. |
+| 16 | 16 | Salt, random for each backup. |
+| 32 | 12 | Nonce, random for each backup. |
+| 44 | 16 | GCM tag. |
+| 60 | rest | The encrypted v1 archive, the same length as the archive. |
+
+The 44 bytes before the tag are the associated data, so the whole header is authenticated with the archive. Salt and nonce come from the operating system's random number generator, and the 32-byte key is derived again for each backup. Readers refuse any other magic, version, key derivation, cipher or reserved value, fewer than 600,000 or more than 6,000,000 iterations, and an envelope without ciphertext or with more than 48 MiB of it, before deriving a key. After decryption, the archive passes exactly the validation and limits of a backup without a passphrase.
