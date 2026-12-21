@@ -24,7 +24,7 @@ RDPlex is keyboard-first (**Go to…**, `Ctrl+Shift+P`, reaches every connection
 
 <a href="https://apps.microsoft.com/detail/9NQ3HGJ5HB60"><picture><source media="(prefers-color-scheme: dark)" srcset="https://get.microsoft.com/images/en-us%20light.svg"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Get it from Microsoft"></picture></a>
 
-The **Microsoft Store** version is signed by Microsoft, updated by the Store and includes the .NET runtime. Until the Store publishes the 2.5.0 update, it has version 2.2.0 under the old name, RDCM - Remote Connection Manager. Or install the MSI from GitHub:
+The **Microsoft Store** version is signed by Microsoft, updated by the Store and includes the .NET runtime. Until the Store publishes the 2.5.0 update, it has version 2.2.0 under the old name, RDCM - Remote Connection Manager, without RDCMan and mRemoteNG import, RD Gateway or Wake-on-LAN. Or install the MSI from GitHub:
 
 1. Install the **.NET 10 Desktop Runtime (x64)** from <https://dotnet.microsoft.com/download/dotnet/10.0>. RDPlex runs on 64-bit Windows 10 and 11 with the built-in Remote Desktop client.
 2. Download `RDPlex-<version>-win-x64.msi` and its SHA-256 checksum from the [latest release](https://github.com/behnamfaghih/RDPlex/releases/latest), and compare the checksum.
@@ -49,7 +49,7 @@ To look around with fictional connections first, start `RDPlex.exe --demo` (from
 - [User guide](docs/USER-GUIDE.md): every feature, from importing, RD Gateway and tags to display settings, full screen and the diagnostic log
 - [Coming from mstsc](docs/USER-GUIDE.md#coming-from-mstsc) · [Coming from RDCMan](docs/USER-GUIDE.md#coming-from-rdcman) · [Coming from mRemoteNG](docs/USER-GUIDE.md#coming-from-mremoteng)
 - [Screenshots](docs/screenshots/README.md): every main surface in the dark and light themes
-- [Install, upgrade and build](docs/INSTALL.md): the MSI and the no-install ZIP, upgrades and removal, building, checking and releasing
+- [Install, upgrade and build](docs/INSTALL.md): the MSI, the no-install ZIP and the Microsoft Store, upgrades and removal, building, checking and releasing
 - Release notes: [2.5.0](docs/releases/v2.5.0.md) is the current release ([all notes](docs/releases/)).
 - Design: [architecture](docs/ARCHITECTURE.md) · [product vision](docs/PRODUCT-VISION.md) · [roadmap](docs/ROADMAP.md) · [feature backlog](docs/FEATURE-BACKLOG.md) · [UI and UX](docs/UI-UX-DESIGN.md) · [technical decisions](docs/TECHNICAL-DECISIONS.md) · [Definition of Done](docs/DEFINITION-OF-DONE.md)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md)
