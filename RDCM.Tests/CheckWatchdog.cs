@@ -186,7 +186,7 @@ internal sealed class CheckWatchdog : IDisposable
     }
 
     /// <summary>GetWindowText would send WM_GETTEXT and wait forever on a blocked thread; this gives up after half a second.</summary>
-    private static string Title(IntPtr hwnd)
+    internal static string Title(IntPtr hwnd)
     {
         var text = new StringBuilder(256);
         return SendMessageTimeout(hwnd, WmGetText, text.Capacity, text, SmtoAbortIfHung | SmtoErrorOnExit, 500, out _) == IntPtr.Zero

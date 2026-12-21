@@ -29,7 +29,13 @@ internal static class LiveLabChecks
     private sealed record Phase(string Text, DateTime DeadlineUtc);
 
     internal static void Enter(string text, TimeSpan budget) =>
-        _phase = new(text, DateTime.UtcNow + budget + TimeSpan.FromSeconds(30));
+        _phase = new(text, DateTime.UtcNow + budget + _phaseGrace);
+
+    /// <summary>Added to every phase's budget. Only the watchdog's own check shortens it.</summary>
+    private static TimeSpan _phaseGrace = TimeSpan.FromSeconds(30);
+
+    /// <summary>How long Environment.Exit may take before the watchdog ends the process outright.</summary>
+    private static TimeSpan _exitFallback = TimeSpan.FromSeconds(60);
 
     /// <summary>Undo steps for runner changes a scenario made (a stopped service, a redirected folder, a child process).
     /// The watchdog runs them before it ends a stalled run, because Environment.Exit skips every finally block.</summary>
@@ -231,7 +237,9 @@ internal static class LiveLabChecks
             foreach (var handle in VisibleProcessWindows())
             {
                 var shot = Screenshot(handle, outputDirectory, $"stalled-window{++index}.png");
-                windows.Add($"'{WindowText(handle)}' class {WindowClass(handle)} screenshot {shot ?? "-"}");
+                // Not GetWindowText: for this process's own window it waits for that window's thread, which may be the one
+                // that stopped (21 December 2026). This gives up after half a second.
+                windows.Add($"'{CheckWatchdog.Title(handle)}' class {WindowClass(handle)} screenshot {shot ?? "-"}");
             }
             var report = $"Stalled past its deadline while {phase.Text}. Visible windows of this process: " +
                          (windows.Count == 0 ? "none" : string.Join("; ", windows)) +
@@ -240,9 +248,50 @@ internal static class LiveLabChecks
             Console.WriteLine($"FAIL live lab: {report}");
             Console.Out.Flush();
             RunStallCleanups();
+            // Environment.Exit runs the exit handlers on this thread, and one of them may wait for the stopped thread too;
+            // if the process is still here after the fallback time, it ends at once.
+            new Thread(() =>
+            {
+                Thread.Sleep(_exitFallback);
+                Console.WriteLine($"Live lab: the exit didn't finish within {_exitFallback.TotalSeconds:0} s, so the process ends now.");
+                CheckWatchdog.Terminate(3);
+            }) { IsBackground = true, Name = "Live lab exit fallback" }.Start();
             Environment.Exit(3);
         }) { IsBackground = true, Name = "Live lab watchdog" };
         thread.Start();
+    }
+
+    /// <summary>
+    /// The watchdog's own check, in a child process (<c>--lab-watchdog-stall &lt;folder&gt;</c>): a window's thread stops
+    /// processing messages, as the test-server run of 21 December 2026 did, and an exit handler never returns. The watchdog
+    /// must still report, run the stall cleanups and end the process with exit code 3.
+    /// </summary>
+    internal static int StallSelfTest(string outputDirectory)
+    {
+        Directory.CreateDirectory(outputDirectory);
+        _phaseGrace = TimeSpan.Zero;
+        _exitFallback = TimeSpan.FromSeconds(2);
+        ScreenshotsAllowed = false;
+        OnStall(() => File.WriteAllText(Path.Combine(outputDirectory, "stall-cleanup.txt"), "ran"));
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => Thread.Sleep(Timeout.Infinite);
+        var thread = new Thread(() =>
+        {
+            var window = new Window
+            {
+                Title = "Synthetic stalled lab window", Width = 240, Height = 120, Left = 0, Top = 0,
+                ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual
+            };
+            window.Show();
+            PumpOnce();
+            StartWatchdog(outputDirectory);
+            Enter("a synthetic stall", TimeSpan.FromSeconds(1));
+            // The window's thread stops processing messages for good.
+            Thread.Sleep(Timeout.Infinite);
+        }) { IsBackground = true, Name = "Synthetic stalled UI thread" };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        return 0;
     }
 
     internal static List<IntPtr> VisibleProcessWindows()
@@ -300,6 +349,7 @@ internal static class LiveLabChecks
         return found.Count == 0 ? "none" : string.Join("; ", found);
     }
 
+    /// <summary>For other processes' windows only: Windows then returns the stored caption without asking their threads.</summary>
     private static string WindowText(IntPtr handle)
     {
         var text = new System.Text.StringBuilder(256);
