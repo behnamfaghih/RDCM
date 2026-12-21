@@ -9,7 +9,7 @@ Thanks for helping. RDCM is maintained by one person, so small, focused changes 
 - **Bigger changes:** open an issue first so we agree on the approach before you write code.
 - **Security problems:** never in a public issue. See [SECURITY.md](SECURITY.md).
 
-Some things RDCM won't take, whatever the quality of the code ([non-negotiable constraints](docs/PRODUCT-VISION.md#non-negotiable-constraints)):
+Some things RDCM won't take, whatever the quality of the code ([scope](docs/PRODUCT-VISION.md#scope) and [non-negotiable constraints](docs/PRODUCT-VISION.md#non-negotiable-constraints)):
 
 - protocols other than Windows Remote Desktop (RDP);
 - storing, showing or asking for passwords (Windows owns the sign-in);
@@ -26,9 +26,9 @@ dotnet build .\RDCM.sln -c Debug --no-restore
 dotnet run --project .\RDCM.csproj -- --demo
 ```
 
-The build must finish with **0 warnings**: CI builds with warnings treated as errors.
+The build must finish with **0 warnings** in Debug and Release. A pull request that adds a warning isn't merged.
 
-`--demo` opens fictional connections in a temporary folder. Without it, a build from source uses the same data folder as an installed RDCM (`%LOCALAPPDATA%\RDCM`), so use the demo, or **Back up workspace** first, while you develop.
+`--demo` opens fictional connections in a temporary folder. Without it, a build from source uses the same data folder as an installed RDCM (`%LOCALAPPDATA%\RDCM`), so use the demo, or **Back up workspace** first, while you develop. For the same reason, a source build started while an installed RDCM is open hands over to that window instead of opening its own; the demo runs alongside it.
 
 Building the installer and the release process are in [Install, upgrade and build](docs/INSTALL.md#build-and-run-from-source).
 
@@ -51,7 +51,7 @@ The live labs (real RDP sessions, RD Gateway, installer upgrades, High Contrast,
 
 ## Writing checks
 
-- Add a `Run("what it checks", () => { ... })` to the matching `RDCM.Tests/*Checks.cs` file, or add a new file and call it from `Program.cs`. Fail with `Assert(...)` or by throwing.
+- Each `RDCM.Tests/*Checks.cs` file has a `RunAll(Action<string, Action> run)` that registers its checks as `run("what it checks", () => { ... })`. Add yours to the matching file; a check fails by throwing, usually through the file's own `Require(condition, "what went wrong")` helper. A new file needs its `RunAll(Run)` call in `Program.cs`.
 - Write the failing check first where you can, and make sure it fails for the right reason.
 - Use **fictional data only**: names you invent, hosts under `example.com`, `example.net` or `.test`, and addresses from `192.0.2.0/24`, `198.51.100.0/24` or `203.0.113.0/24`. Never real hosts, accounts or passwords, even in a fixture.
 
@@ -72,7 +72,7 @@ The live labs (real RDP sessions, RD Gateway, installer upgrades, High Contrast,
 
 - Branch from `main` and keep one change per pull request.
 - Fill in the template: **Summary** (what and why) and **Verification** (what you ran and where, and what you couldn't check).
-- Two checks must pass before a merge: **Windows build and validation**, which builds both configurations, runs every check on a hosted runner and builds the MSI, and **check-copilot-attribution**. Other workflows run when the files they cover change.
+- Two checks must pass before a merge: **Windows build and validation (MSI candidate only)**, which builds RDCM in Release, runs every check on a hosted runner and builds the MSI, and **check-copilot-attribution**. Other workflows run when the files they cover change. Run the Debug build and checks yourself.
 - If your change alters something the README describes or a screenshot shows, update README.md in the same pull request. Screenshots come only from the screenshot workflow (`rdcm-screenshots.yml`) with the demo data; mention it in the pull request and the maintainer can run it.
 
 ## Licence and conduct
