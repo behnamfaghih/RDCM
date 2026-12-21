@@ -186,7 +186,7 @@ internal sealed class CheckWatchdog : IDisposable
     }
 
     /// <summary>GetWindowText would send WM_GETTEXT and wait forever on a blocked thread; this gives up after half a second.</summary>
-    private static string Title(IntPtr hwnd)
+    internal static string Title(IntPtr hwnd)
     {
         var text = new StringBuilder(256);
         return SendMessageTimeout(hwnd, WmGetText, text.Capacity, text, SmtoAbortIfHung | SmtoErrorOnExit, 500, out _) == IntPtr.Zero
@@ -195,9 +195,10 @@ internal sealed class CheckWatchdog : IDisposable
     }
 
     /// <summary>Ends the process at once: a stalled check's thread can't be relied on to let a normal exit finish.</summary>
-    public static void Terminate(int exitCode)
+    public static void Terminate(int exitCode, bool flushConsole = true)
     {
-        Console.Out.Flush();
+        // Flushing takes the console's lock, which a stopped thread may hold.
+        if (flushConsole) Console.Out.Flush();
         TerminateProcess(GetCurrentProcess(), (uint)exitCode);
     }
 
