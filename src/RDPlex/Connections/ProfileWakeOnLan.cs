@@ -7,7 +7,7 @@ namespace RDCM;
 
 /// <summary>
 /// A13: Wake-on-LAN for a saved connection's computer: its network card's MAC address, and where the magic packet goes (an
-/// IPv4 broadcast address and a UDP port). RDCM only sends the packet when asked; the computer's network card and firmware
+/// IPv4 broadcast address and a UDP port). RDPlex only sends the packet when asked; the computer's network card and firmware
 /// decide whether it wakes.
 /// </summary>
 public sealed record ProfileWakeOnLan

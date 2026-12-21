@@ -106,17 +106,17 @@ The gateway is saved as the connection's `Gateway` field only when set. The firs
 
 ### Wake-on-LAN
 
-The editor's **Wake-on-LAN** section lets RDCM wake a computer that's asleep or off. Enter its network card's **MAC address**: the **Physical Address** that `ipconfig /all` shows on that computer, such as `00-00-5E-00-53-01`; colons, Cisco's dotted form (`0000.5E00.5301`) or 12 digits work too, and RDCM saves it the way Windows shows it. Leave both fields empty for a computer that's always on.
+The editor's **Wake-on-LAN** section lets RDPlex wake a computer that's asleep or off. Enter its network card's **MAC address**: the **Physical Address** that `ipconfig /all` shows on that computer, such as `00-00-5E-00-53-01`; colons, Cisco's dotted form (`0000.5E00.5301`) or 12 digits work too, and RDCM saves it the way Windows shows it. Leave both fields empty for a computer that's always on.
 
 **Wake** in the list's menu, or **Wake selected connections** in Go to…, sends a wake-up packet (a Wake-on-LAN "magic packet") for each selected connection that has a MAC address, and the status bar says what was sent. It doesn't connect. When a connection with a MAC address fails because the computer didn't answer (it couldn't be reached or timed out), the failure panel offers **Wake and reconnect**: one action that sends the packet and then waits as **Reconnect when available** does, checking the port every 5 seconds and connecting in the same tab when it answers, for up to 30 minutes. Go to… offers the same for the current failed tab.
 
-RDCM only sends the packet; whether the computer wakes is up to the computer:
+RDPlex only sends the packet; whether the computer wakes is up to the computer:
 
 - Its network card and firmware (BIOS or UEFI) must have Wake-on-LAN turned on, and in Windows the card's **Power Management** must allow it to wake the computer. Many computers wake from sleep but not from shut down, and Windows' Fast Startup can stop a shut-down computer from waking.
 - The packet must reach the computer's network. By default it goes to 255.255.255.255 on UDP port 9, which reaches only the network this PC is on. For a computer on another subnet, enter that network's broadcast address in **Broadcast address**, such as `192.0.2.255`; the routers in between must forward it (a directed broadcast), which many don't by default. On a PC with several network adapters or a VPN, entering the network's own broadcast address also chooses the right adapter. Add `:port` only for a port other than 9, such as `192.0.2.255:7`.
 - A packet doesn't cross an RD Gateway. For a connection through one, **Wake** still sends the packet on this PC's network, but the failure panel doesn't offer **Wake and reconnect**, because waiting would contact the computer directly.
 
-Sending needs no administrator rights or firewall change. SecureOn passwords aren't supported, as RDCM stores no passwords. If the packet can't be sent, for example without a network connection, RDCM says so and doesn't wait.
+Sending needs no administrator rights or firewall change. SecureOn passwords aren't supported, as RDPlex stores no passwords. If the packet can't be sent, for example without a network connection, RDCM says so and doesn't wait.
 
 Wake-on-LAN is saved as the connection's `WakeOnLan` field only when set. The first save with it keeps the connections file as it was as the **Before 2.5.0 profile changes** recovery point. RDCM 2.0 to 2.4.0 keep a copy of a connections file with this field aside as a newer file and drop the field when they save; 1.5.3 and older drop it when they save. JSON exports and workspace backups (profiles schema 4, which RDCM 2.4.0 and older refuse rather than restore without it) carry it. The CSV inventory, `.rdp` files, templates and bulk edit don't.
 
