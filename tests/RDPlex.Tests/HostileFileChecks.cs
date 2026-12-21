@@ -21,7 +21,7 @@ internal static class HostileFileChecks
     private enum Outcome { Read, Replaced, Damaged, Newer, Unreadable }
 
     private const string ConnectionsNewer =
-        "The connections file was saved in a newer format by a later version of RDCM. Open it with that version. RDCM won't change the file.";
+        "The connections file was saved in a newer format by a later version of RDPlex. Open it with that version. RDPlex won't change the file.";
     private const string ConnectionsDamaged = "Restore a verified recovery point before saving over the damaged profiles.";
     private const string SettingsUnsupported = "The preferences use an unsupported format.";
     private const string TemplatesInvalid = "The template file is invalid.";
@@ -29,8 +29,8 @@ internal static class HostileFileChecks
     private const string ViewsInvalid = "The saved views file is invalid.";
     private const string ViewsVersion = "The saved views file has an invalid version.";
     // What Import connections shows for a JsonException (MainWindow.ImportFiles).
-    private const string NotAnExport = "The selected file is not a valid RDCM profile export.";
-    private const string BackupUnverified = "RDCM could not verify the workspace backup.";
+    private const string NotAnExport = "The selected file is not a valid RDPlex profile export.";
+    private const string BackupUnverified = "RDPlex could not verify the workspace backup.";
     // Not a message: a JSON import that the review lists with U+FFFD in place of the invalid bytes.
     private const string ReadWithReplacement = "(read with U+FFFD)";
     // TemplateStore's and SavedViewStore's private limits.
@@ -107,7 +107,7 @@ internal static class HostileFileChecks
     }
 
     // connections.json, as the window loads it at startup (MainWindow.LoadProfiles): a damaged file is a JsonException
-    // without the reader's own text, and an object root is a newer format (D8); either way RDCM starts with an empty list
+    // without the reader's own text, and an object root is a newer format (D8); either way RDPlex starts with an empty list
     // and an ordinary save is refused instead of replacing the file. An unreadable file is an IOException ("The connections
     // file couldn't be read.") and a save is refused as a changed source. Read and Replaced: the file is read as it always has
     // been. With a usable backup, a damaged file is recovered from it and the next save keeps the damaged bytes as a
@@ -187,7 +187,7 @@ internal static class HostileFileChecks
 
     // settings.json, as the window loads it at startup (MainWindow.LoadSettings): a damaged file is a JsonException without
     // the reader's own text, after a verified copy of its bytes at settings.json.invalid, which the notice names; a versioned
-    // envelope is an unsupported format, left in place and never saved over. RDCM then uses default preferences.
+    // envelope is an unsupported format, left in place and never saved over. RDPlex then uses default preferences.
     private static void Settings(IEnumerable<(string Label, byte[]? Bytes, Outcome Outcome)> cases) => EachCase(cases, (folder, item) =>
     {
         var (label, hostile, outcome) = item;
@@ -836,7 +836,7 @@ internal static class HostileFileChecks
             : entry.Name == name ? (name, payload) : entry)]);
     }
 
-    // A ZIP of stored entries, as RDCM writes a backup.
+    // A ZIP of stored entries, as RDPlex writes a backup.
     private static byte[] Zip(params (string Name, byte[] Data)[] entries)
     {
         using var buffer = new MemoryStream();
