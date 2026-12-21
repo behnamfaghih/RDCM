@@ -1703,8 +1703,9 @@ internal static partial class LiveScenarioChecks
             result.Pass((allGiven ? $"Full screen spanned every monitor ({remote} remote for {local} local)"
                                   : $"The host gave {remote} monitor(s) for {local} local, and full screen covered {expected.Width}×{expected.Height}") +
                         $"; the control's own leave put the session back in its tab{(fitted ? ", fitted to it as one monitor" : " (the host refused the display update)")}; " +
-                        "the same full screen after a reconnect, leaving through RDPlex; every covered monitor had an exact, " +
-                        "per-monitor aware output that got the pointer's physical offset");
+                        "the same full screen after a reconnect, leaving through RDPlex; every covered monitor had " +
+                        (scale.HostKeptSize is null ? "an exact" : "the host's unchanged (it refused the display update)") +
+                        ", per-monitor aware output that got the pointer's physical offset");
         }
         else
         {

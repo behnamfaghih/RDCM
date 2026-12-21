@@ -3,7 +3,8 @@ using System.Runtime.InteropServices;
 /// <summary>
 /// B3 with monitors at different scales (Phase 8): what a full-screen session across monitors looks like to Windows, judged
 /// from geometry and DPI awareness only, never from the remote screen's content. For each local monitor the full screen
-/// covers: one of the control's windows must cover the monitor's physical rectangle exactly (otherwise black bars), every
+/// covers: the control's output window there must cover the monitor's physical rectangle exactly (otherwise black bars),
+/// unless the host refused display updates and kept the desktop it had in the tab (TD-05), every
 /// window under the full-screen window must be per-monitor aware (v2), so Windows never stretches it as a bitmap or scales
 /// the pointer's coordinates, and a pointer moved onto the monitor must reach the control as the same physical offset
 /// (otherwise the remote cursor is offset). When the host gave every monitor, its layout must be the virtual screen.
@@ -15,6 +16,8 @@ internal sealed class MixedScaleProbe
 
     public List<string> Problems { get; } = [];
     public List<string> Lines { get; } = [];
+    /// <summary>The host kept the desktop it had in the tab, centred with black bars around it: a host limit, not scaling.</summary>
+    public string? HostKeptSize { get; private set; }
 
     /// <param name="root">The full-screen window (the spanning window, or the control's own when it covers one monitor).</param>
     /// <param name="covered">Where full screen must be, in physical pixels.</param>
@@ -60,11 +63,24 @@ internal sealed class MixedScaleProbe
         var inside = monitors.Where(monitor => covered.Contains(monitor.Bounds)).ToList();
         if (inside.Count == 0)
             Problems.Add("no local monitor lies inside the full-screen area");
-        foreach (var monitor in inside)
+        // The control draws the remote desktop in its output windows (OPWindowClass, one for each remote monitor); the windows
+        // above them always fill the full-screen window, so only the outputs show black bars.
+        var outputs = windows.Where(window => ClassOf(window) == "OPWindowClass").Select(RectOf).ToList();
+        if (outputs.Count == 0)
+            Problems.Add("the control has no output window (OPWindowClass) to measure");
+        foreach (var monitor in inside.Where(_ => outputs.Count > 0))
         {
-            var exact = windows.Skip(1).Where(window => GetWindowRect(window, out var rect) && rect.ToRectangle() == monitor.Bounds).ToList();
-            if (exact.Count == 0)
-                Problems.Add($"no window of the control covers the {monitor.Dpi} dpi monitor {Describe(monitor.Bounds)} exactly");
+            if (outputs.Contains(monitor.Bounds))
+                continue;
+            var kept = outputs.FirstOrDefault(output => monitor.Bounds.Contains(output) && remoteBox?.Size == output.Size && !allGiven);
+            if (!kept.IsEmpty)
+            {
+                HostKeptSize = $"the host kept its {kept.Width}×{kept.Height} desktop on the {monitor.Dpi} dpi monitor {Describe(monitor.Bounds)}, " +
+                               "centred with black bars around it";
+                Lines.Add(HostKeptSize);
+                continue;
+            }
+            Problems.Add($"no output covers the {monitor.Dpi} dpi monitor {Describe(monitor.Bounds)} exactly (outputs {string.Join(", ", outputs.Select(Describe))})");
         }
         PointerOnEachMonitor(windows, inside.Select(monitor => (monitor.Bounds, monitor.Dpi)).ToList(), pump);
     }
@@ -113,6 +129,9 @@ internal sealed class MixedScaleProbe
             SetCursorPos(home.X, home.Y);
         }
     }
+
+    private static System.Drawing.Rectangle RectOf(IntPtr window) =>
+        GetWindowRect(window, out var rect) ? rect.ToRectangle() : System.Drawing.Rectangle.Empty;
 
     private static int DpiOf(System.Drawing.Rectangle bounds)
     {
