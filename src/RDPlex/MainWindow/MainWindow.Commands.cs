@@ -523,6 +523,7 @@ public partial class MainWindow
                 Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance) return;
             _tabDragStart = null;
             DragDrop.DoDragDrop(item, new System.Windows.DataObject(TabDragFormat, tab), System.Windows.DragDropEffects.Move);
+            EndTabDrag(tab);
         };
         // Only tab drags are handled here; files dropped on a tab still reach the window's import.
         item.DragOver += (_, args) =>
@@ -539,6 +540,14 @@ public partial class MainWindow
             args.Handled = true;
         };
     }
+
+    /// <summary>
+    /// The press that started the drag selected the tab, and for a tab that wasn't selected WPF then moved focus to the first
+    /// button of its toolbar (where Space or Enter would open the connection security details); the drag takes the release a
+    /// click ends with. So a drag ends like a click on the tab (<see cref="FocusSessionAfterTabClick"/>), moved or not: a
+    /// connected session gets the keyboard, otherwise the tab keeps it.
+    /// </summary>
+    private void EndTabDrag(WorkspaceTab tab) => FocusSessionAfterTabClick(tab);
 
     private WorkspaceTab? DraggedTab(System.Windows.DragEventArgs args) =>
         args.Data.GetDataPresent(TabDragFormat) && args.Data.GetData(TabDragFormat) is WorkspaceTab tab && Tabs.Contains(tab) ? tab : null;
