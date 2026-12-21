@@ -208,7 +208,10 @@ public sealed class RemoteDisplayCoordinator
     {
         if (_suspended)
         {
-            // Restored by auto-reconnect while full screen: leaving full screen re-syncs once.
+            // Restored by auto-reconnect while full screen: leaving full screen re-syncs once. The host may have restored
+            // another size (the tab's, with black bars), so the monitor full screen covers can be asked for once more.
+            _fullScreenAsked = null;
+            _sentDesktopSize = null;
             StatusChanged?.Invoke(Describe());
             return;
         }
