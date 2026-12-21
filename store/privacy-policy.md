@@ -8,7 +8,7 @@ For apps from the Microsoft Store, Microsoft shows developers summary reports in
 
 ## What stays on your PC
 
-RDPlex saves what you enter (connection names, computer names and addresses, user names, groups, tags, notes and your preferences), with your recent connections and when and how each connection was last opened, in files in your own Windows profile:
+RDPlex saves what you enter (connection names, computer names and addresses, user names, groups, tags, notes, Wake-on-LAN MAC and broadcast addresses, and your preferences), with your recent connections and when and how each connection was last opened, in files in your own Windows profile:
 
 - the Microsoft Store version: the `.rdcm` folder in your user profile (`%USERPROFILE%\.rdcm`);
 - the GitHub version (MSI): `%LOCALAPPDATA%\RDCM`.

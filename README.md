@@ -15,7 +15,7 @@
 - **Bring your connections over.** Import RDCMan `.rdg` and mRemoteNG files with their groups, and `.rdp` files. You review every import before it's saved, and RDPlex never keeps or decrypts the passwords those files may hold.
 - **RD Gateway per connection.** Reach computers behind a Remote Desktop Gateway, with bypass for local addresses and one shared sign-in when you want it.
 - **No passwords in RDPlex.** Windows Security signs you in and can remember the sign-in. RDPlex never stores, shows or logs a password, and its saved files hold none.
-- **Recover in the same tab.** A failed tab says what went wrong, **Check connection** tests the name and port (for many connections at once too), and **Reconnect when available** reconnects once the computer answers, waking it first with Wake-on-LAN if you set one up.
+- **Recover in the same tab.** A failed tab says what went wrong, **Check connection** tests the name and port (for many connections at once too), **Reconnect when available** reconnects once the computer answers, and **Wake and reconnect** wakes it first with Wake-on-LAN.
 - **Changes you can review and undo.** Imports and bulk edits show what will change and save a recovery point first, `Ctrl+Z` undoes the last connection change, and a file written by a newer RDPlex is kept aside, never lost.
 
 RDPlex is keyboard-first (**Go to…**, `Ctrl+Shift+P`, reaches every connection, session and command), labels Production connections and asks before connecting to them, follows Windows High Contrast and draws sharply on every monitor's scale ([accessibility](docs/ACCESSIBILITY.md)). It's free, open source and has no cloud service, telemetry or third-party runtime dependency.
