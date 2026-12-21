@@ -2,7 +2,7 @@ name: RDCM soak (opt-in)
 
 # Phase 7 reliability: a disposable GitHub-hosted runner becomes its own Remote Desktop host, exactly as in the live lab
 # (.github/scripts/Initialize-RdcmLiveLab.ps1: a throwaway local account with a password generated and masked inside the
-# job, the sign-in stored in Windows Credential Manager for the runner's own name). RDCM.Tests --soak then opens a tab to
+# job, the sign-in stored in Windows Credential Manager for the runner's own name). RDPlex.Tests --soak then opens a tab to
 # that host, waits for Connected and closes it, 20 times a round, for at least 15 minutes, and samples private bytes, GDI
 # and USER objects, handles and threads after each round. Steady growth fails the run. No owner credential, secret or
 # host is used. Never point this at a self-hosted runner.
