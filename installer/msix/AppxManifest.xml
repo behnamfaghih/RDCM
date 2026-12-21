@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  RDCM's Microsoft Store package (MSIX), TD-12. .github/scripts/New-RdcmMsix.ps1 fills in the $...$ values and packs it
+  RDPlex's (formerly RDCM's) Microsoft Store package (MSIX), TD-12 and TD-14. .github/scripts/New-RdcmMsix.ps1 fills in the $...$ values and packs it
   with the Windows SDK's MakeAppx; no Visual Studio project is involved.
 
   * Full trust (runFullTrust) is the only capability. RDCM hosts the in-box Remote Desktop control, so it needs no network
@@ -20,7 +20,7 @@
   <Identity Name="$IdentityName$" Publisher="$Publisher$" Version="$Version$" ProcessorArchitecture="x64" />
 
   <Properties>
-    <DisplayName>RDCM - Remote Connection Manager</DisplayName>
+    <DisplayName>RDPlex</DisplayName>
     <PublisherDisplayName>$PublisherDisplayName$</PublisherDisplayName>
     <Logo>Images\StoreLogo.png</Logo>
   </Properties>
@@ -34,14 +34,14 @@
   </Resources>
 
   <Applications>
-    <Application Id="RDCM" Executable="RDCM.exe" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="RDCM" Executable="RDPlex.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="RDCM - Remote Connection Manager"
+        DisplayName="RDPlex"
         Description="Manage saved Remote Desktop connections and open them in tabs"
         BackgroundColor="transparent"
         Square150x150Logo="Images\Square150x150Logo.png"
         Square44x44Logo="Images\Square44x44Logo.png">
-        <uap:DefaultTile Wide310x150Logo="Images\Wide310x150Logo.png" ShortName="RDCM" />
+        <uap:DefaultTile Wide310x150Logo="Images\Wide310x150Logo.png" ShortName="RDPlex" />
       </uap:VisualElements>
     </Application>
   </Applications>

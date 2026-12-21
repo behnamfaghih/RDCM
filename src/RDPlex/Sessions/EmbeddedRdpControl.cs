@@ -303,7 +303,7 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         }
         try
         {
-            return CallControl("making RDCM the active window again", _ => Activate());
+            return CallControl("making RDPlex the active window again", _ => Activate());
         }
         catch (SEHException)
         {

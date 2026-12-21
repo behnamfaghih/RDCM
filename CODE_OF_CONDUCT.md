@@ -1,6 +1,6 @@
-# RDCM Code of Conduct
+# RDPlex Code of Conduct
 
-RDCM welcomes questions, bug reports, reviews and contributions from people of all backgrounds and experience levels. This code applies to everyone who participates in RDCM’s GitHub spaces, including users, contributors and the maintainer.
+RDPlex welcomes questions, bug reports, reviews and contributions from people of all backgrounds and experience levels. This code applies to everyone who participates in RDPlex’s GitHub spaces, including users, contributors and the maintainer.
 
 ## Community standards
 

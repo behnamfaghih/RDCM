@@ -57,7 +57,7 @@
                               AutomationProperties.Name="Resolution"
                               AutomationProperties.LabeledBy="{Binding ElementName=ResolutionLabel}"
                               AutomationProperties.HelpText="Changes resolution in the remote desktop session."
-                              ToolTip="Remote desktop resolution (changes the remote session, not RDCM)" />
+                              ToolTip="Remote desktop resolution (changes the remote session, not RDPlex)" />
                     <TextBlock x:Name="ScaleLabel" Text="DPI scale" Style="{StaticResource CaptionText}"
                                VerticalAlignment="Center" Margin="14,0,8,0" />
                     <ComboBox x:Name="ScalePicker" Width="80" MinHeight="28"
@@ -87,7 +87,7 @@
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
                                 <Setter Property="local:UiAssist.Icon" Value="&#xE765;" />
-                                <Setter Property="ToolTip" Value="Release keyboard: move keyboard focus from the remote desktop back to RDCM" />
+                                <Setter Property="ToolTip" Value="Release keyboard: move keyboard focus from the remote desktop back to RDPlex" />
                                 <!-- Mouse focus may not show a keyboard focus ring. Reflect actual focus, not just a click. -->
                                 <Style.Triggers>
                                     <Trigger Property="IsKeyboardFocused" Value="True">
@@ -97,8 +97,8 @@
                                         <Setter Property="Foreground" Value="{DynamicResource AccentForeground}" />
                                         <Setter Property="local:UiAssist.HoverBackground" Value="{DynamicResource AccentButtonHover}" />
                                         <Setter Property="local:UiAssist.PressedBackground" Value="{DynamicResource AccentButtonPressed}" />
-                                        <Setter Property="ToolTip" Value="RDCM has keyboard focus. Press F1 for shortcuts." />
-                                        <Setter Property="AutomationProperties.HelpText" Value="RDCM has keyboard focus. Press F1 for shortcuts." />
+                                        <Setter Property="ToolTip" Value="RDPlex has keyboard focus. Press F1 for shortcuts." />
+                                        <Setter Property="AutomationProperties.HelpText" Value="RDPlex has keyboard focus. Press F1 for shortcuts." />
                                     </Trigger>
                                 </Style.Triggers>
                             </Style>

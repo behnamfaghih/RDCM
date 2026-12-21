@@ -20,7 +20,7 @@ internal static class SidebarLayoutChecks
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 app.Resources.MergedDictionaries.Add(new ResourceDictionary
                 {
-                    Source = new Uri("pack://application:,,,/RDCM;component/Themes/Controls.xaml")
+                    Source = new Uri("pack://application:,,,/RDPlex;component/Themes/Controls.xaml")
                 });
                 checks();
             }

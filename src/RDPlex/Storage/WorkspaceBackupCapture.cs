@@ -78,5 +78,5 @@ internal static class WorkspaceBackupCapture
     }
 
     internal static WorkspaceBackupException SourceChanged() => new(BackupProblem.SourceChanged,
-        "Workspace data is unavailable or changed outside this window. Reopen RDCM, resolve any recovery notices, and try again.");
+        "Workspace data is unavailable or changed outside this window. Reopen RDPlex, resolve any recovery notices, and try again.");
 }

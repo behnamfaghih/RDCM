@@ -38,5 +38,5 @@ public static class AppLog
     }
 
     private static string Format(string message, Exception? exception) =>
-        exception is null ? $"RDCM: {message}" : $"RDCM: {message}{Environment.NewLine}{exception}";
+        exception is null ? $"RDPlex: {message}" : $"RDPlex: {message}{Environment.NewLine}{exception}";
 }

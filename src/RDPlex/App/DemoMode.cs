@@ -12,7 +12,7 @@ public enum DemoRequestKind
 }
 
 /// <summary>
-/// F11 (TD-11): <c>RDCM.exe --demo</c> opens fictional connections in a new temporary folder and never reads or writes the
+/// F11 (TD-11): <c>RDPlex.exe --demo</c> opens fictional connections in a new temporary folder and never reads or writes the
 /// user's own data folder. The demo has its own single-instance name, takes no --connect hand-offs, publishes no taskbar
 /// jump list, and its title says "Demo". The reserved <c>.example</c> names are fictional labels.
 /// Demo recovery checks use an in-memory result without resolving names or opening sockets.
@@ -21,11 +21,13 @@ public static class DemoMode
 {
     public const string DemoSwitch = "--demo";
     public const string FolderPrefix = "RDCM-Demo-";
-    public const string WindowTitle = "RDCM - Demo (fictional connections)";
+    public const string WindowTitle = "RDPlex - Demo (fictional connections)";
+    // TD-14: a demo window started by an RDCM.exe from before the rename.
+    private const string FormerWindowTitle = "RDCM - Demo (fictional connections)";
     public const string InvalidMessage =
-        "RDCM didn't start the demo: use RDCM.exe --demo on its own, without other options. Nothing was opened.";
+        "RDPlex didn't start the demo: use RDPlex.exe --demo on its own, without other options. Nothing was opened.";
     public const string CreateFailedMessage =
-        "RDCM couldn't create the temporary demo folder, so the demo didn't start. Your own connections weren't opened or changed.";
+        "RDPlex couldn't create the temporary demo folder, so the demo didn't start. Your own connections weren't opened or changed.";
 
     /// <summary>Exactly one argument, <c>--demo</c> (any case), starts the demo; --demo with anything else is refused.</summary>
     public static DemoRequestKind Parse(IReadOnlyList<string>? args)
@@ -36,7 +38,8 @@ public static class DemoMode
     }
 
     /// <summary>True for the demo window's title, so a normal RDCM never brings a demo window forward instead of its own.</summary>
-    public static bool IsDemoWindowTitle(string? title) => string.Equals(title, WindowTitle, StringComparison.Ordinal);
+    public static bool IsDemoWindowTitle(string? title) =>
+        string.Equals(title, WindowTitle, StringComparison.Ordinal) || string.Equals(title, FormerWindowTitle, StringComparison.Ordinal);
 
     /// <summary>Starred in the seeded preferences.</summary>
     public static IReadOnlyList<Guid> FavoriteIds { get; } =
@@ -150,7 +153,7 @@ public sealed class DemoWorkspace : IDisposable
         try
         {
             if (DemoMode.IsWithinFolder(directory, ownDataFolder) || DemoMode.IsWithinFolder(ownDataFolder, directory))
-                throw new IOException("The temporary folder overlaps RDCM's data folder, so the demo can't be isolated.");
+                throw new IOException("The temporary folder overlaps RDPlex's data folder, so the demo can't be isolated.");
             var store = new ProfileStore(workspace.ProfilesPath, preserveUpgradeCheckpoint: false);
             store.Load();
             store.Save(DemoMode.Profiles());

@@ -162,7 +162,7 @@ internal static class WorkspaceBackupArchive
                     finally
                     {
                         if (!WorkspaceBackupDirectory.DeleteOnClose(lease))
-                            throw new WorkspaceBackupException(BackupProblem.Write, "RDCM could not remove its unfinished temporary backup. Check the selected folder for a .rdcm-backup temporary file.");
+                            throw new WorkspaceBackupException(BackupProblem.Write, "RDPlex could not remove its unfinished temporary backup. Check the selected folder for a .rdcm-backup temporary file.");
                     }
                 }
             }
@@ -173,8 +173,8 @@ internal static class WorkspaceBackupArchive
             throw stage switch
             {
                 BackupProblem.Verification => VerificationError(),
-                BackupProblem.Publication => new WorkspaceBackupException(stage, "RDCM could not publish the verified backup in the selected folder. Choose another location and try again."),
-                _ => new WorkspaceBackupException(stage, "RDCM could not write the backup. Check the selected folder and available disk space.")
+                BackupProblem.Publication => new WorkspaceBackupException(stage, "RDPlex could not publish the verified backup in the selected folder. Choose another location and try again."),
+                _ => new WorkspaceBackupException(stage, "RDPlex could not write the backup. Check the selected folder and available disk space.")
             };
         }
 
@@ -344,10 +344,10 @@ internal static class WorkspaceBackupArchive
     private static string Sha(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
     private static WorkspaceBackupException SizeLimit() => new(BackupProblem.Limit,
-        "The workspace exceeds RDCM’s supported backup size. Try excluding Notes if they are selected.");
+        "The workspace exceeds RDPlex’s supported backup size. Try excluding Notes if they are selected.");
 
     private static WorkspaceBackupException VerificationError() => new(BackupProblem.Verification,
-        "RDCM could not verify the workspace backup.");
+        "RDPlex could not verify the workspace backup.");
 
     private sealed class BoundedJsonBuffer(int limit, CancellationToken cancellation) : MemoryStream
     {

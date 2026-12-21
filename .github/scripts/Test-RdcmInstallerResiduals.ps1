@@ -12,13 +12,14 @@
              (the first candidate save that adds an environment label), data retention, uninstall keeps data,
              reinstall reads it, and the published 1.5.3 refused over the candidate.
     Restart  Ignore, then Cancel in RDCM (keep the session), and "Do not close applications" if Windows Installer asks.
-             RDCM is never terminated, so the installer has to finish with 3010 and stage the update for the restart
-             (Package.wxs: "Windows Installer finishes the update when the computer restarts"). A hosted runner can't
-             restart inside a job, so the restart itself isn't performed.
+             RDCM is never terminated. Before 2.5 the installer finished with 3010 and staged the update for the restart;
+             since 2.5 the program files are RDPlex.*, so RDPlex installs at once (exit 0) and the removal of 1.5.3 moves
+             the RDCM.* copies it holds aside and deletes them when the computer restarts (Package.wxs). A hosted runner
+             can't restart inside a job, so the restart itself isn't performed.
 #>
 param(
     [Parameter(Mandatory = $true)] [ValidateSet('Upgrade', 'Restart')] [string] $Scenario,
-    [Parameter(Mandatory = $true)] [string] $CandidateDir,  # RDCM-<version>-win-x64.msi + publish-sha256.txt
+    [Parameter(Mandatory = $true)] [string] $CandidateDir,  # RDPlex-<version>-win-x64.msi + publish-sha256.txt
     [Parameter(Mandatory = $true)] [string] $LogRoot,
     [switch] $ConfirmDisposableRunner
 )
@@ -30,10 +31,16 @@ $ProgressPreference = 'SilentlyContinue'
 $BaselineUrl  = 'https://github.com/behnamfaghih/RDCM/releases/download/v1.5.3/RDCM-1.5.3-win-x64.msi'
 $BaselineSha  = '53815a0f409c0ce35618fc977570141a6e8255b91ebeb8cb29cc4d3aa8852d27'
 $BaselineCode = '{3A40C512-2A3B-4937-8605-F7435A07BC5F}'
-$Shipped      = 'RDCM.exe', 'RDCM.dll', 'RDCM.runtimeconfig.json', 'RDCM.deps.json'
-$CloseText    = "RDCM is running. Close RDCM, then select Retry. (Ignore asks RDCM to close itself; you'll be asked to confirm if remote sessions are open.)"
-$exe          = Join-Path $env:LOCALAPPDATA 'Programs\RDCM\RDCM.exe'
-$installDir   = Split-Path $exe
+# The published 1.5.3 runs as Programs\RDCM\RDCM.exe (process RDCM); the candidate, built from this source, as
+# Programs\RDCM\RDPlex.exe (process RDPlex). The install folder keeps its name (TD-14).
+$OldFiles     = 'RDCM.exe', 'RDCM.dll', 'RDCM.runtimeconfig.json', 'RDCM.deps.json'
+$NewFiles     = 'RDPlex.exe', 'RDPlex.dll', 'RDPlex.runtimeconfig.json', 'RDPlex.deps.json'
+$AppProcesses = 'RDPlex', 'RDCM'
+# Package.wxs CloseRdcm: the running 1.5.3 is RDCM.exe, so the candidate asks with this text.
+$CloseText    = "RDCM (now RDPlex) is running. Close it, then select Retry. (Ignore asks it to close itself; you'll be asked to confirm if remote sessions are open.)"
+# The published package's own removal, nested in the upgrade, still asks in its own words (seen in run 50722883652).
+$BaselineCloseText = "RDCM is running. Close RDCM, then select Retry. (Ignore asks RDCM to close itself; you'll be asked to confirm if remote sessions are open.)"
+$installDir   = Join-Path $env:LOCALAPPDATA 'Programs\RDCM'
 $userdata     = Join-Path $env:LOCALAPPDATA 'RDCM'
 $LabName      = 'Residual lab (synthetic)'
 $EditName     = 'Residual Beta (synthetic)'
@@ -295,34 +302,40 @@ function Get-MsiValue([string] $Msi, [string] $Query) {
 function Get-Property([string] $Msi, [string] $Name) {
     Get-MsiValue $Msi ('SELECT `Value` FROM `Property` WHERE `Property` = ''{0}''' -f $Name)
 }
-function Get-Package([string] $Msi, [string] $Label, [string] $PinnedSha, [string] $HashFile) {
+# $Files is the package's program files, its executable first.
+function Get-Package([string] $Msi, [string] $Label, [string] $PinnedSha, [string] $HashFile, [string[]] $Files) {
     $path = (Resolve-Path -LiteralPath $Msi).Path
     $sha = Get-Sha $path
     if ($PinnedSha) { Check "$Label SHA-256 matches the pinned value" ($sha -eq $PinnedSha) $sha }
     $pkg = [pscustomobject]@{
         Path = $path; Sha = $sha; Version = Get-Property $path 'ProductVersion'; Code = Get-Property $path 'ProductCode'
-        Hashes = @{}
+        Hashes = @{}; Files = $Files; Exe = Join-Path $installDir $Files[0]
         Downgrade = (Get-MsiValue $path 'SELECT `Description` FROM `LaunchCondition` WHERE `Condition` = ''NOT WIX_DOWNGRADE_DETECTED''').Replace(
             '[ProductName]', (Get-Property $path 'ProductName'))
     }
     if ($HashFile) {
         $lines = @(Get-Content -LiteralPath $HashFile)
         foreach ($line in $lines) {
-            if ($line -match '^([0-9a-f]{64})  ([^\\/:]+)$' -and $Shipped -ccontains $Matches[2]) { $pkg.Hashes[$Matches[2]] = $Matches[1] }
+            if ($line -match '^([0-9a-f]{64})  ([^\\/:]+)$' -and $Files -ccontains $Matches[2]) { $pkg.Hashes[$Matches[2]] = $Matches[1] }
         }
         # Only the four shipped file names, once each: no other line, duplicate or path.
-        Check "$Label publish manifest lists exactly the four shipped files once each" ($lines.Count -eq $Shipped.Count -and $pkg.Hashes.Count -eq $Shipped.Count) ($pkg.Hashes.Keys -join ', ')
+        Check "$Label publish manifest lists exactly the four shipped files once each" ($lines.Count -eq $Files.Count -and $pkg.Hashes.Count -eq $Files.Count) ($pkg.Hashes.Keys -join ', ')
     }
     $pkg
 }
-function Assert-Installed($Pkg, [string] $Step) {
+# The other name's files leave with the product that installed them (TD-14). On the restart path a 1.5.3 file the
+# running 1.5.3 still holds may stay until the restart, but only when its deletion is in -PendingRestart.
+function Assert-Installed($Pkg, [string] $Step, [string[]] $PendingRestart = @()) {
     $others = @($packages | Where-Object { $_.Code -ne $Pkg.Code -and $wi.ProductState($_.Code) -eq 5 })
     Check "${Step}: only $($Pkg.Version) $($Pkg.Code) installed" ($wi.ProductState($Pkg.Code) -eq 5 -and $others.Count -eq 0)
-    $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe).FileVersion
-    Check "${Step}: RDCM.exe file version" ($version -eq "$($Pkg.Version).0") $version
+    $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($Pkg.Exe).FileVersion
+    Check "${Step}: $(Split-Path $Pkg.Exe -Leaf) file version" ($version -eq "$($Pkg.Version).0") $version
     foreach ($file in @($Pkg.Hashes.Keys)) {
         Check "${Step}: $file matches the candidate's publish output" ((Get-Sha (Join-Path $installDir $file)) -eq $Pkg.Hashes[$file])
     }
+    $left = @(@($OldFiles) + @($NewFiles) | Where-Object { $Pkg.Files -notcontains $_ -and (Test-Path -LiteralPath (Join-Path $installDir $_)) })
+    $stale = @($left | Where-Object { $PendingRestart -notcontains (Join-Path $installDir $_) })
+    Check "${Step}: no program file under the other name left in the install folder" ($stale.Count -eq 0) "left: $left; not held for the restart: $stale"
 }
 function Start-Msi([string] $Name, [string] $Arguments, [string] $Ui) {
     $script:seq++
@@ -367,9 +380,9 @@ function Assert-Data([string] $Step, [switch] $AppRan, [string[]] $Saved = @()) 
 }
 
 # --- RDCM ----------------------------------------------------------------------------------------------------------
-function Start-Rdcm([string] $Step) {
-    Check "${Step}: no RDCM process before launch" (@(Get-Process -Name RDCM -ErrorAction SilentlyContinue).Count -eq 0)
-    $p = Start-Process -FilePath $exe -PassThru; $null = $p.Handle
+function Start-Rdcm([string] $Step, $Pkg) {
+    Check "${Step}: no RDPlex or RDCM process before launch" (@(Get-Process -Name $AppProcesses -ErrorAction SilentlyContinue).Count -eq 0)
+    $p = Start-Process -FilePath $Pkg.Exe -PassThru; $null = $p.Handle
     $script:apps.Add($p)   # tracked from launch, so cleanup always has this process object
     $shown = Wait-Until { $p.Refresh(); $p.HasExited -or $p.MainWindowHandle -ne 0 } 90
     Check "${Step}: RDCM window shown within 90 s" ($shown -and -not $p.HasExited -and $p.MainWindowHandle -ne 0)
@@ -404,7 +417,7 @@ function Assert-NoRdcmDialog([string] $Step, $P) {
 # --- Installer windows: read, capture and answer each one as it opens ----------------------------------------------
 function Get-WindowKind([string] $Owner, [string] $Title, $Content) {
     $text = (@($Content.Texts) + $Title) -join "`n"
-    if ($Owner -eq 'msiexec' -and $text.Contains($CloseText)) { return 'installer-close-prompt' }
+    if ($Owner -eq 'msiexec' -and ($text.Contains($CloseText) -or $text.Contains($BaselineCloseText))) { return 'installer-close-prompt' }
     if ($Owner -eq 'msiexec' -and $text -match 'should be closed before continuing|close applications|files in use|being used by') { return 'installer-files-in-use' }
     if ($Owner -eq 'RDCM' -and $Title -eq 'Remote sessions are still active') { return 'rdcm-sessions-active' }
     if ($Owner -eq 'msiexec') { return 'installer-other' }
@@ -457,8 +470,9 @@ $failed = $false
 $session = (Get-Process -Id $PID).SessionId
 try {
     Check 'Interactive desktop session' ([Environment]::UserInteractive -and $session -ne 0) "session $session"
-    Check 'No RDCM process running' (@(Get-Process -Name RDCM -ErrorAction SilentlyContinue).Count -eq 0)
-    Check 'No prior RDCM install' (-not (Test-Path -LiteralPath $installDir) -and -not (Test-Path -LiteralPath 'HKCU:\Software\RDCM'))
+    Check 'No RDPlex or RDCM process running' (@(Get-Process -Name $AppProcesses -ErrorAction SilentlyContinue).Count -eq 0)
+    Check 'No prior RDPlex or RDCM install' (-not (Test-Path -LiteralPath $installDir) -and -not (Test-Path -LiteralPath 'HKCU:\Software\RDCM') -and
+        -not (Test-Path -LiteralPath 'HKCU:\Software\RDPlex'))
     Check 'User data folder absent or empty' (-not (Test-Path -LiteralPath $userdata) -or @(Get-ChildItem -LiteralPath $userdata -Force).Count -eq 0)
 
     # 2 (first, so the 1.5.3 install is shown to leave the data alone). The lab profile names the runner's own host and
@@ -482,11 +496,11 @@ try {
     New-Item -ItemType Directory -Path $download | Out-Null
     $baselineMsi = Join-Path $download 'RDCM-1.5.3-win-x64.msi'
     Invoke-WebRequest -Uri $BaselineUrl -OutFile $baselineMsi -TimeoutSec 180
-    $baseline = Get-Package $baselineMsi 'Published 1.5.3' $BaselineSha ''   # stops on a pin mismatch before reading the MSI
+    $baseline = Get-Package $baselineMsi 'Published 1.5.3' $BaselineSha '' $OldFiles   # stops on a pin mismatch before reading the MSI
     Check 'Published ProductCode and version' ($baseline.Code -eq $BaselineCode -and $baseline.Version -eq '1.5.3') "$($baseline.Code) $($baseline.Version)"
-    $candidateMsi = @(Get-ChildItem -LiteralPath $CandidateDir -Filter 'RDCM-*-win-x64.msi' -File)
+    $candidateMsi = @(Get-ChildItem -LiteralPath $CandidateDir -Filter 'RDPlex-*-win-x64.msi' -File)
     Check 'One candidate MSI' ($candidateMsi.Count -eq 1) (($candidateMsi | ForEach-Object Name) -join ', ')
-    $candidate = Get-Package $candidateMsi[0].FullName 'Candidate' '' (Join-Path $CandidateDir 'publish-sha256.txt')
+    $candidate = Get-Package $candidateMsi[0].FullName 'Candidate' '' (Join-Path $CandidateDir 'publish-sha256.txt') $NewFiles
     Check 'Candidate is newer than 1.5.3' ([version]$candidate.Version -gt [version]'1.5.3' -and $candidate.Code -ne $baseline.Code) "$($candidate.Version) $($candidate.Code)"
     $packages = @($baseline, $candidate)
     [GC]::Collect(); [GC]::WaitForPendingFinalizers()   # release the read-only package handles
@@ -498,7 +512,7 @@ try {
 
     # 3. The installed 1.5.3 reads the data and connects the lab profile through its own Connect button.
     $script:step = '3'
-    $rdcm = Start-Rdcm '1.5.3'
+    $rdcm = Start-Rdcm '1.5.3' $baseline
     $rdcmMain = $rdcm.MainWindowHandle
     $list = Assert-ProfilesListed '1.5.3' $rdcm
     $labItem = Find-Element $list $LabName $CT::ListItem 10
@@ -541,7 +555,7 @@ try {
         # 5. Data kept; the first candidate save that adds an environment label keeps the before-1.9.0 checkpoint.
         $script:step = '5'
         Assert-Data 'After the upgrade' -AppRan
-        $app = Start-Rdcm "$($candidate.Version) after the upgrade"
+        $app = Start-Rdcm "$($candidate.Version) after the upgrade" $candidate
         $list = Assert-ProfilesListed "$($candidate.Version) after the upgrade" $app
         $connectionsBefore = Get-Sha (Join-Path $userdata 'connections.json')
         # The checkpoint must hold the file 1.5.3 left, not one the candidate rewrote when it started.
@@ -592,7 +606,7 @@ try {
         Install-Quiet 'reinstall' $candidate 0 | Out-Null
         Assert-Installed $candidate 'Reinstall'
         Assert-Data 'Reinstall'
-        $app = Start-Rdcm 'Reinstalled'
+        $app = Start-Rdcm 'Reinstalled' $candidate
         $list = Assert-ProfilesListed 'Reinstalled' $app
         $badge = Find-Element (Find-Element $list $EditName $CT::ListItem 10) "$EditEnvironment environment" $null 10
         Check "Reinstalled app shows the kept $EditEnvironment label on the edited profile" ($null -ne $badge)
@@ -607,26 +621,29 @@ try {
         Assert-Data 'After the refusal'
     }
     else {
-        Wait-Msi $upgrade 3010
+        # Since 2.5 nothing the candidate installs is in use (its files are RDPlex.*, TD-14), so msiexec returns 0; the restart
+        # need belongs to the removal of 1.5.3 nested in the upgrade (run 50725628079), checked in step 6 below.
+        Wait-Msi $upgrade 0
         $unexpected = @($prompts | Where-Object Kind -eq 'rdcm-other')
         Check 'No unexpected RDCM window' ($unexpected.Count -eq 0) (($unexpected | ForEach-Object Title) -join ', ')
         Check 'RDCM 1.5.3 still running: the installer never terminated it' (-not $rdcm.HasExited)
         Check 'Lab session still active' ((Get-LabSession) -eq 'Active') "quser state: $(Get-LabSession)"
         Add-Shot 'RDCM 1.5.3 window after the installer finished' $rdcmMain 'rdcm-1.5.3-still-connected'
 
-        # 6. Restart path. Run 49990689913 showed what Windows Installer does with the files RDCM holds: it moves the
-        #    in-use RDCM.exe and RDCM.dll aside (C:\Config.Msi\*.rbf), installs the candidate's files in place, and
-        #    schedules only the deletion of the old copies for the restart.
+        # 6. Restart path. Run 49990689913 (before the rename) showed what Windows Installer does with the files RDCM
+        #    holds: it moves the in-use RDCM.exe and RDCM.dll aside (C:\Config.Msi\*.rbf) and schedules only the deletion
+        #    of the old copies for the restart. Since 2.5 the candidate's files have new names (RDPlex.*, TD-14), so the
+        #    files held in use are the 1.5.3 files that the removal of 1.5.3 takes away.
         $script:step = '6r'
         $logText = Get-Content -LiteralPath $upgrade.Log -Raw
         @($logText -split '\r?\n' | Where-Object { $_ -match 'in use|reboot|restart' -and $_ -notmatch 'Property\(' }) |
             Set-Content -LiteralPath (Join-Path $LogRoot 'restart-log-excerpt.txt') -Encoding utf8NoBOM
-        $heldInUse = @([regex]::Matches($logText, 'The file (.+?) is being held in use') | ForEach-Object { Split-Path $_.Groups[1].Value -Leaf } | Select-Object -Unique)
-        Check 'Upgrade log names RDCM files held in use' ($heldInUse.Count -gt 0 -and @($heldInUse | Where-Object { $Shipped -notcontains $_ }).Count -eq 0) ($heldInUse -join ', ')
-        # The deferral itself comes from /norestart; the check is that Windows Installer reports the restart as needed.
-        Check 'Upgrade log: Windows Installer reports a restart is required' ($logText -match 'requires a system restart' -and $logText -match 'restart was deferred')
+        # The removal of 1.5.3 takes away every RDCM.* file and moves the copies the running 1.5.3 holds to C:\Config.Msi
+        # (run 50725628079 logs FileRemove for all four, then reboot deletions of two .rbf copies).
+        $removed = @([regex]::Matches($logText, 'FileRemove\(,FileName=([^,]+),') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+        Check 'Upgrade log: the removal of 1.5.3 removes its program files (RDCM.*)' (@($OldFiles | Where-Object { $removed -notcontains $_ }).Count -eq 0) ($removed -join ', ')
         $scheduled = @([regex]::Matches($logText, 'Scheduling reboot operation: Deleting file (.+?)\. Must reboot') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
-        Check 'Upgrade log schedules the old in-use copies for deletion at restart' ($scheduled.Count -ge $heldInUse.Count) ($scheduled -join ', ')
+        Check 'Upgrade log schedules the old in-use copies in C:\Config.Msi for deletion at restart' ($scheduled.Count -ge 1 -and @($scheduled | Where-Object { $_ -notlike 'C:\Config.Msi\*' }).Count -eq 0) ($scheduled -join ', ')
         # Read as plain strings: deletions are pairs with an empty target, which a multi-string can drop. Entries carry a
         # prefix before \??\ ("*1\??\C:\Config.Msi\..." in run 49991366061), so everything up to \??\ is dropped.
         $raw = @((Get-Item -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager').GetValue('PendingFileRenameOperations') | Where-Object { $_ })
@@ -637,10 +654,11 @@ try {
         foreach ($path in $scheduled) {
             Check "PendingFileRenameOperations holds $path for the restart" ($pending -contains $path)
         }
-        # Nothing may rename or delete an installed RDCM file at restart: the candidate's files are already in place.
-        $touching = @($pending | Where-Object { $_ -like '*\Programs\RDCM\*' })
-        Check 'No pending restart operation touches the install folder' ($touching.Count -eq 0) ($touching -join ', ')
-        Assert-Installed $candidate 'Restart path, before the restart'
+        # Nothing may rename or delete the candidate's files at restart: they are already in place. Only a 1.5.3 file
+        # the running 1.5.3 still holds may wait in the install folder for its deletion.
+        $touching = @($pending | Where-Object { $_ -like '*\Programs\RDCM\*' -and $OldFiles -notcontains (Split-Path $_ -Leaf) })
+        Check 'No pending restart operation touches anything in the install folder but a 1.5.3 file' ($touching.Count -eq 0) ($touching -join ', ')
+        Assert-Installed $candidate 'Restart path, before the restart' $pending
         Add-Row 'Restart itself' 'NOTE' 'A GitHub-hosted runner cannot restart inside a job, so the deletion of the old copies at restart was not observed.'
         # 1.5.3 ran and connected in step 3, so it may have recorded the recent connection in settings.json.
         Assert-Data 'Restart path (RDCM still open)' -AppRan

@@ -1,4 +1,4 @@
-# Smoke-test a freshly built per-user RDCM MSI on an ephemeral Windows CI runner.
+# Smoke-test a freshly built per-user RDPlex MSI on an ephemeral Windows CI runner.
 # This is NOT a replacement for the manual real-RDP and upgrade/rollback release checklist.
 param(
     [Parameter(Mandatory = $true)]
@@ -14,7 +14,7 @@ $ErrorActionPreference = 'Stop'
 
 $installer = (Resolve-Path -LiteralPath $InstallerPath).Path
 $msiName = [IO.Path]::GetFileName($installer)
-if ($msiName -ne "RDCM-$ExpectedVersion-win-x64.msi") {
+if ($msiName -ne "RDPlex-$ExpectedVersion-win-x64.msi") {
     throw "Unexpected MSI filename: $msiName"
 }
 
@@ -30,8 +30,12 @@ if ($version -ne $ExpectedVersion) { throw "MSI ProductVersion mismatch: expecte
 Write-Host "Installer ProductVersion: $version"
 
 # Avoid accidentally modifying another installation on a shared/self-hosted machine.
-$exe = Join-Path $env:LOCALAPPDATA 'Programs\RDCM\RDCM.exe'
-if (Test-Path -LiteralPath $exe) { throw "RDCM already installed at $exe; refusing destructive test" }
+# The install folder keeps its name; 2.4.0 and older installed RDCM.exe there (TD-14).
+$installDir = Join-Path $env:LOCALAPPDATA 'Programs\RDCM'
+$exe = Join-Path $installDir 'RDPlex.exe'
+foreach ($existing in $exe, (Join-Path $installDir 'RDCM.exe')) {
+    if (Test-Path -LiteralPath $existing) { throw "RDPlex or RDCM already installed at $existing; refusing destructive test" }
+}
 
 $userdata = Join-Path $env:LOCALAPPDATA 'RDCM'
 New-Item -ItemType Directory -Path $userdata -Force | Out-Null
@@ -57,23 +61,23 @@ try {
     Invoke-Msi -Mode 'i' -LogName 'rdcm-install.log'
     $installSucceeded = $true
     if (-not (Test-Path -LiteralPath $exe)) {
-        throw "MSI install reported success, but RDCM.exe was not installed"
+        throw "MSI install reported success, but RDPlex.exe was not installed"
     }
     $fileVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe).FileVersion
     if ($fileVersion -ne "$ExpectedVersion.0") {
-        throw "Installed RDCM.exe version mismatch: $fileVersion"
+        throw "Installed RDPlex.exe version mismatch: $fileVersion"
     }
-    Write-Host "Installed RDCM.exe: $fileVersion"
+    Write-Host "Installed RDPlex.exe: $fileVersion"
 }
 finally {
     if ($installSucceeded) {
-        Write-Host 'Uninstalling RDCM without touching per-user data.'
+        Write-Host 'Uninstalling RDPlex without touching per-user data.'
         Invoke-Msi -Mode 'x' -LogName 'rdcm-uninstall.log'
     }
 }
 
 if (Test-Path -LiteralPath $exe) {
-    throw 'RDCM.exe remains after uninstall'
+    throw 'RDPlex.exe remains after uninstall'
 }
 if (-not (Test-Path -LiteralPath $sentinel)) {
     throw 'Uninstall deleted user data'

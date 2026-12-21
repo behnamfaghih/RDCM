@@ -63,7 +63,7 @@ jobs:
               $exit = $LASTEXITCODE
               Set-Content -LiteralPath (Join-Path $log "suite-$percent.log") -Value $output -Encoding utf8
             }
-            $passed = [regex]::Match($output, 'Passed (\d+) RDCM checks').Groups[1].Value
+            $passed = [regex]::Match($output, 'Passed (\d+) (?:RDCM|RDPlex) checks').Groups[1].Value
             $dpi = @([regex]::Matches($output, 'dpi=(\d+)') | ForEach-Object { [int]$_.Groups[1].Value } | Sort-Object -Unique)
             $failures = @(($output -split "`r?`n") | Where-Object { $_ -match '^FAIL' })
             $results += [ordered]@{ percent = $percent; scaleSet = $setExit -eq 0; setOutput = $set.Trim(); suiteExit = $exit

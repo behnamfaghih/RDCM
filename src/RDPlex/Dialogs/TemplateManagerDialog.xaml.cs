@@ -107,7 +107,7 @@ public partial class TemplateManagerDialog : Window
         }
         if (_store.PreservedNewerDataPath is { } kept)
             ChoiceDialog.ShowMessage(owner, "Previous template backup kept",
-                "RDCM kept a backup with newer details unchanged in the same folder.",
+                "RDPlex kept a backup with newer details unchanged in the same folder.",
                 ChoiceDialogKind.Information, $"Kept file: {kept}");
         _templates = templates.OrderBy(template => template.Name, StringComparer.OrdinalIgnoreCase).ToArray();
         UpdateList(selection);

@@ -8,7 +8,7 @@
     1. Runs the installer project's PublishRdcm target: the same clean, framework-dependent win-x64 publish (no symbols,
        ContinuousIntegrationBuild) that the MSI packages. That target already fails on any file outside RdcmShippedFile.
     2. Requires the publish folder, RdcmShippedFile and the install guide's ZIP section (docs/INSTALL.md) to name exactly the four expected files.
-    3. Writes RDCM-<version>-win-x64.zip with the in-box Compress-Archive (TD-07) and its .sha256 in sha256sum layout.
+    3. Writes RDPlex-<version>-win-x64.zip with the in-box Compress-Archive (TD-07) and its .sha256 in sha256sum layout.
     4. Reopens the ZIP: exactly those four entries at its root (no folders, no duplicates), each byte-identical to the
        published file, and the checksum line matches the archive.
     Writes manifest.json (version, commit, names, sizes and SHA-256 values) to -OutDir.
@@ -23,7 +23,7 @@ Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 
 # The four program files the MSI installs and the install guide (docs/INSTALL.md) promises; NoInstallZipChecks.Shipped holds the same list.
-$Expected = @('RDCM.exe', 'RDCM.dll', 'RDCM.deps.json', 'RDCM.runtimeconfig.json')
+$Expected = @('RDPlex.exe', 'RDPlex.dll', 'RDPlex.deps.json', 'RDPlex.runtimeconfig.json')
 
 function Assert-SameNames([string]$What, [string[]]$Actual) {
     $want = ($Expected | Sort-Object -CaseSensitive) -join ', '
@@ -55,13 +55,13 @@ Assert-SameNames 'The publish folder' @(Get-ChildItem -LiteralPath $publish -Rec
 Assert-SameNames 'RdcmShippedFile' @(([xml](Get-Content -LiteralPath $wixproj -Raw)).SelectNodes('//RdcmShippedFile') |
     ForEach-Object { $_.Include -split ';' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $section = [regex]::Match((Get-Content -LiteralPath (Join-Path $RepoRoot 'docs\INSTALL.md') -Raw), '(?ms)^### No-install ZIP.*?(?=^## |\z)').Value
-# Only the list sentence: the next one names RDCM.exe again (the embedded icon).
+# Only the list sentence: the next one names RDPlex.exe again (the embedded icon).
 $promise = [regex]::Match($section, 'exactly the four program files[^:\r\n]*:(?<list>[^\r\n]*?)\.(?:\s|$)')
 if (-not $promise.Success) { throw 'docs/INSTALL.md: the No-install ZIP section no longer lists the four program files.' }
 Assert-SameNames 'The install guide ZIP section' @([regex]::Matches($promise.Groups['list'].Value, '`([^`]+)`') | ForEach-Object { $_.Groups[1].Value })
 
 # 3. The archive and its checksum line.
-$zipName = "RDCM-$version-win-x64.zip"
+$zipName = "RDPlex-$version-win-x64.zip"
 $zip = Join-Path $OutDir $zipName
 Remove-Item -LiteralPath $zip, "$zip.sha256" -ErrorAction SilentlyContinue
 Compress-Archive -LiteralPath ($Expected | ForEach-Object { Join-Path $publish $_ }) -DestinationPath $zip -CompressionLevel Optimal

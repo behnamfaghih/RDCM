@@ -44,7 +44,7 @@ internal static class LiveSoakChecks
     /// <summary>
     /// How much each resource may rise between the start and the end of the measured rounds. Small next to what one leaked
     /// object per tab adds over a run (at least three rounds of tabs between the compared rounds), large next to the noise of
-    /// a healthy run. "Closed tabs kept" counts closed tabs whose session is still in memory: RDCM's own objects.
+    /// a healthy run. "Closed tabs kept" counts closed tabs whose session is still in memory: RDPlex's own objects.
     /// </summary>
     internal static readonly Allowance[] Allowances =
     [
@@ -314,7 +314,7 @@ internal static class LiveSoakChecks
         }
         finally
         {
-            LiveLabChecks.Enter("closing RDCM", TimeSpan.FromSeconds(60));
+            LiveLabChecks.Enter("closing RDPlex", TimeSpan.FromSeconds(60));
             window?.Close();
             folder.Delete(recursive: true);
         }

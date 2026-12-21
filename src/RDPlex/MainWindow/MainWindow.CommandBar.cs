@@ -164,7 +164,7 @@ public partial class MainWindow
             return;
         }
         _settings.ConfirmProductionConnections = confirm;
-        SavePreferences(confirm ? "RDCM will ask before connecting to Production" : "RDCM won't ask before connecting to Production");
+        SavePreferences(confirm ? "RDPlex will ask before connecting to Production" : "RDPlex won't ask before connecting to Production");
     }
 
     /// <summary>B11: turns reopening the last sessions at startup on or off and saves preferences at once.</summary>
@@ -177,7 +177,7 @@ public partial class MainWindow
         _settings.ReopenSessionsAtStartup = reopen;
         // Turned off, nothing about open tabs is kept; turned on, the tabs open when RDCM closes are recorded then.
         if (!reopen) _settings.LastSessions = null;
-        SavePreferences(reopen ? "RDCM will reopen your sessions when it next starts" : "RDCM won't reopen sessions when it starts");
+        SavePreferences(reopen ? "RDPlex will reopen your sessions when it next starts" : "RDPlex won't reopen sessions when it starts");
     }
 
     private void SetAppearance(string appearance)

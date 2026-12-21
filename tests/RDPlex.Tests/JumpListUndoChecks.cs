@@ -32,7 +32,7 @@ internal static class JumpListUndoChecks
             JumpListItems);
         run("S19 undo plans: edit, remove, add, import, bulk edit, move and bulk remove are undone exactly with a recovery point first; capture writes nothing",
             UndoEachOperation);
-        run("S19 undo guards: refused after an outside change or a second change, writing nothing; one step only; no undo for data RDCM can't vouch for",
+        run("S19 undo guards: refused after an outside change or a second change, writing nothing; one step only; no undo for data RDPlex can't vouch for",
             UndoGuards);
         run("S19 undo references: favourites and recent entries removed with a connection come back with it, and later choices for others are kept",
             UndoReferences);
@@ -245,7 +245,7 @@ internal static class JumpListUndoChecks
         // No undo when the store can't vouch for the file: nothing saved yet, or recovered from the backup.
         var empty = new ProfileStore(Path.Combine(directory, "empty", "connections.json"));
         empty.Load();
-        Check(ProfileUndo.Capture(empty, "nothing", [], [], []) is null, "no undo before RDCM has saved the file");
+        Check(ProfileUndo.Capture(empty, "nothing", [], [], []) is null, "no undo before RDPlex has saved the file");
         var damaged = new ProfileStore(Path.Combine(directory, "damaged.json"));
         damaged.Load();
         damaged.Save([alpha]);

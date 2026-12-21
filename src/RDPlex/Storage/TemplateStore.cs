@@ -251,7 +251,7 @@ public sealed class TemplateStore(string filePath)
         PreservedNewerDataPath = null;
         var normalized = Normalize(templates);
         if (_unsupported)
-            throw new NotSupportedException("This template file needs a newer version of RDCM.");
+            throw new NotSupportedException("This template file needs a newer version of RDPlex.");
         if (_loadAttempted && !_sourceKnown)
             throw new TemplateSourceChangedException();
 
@@ -321,7 +321,7 @@ public sealed class TemplateStore(string filePath)
                 versionField.ValueKind != JsonValueKind.Number || !versionField.TryGetInt32(out var version) || version < 1)
                 throw new InvalidDataException("The template file is missing required data.");
             if (version != CurrentVersion)
-                throw new NotSupportedException("This template file needs a newer version of RDCM.");
+                throw new NotSupportedException("This template file needs a newer version of RDPlex.");
             var document = root.Deserialize<TemplateDocument>(Options);
             return Normalize(document?.Templates ?? throw new InvalidDataException("The template file has no templates list."));
         }
@@ -350,7 +350,7 @@ public sealed class TemplateStore(string filePath)
     {
         if (templates.Count > MaxTemplates)
         {
-            throw new InvalidDataException($"RDCM can store up to {MaxTemplates} templates.");
+            throw new InvalidDataException($"RDPlex can store up to {MaxTemplates} templates.");
         }
         var result = new List<ConnectionTemplate>(templates.Count);
         var ids = new HashSet<Guid>();

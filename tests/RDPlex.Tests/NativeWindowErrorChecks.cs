@@ -104,7 +104,7 @@ internal static class NativeWindowErrorChecks
                 ("reading the connection state", () => typeof(EmbeddedRdpControl).GetMethod("Poll", NonPublicInstance)!.Invoke(session, null)),
                 ("disconnecting", session.DisconnectSession),
                 ("moving keyboard focus into it", () => Require(!session.FocusRemoteDesktop(), "Focus reports failure.")),
-                ("making RDCM the active window again", () => Require(!session.ActivateMainWindow(main), "Activation reports failure.")),
+                ("making RDPlex the active window again", () => Require(!session.ActivateMainWindow(main), "Activation reports failure.")),
                 ("describing why the connection ended", () => Require(Adapter<IRdpNativeClient>(session, "_controller", "_client").DescribeDisconnect(516).Description is null,
                     "No description after the error.")),
                 ("reading how the session signed in", () => Require(Adapter<IRdpNativeClient>(session, "_controller", "_client").ReadConnectedAuthenticationType() is null,
@@ -250,7 +250,7 @@ internal static class NativeWindowErrorChecks
         Require(!armed, $"The test raised its error in {where}'s window procedure.");
         Require(reached.Count == 0 && escaped is null,
             $"A native error in {where}'s window procedure stays out of Windows Forms' error handling (it reached it as " +
-            $"{reached.FirstOrDefault()?.GetType().Name ?? escaped?.GetType().Name}, which shows Windows Forms' error dialog or closes RDCM).");
+            $"{reached.FirstOrDefault()?.GetType().Name ?? escaped?.GetType().Name}, which shows Windows Forms' error dialog or closes RDPlex).");
         RequireFailedWithE6(tab, generationBefore, where);
     }
 
@@ -268,7 +268,7 @@ internal static class NativeWindowErrorChecks
 
     private static void RequireOthersUnaffected(MainWindow window, WorkspaceTab other, int tabCount)
     {
-        Require(window.IsVisible && window.IsEnabled && window.Tabs.Count == tabCount, $"RDCM's window is open and enabled, with all {tabCount} tabs.");
+        Require(window.IsVisible && window.IsEnabled && window.Tabs.Count == tabCount, $"RDPlex's window is open and enabled, with all {tabCount} tabs.");
         Require(other.Session.Snapshot.State == RdpSessionState.Connecting && other.Session.Snapshot.EndReason != RdpEndReason.ControlError,
             $"The other tab is still connecting, unaffected (state {other.Session.Snapshot.State}).");
     }
@@ -342,7 +342,7 @@ internal static class NativeWindowErrorChecks
             }
         }
         Require(escaped is null,
-            $"A native error from {where} stays out of the message loop (it left it as {escaped?.GetType().Name}, which closes RDCM).");
+            $"A native error from {where} stays out of the message loop (it left it as {escaped?.GetType().Name}, which closes RDPlex).");
         RequireFailedWithE6(tab, generationBefore, where);
     }
 

@@ -1,10 +1,10 @@
-# RDCM product vision
+# RDPlex product vision
 
 > Planning document · reviewed 12 December 2026 against RDCM 1.5.3 · companion documents: [Feature backlog](FEATURE-BACKLOG.md), [UI and UX design](UI-UX-DESIGN.md), [Technical decisions](TECHNICAL-DECISIONS.md), [Roadmap](ROADMAP.md), [Definition of Done](DEFINITION-OF-DONE.md)
 
 ## Vision
 
-RDCM is a fast, calm and trustworthy home for the Remote Desktop connections a technical person uses every day. It finds any saved server in a keystroke, opens it in a tab that stays sharp on every monitor, explains clearly what went wrong when a connection fails, and never loses or leaks the user's data.
+RDPlex is a fast, calm and trustworthy home for the Remote Desktop connections a technical person uses every day. It finds any saved server in a keystroke, opens it in a tab that stays sharp on every monitor, explains clearly what went wrong when a connection fails, and never loses or leaks the user's data.
 
 It stays small on purpose. It is a Windows-native RDP connection manager, not a remote-access platform, and it aims to beat larger commercial tools on the things people do dozens of times a day.
 
@@ -20,7 +20,7 @@ It stays small on purpose. It is a Windows-native RDP connection manager, not a 
 
 **How needs change with scale** (used to rank the [backlog](FEATURE-BACKLOG.md)):
 
-| Connections | Daily frustration | What RDCM needs |
+| Connections | Daily frustration | What RDPlex needs |
 |---|---|---|
 | 10 | Typing the same details, password prompts | Quick setup, Quick Connect, fewer prompts |
 | 100 | Finding the right server, remembering which one is production | Search, favourites, recents, environment labels |
@@ -30,7 +30,7 @@ It stays small on purpose. It is a Windows-native RDP connection manager, not a 
 ## Product principles
 
 1. **Daily work first.** The common path (find, connect, switch, recover) gets the most attention, and every command is reachable from the keyboard.
-2. **Windows owns security.** Sign-in goes through Windows Security. RDCM never collects, stores, logs or exports passwords.
+2. **Windows owns security.** Sign-in goes through Windows Security. RDPlex never collects, stores, logs or exports passwords.
 3. **Never lose data.** Saves are atomic, changes are previewed, recovery points come before risky operations, and data written by a newer version is never silently overwritten.
 4. **Native and light.** WPF, .NET and supported Windows APIs only. No third-party runtime code.
 5. **Accessible by design.** Keyboard, Narrator, High Contrast and mixed-DPI monitors are requirements, not polish ([ACCESSIBILITY.md](ACCESSIBILITY.md)).
@@ -43,12 +43,12 @@ It stays small on purpose. It is a Windows-native RDP connection manager, not a 
 |---|---|
 | Completely free and open source (MIT) | [LICENSE](../LICENSE) |
 | Zero third-party runtime dependencies | No NuGet runtime packages; only `Microsoft.NETCore.App` and `Microsoft.WindowsDesktop.App` ([TD-08](TECHNICAL-DECISIONS.md#td-08-dependency-compliance)) |
-| No new third-party build or test dependencies | Tests use the built-in `RDCM.Tests` runner; WiX is the only third-party build tool and is not extended |
+| No new third-party build or test dependencies | Tests use the built-in `RDPlex.Tests` runner; WiX is the only third-party build tool and is not extended |
 | No external UI frameworks, component libraries or icon packages | WPF styles in `Themes/`; icons from the in-box Segoe Fluent Icons font (Segoe MDL2 Assets on Windows 10) |
 | No required external executables | The app starts no external process |
-| No cloud services, subscriptions, paid APIs, accounts or telemetry | RDCM makes no network connection except the Remote Desktop session and user-requested reachability checks |
+| No cloud services, subscriptions, paid APIs, accounts or telemetry | RDPlex makes no network connection except the Remote Desktop session and user-requested reachability checks |
 | No application-managed password storage | An automated check fails if a credential field appears in saved data |
-| No unnecessary background services | Nothing runs when RDCM is closed; no background polling |
+| No unnecessary background services | Nothing runs when RDPlex is closed; no background polling |
 | .NET 10, WPF and Windows-native architecture | Preserved; changes reuse the existing partial-class layout and stores |
 | Compatibility with existing saved data and upgrade paths | Additive data changes only, newer-data protection, checkpoints ([TD-01](TECHNICAL-DECISIONS.md#td-01-forward-compatible-saved-data)) |
 | Lightweight and maintainable by one person | Stage-sized work with a [Definition of Done](DEFINITION-OF-DONE.md) |
@@ -87,7 +87,7 @@ Researched 11 December 2026 from vendor documentation and public issue trackers.
 | [TigerVNC](https://tigervnc.org/doc/vncviewer.html) and [RealVNC](https://help.realvnc.com/hc/en-us/articles/360003502672) | VNC viewers and remote access | Searchable connect history; shared read-only device lists | Different protocol; RealVNC requires sign-in and paid plans for many uses |
 | [RustDesk](https://rustdesk.com/pricing) (AGPL) | Remote support with its own relay | Recent, Favourites and tags as tabs; bulk actions | Address book needs the paid Pro server |
 
-**What this means for RDCM.** Mixed-DPI scaling is the most common complaint about Windows RDP managers, and RDCM already handles it. Every surveyed manager offers credential storage; RDCM deliberately leaves that to Windows and, from 2.1, lets Windows remember sign-ins instead ([TD-04](TECHNICAL-DECISIONS.md#td-04-windows-managed-sign-in-experimental)). Import from the tools people are leaving, retry-until-available, bulk editing and full screen are standard and missing from RDCM.
+**What this means for RDPlex.** Mixed-DPI scaling is the most common complaint about Windows RDP managers, and RDPlex already handles it. Every surveyed manager offers credential storage; RDPlex deliberately leaves that to Windows and, from 2.1, lets Windows remember sign-ins instead ([TD-04](TECHNICAL-DECISIONS.md#td-04-windows-managed-sign-in-experimental)). Import from the tools people are leaving, retry-until-available, bulk editing and full screen are standard and missing from RDPlex.
 
 ## Differentiators
 

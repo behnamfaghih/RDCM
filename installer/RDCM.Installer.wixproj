@@ -1,10 +1,10 @@
 <Project Sdk="WixToolset.Sdk/7.0.1">
   <!--
-    Builds the per-user RDCM MSI from a framework-dependent win-x64 publish of src\RDPlex\RDPlex.csproj:
+    Builds the per-user RDPlex MSI from a framework-dependent win-x64 publish of src\RDPlex\RDPlex.csproj:
 
       dotnet build installer\RDCM.Installer.wixproj -c Release
 
-    Output: installer\bin\x64\Release\RDCM-<version>-win-x64.msi
+    Output: installer\bin\x64\Release\RDPlex-<version>-win-x64.msi
     Version and product identity come from ..\Directory.Build.props.
   -->
   <PropertyGroup>
@@ -13,7 +13,7 @@
     <Platform>x64</Platform>
     <!-- The WiX Toolset v7 EULA (Open Source Maintenance Fee terms); accepted for this project by its owner. -->
     <AcceptEula>wix7</AcceptEula>
-    <OutputName>RDCM-$(Version)-win-x64</OutputName>
+    <OutputName>RDPlex-$(Version)-win-x64</OutputName>
     <RdcmPublishDir>$(MSBuildProjectDirectory)\obj\publish\$(Configuration)\</RdcmPublishDir>
     <DefineConstants>ProductVersion=$(Version);ProductName=$(Product);Manufacturer=$(Company);PublishDir=$(RdcmPublishDir);AssetsDir=$(MSBuildProjectDirectory)\..\src\RDPlex\Assets</DefineConstants>
     <!-- Pin exact package versions and their hashes for reproducible, auditable restores. -->
@@ -34,7 +34,7 @@
 
   <!-- Exactly these files ship. Anything else in the publish output fails the build until it is reviewed. -->
   <ItemGroup>
-    <RdcmShippedFile Include="RDCM.exe;RDCM.dll;RDCM.runtimeconfig.json;RDCM.deps.json" />
+    <RdcmShippedFile Include="RDPlex.exe;RDPlex.dll;RDPlex.runtimeconfig.json;RDPlex.deps.json" />
   </ItemGroup>
 
   <Target Name="PublishRdcm" BeforeTargets="BeforeBuild">
@@ -68,7 +68,7 @@
           -p:TimestampUrl=<RFC 3161 timestamp server URL> [-p:SignToolPath=<path to signtool.exe>]
 
     The certificate is used from the current user's certificate store (a hardware token's certificate appears there
-    through its provider). RDCM.exe and RDCM.dll are signed before they are packaged, then the MSI itself is signed;
+    through its provider). RDPlex.exe and RDPlex.dll are signed before they are packaged, then the MSI itself is signed;
     each signature is SHA-256 and timestamped, and is verified with "signtool verify /pa" (a test certificate that this
     PC doesn't trust fails that check; pass -p:SkipSignatureVerification=true only for such tests).
   -->
@@ -85,12 +85,12 @@
           Condition="'$(SignOutput)' == 'true' or '$(SigningCertificateThumbprint)' != ''">
     <Error Condition="'$(SigningCertificateThumbprint)' == ''" Text="Signing needs -p:SigningCertificateThumbprint=&lt;certificate thumbprint&gt;." />
     <Error Condition="'$(TimestampUrl)' == ''" Text="Signing needs -p:TimestampUrl=&lt;RFC 3161 timestamp server URL&gt;, so the signatures stay valid after the certificate expires." />
-    <Error Condition="'$(SignOutput)' != 'true'" Text="Signing the RDCM binaries also requires signing the MSI. Remove the SignOutput override." />
+    <Error Condition="'$(SignOutput)' != 'true'" Text="Signing the RDPlex binaries also requires signing the MSI. Remove the SignOutput override." />
   </Target>
 
   <Target Name="SignRdcmBinaries" AfterTargets="PublishRdcm" Condition="'$(SigningCertificateThumbprint)' != ''">
-    <Exec Command="$(_RdcmSign) &quot;$(RdcmPublishDir)RDCM.exe&quot; &quot;$(RdcmPublishDir)RDCM.dll&quot;" />
-    <Exec Condition="'$(SkipSignatureVerification)' != 'true'" Command="$(_RdcmVerify) &quot;$(RdcmPublishDir)RDCM.exe&quot; &quot;$(RdcmPublishDir)RDCM.dll&quot;" />
+    <Exec Command="$(_RdcmSign) &quot;$(RdcmPublishDir)RDPlex.exe&quot; &quot;$(RdcmPublishDir)RDPlex.dll&quot;" />
+    <Exec Condition="'$(SkipSignatureVerification)' != 'true'" Command="$(_RdcmVerify) &quot;$(RdcmPublishDir)RDPlex.exe&quot; &quot;$(RdcmPublishDir)RDPlex.dll&quot;" />
   </Target>
 
   <!-- WiX Toolset signing hook: signs the built MSI. -->

@@ -126,9 +126,9 @@
                                    VerticalAlignment="Center" Margin="0,0,12,0" />
                             <ComboBox x:Name="EnvironmentBox" AutomationProperties.Name="Environment"
                                       AutomationProperties.LabeledBy="{Binding ElementName=EnvironmentLabel}"
-                                      AutomationProperties.HelpText="Shown as text on the connection, its tabs and the session toolbar. RDCM can ask before connecting to Production." />
+                                      AutomationProperties.HelpText="Shown as text on the connection, its tabs and the session toolbar. RDPlex can ask before connecting to Production." />
                         </DockPanel>
-                        <TextBlock Text="Shown as text on the connection, its tabs and the session toolbar. RDCM can ask before connecting to Production."
+                        <TextBlock Text="Shown as text on the connection, its tabs and the session toolbar. RDPlex can ask before connecting to Production."
                                    Style="{StaticResource FieldHintText}" />
                         <TextBlock x:Name="EnvironmentError" Style="{StaticResource FieldErrorText}" />
 
@@ -174,13 +174,13 @@
                                    AutomationProperties.HeadingLevel="Level2" Margin="0,0,0,12" />
                         <Label Content="_Username" Target="{Binding ElementName=UsernameBox}" />
                         <TextBox x:Name="UsernameBox" AutomationProperties.Name="Username (optional)"
-                                 AutomationProperties.HelpText="Optional. RDCM never stores passwords; Windows asks when connecting and can remember the sign-in."
+                                 AutomationProperties.HelpText="Optional. RDPlex never stores passwords; Windows asks when connecting and can remember the sign-in."
                                  local:UiAssist.Placeholder="Optional, e.g. DOMAIN\user" />
                         <TextBlock x:Name="UsernameError" Style="{StaticResource FieldErrorText}" />
                         <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                             <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE72E;" FontSize="11"
                                        Foreground="{DynamicResource SecondaryText}" Margin="0,0,6,0" />
-                            <TextBlock Text="RDCM never stores passwords. Windows asks when you connect."
+                            <TextBlock Text="RDPlex never stores passwords. Windows asks when you connect."
                                        Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
                         </StackPanel>
                         <!-- B7: as mstsc /admin, set before each connection. -->
@@ -205,7 +205,7 @@
                               AutomationProperties.HeadingLevel="Level2">
                         <StackPanel Margin="0,8,0,0">
                             <TextBlock Style="{StaticResource CaptionText}" TextWrapping="Wrap"
-                                       Text="Leave empty to connect directly. Windows asks for the gateway sign-in or uses one it remembers; RDCM stores no password." />
+                                       Text="Leave empty to connect directly. Windows asks for the gateway sign-in or uses one it remembers; RDPlex stores no password." />
                             <Label Content="RD Gateway _host" Target="{Binding ElementName=GatewayBox}" Margin="0,8,0,0" />
                             <TextBox x:Name="GatewayBox" AutomationProperties.Name="RD Gateway host (optional)"
                                      AutomationProperties.HelpText="Optional. The gateway's computer name or IP address, with :port only if it isn't 443. Leave empty to connect directly."
@@ -240,7 +240,7 @@
                             <Label Content="_Windows key combinations" Target="{Binding ElementName=DisplayWindowsKeys}" Margin="0,12,0,0" />
                             <ComboBox x:Name="DisplayWindowsKeys" DisplayMemberPath="Label"
                                       AutomationProperties.Name="Windows key combinations"
-                                      AutomationProperties.HelpText="Where shortcuts such as Alt+Tab and the Windows key go while you work in the session. Only in full screen is the default. With On the remote computer, press Ctrl+Alt+Left or Ctrl+Alt+Right where the remote computer reports them, or use Release keyboard, to return to RDCM." />
+                                      AutomationProperties.HelpText="Where shortcuts such as Alt+Tab and the Windows key go while you work in the session. Only in full screen is the default. With On the remote computer, press Ctrl+Alt+Left or Ctrl+Alt+Right where the remote computer reports them, or use Release keyboard, to return to RDPlex." />
                             <!-- B3: as mstsc's "Use all my monitors for the remote session"; set before each connection in the new tab. -->
                             <Label Content="Fu_ll screen monitors" Target="{Binding ElementName=DisplayMonitors}" Margin="0,12,0,0" />
                             <ComboBox x:Name="DisplayMonitors" DisplayMemberPath="Label"

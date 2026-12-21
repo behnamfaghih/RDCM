@@ -75,7 +75,7 @@ internal static class MremotengImportChecks
         Check(plan.Rows.Select(row => row.Action).SequenceEqual(["Add", "Skip", "Skip", "Add", "Add", "Skip"]),
             $"Gateway rows start as Skip until chosen: {string.Join(", ", plan.Rows.Select(row => row.Action))}.");
         Check(plan.Rows[1].Reason.Contains("RD Gateway", StringComparison.Ordinal) && plan.Rows[4].Reason.Contains(MremotengFileImport.ProtocolNotStoredNote, StringComparison.Ordinal),
-            "The rows say why a gateway row is skipped and which defaults RDCM can't know.");
+            "The rows say why a gateway row is skipped and which defaults RDPlex can't know.");
         Check(plan.Summary.StartsWith("3 to add · 2 to skip", StringComparison.Ordinal) && plan.Summary.Contains(ProfileChangePlan.MremotengImportNote, StringComparison.Ordinal) &&
               !plan.Summary.Contains(ProfileChangePlan.RdgImportNote, StringComparison.Ordinal),
             $"The summary counts connections, not the file row, and says what an mRemoteNG import never applies: {plan.Summary}");
@@ -112,7 +112,7 @@ internal static class MremotengImportChecks
                              string.Join("\n", store.GetRecoveryPoints().Select(point => File.ReadAllText(point.FilePath))) +
                              string.Join("\n", results.Select(Describe));
             foreach (var secret in Secrets)
-                Check(!everything.Contains(secret, StringComparison.Ordinal), $"A credential value reached RDCM: {secret}.");
+                Check(!everything.Contains(secret, StringComparison.Ordinal), $"A credential value reached RDPlex: {secret}.");
             Check(store.Load().Count == 3, "All three connections are saved, without any credential.");
         }
         finally
@@ -129,7 +129,7 @@ internal static class MremotengImportChecks
         [
             MremotengFileImport.ProtocolReason("SSH version 2"), MremotengFileImport.ProtocolReason("Telnet"),
             MremotengFileImport.ProtocolReason("VNC"), MremotengFileImport.ProtocolReason("HTTPS"),
-            MremotengFileImport.ProtocolReason("a protocol RDCM doesn't know")
+            MremotengFileImport.ProtocolReason("a protocol RDPlex doesn't know")
         ];
         for (var index = 0; index < expected.Length; index++)
             Check(results[index] is { Profile: null, IsInformation: false } && results[index].SkipReason == expected[index],
@@ -215,7 +215,7 @@ internal static class MremotengImportChecks
         var unclear = MremotengFileImport.Parse("one.xml", Encoding.UTF8.GetBytes(Doc($"<Node Name=\"F\" Type=\"Container\" Port=\"3390\">{Rdp.Replace("Port=\"3389\"", "Port=\"3389\" InheritPort=\"maybe\"")}</Node>")));
         Check(unclear is [{ Profile: null } only] && only.SkipReason == MremotengFileImport.InheritReason, "An unclear inheritance flag inside a folder is skipped.");
         Check(MremotengFileImport.Parse("one.xml", Encoding.UTF8.GetBytes(Doc(Rdp.Replace("Port=\"3389\"", "Port=\"3391\" InheritPort=\"maybe\""))))
-              is [{ Profile.Port: 3391 }], "mRemoteNG ignores the inheritance flags of a connection at the top of the file, and so does RDCM.");
+              is [{ Profile.Port: 3391 }], "mRemoteNG ignores the inheritance flags of a connection at the top of the file, and so does RDPlex.");
         SkipOne(Rdp.Replace("Port=\"3389\"", "Port=\"70000\""), MremotengFileImport.InvalidPortReason, "A port out of range");
         SkipOne(Rdp.Replace("Hostname=\"s.example.test\"", "Hostname=\"\""), MremotengFileImport.NoHostReason, "No host");
         SkipOne(Rdp.Replace("Hostname=\"s.example.test\"", "Hostname=\"s.example.test:3390\""), MremotengFileImport.InvalidHostReason, "A host with an inline port");

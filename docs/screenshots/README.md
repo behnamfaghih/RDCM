@@ -1,6 +1,6 @@
-# RDCM screenshots
+# RDPlex screenshots
 
-RDCM's own window with a fictional organisation's 26 connections, in the dark and light themes. Each picture follows your GitHub theme; the links under it open both versions at full size (1280 × 800).
+RDPlex's own window with a fictional organisation's 26 connections, in the dark and light themes. Each picture follows your GitHub theme; the links under it open both versions at full size (1280 × 800).
 
 [Overview](#overview) · [Search and tags](#search-and-tags) · [Go to…](#go-to) · [Connection editor](#connection-editor) · [Importing .rdp files](#importing-rdp-files) · [Add several connections](#add-several-connections) · [Production confirmation](#production-confirmation) · [Failure and recovery](#failure-and-recovery) · [Sessions](#sessions) · [How these were made](#how-these-were-made)
 
@@ -10,7 +10,7 @@ Nested groups with environment labels, favourites, recent connections and three 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="overview-dark.png">
-  <img src="overview-light.png" alt="RDCM with grouped connections and four session tabs, the selected one connecting to Perth branch server">
+  <img src="overview-light.png" alt="RDPlex with grouped connections and four session tabs, the selected one connecting to Perth branch server">
 </picture>
 
 [Dark](overview-dark.png) · [Light](overview-light.png)
@@ -110,8 +110,8 @@ The print server's name doesn't resolve. The tab says what Remote Desktop report
 
 ## How these were made
 
-- **Script:** [`New-RdcmScreenshots.ps1`](../../.github/scripts/New-RdcmScreenshots.ps1) runs `RDPlex.Tests.exe --screenshots <folder>` ([`ScreenshotTour.cs`](../../tests/RDPlex.Tests/ScreenshotTour.cs)). It imports the data set into a new temporary folder through RDCM's own JSON import, adds the favourites, recent connections and pinned saved views, and opens RDCM's real window with a visible frame of 1280 × 800 on a display at 100 % (it refuses any other scale).
+- **Script:** [`New-RdcmScreenshots.ps1`](../../.github/scripts/New-RdcmScreenshots.ps1) runs `RDPlex.Tests.exe --screenshots <folder>` ([`ScreenshotTour.cs`](../../tests/RDPlex.Tests/ScreenshotTour.cs)). It imports the data set into a new temporary folder through RDPlex's own JSON import, adds the favourites, recent connections and pinned saved views, and opens RDPlex's real window with a visible frame of 1280 × 800 on a display at 100 % (it refuses any other scale).
 - **Data:** [`demo-profiles.json`](demo-profiles.json), an invented organisation: host names under `example.com`, `example.net` and `.test`, and addresses only from the documentation ranges 192.0.2.0/24, 198.51.100.0/24 and 203.0.113.0/24. No real host, account or password.
 - **Runner:** the manual workflow [`rdcm-screenshots.yml`](../../.github/workflows/rdcm-screenshots.yml) on a GitHub-hosted Windows Server 2022 runner with the display at 1920 × 1080 and 100 %, run 50214539219 on 18 December 2026. The two Go to… pictures come from run 50624970065 on 20 December 2026, after Go to… gained **Check connection to selected connections**; that run's other pictures were unchanged. The dark overview, the dark failure recovery picture and the social preview come from run 50628231465 on 20 December 2026, after the title bar fix (C14); that run's other pictures were unchanged apart from the text caret in add-several-dark. The run checks that the main window's title bar is dark in each dark picture and light in each light picture.
-- **What is captured:** RDCM's own windows only (PrintWindow), a dialog composed over its main window at its real position. No remote desktop is shown: every connection is fictional, so each tab shows the state RDCM really reached.
+- **What is captured:** RDPlex's own windows only (PrintWindow), a dialog composed over its main window at its real position. No remote desktop is shown: every connection is fictional, so each tab shows the state RDPlex really reached.
 - [`docs/social-preview.png`](../social-preview.png) (1280 × 640) is composed by the run that made the dark overview.

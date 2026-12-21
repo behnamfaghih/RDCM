@@ -1,4 +1,4 @@
-# RDCM UI and UX design
+# RDPlex UI and UX design
 
 > Design review and direction · reviewed 12 December 2026 against RDCM 1.5.3 · backlog IDs refer to the [Feature backlog](FEATURE-BACKLOG.md); the technical basis is in [TD-09](TECHNICAL-DECISIONS.md#td-09-visual-foundation-and-airspace)
 
@@ -11,13 +11,13 @@ Reviewed: every window and dialog in the repository (`MainWindow.xaml`, `Session
 1. **Airspace.** The remote desktop is a native HWND. WPF can't draw over it, so nothing may overlay a connected session; the rules are in [TD-09](TECHNICAL-DECISIONS.md#td-09-visual-foundation-and-airspace). This also rules out an overlay drawer for narrow windows: the sidebar must push the session aside, never cover it.
 2. **Per-monitor DPI.** Everything must render natively at 100–250% and when moving between monitors. Only vector shapes and font glyphs; no bitmaps in chrome.
 3. **High Contrast wins.** In a contrast theme every colour comes from `SystemColors`; environment colours fall back to text labels.
-4. **Keys typed in a session belong to the remote computer.** RDCM shortcuts never fire from the session surface, so every action needs a visible control or a palette entry as well as a shortcut.
+4. **Keys typed in a session belong to the remote computer.** RDPlex shortcuts never fire from the session surface, so every action needs a visible control or a palette entry as well as a shortcut.
 5. **In-box assets only.** Segoe UI (Segoe UI Variable on Windows 11) and Segoe Fluent Icons (Segoe MDL2 Assets on Windows 10).
 6. **One maintainer.** Changes go through shared styles and tokens, never one-off values.
 
 ## Current design system
 
-RDCM already has a sound base: semantic colour tokens (`WindowBackground`, `PanelBackground`, `SelectedBackground`, `AccentBrush`, `WarningBrush` and so on) for Dark, Light and High Contrast; a type scale (Caption 12, Body 13, Subtitle 16, Title 20); control corners of 4 and overlay corners of 6; a visible 2 px focus ring; and consistent dialog anatomy (Title heading, caption description, footer band with right-aligned buttons, primary first). Its weaknesses are the absence of spacing and size tokens, a few inconsistent values, and some contrast gaps.
+RDPlex already has a sound base: semantic colour tokens (`WindowBackground`, `PanelBackground`, `SelectedBackground`, `AccentBrush`, `WarningBrush` and so on) for Dark, Light and High Contrast; a type scale (Caption 12, Body 13, Subtitle 16, Title 20); control corners of 4 and overlay corners of 6; a visible 2 px focus ring; and consistent dialog anatomy (Title heading, caption description, footer band with right-aligned buttons, primary first). Its weaknesses are the absence of spacing and size tokens, a few inconsistent values, and some contrast gaps.
 
 **Measured contrast (WCAG 2.2):**
 
@@ -46,14 +46,14 @@ Text inputs and combo boxes therefore rely on a background difference of about 1
 | **Loading and failure panel** | Classified reason with a next step; **Try again**, **Close tab**, redacted **Copy details**; reconnect attempt counts | No evidence of what failed (name or port); no **Edit…**; no "reconnect when available"; an indeterminate bar with no elapsed time | B5, B6 |
 | **Go to… (command palette)** | A separate window, so it works above sessions; `>` for commands; Sessions mode with counts and state filter; live result count; footer hints | Subtitles truncate (the domain and user crowd out the group); no actions for the selected item; no match highlighting | C8, A19 |
 | **Quick Connect** | Minimal; says "Windows handles sign-in"; IPv6 example; inline error | No way to keep a useful private session as a profile | A22 |
-| **Connection editor** | Labels with access keys; "RDCM never stores passwords"; **Save** and **Save & connect**; group suggestions; Tags and Local resources expanders; unsaved-changes prompt | Template controls sit above Name; Notes accept one line; no duplicate warning; the form will grow with display, environment and sign-in options | C3, A14, A2 |
+| **Connection editor** | Labels with access keys; "RDPlex never stores passwords"; **Save** and **Save & connect**; group suggestions; Tags and Local resources expanders; unsaved-changes prompt | Template controls sit above Name; Notes accept one line; no duplicate warning; the form will grow with display, environment and sign-in options | C3, A14, A2 |
 | **Settings** | — | There is no settings surface: appearance is in the command bar, density in the sidebar, and other choices are implicit | C5 |
 | **Import and export** | File picker, then a review dialog listing Action, Profile and Reason with a live summary; Apply disabled until there is something to apply | JSON only; no filter by action for a 1,000-row import; no comparison for duplicates | A1a, A2 |
 | **Backup and recovery** | Backup dialog states what's included and excluded, makes notes opt-in with a warning, and warns about plaintext; Restore uses the same review dialog with a recovery-point picker | Both live on the main bar; recovery is the only undo | C2, A20 |
 | **Confirmations** (`ChoiceDialog`) | Icon by kind, message, optional **Show details**, primary first, default focus | Heading uses Subtitle 16 while other dialogs use Title 20; button widths vary (72–137 px across dialogs) | C9 |
 | **Management dialogs** (saved views, tags, templates) | Lists with names and summaries; live status text | Up to five actions plus Done crowd the footer of the Saved views dialog | C9 |
 | **Context menus** | Separate HWNDs, so they appear above sessions; the tab menu shows icons and shortcuts | Order differs from the palette's categories | C9 |
-| **Status bar** | Session summary; the persistent "RDCM saves no passwords" promise; background session failures announced | Messages vanish with no action attached; the session summary isn't clickable | C7, A20 |
+| **Status bar** | Session summary; the persistent "RDPlex saves no passwords" promise; background session failures announced | Messages vanish with no action attached; the session summary isn't clickable | C7, A20 |
 
 ## Cross-cutting evaluation
 
@@ -115,7 +115,7 @@ Environment colours reach at least 4.9:1 against the panel in both themes. Badge
 **Components.** Accent-filled primary buttons; neutral standard buttons; subtle buttons in toolbars; inputs with a 1 px stroke that turns into a 2 px accent line on focus; rows with a 3 px left stripe in the environment colour and the existing selection indicator; tabs with a state dot, the name, and an environment badge; dialogs using the existing footer band.
 
 ```
-┌ RDCM ─────────────────────────────────────────────────────────────── ─ □ × ┐
+┌ RDPlex ───────────────────────────────────────────────────────────── ─ □ × ┐
 │ ☰  + New   ▶ Connect   ✎ Edit   ⋯   Data ▾              ⌕ Go to…  Ctrl⇧P  ⚙ │
 ├──────────────────────────┬─────────────────────────────────────────────────┤
 │ ⌕ Search connections     │ ● Web 01 PROD ×  ● DB 01 PROD ×  ○ Build 01 × ▾12│
@@ -166,7 +166,7 @@ Text reaches at least 7:1; inputs at least 3.47:1; environment colours at least 
 **Components.** Resizable column headers with sort; inline badges; an inspector with Connect and Edit; a status column with text such as "failed 14:02".
 
 ```
-┌ RDCM ─────────────────────────────────────────────────────────────── ─ □ × ┐
+┌ RDPlex ───────────────────────────────────────────────────────────── ─ □ × ┐
 │ ▣ │ ⌕ filter or quick connect…                       3 open · 1 failed   ⚙ │
 │ ★ ├────────────────────────────────────────────────────────┬───────────────┤
 │ ⟲ │ NAME          HOST                 USER       ENV  LAST│ Web Server 01 │
@@ -206,7 +206,7 @@ Text reaches at least 7:1; inputs at least 3.47:1; environment colours at least 
 **Components.** Cards with a large icon, name, environment chip and Connect button; filter chips; a hero empty state.
 
 ```
-┌ RDCM ─────────────────────────────────────────────────────── ─ □ × ┐
+┌ RDPlex ───────────────────────────────────────────────────── ─ □ × ┐
 │   Home     Connections     Sessions (3)            ⌕ Search    ⚙   │
 ├────────────────────────────────────────────────────────────────────┤
 │  Favourites                                                        │
@@ -242,7 +242,7 @@ Text reaches at least 7:1; inputs at least 3.47:1; environment colours at least 
 - From **C**, a welcoming first-run composition (Display type, two clear actions) and nothing else.
 - From both, a status bar that carries actions.
 
-Why A: it serves the daily job at every inventory size, keeps the accessibility and High Contrast strengths RDCM already has, builds on the token system in `Themes/`, and fits a single maintainer. Its polish comes from consistency, contrast and precise spacing, which reviewers notice in a portfolio piece because those are hard to fake.
+Why A: it serves the daily job at every inventory size, keeps the accessibility and High Contrast strengths RDPlex already has, builds on the token system in `Themes/`, and fits a single maintainer. Its polish comes from consistency, contrast and precise spacing, which reviewers notice in a portfolio piece because those are hard to fake.
 
 ## Recommended design system
 
@@ -295,13 +295,13 @@ Implemented in `Themes/Colors.xaml`, `Themes/Controls.xaml` and `ThemeManager.cs
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│                     Welcome to RDCM                          │
+│                     Welcome to RDPlex                        │
 │   Bring your saved connections over, or add the first one.   │
 │                                                              │
-│      [ Import .rdp or RDCM files… ]    [ New connection ]    │
+│      [ Import .rdp or RDPlex files… ]    [ New connection ]  │
 │                Quick Connect   Ctrl+Shift+N                  │
 │                                                              │
-│   🔒 RDCM never imports, stores or sees passwords.           │
+│   🔒 RDPlex never imports, stores or sees passwords.         │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -317,7 +317,7 @@ Implemented in `Themes/Colors.xaml`, `Themes/Controls.xaml` and `ThemeManager.cs
 │          Port        3389            3389                            │
 │          Username    EX\dba          EX\admin        ← differs       │
 │          Tags, favourite and local resources stay unchanged          │
-│ Skip   App GW        Uses an RD Gateway, which RDCM can't apply      │
+│ Skip   App GW        Uses an RD Gateway, which RDPlex can't apply    │
 │ ☐ Apply these files' restrictions as Block (clipboard: 3, drives: 1) │
 ├──────────────────────────────────────────────────────────────────────┤
 │ Not imported: passwords (never) · display settings (12 files)        │
@@ -330,7 +330,7 @@ Implemented in `Themes/Colors.xaml`, `Themes/Controls.xaml` and `ThemeManager.cs
 ### W3 — Full screen and back (B1, B4)
 
 1. **⛶ Full screen** in the session toolbar, the tab menu or Go to… (only while connected; otherwise disabled with the reason in its tooltip).
-2. The session fills the monitor RDCM is on, or every monitor when the connection's **Full screen monitors** preference is **All monitors**. All monitors moves the session into RDCM's own borderless window across the monitors, with no Minimize button on the connection bar. If the remote computer gives fewer monitors, the window covers the one it gave, or RDCM's. The control's connection bar shows the profile name. Windows key combinations go to the remote computer unless the connection's **Windows key combinations** preference is **On this computer**.
+2. The session fills the monitor RDPlex is on, or every monitor when the connection's **Full screen monitors** preference is **All monitors**. All monitors moves the session into RDPlex's own borderless window across the monitors, with no Minimize button on the connection bar. If the remote computer gives fewer monitors, the window covers the one it gave, or RDPlex's. The control's connection bar shows the profile name. Windows key combinations go to the remote computer unless the connection's **Windows key combinations** preference is **On this computer**.
 3. Ctrl+Alt+Break, or **Restore** on the connection bar, returns to the same tab without reconnecting. The session fits the tab after one display update.
 4. In windowed mode, Ctrl+Alt+Left moves focus to the connection list and Ctrl+Alt+Right to the tab strip; Narrator announces the target.
 
