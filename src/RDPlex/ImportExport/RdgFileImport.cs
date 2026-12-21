@@ -26,15 +26,15 @@ public static class RdgFileImport
     private const int MaxNameLength = 128;
     private const int DefaultPort = 3389;
 
-    public const string TooLargeReason = "This .rdg file is larger than 16 MiB, which RDCM doesn't read.";
+    public const string TooLargeReason = "This .rdg file is larger than 16 MiB, which RDPlex doesn't read.";
     public const string MalformedReason =
         "This file isn't well-formed RDCMan XML, or it declares a document type (DTD), so nothing in it is imported.";
     public const string NotRdcmanReason = "This file isn't a Remote Desktop Connection Manager (.rdg) file.";
-    public const string TooDeepReason = "The file nests its groups more than 16 levels deep, which RDCM doesn't read.";
-    public const string ElementsTooDeepReason = "The file nests its elements more than 64 levels deep, which RDCM doesn't read.";
+    public const string TooDeepReason = "The file nests its groups more than 16 levels deep, which RDPlex doesn't read.";
+    public const string ElementsTooDeepReason = "The file nests its elements more than 64 levels deep, which RDPlex doesn't read.";
     public const string TooComplexReason =
-        "The file has more elements or attributes than an RDCMan file holds, so RDCM doesn't read it.";
-    public const string TooManyReason = "The file has more than 1,000 servers. RDCM imports up to 1,000 connections at a time.";
+        "The file has more elements or attributes than an RDCMan file holds, so RDPlex doesn't read it.";
+    public const string TooManyReason = "The file has more than 1,000 servers. RDPlex imports up to 1,000 connections at a time.";
     public const string TooManyForImportReason =
         "Importing this file would bring this import above 1,000 connections. Import it on its own.";
     public const string NoServersReason = "The file has no servers.";
@@ -46,23 +46,23 @@ public static class RdgFileImport
     public const string InheritReason =
         "The server or one of its groups has settings that aren't marked as its own or as inherited, so they could be read more than one way.";
     public const string VmConsoleReason =
-        "RDCMan connects to this virtual machine's console through its Hyper-V host, which RDCM can't honour. Connecting directly would reach the host instead.";
+        "RDCMan connects to this virtual machine's console through its Hyper-V host, which RDPlex can't honour. Connecting directly would reach the host instead.";
     public const string GatewayReason =
-        "RDCMan connects to this server through an RD Gateway, and RDCM doesn't read RDCMan's gateway settings. Connecting directly could bypass the intended route, so add this connection yourself with its RD Gateway.";
+        "RDCMan connects to this server through an RD Gateway, and RDPlex doesn't read RDCMan's gateway settings. Connecting directly could bypass the intended route, so add this connection yourself with its RD Gateway.";
     public const string LoadBalanceReason =
-        "RDCMan connects to this server with load-balancing information, which RDCM can't honour. Connecting directly could reach a different server.";
-    public const string ProgramReason = "RDCMan starts a program on this server instead of the desktop, which RDCM doesn't run.";
+        "RDCMan connects to this server with load-balancing information, which RDPlex can't honour. Connecting directly could reach a different server.";
+    public const string ProgramReason = "RDCMan starts a program on this server instead of the desktop, which RDPlex doesn't run.";
     public const string PortNotStoredNote =
-        "The file doesn't store a port, so RDCM uses 3389; RDCMan used its own default on the PC that saved the file.";
+        "The file doesn't store a port, so RDPlex uses 3389; RDCMan used its own default on the PC that saved the file.";
     public const string GatewayNotStoredNote =
-        "The file doesn't store gateway settings, so RDCM connects directly; RDCMan used its own default on the PC that saved the file, which may name a gateway.";
+        "The file doesn't store gateway settings, so RDPlex connects directly; RDCMan used its own default on the PC that saved the file, which may name a gateway.";
     public const string DefaultsNotStoredNote =
-        "The file doesn't store a port or gateway settings, so RDCM uses 3389 and connects directly; RDCMan used its own defaults on the PC that saved the file, which may name a gateway.";
-    public const string GroupRenamedNote = "A group name with “/” is shown with “-”, because RDCM uses “/” between group levels.";
+        "The file doesn't store a port or gateway settings, so RDPlex uses 3389 and connects directly; RDCMan used its own defaults on the PC that saved the file, which may name a gateway.";
+    public const string GroupRenamedNote = "A group name with “/” is shown with “-”, because RDPlex uses “/” between group levels.";
 
     public static string SchemaReason(string version) => version == "unknown"
-        ? "This file doesn't say which RDCMan format it was saved in, so RDCM doesn't read it. Open and save it in RDCMan 2.7 or later, then import it again."
-        : $"This file was saved in RDCMan's format {version}, which RDCM doesn't read. Open and save it in RDCMan 2.7 or later, then import it again.";
+        ? "This file doesn't say which RDCMan format it was saved in, so RDPlex doesn't read it. Open and save it in RDCMan 2.7 or later, then import it again."
+        : $"This file was saved in RDCMan's format {version}, which RDPlex doesn't read. Open and save it in RDCMan 2.7 or later, then import it again.";
 
     // The categories a row can list, in the order they're listed, and the settings elements that put them there.
     private static readonly (string Category, string[] Elements)[] Categories =

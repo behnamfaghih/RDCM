@@ -38,7 +38,7 @@ internal sealed class CheckWatchdog : IDisposable
         _exitGrace = exitGrace;
         _write = write;
         _exit = exit;
-        _thread = new Thread(Loop) { IsBackground = true, Name = "RDCM check watchdog" };
+        _thread = new Thread(Loop) { IsBackground = true, Name = "RDPlex check watchdog" };
         _thread.Start();
     }
 

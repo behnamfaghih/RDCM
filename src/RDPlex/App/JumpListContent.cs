@@ -18,7 +18,7 @@ public interface IJumpListPublisher
 
 /// <summary>
 /// A6: the taskbar jump list shows favourites and recent connections by name only. Hosts, usernames, groups, tags and
-/// notes are never placed on the taskbar. Each item runs <c>RDCM.exe --connect &lt;id&gt;</c>.
+/// notes are never placed on the taskbar. Each item runs <c>RDPlex.exe --connect &lt;id&gt;</c>.
 /// </summary>
 public static class JumpListContent
 {

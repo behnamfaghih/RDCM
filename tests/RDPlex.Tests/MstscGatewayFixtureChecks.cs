@@ -120,7 +120,7 @@ internal static class MstscGatewayFixtureChecks
                     $"{file}: [{string.Join(", ", notApplied)}] are listed and the 15 other settings ignored, " +
                     $"found [{string.Join(", ", result.NotApplied)}], {result.IgnoredCount} and the note {result.Note}.");
                 Check(plan.CanApply && row.Action == "Add" &&
-                      row.Reason.Contains($"Not applied, RDCM keeps its own settings: {string.Join(", ", notApplied)}.") &&
+                      row.Reason.Contains($"Not applied, RDPlex keeps its own settings: {string.Join(", ", notApplied)}.") &&
                       row.Reason.Contains("15 other setting(s) ignored.") &&
                       (gatewayNote is null ? !NoGatewayWords.Any(word => row.Reason.Contains(word, StringComparison.OrdinalIgnoreCase))
                                            : row.Reason.Contains(gatewayNote, StringComparison.Ordinal)) &&
@@ -181,7 +181,7 @@ internal static class MstscGatewayFixtureChecks
                 return directory.FullName;
             }
         }
-        throw new InvalidOperationException("The RDCM source folder (RDPlex.sln with tests/RDPlex.Tests/Fixtures/mstsc-gateway) wasn't found above the test runner.");
+        throw new InvalidOperationException("The RDPlex source folder (RDPlex.sln with tests/RDPlex.Tests/Fixtures/mstsc-gateway) wasn't found above the test runner.");
     }
 
     private static void Check(bool condition, string message)

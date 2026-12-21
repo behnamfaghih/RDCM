@@ -66,9 +66,9 @@ public partial class WorkspaceBackupDialog : Window
         var picker = new Microsoft.Win32.SaveFileDialog
         {
             Title = "Save workspace backup",
-            Filter = "RDCM workspace backup (*.rdcmbackup)|*.rdcmbackup",
+            Filter = "RDPlex workspace backup (*.rdcmbackup)|*.rdcmbackup",
             DefaultExt = WorkspaceBackupArchive.Extension,
-            FileName = $"RDCM-workspace-{DateTime.Today:yyyy-MM-dd}{WorkspaceBackupArchive.Extension}",
+            FileName = $"RDPlex-workspace-{DateTime.Today:yyyy-MM-dd}{WorkspaceBackupArchive.Extension}",
             AddExtension = true,
             CheckPathExists = true,
             OverwritePrompt = false,
@@ -88,7 +88,7 @@ public partial class WorkspaceBackupDialog : Window
         try { destination = _chooseDestination(this); }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
         {
-            Announce("RDCM could not open the backup location picker. Try again.");
+            Announce("RDPlex could not open the backup location picker. Try again.");
             destination = null;
         }
         finally { _choosingLocation = false; }
@@ -133,7 +133,7 @@ public partial class WorkspaceBackupDialog : Window
             else
             {
                 Finish(exception.Problem == BackupProblem.Verification
-                    ? "RDCM could not verify the workspace backup. No backup was published."
+                    ? "RDPlex could not verify the workspace backup. No backup was published."
                     : exception.Message);
             }
         }

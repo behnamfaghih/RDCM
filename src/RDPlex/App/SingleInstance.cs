@@ -12,6 +12,7 @@ namespace RDCM;
 /// </summary>
 public sealed class SingleInstanceGuard : IDisposable
 {
+    private const string FormerProcessName = "RDCM";
     private readonly Mutex? _mutex;
     private bool _disposed;
 
@@ -47,7 +48,9 @@ public sealed class SingleInstanceGuard : IDisposable
     public static bool ActivateExistingInstance(bool skipDemoWindows = false)
     {
         using var current = Process.GetCurrentProcess();
-        foreach (var process in Process.GetProcessesByName(current.ProcessName))
+        // TD-14: an RDCM.exe from before the rename uses the same data folder, and so the same single-instance name.
+        var processes = Process.GetProcessesByName(current.ProcessName).Concat(Process.GetProcessesByName(FormerProcessName));
+        foreach (var process in processes)
         {
             using (process)
             {

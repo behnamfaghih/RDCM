@@ -38,7 +38,7 @@ internal static class RdgImportChecks
         Check(results[0].Note == RdgFileImport.DefaultsNotStoredNote, "A port and gateway the file doesn't store must be named in the row.");
         Expect(results[1], "Print 01", "print01.syd.example.com", 3389, "Contoso lab/Sydney");
         Check(results[1].Note == RdgFileImport.DefaultsNotStoredNote && results[1].NotApplied.SequenceEqual(["connection options"]),
-            "A server's own connection settings without a port don't take the group's port: RDCM uses 3389 and says so.");
+            "A server's own connection settings without a port don't take the group's port: RDPlex uses 3389 and says so.");
         Expect(results[2], "Web 01", "web01.syd.example.com", 3390, "Contoso lab/Sydney/Production");
         Check(results[2].Note == RdgFileImport.GatewayNotStoredNote && results[2].NotApplied.SequenceEqual(["comment"]),
             "A group's stored port is inherited; the unstored gateway is named; the comment is listed.");
@@ -103,7 +103,7 @@ internal static class RdgImportChecks
                   rows[7].Reason == RdgFileImport.GatewayReason, "Load balancing, a start program and an unclear gateway value skip the server.");
             Check(rows[8] == ("VM 01 (routing.rdg)", "Skip", RdgFileImport.VmConsoleReason), "A virtual machine console connection skips the server.");
             Check(rows[9].Reason.Contains("connection options") && rows[9].Reason.Contains("gateway settings"),
-                "A server property RDCM doesn't know is listed, not dropped.");
+                "A server property RDPlex doesn't know is listed, not dropped.");
             store.Apply(plan);
             listener.Flush();
             var saved = store.Load();

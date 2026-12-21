@@ -127,7 +127,7 @@ internal sealed record WorkspaceBackupSnapshot(ImmutableArray<BackupProfile> Pro
             SavedViews.Views.Length > SavedViewStore.MaxViews ||
             Preferences.CollapsedGroups.Length > AppSettings.MaxCollapsedGroups ||
             Preferences.FavoriteProfileIds.Length > MaxProfiles)
-            throw new WorkspaceBackupException(BackupProblem.Limit, "The workspace exceeds RDCM’s supported backup item limits.");
+            throw new WorkspaceBackupException(BackupProblem.Limit, "The workspace exceeds RDPlex’s supported backup item limits.");
 
         var profileIds = new HashSet<Guid>();
         var profileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

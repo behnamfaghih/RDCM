@@ -23,7 +23,7 @@ public partial class MainWindow
         var view = new SessionView();
         var preview = new Window
         {
-            Owner = this, Title = "RDCM demo · Simulated session", Content = view,
+            Owner = this, Title = "RDPlex demo · Simulated session", Content = view,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false,
             Width = 960, Height = 540, MinWidth = 400, MinHeight = 320,
             Style = (Style)FindResource("AppWindowStyle")

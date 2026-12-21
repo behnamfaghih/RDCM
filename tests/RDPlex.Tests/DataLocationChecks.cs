@@ -14,7 +14,7 @@ internal static class DataLocationChecks
             Location);
         run("TD-12 Store first start: the installer folder is copied whole and byte-identical (recovery points, kept-aside files, logs, hidden files, empty folders), the source is unchanged and a note says where it came from",
             CopiesEverything);
-        run("TD-12 Store first start: an existing Store folder is never merged or replaced, a missing or empty installer folder copies nothing, a stale staging folder is replaced, and a failed copy (an unreadable file, a running installer RDCM, a folder link) leaves neither a Store nor a staging folder and names no full path",
+        run("TD-12 Store first start: an existing Store folder is never merged or replaced, a missing or empty installer folder copies nothing, a stale staging folder is replaced, and a failed copy (an unreadable file, a running installer RDPlex, a folder link) leaves neither a Store nor a staging folder and names no full path",
             CopyEdges);
         run("TD-12 Store first start: recovery points made by the installer build are listed and read back in the copy, and copies keep their last-write times",
             RecoveryPointsInCopy);
@@ -26,7 +26,7 @@ internal static class DataLocationChecks
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         Require(DataLocation.FolderFor(packaged: false) == Path.Combine(localData, "RDCM"), "Installer folder.");
         Require(DataLocation.FolderFor(packaged: true) == Path.Combine(profile, ".rdcm"), "Store folder.");
-        Require(!DataLocation.IsPackaged, "RDCM.Tests runs without package identity, outside a package layout.");
+        Require(!DataLocation.IsPackaged, "RDPlex.Tests runs without package identity, outside a package layout.");
         using (var layout = new TempFolder())
         {
             Require(!DataLocation.IsPackageLayout(layout.Path), "A folder without a package manifest isn't a package layout.");
@@ -141,7 +141,7 @@ internal static class DataLocationChecks
         {
             var running = DataLocation.CopyInstallerData(source, target, "9.9.9", now);
             Require(running.Outcome == DataMigrationOutcome.Failed && !Directory.Exists(target) && !Directory.Exists(staging),
-                $"Nothing is copied while an installer RDCM uses the folder ({running.Outcome}).");
+                $"Nothing is copied while an installer RDPlex uses the folder ({running.Outcome}).");
         }
         // A link back to the folder above. Creating one needs Developer Mode or administrator rights (the hosted runner).
         var link = Path.Combine(source, "link");

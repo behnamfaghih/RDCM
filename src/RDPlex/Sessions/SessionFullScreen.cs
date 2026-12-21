@@ -49,7 +49,7 @@ public sealed class SessionFullScreen
     public const string ExitKeys = "Ctrl+Alt+Break";
 
     public const string Help =
-        "Show this session full screen on the monitor RDCM is on, or on all monitors if the connection's Full screen " +
+        "Show this session full screen on the monitor RDPlex is on, or on all monitors if the connection's Full screen " +
         "monitors setting says so. Press Ctrl+Alt+Break, or Restore on the connection " +
         "bar, to return to this tab. Windows key combinations go where the connection's Windows key combinations setting " +
         "says; by default, to the remote computer only while it is full screen.";
@@ -336,7 +336,7 @@ public sealed class SessionFullScreen
             if (!_privateExitFailureLogged)
             {
                 _privateExitFailureLogged = true;
-                _log($"leaving full screen failed{Code(exception)}; RDCM keeps asking.");
+                _log($"leaving full screen failed{Code(exception)}; RDPlex keeps asking.");
             }
             return false;
         }

@@ -18,9 +18,9 @@ internal static class NoInstallZipChecks
         run("F4 no-install ZIP: the shipped-file list matches the installer's RdcmShippedFile list and Package.wxs files", MatchesInstallerList);
     }
 
-    // The four files the MSI installs. The icon is not one of them: it is embedded in RDCM.exe (ApplicationIcon and a WPF
+    // The four files the MSI installs. The icon is not one of them: it is embedded in RDPlex.exe (ApplicationIcon and a WPF
     // resource) and the MSI uses it only for its Add/Remove Programs entry. MatchesInstallerList keeps this list in step.
-    private static readonly string[] Shipped = ["RDCM.exe", "RDCM.dll", "RDCM.deps.json", "RDCM.runtimeconfig.json"];
+    private static readonly string[] Shipped = ["RDPlex.exe", "RDPlex.dll", "RDPlex.deps.json", "RDPlex.runtimeconfig.json"];
 
     /// <summary>Returns every way the archive breaks the contract; an empty list means it is acceptable.</summary>
     internal static List<string> Verify(string zipPath, string publishFolder, IReadOnlyCollection<string> shippedFiles, string checksumText)
@@ -91,21 +91,21 @@ internal static class NoInstallZipChecks
 
     private static void MembershipRejected() => WithFixture((publish, zip, _) =>
     {
-        Expect(publish, zip, entries => entries.Remove("RDCM.dll"), "missing entry RDCM.dll");
+        Expect(publish, zip, entries => entries.Remove("RDPlex.dll"), "missing entry RDPlex.dll");
         Expect(publish, zip, entries => entries["connections.json"] = "[]"u8.ToArray(), "extra entry connections.json");
         Expect(publish, zip, entries => entries["settings.json"] = "{}"u8.ToArray(), "extra entry settings.json");
         Expect(publish, zip, entries => entries["Assets/"] = [], "extra entry Assets/");
         Expect(publish, zip, entries => entries["Assets/RDCM.ico"] = "icon"u8.ToArray(), "extra entry Assets/RDCM.ico");
-        Expect(publish, zip, entries => entries["RDCM.dll"] = "tampered"u8.ToArray(), "entry RDCM.dll differs from the published file");
+        Expect(publish, zip, entries => entries["RDPlex.dll"] = "tampered"u8.ToArray(), "entry RDPlex.dll differs from the published file");
         // A shipped file under a different name or path separator is not the shipped file.
-        Expect(publish, zip, entries => { entries[".\\RDCM.dll"] = entries["RDCM.dll"]; entries.Remove("RDCM.dll"); },
-            "extra entry .\\RDCM.dll", "missing entry RDCM.dll");
-        Expect(publish, zip, entries => { entries["bin/RDCM.dll"] = entries["RDCM.dll"]; entries.Remove("RDCM.dll"); },
-            "extra entry bin/RDCM.dll", "missing entry RDCM.dll");
+        Expect(publish, zip, entries => { entries[".\\RDPlex.dll"] = entries["RDPlex.dll"]; entries.Remove("RDPlex.dll"); },
+            "extra entry .\\RDPlex.dll", "missing entry RDPlex.dll");
+        Expect(publish, zip, entries => { entries["bin/RDPlex.dll"] = entries["RDPlex.dll"]; entries.Remove("RDPlex.dll"); },
+            "extra entry bin/RDPlex.dll", "missing entry RDPlex.dll");
 
         // A second entry with the same name (or differing only by case) is rejected.
-        WriteZip(zip, ReadPublish(publish), duplicate: "rdcm.exe");
-        Require(Verify(zip, publish, Shipped, ChecksumLine(zip)).Contains("duplicate entry rdcm.exe"));
+        WriteZip(zip, ReadPublish(publish), duplicate: "rdplex.exe");
+        Require(Verify(zip, publish, Shipped, ChecksumLine(zip)).Contains("duplicate entry rdplex.exe"));
     });
 
     private static void ChecksumRejected() => WithFixture((publish, zip, checksum) =>
@@ -118,7 +118,7 @@ internal static class NoInstallZipChecks
         var good = ChecksumLine(zip);
         Require(Verify(zip, publish, Shipped, good).Count == 0);
         var hash = good[..64];
-        Require(Verify(zip, publish, Shipped, $"{hash}  RDCM-0.0.0-win-x64.msi").SequenceEqual(["checksum names a different file"]));
+        Require(Verify(zip, publish, Shipped, $"{hash}  RDPlex-0.0.0-win-x64.msi").SequenceEqual(["checksum names a different file"]));
         Require(Verify(zip, publish, Shipped, hash).SequenceEqual(["checksum is malformed"]));
         Require(Verify(zip, publish, Shipped, $"{hash[..63]}  {Path.GetFileName(zip)}").SequenceEqual(["checksum is malformed"]));
         Require(Verify(zip, publish, Shipped, $"{hash[..63]}g  {Path.GetFileName(zip)}").SequenceEqual(["checksum is malformed"]));
@@ -129,14 +129,14 @@ internal static class NoInstallZipChecks
 
     private static void PublishFolderRejected() => WithFixture((publish, zip, checksum) =>
     {
-        File.WriteAllText(Path.Combine(publish, "RDCM.pdb"), "symbols");
-        Require(Verify(zip, publish, Shipped, checksum).SequenceEqual(["publish output has unreviewed RDCM.pdb"]));
-        File.Delete(Path.Combine(publish, "RDCM.pdb"));
-        File.Delete(Path.Combine(publish, "RDCM.deps.json"));
-        Require(Verify(zip, publish, Shipped, checksum).SequenceEqual(["publish output lacks RDCM.deps.json"]));
-        WriteFile(publish, "RDCM.deps.json");
+        File.WriteAllText(Path.Combine(publish, "RDPlex.pdb"), "symbols");
+        Require(Verify(zip, publish, Shipped, checksum).SequenceEqual(["publish output has unreviewed RDPlex.pdb"]));
+        File.Delete(Path.Combine(publish, "RDPlex.pdb"));
+        File.Delete(Path.Combine(publish, "RDPlex.deps.json"));
+        Require(Verify(zip, publish, Shipped, checksum).SequenceEqual(["publish output lacks RDPlex.deps.json"]));
+        WriteFile(publish, "RDPlex.deps.json");
         WriteFile(publish, "Assets/RDCM.ico");
-        Require(Verify(zip, publish, Shipped, checksum).SequenceEqual(["publish output has unreviewed Assets/RDCM.ico", "entry RDCM.deps.json differs from the published file"]));
+        Require(Verify(zip, publish, Shipped, checksum).SequenceEqual(["publish output has unreviewed Assets/RDCM.ico", "entry RDPlex.deps.json differs from the published file"]));
     });
 
     private static void MatchesInstallerList()
@@ -161,12 +161,12 @@ internal static class NoInstallZipChecks
             throw new InvalidOperationException($"Package.wxs installs [{Describe(installedNames)}] but the ZIP contract expects [{Describe(Shipped)}].");
 
         // The comparison is element by element, never on rendered text: one name containing ", " must not pass for two.
-        Require(SameMembers(["RDCM.runtimeconfig.json", "RDCM.exe", "RDCM.deps.json", "RDCM.dll"], Shipped));
-        Require(!SameMembers(["RDCM.deps.json, RDCM.dll", "RDCM.exe", "RDCM.runtimeconfig.json"], Shipped));
-        Require(!SameMembers(["RDCM.exe", "RDCM.dll", "RDCM.deps.json", "RDCM.deps.json", "RDCM.runtimeconfig.json"], Shipped));
-        Require(!SameMembers(["RDCM.exe", "rdcm.exe", "RDCM.dll", "RDCM.deps.json", "RDCM.runtimeconfig.json"], [.. Shipped, "rdcm.exe"]));
-        Require(!SameMembers(["rdcm.exe", "RDCM.dll", "RDCM.deps.json", "RDCM.runtimeconfig.json"], Shipped));
-        Require(!SameMembers(["RDCM.exe", "RDCM.dll", "RDCM.deps.json"], Shipped));
+        Require(SameMembers(["RDPlex.runtimeconfig.json", "RDPlex.exe", "RDPlex.deps.json", "RDPlex.dll"], Shipped));
+        Require(!SameMembers(["RDPlex.deps.json, RDPlex.dll", "RDPlex.exe", "RDPlex.runtimeconfig.json"], Shipped));
+        Require(!SameMembers(["RDPlex.exe", "RDPlex.dll", "RDPlex.deps.json", "RDPlex.deps.json", "RDPlex.runtimeconfig.json"], Shipped));
+        Require(!SameMembers(["RDPlex.exe", "rdplex.exe", "RDPlex.dll", "RDPlex.deps.json", "RDPlex.runtimeconfig.json"], [.. Shipped, "rdplex.exe"]));
+        Require(!SameMembers(["rdplex.exe", "RDPlex.dll", "RDPlex.deps.json", "RDPlex.runtimeconfig.json"], Shipped));
+        Require(!SameMembers(["RDPlex.exe", "RDPlex.dll", "RDPlex.deps.json"], Shipped));
     }
 
     /// <summary>True when both lists hold the same names, compared ordinally one by one after sorting, with no duplicates
@@ -197,7 +197,7 @@ internal static class NoInstallZipChecks
                 File.Exists(Path.Combine(directory.FullName, "installer", "Package.wxs")))
                 return directory.FullName;
         }
-        throw new InvalidOperationException("The RDCM source folder (RDPlex.sln with installer\\Package.wxs) wasn't found above the test runner.");
+        throw new InvalidOperationException("The RDPlex source folder (RDPlex.sln with installer\\Package.wxs) wasn't found above the test runner.");
     }
 
     private static void DirectoryBoundaries()
@@ -246,7 +246,7 @@ internal static class NoInstallZipChecks
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 File.WriteAllBytes(path, Encoding.UTF8.GetBytes($"synthetic {name} {Guid.NewGuid()}"));
             }
-            var zip = Path.Combine(folder, "RDCM-0.0.0-win-x64.zip");
+            var zip = Path.Combine(folder, "RDPlex-0.0.0-win-x64.zip");
             WriteZip(zip, ReadPublish(publish));
             test(publish, zip, ChecksumLine(zip));
         }

@@ -18,7 +18,7 @@
                 <TextBox x:Name="TemplateGroupBox" AutomationProperties.Name="Template group" />
                 <Label Content="_Username (optional)" Target="{Binding ElementName=TemplateUsernameBox}" Margin="0,12,0,4" />
                 <TextBox x:Name="TemplateUsernameBox" AutomationProperties.Name="Template username"
-                         AutomationProperties.HelpText="The sign-in name copied into profiles. Leave empty to keep each profile's own. RDCM never stores passwords." />
+                         AutomationProperties.HelpText="The sign-in name copied into profiles. Leave empty to keep each profile's own. RDPlex never stores passwords." />
                 <Label Content="Tag_s (optional)" Target="{Binding ElementName=TemplateTagsBox}" Margin="0,12,0,4" />
                 <TextBox x:Name="TemplateTagsBox" AutomationProperties.Name="Template tags"
                          AutomationProperties.HelpText="Separate tags with commas or semicolons. They are added to each profile's own tags." />

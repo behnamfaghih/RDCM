@@ -2,8 +2,8 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <!-- The program files keep their names until the rename to RDPlex (TD-14). -->
-    <AssemblyName>RDCM</AssemblyName>
+    <AssemblyName>RDPlex</AssemblyName>
+    <!-- The namespace stays RDCM (TD-14). -->
     <RootNamespace>RDCM</RootNamespace>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
@@ -18,7 +18,7 @@
     -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <ApplicationIcon>Assets\RDCM.ico</ApplicationIcon>
-    <AssemblyTitle>RDCM</AssemblyTitle>
+    <AssemblyTitle>RDPlex</AssemblyTitle>
     <!--
       Restore always includes the installer's runtime (win-x64), so building the installer (which publishes for win-x64)
       leaves the same restore output as a normal build instead of changing it under the IDE and other builds.

@@ -60,7 +60,7 @@ public static class SessionFocusRelease
         }
         if (closing)
         {
-            return "the tab or RDCM is closing";
+            return "the tab or RDPlex is closing";
         }
         if (source is null || source.IsDisposed)
         {
@@ -88,8 +88,8 @@ public static class SessionFocusRelease
         }
         if (modal)
         {
-            return "an RDCM dialog is open";
+            return "an RDPlex dialog is open";
         }
-        return windowActive ? null : "RDCM isn't the active window";
+        return windowActive ? null : "RDPlex isn't the active window";
     }
 }

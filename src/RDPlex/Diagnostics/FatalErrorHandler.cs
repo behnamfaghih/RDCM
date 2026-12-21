@@ -11,9 +11,9 @@ namespace RDCM;
 public sealed class FatalErrorHandler
 {
     public const int ExitCode = 1;
-    public const string Title = "RDCM needs to close";
+    public const string Title = "RDPlex needs to close";
     public const string Message =
-        "RDCM ran into an unexpected problem and will close. Connections and preferences that were already saved aren't affected. Open RDCM again to continue.";
+        "RDPlex ran into an unexpected problem and will close. Connections and preferences that were already saved aren't affected. Open RDPlex again to continue.";
 
     private readonly Action<string, string, string> _show;
     private readonly Action<int> _exit;
@@ -43,11 +43,11 @@ public sealed class FatalErrorHandler
     {
         if (Interlocked.Exchange(ref _handled, 1) != 0)
         {
-            AppLog.Error($"Another unexpected error ({source}) while RDCM was closing.", exception);
+            AppLog.Error($"Another unexpected error ({source}) while RDPlex was closing.", exception);
             return null;
         }
         var log = AppLog.ActiveDiagnosticLog;
-        AppLog.Error($"Unexpected error ({source}). RDCM is closing.", exception);
+        AppLog.Error($"Unexpected error ({source}). RDPlex is closing.", exception);
         return new LoggedTo(log?.FilePath, log?.LastWriteFailed == true);
     }
 
@@ -71,7 +71,7 @@ public sealed class FatalErrorHandler
         (logPath is null
             ? "To record details for a support request if this happens again, turn on the diagnostic log in Settings, under Troubleshooting."
             : logWriteFailed
-                ? "The diagnostic log is on, but RDCM couldn't add the details to it. Check that its folder can be written; you can open it from Settings, under Troubleshooting."
+                ? "The diagnostic log is on, but RDPlex couldn't add the details to it. Check that its folder can be written; you can open it from Settings, under Troubleshooting."
                 : $"Details were added to the diagnostic log: {logPath}");
 
     /// <summary>

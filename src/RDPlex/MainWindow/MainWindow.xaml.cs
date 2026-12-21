@@ -55,7 +55,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _templateStore = new TemplateStore(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(store.FilePath))!, "templates.json"));
         _savedViewStore = new SavedViewStore(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(store.FilePath))!, "savedviews.json"));
         InitializeComponent();
-        StorageNote.ToolTip = $"Profiles are stored locally in {DataLocation.DisplayFolder}. RDCM never saves passwords: " +
+        StorageNote.ToolTip = $"Profiles are stored locally in {DataLocation.DisplayFolder}. RDPlex never saves passwords: " +
             "Windows signs you in, and Windows may remember the sign-in in Credential Manager.";
         ThemeManager.TrackWindow(this);
         LoadSettings();
@@ -136,7 +136,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             {
                 _startupNotices.Add(new StartupNotice(
                     "Preferences include newer details",
-                    "Some preferences were saved by a newer version of RDCM, and this version doesn't recognise them. When RDCM next saves your preferences, it keeps the current file unchanged under a new name in the same folder.",
+                    "Some preferences were saved by a newer version of RDPlex, and this version doesn't recognise them. When RDPlex next saves your preferences, it keeps the current file unchanged under a new name in the same folder.",
                     ChoiceDialogKind.Information,
                     $"File: {_settingsStore.FilePath}{Environment.NewLine}First unrecognised preference: {ProfileStore.DescribeField(field)}" +
                     $"{Environment.NewLine}After the next successful save, find the original at {_settingsStore.PendingNewerDataPath}"));
@@ -148,14 +148,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             var details = exception switch
             {
                 JsonException when _settingsStore.PreservedInvalidPath is { } copy =>
-                    $"RDCM verified a copy of the damaged preferences at {copy}.",
-                JsonException => "RDCM couldn't preserve the damaged preferences. It will leave the original in place.",
-                NotSupportedException => "The preferences use an unsupported format. RDCM will leave the original in place.",
-                _ => "RDCM couldn't read the preferences file. Check file access and reopen RDCM."
+                    $"RDPlex verified a copy of the damaged preferences at {copy}.",
+                JsonException => "RDPlex couldn't preserve the damaged preferences. It will leave the original in place.",
+                NotSupportedException => "The preferences use an unsupported format. RDPlex will leave the original in place.",
+                _ => "RDPlex couldn't read the preferences file. Check file access and reopen RDPlex."
             };
             _startupNotices.Add(new StartupNotice(
                 "Preferences couldn't be loaded",
-                "RDCM is using default preferences. Your connections are not affected.",
+                "RDPlex is using default preferences. Your connections are not affected.",
                 ChoiceDialogKind.Warning,
                 details));
         }
@@ -186,14 +186,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     "Some connections were skipped",
                     $"{invalidCount} saved connection{(invalidCount == 1 ? " is" : "s are")} invalid and {(invalidCount == 1 ? "was" : "were")} not loaded.",
                     ChoiceDialogKind.Warning,
-                    $"File: {_store.FilePath}{Environment.NewLine}Saving changes in RDCM removes skipped entries from this file. To repair them, edit the file before making changes."));
+                    $"File: {_store.FilePath}{Environment.NewLine}Saving changes in RDPlex removes skipped entries from this file. To repair them, edit the file before making changes."));
             }
             if (_store.RecoveredFromBackup)
             {
                 StatusText.Text = "Connections were recovered from the backup file.";
                 _startupNotices.Add(new StartupNotice(
                     "Connections recovered from backup",
-                    "The connections file was damaged, so RDCM loaded your connections from its backup copy.",
+                    "The connections file was damaged, so RDPlex loaded your connections from its backup copy.",
                     ChoiceDialogKind.Information,
                     $"Damaged file: {_store.PreservedCorruptPath}{Environment.NewLine}It is kept as a separate copy when connections are next saved."));
             }
@@ -201,7 +201,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             {
                 _startupNotices.Add(new StartupNotice(
                     "Connections include newer details",
-                    "Some connection details were saved by a newer version of RDCM, and this version doesn't recognise them. When you next change your connections, RDCM keeps the current file unchanged under a new name in the same folder.",
+                    "Some connection details were saved by a newer version of RDPlex, and this version doesn't recognise them. When you next change your connections, RDPlex keeps the current file unchanged under a new name in the same folder.",
                     ChoiceDialogKind.Information,
                     $"File: {_store.FilePath}{Environment.NewLine}First unrecognised detail: {ProfileStore.DescribeField(field)}"));
             }
@@ -210,8 +210,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             AppLog.Error("The connections file uses a newer format.", exception);
             _startupNotices.Add(new StartupNotice(
-                "Connections need a newer version of RDCM",
-                "The connections file was saved in a newer format. RDCM started with an empty connection list and won't change the file.",
+                "Connections need a newer version of RDPlex",
+                "The connections file was saved in a newer format. RDPlex started with an empty connection list and won't change the file.",
                 ChoiceDialogKind.Error,
                 $"File: {_store.FilePath}{Environment.NewLine}{exception.Message}"));
         }
@@ -220,7 +220,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             AppLog.Error("The connections file could not be parsed.", exception);
             _startupNotices.Add(new StartupNotice(
                 "Connections couldn't be loaded",
-                "The connections file is damaged and no usable backup was found. RDCM started with an empty connection list.",
+                "The connections file is damaged and no usable backup was found. RDPlex started with an empty connection list.",
                 ChoiceDialogKind.Error,
                 $"File: {_store.FilePath}{Environment.NewLine}{exception.Message}"));
         }
@@ -230,8 +230,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             _startupNotices.Add(new StartupNotice(
                 "Connections couldn't be loaded",
                 exception is UnauthorizedAccessException
-                    ? "Access to the connections file was denied. RDCM started with an empty connection list."
-                    : "The connections file couldn't be read. RDCM started with an empty connection list.",
+                    ? "Access to the connections file was denied. RDPlex started with an empty connection list."
+                    : "The connections file couldn't be read. RDPlex started with an empty connection list.",
                 ChoiceDialogKind.Error,
                 $"File: {_store.FilePath}{Environment.NewLine}{exception.Message}"));
         }
@@ -641,7 +641,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         view.AppControlsButton.Tag = tab;
         view.AppControlsButton.Click += FocusApplication_Click;
         AutomationProperties.SetName(view.AppControlsButton,
-            $"Return focus to RDCM controls from {identity.Name} remote desktop");
+            $"Return focus to RDPlex controls from {identity.Name} remote desktop");
         tab.AppControlsButton = view.AppControlsButton;
 
         WireFullScreenButton(tab, view.FullScreenButton);
@@ -1136,7 +1136,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         var activated = session.ActivateMainWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle);
         session.FocusRemoteDesktop();
-        AppLog.Information($"Session {tab.Identity.SessionId}: back in its tab; RDCM {(activated ? "is" : "isn't")} the foreground window.");
+        AppLog.Information($"Session {tab.Identity.SessionId}: back in its tab; RDPlex {(activated ? "is" : "isn't")} the foreground window.");
     }
 
     /// <summary>
@@ -1738,8 +1738,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (_store.PreservedNewerDataPath is not { } kept) return;
         ChoiceDialog.ShowMessage(owner, "Previous connections file kept",
             _store.PreservedBackupHadDroppedDetails
-                ? "RDCM saved your change. The connections backup had multi-line notes, display preferences, environment labels, administrative session choices, RD Gateways or maximum reconnect attempts that your connections no longer have; an older version of RDCM may have saved over them. RDCM kept that backup unchanged under a new name in the same folder and didn't merge it. Compare it with your connections and re-enter any details you need."
-                : "RDCM saved your change. The previous file had details from a newer version of RDCM, so RDCM kept it unchanged under a new name in the same folder.",
+                ? "RDPlex saved your change. The connections backup had multi-line notes, display preferences, environment labels, administrative session choices, RD Gateways or maximum reconnect attempts that your connections no longer have; an older version of RDPlex (formerly RDCM) may have saved over them. RDPlex kept that backup unchanged under a new name in the same folder and didn't merge it. Compare it with your connections and re-enter any details you need."
+                : "RDPlex saved your change. The previous file had details from a newer version of RDPlex, so RDPlex kept it unchanged under a new name in the same folder.",
             ChoiceDialogKind.Information, $"Kept file: {kept}");
     }
 
@@ -1780,7 +1780,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             var activeCount = Tabs.Count(tab => tab.Session is { HasActiveSession: true });
             var choice = new ChoiceDialog(
                 "Remote sessions are still active",
-                $"Disconnect {activeCount} active remote session(s) and exit RDCM?",
+                $"Disconnect {activeCount} active remote session(s) and exit RDPlex?",
                 [
                     new("Disconnect all & exit", "Disconnect all active remote sessions and exit", false),
                     new("Cancel", "Cancel exit and keep sessions open", true)
@@ -1827,7 +1827,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             {
                 tab.Session.DisconnectSession();
             }
-            StatusText.Text = "RDCM closes when the Windows Security window closes";
+            StatusText.Text = "RDPlex closes when the Windows Security window closes";
             return;
         }
 

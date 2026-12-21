@@ -134,7 +134,7 @@ internal static class LiveLabChecks
             }
             finally
             {
-                Enter("closing RDCM", TimeSpan.FromSeconds(60));
+                Enter("closing RDPlex", TimeSpan.FromSeconds(60));
                 window.Close();
             }
         }

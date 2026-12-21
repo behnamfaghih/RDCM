@@ -31,7 +31,7 @@ public enum ConnectOutcome
 }
 
 /// <summary>
-/// A6: <c>RDCM.exe --connect &lt;id&gt;</c>, used by the taskbar jump list. A second RDCM hands the request to the running
+/// A6: <c>RDPlex.exe --connect &lt;id&gt;</c>, used by the taskbar jump list. A second RDCM hands the request to the running
 /// instance over a named pipe that only the same Windows user can open, then exits. Only a profile identifier crosses the
 /// pipe; names, hosts and usernames never do. Unknown and malformed identifiers are refused without opening anything.
 /// </summary>
@@ -43,11 +43,11 @@ public static class ConnectHandoff
     internal const int MessageLength = 44;
 
     public const string MalformedMessage =
-        "RDCM couldn't open the connection: the request didn't include a valid connection identifier. Nothing was opened.";
+        "RDPlex couldn't open the connection: the request didn't include a valid connection identifier. Nothing was opened.";
     public const string UnknownMessage =
         "That saved connection no longer exists, so nothing was opened. It may have been removed or renamed in another way.";
     public const string BusyMessage =
-        "RDCM couldn't open the connection while a dialog is open. Close the dialog, then try again.";
+        "RDPlex couldn't open the connection while a dialog is open. Close the dialog, then try again.";
 
     /// <summary>The jump list's arguments for one saved connection.</summary>
     public static string Arguments(Guid profileId) => $"{ConnectSwitch} {profileId:D}";
@@ -120,7 +120,7 @@ public static class ConnectHandoff
         }
         catch (Exception exception) when (exception is TimeoutException or IOException or UnauthorizedAccessException)
         {
-            AppLog.Warning("The running RDCM didn't accept a connection request.", exception);
+            AppLog.Warning("The running RDPlex didn't accept a connection request.", exception);
             return false;
         }
     }

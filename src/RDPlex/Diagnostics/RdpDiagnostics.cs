@@ -119,7 +119,7 @@ public static class RdpFailureClassifier
             RdpFailureCategory.AccessDenied => new("Access denied",
                 "Your account isn't allowed to connect to this computer, or the server refused the connection. Contact the computer's administrator."),
             RdpFailureCategory.ClientError => new("Remote Desktop problem",
-                "If this keeps happening, restart RDCM."),
+                "If this keeps happening, restart RDPlex."),
             _ => new(lost ? "Connection lost" : "Couldn't connect", null)
         };
     }
@@ -135,9 +135,9 @@ public static class RdpDiagnosticReport
     {
         var identity = snapshot.Identity;
         var builder = new StringBuilder();
-        builder.AppendLine("RDCM connection diagnostics");
+        builder.AppendLine("RDPlex connection diagnostics");
         builder.AppendLine($"Time: {time.UtcDateTime:yyyy-MM-dd HH:mm:ss} UTC");
-        builder.AppendLine($"RDCM version: {appVersion}");
+        builder.AppendLine($"RDPlex version: {appVersion}");
         builder.AppendLine($"Windows: {windowsVersion}");
         builder.AppendLine($"Session state: {snapshot.State}");
         builder.AppendLine($"Outcome: {snapshot.EndReason}");

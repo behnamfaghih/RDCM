@@ -38,8 +38,8 @@ public sealed class ShortcutReferenceDialog : Window
         list.Children.Add(heading);
         list.Children.Add(new TextBlock
         {
-            Text = "RDCM shortcuts work when RDCM has keyboard focus. In a windowed remote desktop, " +
-                   $"{SessionFocusRelease.LeftKeys} and {SessionFocusRelease.RightKeys} can return focus to RDCM. " +
+            Text = "RDPlex shortcuts work when RDPlex has keyboard focus. In a windowed remote desktop, " +
+                   $"{SessionFocusRelease.LeftKeys} and {SessionFocusRelease.RightKeys} can return focus to RDPlex. " +
                    "If focus stays in the session, select the keyboard icon beside Disconnect (Release keyboard).",
             Style = (Style)Application.Current.FindResource("CaptionText"),
             TextWrapping = TextWrapping.Wrap,

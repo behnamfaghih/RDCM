@@ -334,7 +334,7 @@ public sealed class AppSettingsStore
             beforeReplace: () =>
             {
                 // The startup notice revealed this name. Refuse if another writer has since taken it.
-                if (newerCopy is not null && File.Exists(newerCopy)) throw new SettingsSaveBlockedException("The original preferences filename is already in use. Choose another time to save or reopen RDCM.");
+                if (newerCopy is not null && File.Exists(newerCopy)) throw new SettingsSaveBlockedException("The original preferences filename is already in use. Choose another time to save or reopen RDPlex.");
             });
         _state = SourceState.Loaded;
         PreservedInvalidPath = null;
@@ -387,10 +387,10 @@ public sealed class AppSettingsStore
 
     private SettingsSaveBlockedException Blocked() => new(_state switch
     {
-        SourceState.ReadFailed => "RDCM could not read the existing preferences. Reopen RDCM to try again.",
-        SourceState.Invalid => "RDCM could not preserve the damaged preferences. Check file access and reopen RDCM.",
-        SourceState.Unsupported => "The preferences use an unsupported format. Reopen them with a compatible version of RDCM.",
-        _ => "Preferences changed outside RDCM or could not be verified. Reopen RDCM to load the current file."
+        SourceState.ReadFailed => "RDPlex could not read the existing preferences. Reopen RDPlex to try again.",
+        SourceState.Invalid => "RDPlex could not preserve the damaged preferences. Check file access and reopen RDPlex.",
+        SourceState.Unsupported => "The preferences use an unsupported format. Reopen them with a compatible version of RDPlex.",
+        _ => "Preferences changed outside RDPlex or could not be verified. Reopen RDPlex to load the current file."
     });
 
     private void TryPreserveInvalidFile(byte[] bytes)

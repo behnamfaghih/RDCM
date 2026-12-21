@@ -13,7 +13,7 @@ public partial class SecurityDetailsDialog : Window
         InitializeComponent();
         ThemeManager.TrackWindow(this);
         MonitorLayout.LimitHeightToMonitorWorkArea(this);
-        ScopeText.Text = "Client settings were read for this connection attempt. Policy is read again when RDCM starts a new attempt.";
+        ScopeText.Text = "Client settings were read for this connection attempt. Policy is read again when RDPlex starts a new attempt.";
         DetailsRows.ItemsSource = SecurityDetails.For(snapshot);
         Loaded += (_, _) => DetailsScroll.Focus();
     }
@@ -56,7 +56,7 @@ public static class SecurityDetails
                 "Enforced by the client configuration. The control requires successful server authentication.",
             ServerAuthenticationMode.WarnIfUnverified =>
                 "Warning mode. A user can continue if server authentication fails.",
-            _ => "Unknown. RDCM could not confirm server identity enforcement."
+            _ => "Unknown. RDPlex could not confirm server identity enforcement."
         };
         var policy = identity?.PolicyState switch
         {
@@ -69,7 +69,7 @@ public static class SecurityDetails
         {
             ServerAuthenticationSource.MachinePolicy when identity.Effective is null => "Windows policy present; enforcement unconfirmed",
             ServerAuthenticationSource.MachinePolicy => "Windows policy confirmed by native read-back",
-            ServerAuthenticationSource.Application => "RDCM request confirmed by the control",
+            ServerAuthenticationSource.Application => "RDPlex request confirmed by the control",
             _ => "Native read-back or unknown"
         };
         var settings = snapshot.Security;
@@ -93,7 +93,7 @@ public static class SecurityDetails
             new("Password saving policy", $"{DescribePolicy(settings?.Native.Policy.PasswordSaving)}. " + (settings is null ? "" :
                 EmbeddedRdpControl.CredentialSavingAllowed(settings.Native.Policy.PasswordSaving)
                     ? "Windows may offer to remember the sign-in; remove it in Windows Credential Manager. "
-                    : "Windows won't offer to remember the sign-in. ") + "RDCM does not save passwords."),
+                    : "Windows won't offer to remember the sign-in. ") + "RDPlex does not save passwords."),
             new("Future credential handoff", settings?.GetEligibility(snapshot) is { } eligibility
                 ? $"{eligibility.Status}. {eligibility.Reason}" : "Unknown. No native attempt has reported security settings.")
         };

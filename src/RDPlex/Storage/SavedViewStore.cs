@@ -175,7 +175,7 @@ public sealed class SavedViewStore(string filePath)
         if (backup.Data is null)
             throw new InvalidDataException("The saved views backup exceeds the storage limit. Move it to a safe location before replacing it.");
         if (HoldsNewerData(backup.Data))
-            throw new NotSupportedException("The saved views backup holds data from a newer version of RDCM, or data nested deeper " +
+            throw new NotSupportedException("The saved views backup holds data from a newer version of RDPlex, or data nested deeper " +
                 "than this version reads. Open it with that version, or move it to a safe location, before saving here.");
     }
 
@@ -231,7 +231,7 @@ public sealed class SavedViewStore(string filePath)
                 field.ValueKind != JsonValueKind.Number || !field.TryGetInt32(out var version) || version < 1)
                 throw new InvalidDataException("The saved views file has an invalid version.");
             if (version != Version)
-                throw new NotSupportedException("This saved views file needs a newer version of RDCM.");
+                throw new NotSupportedException("This saved views file needs a newer version of RDPlex.");
             Document? document;
             try
             {
@@ -243,7 +243,7 @@ public sealed class SavedViewStore(string filePath)
                 // drop them. Damaged data still fails as invalid, so the backup can be used.
                 var lenient = root.Deserialize<Document>(Options);
                 _ = Normalize(lenient?.Views ?? throw new InvalidDataException("The saved views file does not contain a views list."));
-                throw new NotSupportedException("This saved views file contains details from a newer version of RDCM. Open it with that version.");
+                throw new NotSupportedException("This saved views file contains details from a newer version of RDPlex. Open it with that version.");
             }
             return Normalize(document?.Views ?? throw new InvalidDataException("The saved views file does not contain a views list."));
         }
@@ -255,7 +255,7 @@ public sealed class SavedViewStore(string filePath)
 
     private static SavedView[] Normalize(IReadOnlyList<SavedView> views)
     {
-        if (views.Count > MaxViews) throw new InvalidDataException($"RDCM can save up to {MaxViews} views.");
+        if (views.Count > MaxViews) throw new InvalidDataException($"RDPlex can save up to {MaxViews} views.");
         var ids = new HashSet<Guid>();
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var result = new List<SavedView>(views.Count);

@@ -38,7 +38,7 @@ internal static class CompiledXamlChecks
             var name = Path.GetFileName(file);
             if (assembly.GetType(className) is not { } type)
             {
-                findings.Add($"{name}: x:Class {className} isn't compiled into RDCM");
+                findings.Add($"{name}: x:Class {className} isn't compiled into RDPlex");
                 continue;
             }
             findings.AddRange(Compare(document, type).Select(finding => $"{name}: {finding}"));

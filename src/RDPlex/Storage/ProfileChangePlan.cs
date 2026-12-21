@@ -409,7 +409,7 @@ public sealed class ProfileChangePlan
     /// <summary>B13: why a file's RD Gateway isn't added unless the reviewer chooses it.</summary>
     internal static string GatewayImportWarning(ProfileGateway gateway) =>
         $"The file connects through RD Gateway “{PreviewLabel(gateway.Address)}”. Windows may sign in to that gateway with your " +
-        "Windows account, so RDCM adds this connection only when you choose to, if you trust the file and the gateway.";
+        "Windows account, so RDPlex adds this connection only when you choose to, if you trust the file and the gateway.";
 
     private static string DescribeRdp(RdpFileResult file, ConnectionProfile profile)
     {
@@ -418,7 +418,7 @@ public sealed class ProfileChangePlan
         if (profile.Username.Length > 0) text.Append($" Username: {PreviewLabel(profile.Username)}.");
         if (file.RenamedFrom is { } original) text.Append($" Named “{PreviewLabel(profile.Name)}” because “{PreviewLabel(original)}” is already in use.");
         if (file.PasswordDiscarded) text.Append(" A saved password was discarded unread.");
-        if (file.NotApplied.Count > 0) text.Append($" Not applied, RDCM keeps its own settings: {string.Join(", ", file.NotApplied)}.");
+        if (file.NotApplied.Count > 0) text.Append($" Not applied, RDPlex keeps its own settings: {string.Join(", ", file.NotApplied)}.");
         if (file.Signed) text.Append(profile.Gateway is null
             ? " The file's signature isn't checked, because only the address and username are imported."
             : " The file's signature isn't checked, so who published the file and its RD Gateway isn't confirmed.");

@@ -59,9 +59,9 @@ public static class DataLocation
         : InstallerFolder;
 
     public static string CopyFailedMessage =>
-        @"RDCM couldn't copy your connections and settings from %LOCALAPPDATA%\RDCM, the folder the installer version of RDCM uses, " +
+        @"RDPlex couldn't copy your connections and settings from %LOCALAPPDATA%\RDCM, the folder the installer version of RDPlex uses, " +
         @"into %USERPROFILE%\.rdcm, the folder this version uses. Nothing was changed in either folder. " +
-        "Close any other RDCM window, then start RDCM again to retry. If it keeps failing, the details name the file " +
+        "Close any other RDPlex or RDCM window, then start RDPlex again to retry. If it keeps failing, the details name the file " +
         "that couldn't be copied: close any program that has it open, or, unless it is connections.json or settings.json, " +
         @"move it out of %LOCALAPPDATA%\RDCM.";
 
@@ -111,8 +111,8 @@ public static class DataLocation
             }
             var count = copied.Count;
             File.WriteAllText(Path.Combine(staging, MigrationNoteName),
-                $"RDCM {version} copied these files on {now.UtcDateTime:yyyy-MM-dd HH:mm} UTC from %LOCALAPPDATA%\\RDCM, the folder the " +
-                "installer (MSI) and ZIP versions of RDCM use. That folder was only read and is unchanged. From now on the Microsoft " +
+                $"RDPlex {version} copied these files on {now.UtcDateTime:yyyy-MM-dd HH:mm} UTC from %LOCALAPPDATA%\\RDCM, the folder the " +
+                "installer (MSI) and ZIP versions of RDPlex (formerly RDCM) use. That folder was only read and is unchanged. From now on the Microsoft " +
                 "Store version keeps its data here, and the two folders are separate." + Environment.NewLine);
             Directory.Move(staging, target);
             AppLog.Information($"Copied {count} files from the installer version's data folder into the Store version's folder.");
@@ -128,7 +128,7 @@ public static class DataLocation
         }
     }
 
-    private const string InstallerRunningError = "The installer or ZIP version of RDCM is running.";
+    private const string InstallerRunningError = "The installer or ZIP version of RDPlex or RDCM is running.";
 
     // That RDCM could save while the copy runs; its single-instance name is derived from the folder it uses. An elevated
     // one refuses access to its mutex, which still means it runs.

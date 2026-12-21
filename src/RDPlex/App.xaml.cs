@@ -52,13 +52,13 @@ public partial class App : System.Windows.Application
             else if (request.Kind == StartupRequestKind.Connect && !handedOver)
             {
                 ChoiceDialog.ShowMessage(null, "Connection not opened",
-                    "RDCM is already running but didn't accept the request. Switch to it from the taskbar and open the connection from its list.",
+                    "RDPlex is already running but didn't accept the request. Switch to it from the taskbar and open the connection from its list.",
                     ChoiceDialogKind.Information);
             }
             else if (!activated)
             {
-                ChoiceDialog.ShowMessage(null, "RDCM is already running",
-                    "Another RDCM window is open for your account. Switch to it from the taskbar; only one window can manage your connections at a time.",
+                ChoiceDialog.ShowMessage(null, "RDPlex is already running",
+                    "Another RDPlex window is open for your account. Switch to it from the taskbar; only one window can manage your connections at a time.",
                     ChoiceDialogKind.Information);
             }
             Shutdown();

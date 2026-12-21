@@ -41,7 +41,7 @@ internal static class WorkspaceFileWrite
         try
         {
             if (!mutex.WaitOne(TimeSpan.FromMilliseconds(500)))
-                throw new IOException("Another RDCM window is saving this file.");
+                throw new IOException("Another RDPlex window is saving this file.");
         }
         catch (AbandonedMutexException)
         {
