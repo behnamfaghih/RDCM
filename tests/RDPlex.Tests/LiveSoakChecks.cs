@@ -48,14 +48,15 @@ internal static class LiveSoakChecks
     /// a healthy run. "Closed tabs kept" counts closed tabs whose session is still in memory: RDPlex's own objects.
     /// Handles also allow 3 for each closed tab: the Remote Desktop control keeps about 3 (a named event and two semaphores)
     /// for every connection it made, even after a clean disconnect and after RDPlex released it (2.5.0 known issues). The
-    /// hosted soaks measured 59 a round of 20 tabs; one more leaked handle a closed tab still fails.
+    /// hosted soaks measured 59 a round of 20 tabs; one more leaked handle a closed tab still fails from three rounds of
+    /// tabs between the compared rounds (19 a round over a base of 50).
     /// </summary>
     internal static readonly Allowance[] Allowances =
     [
         new("private bytes", sample => sample.PrivateBytes, 96L * 1024 * 1024, "bytes"),
         new("GDI objects", sample => sample.GdiObjects, 40, "objects"),
         new("USER objects", sample => sample.UserObjects, 40, "objects"),
-        new("handles", sample => sample.Handles, 100, "handles", PerClosedTab: 3),
+        new("handles", sample => sample.Handles, 50, "handles", PerClosedTab: 3),
         new("threads", sample => sample.Threads, 8, "threads"),
         new("closed tabs kept", sample => sample.TabsKept, 2, "tabs"),
     ];
@@ -219,8 +220,9 @@ internal static class LiveSoakChecks
 
         // The hosted soaks of 21 December 2026 (runs 50731071773 and 50736577382) closed 20 tabs a round and gained 59 handles
         // a round (2.95 a closed tab) inside the Remote Desktop control, while everything else stayed flat, over 11 rounds in
-        // 15 minutes. That passes however many rounds fit in the run; one more handle a closed tab doesn't.
-        foreach (var roundCount in new[] { 12, 13, 15 })
+        // 15 minutes. That passes however many rounds fit in the run; one more handle a closed tab doesn't, from the shortest
+        // run that can be judged.
+        foreach (var roundCount in new[] { rounds.Count, 12, 13, 15 })
         {
             var residual = Enumerable.Range(0, roundCount).Select(round => At(round, handles: 1077 + 59 * round)).ToList();
             Require(Growth(residual).Count == 0, $"the control's 59 handles a round pass over {roundCount} rounds: {string.Join("; ", Growth(residual))}");
@@ -256,8 +258,8 @@ internal static class LiveSoakChecks
             var allowed = allowance.Allowed + (long)Math.Round(allowance.PerClosedTab * Math.Max(0, end.Tabs - start.Tabs));
             if (growth > allowed)
             {
-                problems.Add($"{allowance.Resource} grew by {Amount(growth, allowance)} from round {first[0].Round} to round " +
-                             $"{last[^1].Round} (allowed {Amount(allowed, allowance)})");
+                problems.Add($"{allowance.Resource} grew by {Amount(growth, allowance)} from round {start.Round} to round " +
+                             $"{end.Round} (allowed {Amount(allowed, allowance)})");
             }
         }
         return problems;
