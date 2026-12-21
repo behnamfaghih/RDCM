@@ -1705,13 +1705,13 @@ internal static partial class LiveScenarioChecks
         var leftAgain = LiveLabChecks.PumpUntil(() => Left() && Root() == mainHandle, TimeSpan.FromSeconds(15));
         result.Note("full screen after the reconnect: entered, at the expected place, left", $"{enteredAgain}, {spannedAgain}, {leftAgain}");
         if (first && again && declined && entered && spanned && (!allGiven || remote == local) && left && home && (!fitted || windowedAfter == 1) &&
-            enteredAgain && spannedAgain && leftAgain && scale.Problems.Count == 0 && (scale.HostKeptSize is null || !fitted))
+            enteredAgain && spannedAgain && leftAgain && scale.Problems.Count == 0)
         {
             result.Pass((allGiven ? $"Full screen spanned every monitor ({remote} remote for {local} local)"
                                   : $"The host gave {remote} monitor(s) for {local} local, and full screen covered {expected.Width}×{expected.Height}") +
                         $"; the control's own leave put the session back in its tab{(fitted ? ", fitted to it as one monitor" : " (the host refused the display update)")}; " +
                         "the same full screen after a reconnect, leaving through RDPlex; every covered monitor had " +
-                        (scale.HostKeptSize is null ? "an exact" : "the desktop it had in the tab (the host kept its size), and a") +
+                        (scale.KeptTabDesktop is null ? "an exact" : "the desktop it had in the tab (no display update in full screen: black bars), and a") +
                         ", per-monitor aware output that got the pointer's physical offset");
         }
         else
@@ -1720,8 +1720,7 @@ internal static partial class LiveScenarioChecks
                         $"{entered}, at the expected place {spanned}, every monitor given {allGiven}, remote monitors {remote?.ToString() ?? "unavailable"} " +
                         $"for {local} local; left {left}, back in its tab {home}, update {fitted}, then remote monitors {windowedAfter?.ToString() ?? "unavailable"}; " +
                         $"after the reconnect entered {enteredAgain}, at the expected place {spannedAgain}, left {leftAgain}; " +
-                        $"monitor scale problems: {(scale.Problems.Count == 0 ? "none" : string.Join("; ", scale.Problems))}" +
-                        (scale.HostKeptSize is not null && fitted ? "; the host kept its tab desktop in full screen yet accepted the update after" : ""));
+                        $"monitor scale problems: {(scale.Problems.Count == 0 ? "none" : string.Join("; ", scale.Problems))}"));
         }
     }
 

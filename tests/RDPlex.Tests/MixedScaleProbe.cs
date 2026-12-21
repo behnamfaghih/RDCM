@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 /// B3 with monitors at different scales (Phase 8): what a full-screen session across monitors looks like to Windows, judged
 /// from geometry and DPI awareness only, never from the remote screen's content. For each local monitor the full screen
 /// covers: the control's output window there must cover the monitor's physical rectangle exactly (otherwise black bars),
-/// unless the host kept the desktop size it had in the tab (a host that refuses display updates, TD-05), every
+/// unless the session kept the desktop size it had in the tab (RDPlex sends no display update in full screen, TD-05), every
 /// window under the full-screen window must be per-monitor aware (v2), so Windows never stretches it as a bitmap or scales
 /// the pointer's coordinates, and a pointer moved onto the monitor must reach the control as the same physical offset
 /// (otherwise the remote cursor is offset). When the host gave every monitor, its layout must be the virtual screen.
@@ -16,8 +16,8 @@ internal sealed class MixedScaleProbe
 
     public List<string> Problems { get; } = [];
     public List<string> Lines { get; } = [];
-    /// <summary>The host kept the desktop it had in the tab, centred with black bars around it: a host limit, not scaling.</summary>
-    public string? HostKeptSize { get; private set; }
+    /// <summary>The session kept the desktop it had in the tab, centred with black bars around it: not a scaling effect.</summary>
+    public string? KeptTabDesktop { get; private set; }
 
     /// <param name="root">The full-screen window (the spanning window, or the control's own when it covers one monitor).</param>
     /// <param name="covered">Where full screen must be, in physical pixels.</param>
@@ -64,7 +64,8 @@ internal sealed class MixedScaleProbe
         GetWindowRect(root, out var rootRect);
         if (rootRect.ToRectangle() != covered)
             Problems.Add($"the full-screen window is {Describe(rootRect.ToRectangle())}, not {Describe(covered)}");
-        if (allGiven && remoteBox is { } box && (box != System.Windows.Forms.SystemInformation.VirtualScreen || layoutMatches != true))
+        var keptTab = remoteBox is { } layoutBox && tabDesktop == layoutBox.Size;
+        if (allGiven && !keptTab && remoteBox is { } box && (box != System.Windows.Forms.SystemInformation.VirtualScreen || layoutMatches != true))
             Problems.Add($"the remote layout {Describe(box)} (matches local {layoutMatches}) isn't the virtual screen {Describe(System.Windows.Forms.SystemInformation.VirtualScreen)}");
 
         var inside = monitors.Where(monitor => covered.Contains(monitor.Bounds)).ToList();
@@ -81,12 +82,12 @@ internal sealed class MixedScaleProbe
                 continue;
             // Exempt only the size the session had in the tab: a DPI-scaled size the host accepted is a scaling bug.
             var kept = outputs.FirstOrDefault(output => monitor.Bounds.Contains(output) && remoteBox?.Size == output.Size &&
-                                                        tabDesktop == output.Size && !allGiven);
+                                                        tabDesktop == output.Size);
             if (!kept.IsEmpty)
             {
-                HostKeptSize = $"the host kept its {kept.Width}×{kept.Height} desktop on the {monitor.Dpi} dpi monitor {Describe(monitor.Bounds)}, " +
-                               "centred with black bars around it";
-                Lines.Add(HostKeptSize);
+                KeptTabDesktop = $"the session kept its {kept.Width}×{kept.Height} tab desktop on the {monitor.Dpi} dpi monitor " +
+                                 $"{Describe(monitor.Bounds)} (no display update in full screen), centred with black bars around it";
+                Lines.Add(KeptTabDesktop);
                 continue;
             }
             Problems.Add($"no output covers the {monitor.Dpi} dpi monitor {Describe(monitor.Bounds)} exactly (outputs {string.Join(", ", outputs.Select(Describe))})");
