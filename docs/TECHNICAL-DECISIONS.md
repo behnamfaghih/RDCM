@@ -269,6 +269,10 @@ G8: seven files saved by mstsc 10.0.20348 itself on a hosted windows-2022 runner
 - Test server 1: full screen spanned both monitors with two remote monitors, both times.
 - Test server 2: full screen covered RDPlex's monitor with one remote monitor, both times.
 
+*Monitors at different scales, 21 December 2026, owner PC, scenario `b3` with its per-monitor measurement (`MixedScaleProbe`):* 3440 × 1440 at 100 % and 1920 × 1080 at 125 %, then with the second at 175 % (D3, restored to 125 % and read back). Judged from window geometry, DPI awareness and the pointer's client coordinates, never from the remote screen:
+- Test server 1, at both scales: one output window (`OPWindowClass`) for each monitor, each exactly that monitor's physical rectangle (no black bars); the spanning window and every window under it are per-monitor aware (v2), so Windows doesn't stretch them; a pointer moved onto each monitor reached the control at its physical offset (no cursor offset). Mixed scaling needs no change.
+- Test server 2, at both scales: one remote monitor, and the host refused the display update, so full screen shows the desktop it had in the tab (1180 × 776 at 125 %, 1336 × 684 at 175 %) centred on RDPlex's monitor with black bars around it. That's the host limit above, at any scale; a fixed resolution matching the monitor avoids it ([user guide](USER-GUIDE.md#coming-from-mstsc)).
+
 *Ctrl+Alt+Break in the tab* doesn't enter full screen in this mode: the control's request is declined like the one it makes while connecting, and RDPlex's **Full screen** enters. By design, from the declined-request rule; not pressed live.
 
 *Deferred as B3b: choosing particular monitors.* The control recognises a `SelectedMonitors` extended property, but its value type and monitor numbering are undocumented.
