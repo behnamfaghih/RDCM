@@ -1676,6 +1676,8 @@ internal static partial class LiveScenarioChecks
         result.Note("monitor scales", string.Join("; ", scale.Lines));
         result.Note("monitor scale problems", scale.Problems.Count == 0 ? "none" : string.Join("; ", scale.Problems));
         var updatesBeforeLeaving = display.UpdatesSent;
+        // The host gave the session the monitor's size: leaving must fit it to the tab again.
+        var monitorSized = display.FullScreenUpdatesAccepted > 0;
         result.Note("own windows in full screen", Win.Summary(mainHandle));
         // Left as Restore and Ctrl+Alt+Break leave: the control leaves by itself and raises OnRequestLeaveFullScreen, which
         // RDCM follows. (The second pass, after the reconnect, leaves through RDCM.)
@@ -1685,12 +1687,24 @@ internal static partial class LiveScenarioChecks
         timeline.Clear();
         timeline.Add($"left at {clock.Elapsed.TotalSeconds:0.0} s");
         Sample(TimeSpan.FromSeconds(6));
+        // The re-sync waits on a Windows Forms timer, whose tick Windows makes only when nothing else is queued, which the
+        // sampling pump never allows; RDPlex's own message loop does. Pumped the same way here.
+        var refit = Stopwatch.StartNew();
+        while (refit.Elapsed < TimeSpan.FromSeconds(3) && display.UpdatesSent == updatesBeforeLeaving)
+        {
+            System.Windows.Forms.Application.DoEvents();
+            Thread.Sleep(50);
+        }
         result.Note("timeline after leaving", string.Join("; ", timeline));
         result.Note("events", string.Join(", ", observer.Events));
         var windowedAfter = RemoteMonitorCount(Ocx(tab.Session)!);
         // A host that refuses display updates (0x8000FFFF, for any session) keeps the layout it has; one that takes the
         // update fits the session to its tab as one monitor.
         var fitted = display.UpdatesSent > updatesBeforeLeaving;
+        if (monitorSized && !fitted)
+        {
+            scale.Problems.Add("the session left full screen at the monitor's size and wasn't fitted to its tab again");
+        }
         var home = Root() == mainHandle;
         result.Note("after leaving", $"control in {Where()}; display update {(fitted ? "accepted" : "refused or not sent")}; " +
                                      $"remote monitors {windowedAfter?.ToString() ?? "unavailable"}");

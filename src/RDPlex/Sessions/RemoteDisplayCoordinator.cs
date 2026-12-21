@@ -283,7 +283,6 @@ public sealed class RemoteDisplayCoordinator
     {
         if (!_suspended)
         {
-            AppLog.Information("Full screen ended; display updates weren't suspended.");
             return;
         }
         _suspended = false;
