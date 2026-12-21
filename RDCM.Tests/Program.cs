@@ -16,6 +16,10 @@ if (args is ["--workspace-backup-scale"])
 if (args is ["--verify-workspace-backup", var archivePath])
     return WorkspaceBackupChecks.VerifyForRecovery(archivePath);
 
+// D4 clean-directory recovery from a backup with a passphrase: writes its verified plaintext archive to a new file.
+if (args is ["--decrypt-workspace-backup", var encryptedPath, var plaintextCopy])
+    return WorkspaceBackupChecks.DecryptForRecovery(encryptedPath, plaintextCopy);
+
 if (args is ["--workspace-save-interrupt", var interruptedPath, var readyPath])
 {
     WorkspaceSaveChecks.InterruptChild(interruptedPath, readyPath);
@@ -425,6 +429,8 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("S23 demo window: the Demo title, no jump list, only fictional connections, every data path inside the demo folder, a byte-identical stand-in data folder and the demo folder removed afterwards",
         DemoModeChecks.Desktop);
     Run("workspace backup: review, keyboard, UI Automation, mixed DPI and owner shutdown", WorkspaceBackupChecks.Desktop);
+    Run("workspace backup D4 UI: Protect with a passphrase shows two named password fields in Tab order with the theme's input colours, refuses an empty or mismatched pair before the file picker, writes a backup only the passphrase opens, then clears both fields and writes the passphrase nowhere",
+        WorkspaceBackupChecks.PassphraseDesktop);
     WorkspaceSaveChecks.RunAll(Run);
     Run("forward compatibility UI: notices name newer details without values, saves keep and report the file aside, exports and newer formats are guarded",
         ForwardCompatibilityChecks.Desktop);
@@ -494,6 +500,7 @@ ProductivityChecks.RunAll(Run);
 DiscoveryChecks.RunAll(Run);
 WorkspaceBackupChecks.RunAll(Run);
 WorkspaceBackupChecks.RunSchema2(Run);
+WorkspaceBackupChecks.RunPassphrase(Run);
 ForwardCompatibilityChecks.RunAll(Run);
 NoInstallZipChecks.RunAll(Run);
 FullScreenChecks.RunAll(Run);

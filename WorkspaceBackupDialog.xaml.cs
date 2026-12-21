@@ -8,9 +8,11 @@ namespace RDCM;
 
 public partial class WorkspaceBackupDialog : Window
 {
+    private const string EncryptedNotice = "This backup is encrypted with your passphrase. Keep the passphrase safe: nobody can open the backup without it, and it can't be recovered.";
     private readonly Func<CancellationToken, WorkspaceBackupSnapshot> _capture;
     private readonly Func<Window, string?> _chooseDestination;
-    private readonly Action<string, WorkspaceBackupSnapshot, bool, CancellationToken, IProgress<BackupProgress>, Func<bool>> _export;
+    private readonly Action<string, WorkspaceBackupSnapshot, bool, BackupPassphrase?, CancellationToken, IProgress<BackupProgress>, Func<bool>> _export;
+    private readonly string _plaintextNotice;
     private BackupOperation? _operation;
     private WorkspaceBackupSnapshot? _snapshot;
     private bool _choosingLocation;
@@ -18,13 +20,14 @@ public partial class WorkspaceBackupDialog : Window
 
     internal WorkspaceBackupDialog(Func<CancellationToken, WorkspaceBackupSnapshot> capture,
         Func<Window, string?>? chooseDestination = null,
-        Action<string, WorkspaceBackupSnapshot, bool, CancellationToken, IProgress<BackupProgress>, Func<bool>>? export = null)
+        Action<string, WorkspaceBackupSnapshot, bool, BackupPassphrase?, CancellationToken, IProgress<BackupProgress>, Func<bool>>? export = null)
     {
         _capture = capture;
         _chooseDestination = chooseDestination ?? (owner => AskForDestination(owner));
-        _export = export ?? ((path, snapshot, notes, token, progress, beginPublication) =>
-            WorkspaceBackupArchive.Export(path, snapshot, notes, token, progress, beginPublication: beginPublication));
+        _export = export ?? ((path, snapshot, notes, passphrase, token, progress, beginPublication) =>
+            WorkspaceBackupArchive.Export(path, snapshot, notes, token, progress, beginPublication: beginPublication, passphrase: passphrase));
         InitializeComponent();
+        _plaintextNotice = PlaintextWarning.Text;
         ThemeManager.TrackWindow(this);
         MonitorLayout.LimitHeightToMonitorWorkArea(this);
         ContentRendered += (_, _) => MonitorLayout.KeepInsideMonitorWorkArea(this);
@@ -83,6 +86,9 @@ public partial class WorkspaceBackupDialog : Window
     private async void ChooseLocation_Click(object sender, RoutedEventArgs e)
     {
         if (_snapshot is not { } snapshot || _operation is not null || _choosingLocation) return;
+        // D4: checked before the location picker opens; the copy is cleared from memory when this backup ends.
+        using var passphrase = ProtectWithPassphrase.IsChecked == true ? TakePassphrase() : null;
+        if (ProtectWithPassphrase.IsChecked == true && passphrase is null) return;
         string? destination;
         _choosingLocation = true;
         try { destination = _chooseDestination(this); }
@@ -118,8 +124,8 @@ public partial class WorkspaceBackupDialog : Window
         });
         try
         {
-            await Task.Run(() => _export(destination, snapshot, notes, operation.Token, progress, operation.TryBeginPublication));
-            Finish("Workspace backup created and verified.");
+            await Task.Run(() => _export(destination, snapshot, notes, passphrase, operation.Token, progress, operation.TryBeginPublication));
+            Finish(passphrase is null ? "Workspace backup created and verified." : "Encrypted workspace backup created and verified.");
         }
         catch (OperationCanceledException) { Finish("Workspace backup cancelled."); }
         catch (WorkspaceBackupException exception)
@@ -203,6 +209,8 @@ public partial class WorkspaceBackupDialog : Window
     private void Finish(string message)
     {
         _snapshot = null;
+        Passphrase.Clear();
+        PassphraseConfirmation.Clear();
         CancelBackup.IsEnabled = true;
         BackupProgressBar.Visibility = Visibility.Collapsed;
         CancelBackup.Content = "_Close";
@@ -222,6 +230,57 @@ public partial class WorkspaceBackupDialog : Window
         NotesWarning.Visibility = IncludeNotes.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         if (NotesWarning.IsVisible)
             UIElementAutomationPeer.CreatePeerForElement(NotesWarning)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
+    private void PassphraseChanged(object sender, RoutedEventArgs e)
+    {
+        if (PassphraseFields is null) return;
+        var protect = ProtectWithPassphrase.IsChecked == true;
+        PassphraseFields.Visibility = protect ? Visibility.Visible : Visibility.Collapsed;
+        PlaintextWarning.Text = protect ? EncryptedNotice : _plaintextNotice;
+        if (protect) return;
+        Passphrase.Clear();
+        PassphraseConfirmation.Clear();
+        ShowPassphraseError(null);
+    }
+
+    /// <summary>D4: why the typed passphrase can't be used, or null when both fields hold the same passphrase.</summary>
+    internal static string? PassphraseProblem(BackupPassphrase passphrase, BackupPassphrase confirmation) =>
+        passphrase.Length == 0 ? "Enter a passphrase, or clear Protect with a passphrase." :
+        !passphrase.Matches(confirmation) ? "The passphrases don't match. Type the passphrase again in both fields." :
+        passphrase.IsWellFormed ? null : "The passphrase has a character that can't be used. Type it again without it.";
+
+    // Neither field's text becomes a string; a refused pair is cleared and focus returns to the first field.
+    private BackupPassphrase? TakePassphrase()
+    {
+        using var typed = Passphrase.SecurePassword;
+        using var retyped = PassphraseConfirmation.SecurePassword;
+        var passphrase = BackupPassphrase.From(typed);
+        using var confirmation = BackupPassphrase.From(retyped);
+        var problem = PassphraseProblem(passphrase, confirmation);
+        ShowPassphraseError(problem);
+        if (problem is null) return passphrase;
+        passphrase.Dispose();
+        Passphrase.Clear();
+        PassphraseConfirmation.Clear();
+        Passphrase.Focus();
+        return null;
+    }
+
+    private void ShowPassphraseError(string? problem)
+    {
+        PassphraseError.Text = problem ?? "";
+        UiAssist.SetHasError(Passphrase, problem is not null);
+        UiAssist.SetHasError(PassphraseConfirmation, problem is not null);
+        if (problem is not null)
+            UIElementAutomationPeer.CreatePeerForElement(PassphraseError)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        Passphrase.Clear();
+        PassphraseConfirmation.Clear();
+        base.OnClosed(e);
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e)

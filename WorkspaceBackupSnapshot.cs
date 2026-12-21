@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 
 namespace RDCM;
 
-internal enum BackupProblem { SourceChanged, InvalidWorkspace, Limit, LocalPath, DestinationExists, Write, Verification, Publication }
+internal enum BackupProblem { SourceChanged, InvalidWorkspace, Limit, LocalPath, DestinationExists, Write, Verification, Publication, PassphraseRequired, WrongPassphrase }
 
 internal sealed class WorkspaceBackupException(BackupProblem problem, string message) : Exception(message)
 {
