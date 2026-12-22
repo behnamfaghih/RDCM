@@ -124,11 +124,15 @@ internal static class MainWindowLayoutChecks
             Click(rowButtons[2]);
             Idle(owner);
             var (remove, favourite) = (Find<MenuItem>(owner, "ListRemoveMenuItem"), Find<MenuItem>(owner, "FavoriteMenuItem"));
-            Check(rowMenu.IsOpen && ReferenceEquals(rowMenu.PlacementTarget, rowButtons[2]) && remove.IsEnabled && remove.InputGestureText == "Del",
+            var under = new Rect(rowButtons[2].TranslatePoint(default, list), rowButtons[2].RenderSize);
+            Check(rowMenu.IsOpen && ReferenceEquals(rowMenu.PlacementTarget, list) && rowMenu.PlacementRectangle == under &&
+                  rowMenu.Placement == System.Windows.Controls.Primitives.PlacementMode.Bottom && remove.IsEnabled && remove.InputGestureText == "Del",
                 $"the row's … opens the connection's menu below it, with Remove and its shortcut {context}");
             Check(favourite.IsEnabled && favourite.Header as string == "Add to favourites", $"the menu names the favourite action {context}: '{favourite.Header}'");
             rowMenu.IsOpen = false;
             Idle(owner);
+            Check(rowMenu.Placement == System.Windows.Controls.Primitives.PlacementMode.MousePoint && rowMenu.PlacementRectangle.IsEmpty,
+                $"a right-click afterwards opens the menu at the pointer again {context}");
             // S13 (C5): the former Settings menu's System, Light, Dark, compact list and Keyboard shortcuts keep their
             // registry commands and Go to… entries. Go to… hides only the appearance already in use, as before.
             foreach (var id in new[] { "view.appearance.system", "view.appearance.light", "view.appearance.dark" })

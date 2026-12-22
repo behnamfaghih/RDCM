@@ -119,25 +119,38 @@ internal static class LayoutAudit
                 System.Windows.Shapes.Shape shape => shape.Fill ?? shape.Stroke,
                 _ => null
             };
-            if (brush is not SolidColorBrush { Color: { A: > 0 } colour } || BehindIt(item.Element) != System.Windows.SystemColors.HighlightColor) continue;
+            if (brush is not SolidColorBrush { Color: { A: > 0 } colour } || BehindIt(item.Element) is not { } behind) continue;
+            if (colour == behind) found.Add($"High Contrast: {Name(item.Element)} has the colour of what is behind it, {colour}");
+            if (behind != System.Windows.SystemColors.HighlightColor) continue;
             if (colour == System.Windows.SystemColors.HighlightTextColor || colour == System.Windows.SystemColors.GrayTextColor) continue;
             found.Add($"High Contrast: {Name(item.Element)} is {colour} on the selection colour, not the selection's text colour");
         }
     }
 
-    private static System.Windows.Media.Color? BehindIt(DependencyObject element)
+    /// <summary>The colour an element is drawn on: that of what holds it, or of what a panel painted under it before.</summary>
+    private static System.Windows.Media.Color? BehindIt(Visual element)
     {
-        for (var node = VisualTreeHelper.GetParent(element); node is not null; node = VisualTreeHelper.GetParent(node))
+        var below = element;
+        for (var node = VisualTreeHelper.GetParent(element) as Visual; node is not null; (below, node) = (node, VisualTreeHelper.GetParent(node) as Visual))
         {
+            for (var index = VisualTreeHelper.GetChildrenCount(node) - 1; index >= 0; index--)
+            {
+                if (VisualTreeHelper.GetChild(node, index) is not Border { IsVisible: true } border || ReferenceEquals(border, below)) continue;
+                if (node is Panel panel && panel.Children.IndexOf(border) < panel.Children.IndexOf((UIElement)below) && Opaque(border.Background) is { } under &&
+                    border.TransformToVisual(node).TransformBounds(new Rect(border.RenderSize)).Contains(
+                        element.TransformToVisual(node).Transform(new System.Windows.Point(1, ((FrameworkElement)element).ActualHeight / 2)))) return under;
+            }
             var brush = node switch
             {
                 Border border => border.Background,
                 Panel panel => panel.Background,
                 _ => null
             };
-            if (brush is SolidColorBrush { Color: { A: 255 } colour }) return colour;
+            if (Opaque(brush) is { } colour) return colour;
         }
         return null;
+
+        static System.Windows.Media.Color? Opaque(System.Windows.Media.Brush? brush) => brush is SolidColorBrush { Color: { A: 255 } colour } ? colour : null;
     }
 
     // ----- Controls and text that something else cuts -----

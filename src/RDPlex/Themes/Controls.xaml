@@ -1512,7 +1512,10 @@
                         </Border>
                         <Border Background="{DynamicResource PopupBackground}" BorderBrush="{DynamicResource PopupBorder}"
                                 BorderThickness="1" CornerRadius="{StaticResource OverlayCornerRadius}" Padding="4">
-                            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                            <!-- A long menu, or Windows' largest text on a small screen, scrolls instead of losing its last commands. -->
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                                <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                            </ScrollViewer>
                         </Border>
                     </Grid>
                 </ControlTemplate>
@@ -1840,7 +1843,7 @@
                 <ControlTemplate TargetType="ListBoxItem">
                     <Grid Background="{StaticResource TransparentBrush}">
                         <Border x:Name="Chrome" Margin="4,2" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}" />
-                        <ContentPresenter Margin="16,0,12,0" VerticalAlignment="Center" />
+                        <ContentPresenter x:Name="Content" Margin="16,0,12,0" VerticalAlignment="Center" />
                         <Border Height="1" VerticalAlignment="Bottom" Margin="16,0" Background="{DynamicResource DividerBrush}" />
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -1849,7 +1852,7 @@
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SelectedBackground}" />
-                            <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="True" />
+                            <Setter TargetName="Content" Property="local:UiAssist.IsOnSelection" Value="True" />
                             <Setter Property="Foreground" Value="{DynamicResource SelectedText}" />
                         </Trigger>
                     </ControlTemplate.Triggers>

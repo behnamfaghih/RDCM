@@ -25,14 +25,14 @@ public static class ThemeManager
     private static readonly string[] TextOnSelection =
     [
         "PrimaryText", "SecondaryText", "TertiaryText", "AccentText", "AccentBrush", "ChipText", "SuccessBrush", "WarningBrush", "FavoriteBrush",
-        "ErrorBrush", "ConnectedBrush", "BorderBrushColor", "StrongBorderBrush", "InputStrokeBrush", "CardBorder", "DividerBrush", "SearchMatchBackground",
+        "ErrorBrush", "ConnectedBrush", "BorderBrushColor", "StrongBorderBrush", "InputStrokeBrush", "CardBorder", "DividerBrush", "PopupBorder", "SearchMatchBackground",
         "EnvironmentNoneBrush", "EnvironmentProductionBrush", "EnvironmentStagingBrush", "EnvironmentTestBrush", "EnvironmentDevelopmentBrush",
         "EnvironmentProductionTextBrush", "EnvironmentStagingTextBrush", "EnvironmentTestTextBrush", "EnvironmentDevelopmentTextBrush"
     ];
 
-    /// <summary>And those it draws in the selection colour itself: what lies behind a button, a key or a tag in the row.</summary>
+    /// <summary>And those it draws in the selection colour itself: what lies behind a button or a tag in the row, or its tooltip.</summary>
     private static readonly string[] BackgroundOnSelection =
-        ["ControlBackground", "ControlHover", "ControlPressed", "PanelHover", "CardBackground", "ChipBackground", "IconBackground", "SearchMatchText"];
+        ["ControlBackground", "ControlHover", "ControlPressed", "PanelHover", "CardBackground", "ChipBackground", "IconBackground", "PopupBackground", "SearchMatchText"];
 
     /// <summary>One for each thread with windows, because the rows that use it belong to that thread.</summary>
     [ThreadStatic]

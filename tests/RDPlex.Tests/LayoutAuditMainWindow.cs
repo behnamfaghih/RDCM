@@ -107,6 +107,40 @@ internal static class LayoutAuditMainWindow
         return window;
     }
 
+    /// <summary>What opens from a chosen row, each a window of its own: every tooltip, and the menu of its … button.</summary>
+    private static void FromChosenRow(MainWindow window, ListBox list, string where, List<string> found)
+    {
+        var row = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(list.SelectedItem);
+        foreach (var element in HomeChecks.Descendants<FrameworkElement>(row).Where(element => element is { IsVisible: true, ToolTip: not null }).ToArray())
+        {
+            // WPF makes this window itself when the pointer rests on the element.
+            var tip = new System.Windows.Controls.ToolTip { Content = element.ToolTip, DataContext = element.DataContext, PlacementTarget = element, IsOpen = true };
+            LayoutAuditWindows.Idle(window);
+            Check(tip.IsVisible, $"the tooltip of {element.GetType().Name} '{element.Name}' opens");
+            found.AddRange(LayoutAudit.Problems(tip).Select(problem => $"{where}, tooltip of {element.GetType().Name} '{element.Name}': {problem}"));
+            tip.IsOpen = false;
+            tip.Content = null;
+        }
+        if (HomeChecks.Descendants<Button>(row).FirstOrDefault(button => button is { Name: "RowMoreButton", IsVisible: true }) is not { } more) return;
+        more.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        LayoutAuditWindows.Idle(window);
+        var menu = list.ContextMenu!;
+        Check(menu is { IsOpen: true, IsVisible: true }, "the row's menu opens");
+        found.AddRange(LayoutAudit.Problems(menu).Select(problem => $"{where}, the row's menu: {problem}"));
+        // The item that is pointed at has to stand out from the others, so the menu keeps the window's colours.
+        foreach (var role in new[] { "PopupBackground", "PanelHover", "PrimaryText" })
+            Check(((System.Windows.Media.SolidColorBrush)menu.FindResource(role)).Color == ((System.Windows.Media.SolidColorBrush)Application.Current.Resources[role]).Color,
+                $"the row's menu keeps the window's {role}");
+        // A menu taller than the screen scrolls to the command the keyboard reaches.
+        var last = menu.Items.OfType<MenuItem>().Last(item => item is { IsVisible: true, IsEnabled: true });
+        last.Focus();
+        LayoutAuditWindows.Idle(window);
+        var end = last.TranslatePoint(new System.Windows.Point(0, last.ActualHeight), menu).Y;
+        Check(end > 0 && end <= menu.ActualHeight, $"the menu's last command comes into view ({end:0} of {menu.ActualHeight:0})");
+        menu.IsOpen = false;
+        LayoutAuditWindows.Idle(window);
+    }
+
     private static void States(MainWindow window, Amount amount, int[] scales, List<string> found)
     {
         void Look(string state, bool form = false) => Audit(window, $"Main window, {state}", amount, scales, found, form);
@@ -118,6 +152,7 @@ internal static class LayoutAuditMainWindow
         var list = (ListBox)window.FindName("ConnectionsList");
         list.SelectedIndex = 1;
         Look("Home");
+        FromChosenRow(window, list, $"Main window, Home ({amount} content)", found);
         list.SelectAll();
         Look("Home with several selected");
         var compact = (System.Windows.Controls.Primitives.ToggleButton)window.FindName("CompactListToggle");
@@ -137,6 +172,12 @@ internal static class LayoutAuditMainWindow
         var deadline = DateTime.UtcNow.AddSeconds(60);
         while (window.Tabs.Any(item => item.Session.HasActiveSession) && DateTime.UtcNow < deadline) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
         Check(window.Tabs.All(item => !item.Session.HasActiveSession), "the synthetic sessions have ended");
+        // The list beside the session has a chosen row with an environment, as after connecting from it.
+        list.SelectedItem = window.Profiles.First(profile => profile.Environment is not null);
+        list.ScrollIntoView(list.SelectedItem);
+        LayoutAuditWindows.Idle(window);
+        Check(list.ItemContainerGenerator.ContainerFromItem(list.SelectedItem) is ListBoxItem { IsSelected: true, IsVisible: true }, "the list beside the session shows its chosen row");
+        FromChosenRow(window, list, $"Main window, the list beside a session ({amount} content)", found);
         var identity = amount == Amount.Long ? tab.Identity with { Host = LongAddress } : tab.Identity;
 
         void Set(RdpSessionState state, RdpFailureCategory? failure = null, string? detail = null) => Invoke(window, "ApplySnapshot", [typeof(WorkspaceTab), typeof(RdpSessionSnapshot)], tab,

@@ -270,6 +270,8 @@ internal static class ScreenshotTour
             .Select(name => OpenTab(window, name)).ToList();
         // Home with the four sessions in the title bar shows more of RDPlex than a session that is still connecting.
         ((TabControl)window.FindName("WorkspaceTabs")).SelectedItem = window.FindName("HomeTab");
+        ((ListBox)window.FindName("ConnectionsList")).ScrollIntoView(Profile(window, "Backup server"));
+        Select(window, Profile(window, "Build agent 01"));
         Pump(TimeSpan.FromSeconds(1));
         Console.WriteLine($"Overview tabs: {Describe(window)}");
         void RequireConnecting()

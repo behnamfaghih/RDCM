@@ -252,7 +252,7 @@
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                     <TextBlock x:Name="HomeName" local:SearchHighlight.Text="{Binding Name}" Style="{StaticResource BodyStrongText}" TextTrimming="CharacterEllipsis"
                                local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}" />
-                    <!-- In a narrow window the address goes under the name, so neither is cut short. -->
+                    <!-- In a laptop's window the address goes under the name, so neither is cut short. -->
                     <TextBlock x:Name="HomeAddressBelow" local:SearchHighlight.Text="{Binding Address}" Style="{StaticResource CaptionText}" TextTrimming="CharacterEllipsis" Visibility="Collapsed"
                                local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}" />
                     <!-- With very large text in a narrow window the environment is there too. -->
@@ -305,11 +305,13 @@
                 <DataTrigger Binding="{Binding Username}" Value=""><Setter TargetName="HomeTipUser" Property="Visibility" Value="Collapsed" /></DataTrigger>
                 <DataTrigger Binding="{Binding Notes}" Value=""><Setter TargetName="HomeTipNotes" Property="Visibility" Value="Collapsed" /></DataTrigger>
                 <DataTrigger Binding="{Binding Tag, ElementName=HomeRowGrid}" Value=""><Setter TargetName="HomeTipLastAttempt" Property="Visibility" Value="Collapsed" /></DataTrigger>
-                <DataTrigger Binding="{Binding DataContext.IsNarrowHome, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
-                    <Setter TargetName="GroupColumn" Property="Width" Value="0" />
+                <DataTrigger Binding="{Binding DataContext.IsStackedHome, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
                     <Setter TargetName="AddressColumn" Property="Width" Value="0" />
                     <Setter TargetName="HomeAddress" Property="Visibility" Value="Collapsed" />
                     <Setter TargetName="HomeAddressBelow" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding DataContext.IsNarrowHome, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
+                    <Setter TargetName="GroupColumn" Property="Width" Value="0" />
                     <Setter TargetName="HomeGroup" Property="Visibility" Value="Collapsed" />
                     <Setter TargetName="EnvironmentColumn" Property="Width" Value="{DynamicResource NarrowEnvironmentWidth}" />
                     <Setter TargetName="LastUsed" Property="Visibility" Value="Collapsed" />
@@ -435,7 +437,7 @@
                                                 <DataTemplate>
                                                     <Border x:Name="GroupDrop" CornerRadius="{StaticResource ControlCornerRadius}" Margin="{Binding Indent}">
                                                         <DockPanel>
-                                                            <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE8B7;" Foreground="{DynamicResource SecondaryText}" Margin="0,0,12,0" />
+                                                            <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xF12B;" Foreground="{DynamicResource SecondaryText}" Margin="0,0,12,0" />
                                                             <TextBlock DockPanel.Dock="Right" Text="{Binding Count, Mode=OneTime}" Style="{StaticResource CaptionText}" VerticalAlignment="Center" Margin="8,0,0,0" />
                                                             <TextBlock Text="{Binding Name, Mode=OneTime}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                                         </DockPanel>
@@ -500,7 +502,7 @@
                                                   local:UiAssist.Icon="&#xE768;"
                                                   AutomationProperties.Name="Quick Connect without saving a connection" />
                                         <MenuItem Header="Manage connection templates…" Tag="connection.templates" Click="CommandMenuItem_Click"
-                                                  local:UiAssist.Icon="&#xE8B7;"
+                                                  local:UiAssist.Icon="&#xF12B;"
                                                   AutomationProperties.Name="Manage connection templates" />
                                         <MenuItem Header="Manage tags…" Tag="view.tags" Click="CommandMenuItem_Click"
                                                   local:UiAssist.Icon="&#xE8EC;"

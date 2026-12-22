@@ -162,7 +162,14 @@ internal static class HomeChecks
             Idle(window);
             var below = Part<TextBlock>("Alpha", "HomeAddressBelow");
             Expect(window.IsNarrowHome && below.IsVisible && !Part<TextBlock>("Alpha", "HomeAddress").IsVisible && Marked(below) == "127.0", "in a narrow window the address is under the name, still marked");
-            window.Width = 1200;
+
+            // A laptop's window (1920 x 1080 at 175% is 1097 wide) has the address there too, and still shows the group.
+            window.Width = 1097;
+            Idle(window);
+            var name = Part<TextBlock>("Alpha", "HomeName");
+            Expect(below.IsVisible && !Part<TextBlock>("Alpha", "HomeAddress").IsVisible && Part<TextBlock>("Alpha", "HomeGroup").IsVisible && ((FrameworkElement)name.Parent).ActualWidth >= 180,
+                $"in a laptop's window a name has room for 'Domain controller 01', with the address below it ({((FrameworkElement)name.Parent).ActualWidth:0})");
+            window.Width = 1280;
             search.Text = "";
             Idle(window);
             Expect(!window.IsNarrowHome && Part<TextBlock>("Alpha", "HomeAddress").IsVisible && !Part<TextBlock>("Alpha", "HomeAddressBelow").IsVisible, "in a wide window it has its own column again");

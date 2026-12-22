@@ -50,7 +50,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "connection.templates", Title = "Manage connection templates…", Category = ConnectionsCategory, Icon = "\uE8B7",
+            Id = "connection.templates", Title = "Manage connection templates…", Category = ConnectionsCategory, Icon = "\uF12B",
             Keywords = "defaults reusable port group username tags local resources display", Execute = ShowTemplates
         });
         _commands.Add(new AppCommand

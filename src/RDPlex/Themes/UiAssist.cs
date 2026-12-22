@@ -49,7 +49,7 @@ public static class UiAssist
     public static bool GetHasError(DependencyObject element) => (bool)element.GetValue(HasErrorProperty);
     public static void SetHasError(DependencyObject element, bool value) => element.SetValue(HasErrorProperty, value);
 
-    /// <summary>Set by a template on the part it paints in the selection colour, so what is inside follows in High Contrast.</summary>
+    /// <summary>Set by a template on the part that holds what it shows on the selection colour, so that follows in High Contrast.</summary>
     public static readonly DependencyProperty IsOnSelectionProperty = DependencyProperty.RegisterAttached(
         "IsOnSelection", typeof(bool), typeof(UiAssist), new PropertyMetadata(false, (part, e) =>
         {

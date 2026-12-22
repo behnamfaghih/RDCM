@@ -203,7 +203,9 @@ internal static class SurfaceCaptures
         Shoot(seeded, "Main window - connections", 1280, 800, window => { Select(window, "SQL 01"); return null; });
         Shoot(seeded, "Main window - largest", 1920, 1040, window => { Select(window, "SQL 01"); return null; });
         Shoot(seeded, "Main window - smallest", 1, 1, window => { Select(window, "SQL 01"); return null; });
-        Shoot(seeded, "Main window - several selected", 1280, 800, window => { Select(window, "SQL 01", "Web 01", "File server"); return null; });
+        Shoot(seeded, "Main window - several selected", 1280, 800, window => { Select(window, "Build agent 01", "Build agent 02", "Domain controller 01"); return null; });
+        // A 1920 x 1080 laptop at 175%.
+        Shoot(seeded, "Main window - laptop", 1097, 617, window => { Select(window, "Build agent 01"); return null; });
         Shoot(seeded, "Main window - search", 1280, 800, window => { ((TextBox)window.FindName("SearchBox")).Text = "tag:web syd"; return null; });
         Shoot(seeded, "Workspace backup", 1280, 800, window =>
         {

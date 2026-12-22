@@ -37,6 +37,7 @@ public partial class MainWindow
     private const double PinnedPaneHeight = 112;
     private const double FavouritesMinHeight = 520;
     private const double TwoCardRowsMinHeight = 800;
+    private const double StackedHomeMaxWidth = 920;
     private const double NarrowHomeMaxWidth = 720;
     private const double TightHomeMaxWidth = 560;
     private const double HeadingShare = 0.35;
@@ -53,12 +54,25 @@ public partial class MainWindow
     private bool _homeReady;
     private bool _switchingLayout;
     private string? _groupFilter;
+    private bool _isStackedHome;
     private bool _isNarrowHome;
     private bool _isTightHome;
     private TitleBarFrame? _titleBar;
 
     /// <summary>Home is shown, rather than a session with the narrow list beside it.</summary>
     internal bool IsHomeShown => _onHome;
+
+    /// <summary>Home's table would cut names and addresses side by side, so the address goes under the name.</summary>
+    public bool IsStackedHome
+    {
+        get => _isStackedHome;
+        private set
+        {
+            if (_isStackedHome == value) return;
+            _isStackedHome = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsStackedHome)));
+        }
+    }
 
     /// <summary>Home is too narrow for the table's group column.</summary>
     public bool IsNarrowHome
@@ -225,6 +239,7 @@ public partial class MainWindow
     {
         if (!_homeReady || !_onHome || _profileView is null) return;
         var width = ConnectionsPage.ActualWidth / TextScale.WindowFactor;
+        IsStackedHome = width is > 0 and < StackedHomeMaxWidth;
         IsNarrowHome = width is > 0 and < NarrowHomeMaxWidth;
         IsTightHome = width is > 0 and < TightHomeMaxWidth;
         // Import is in the … menu too; the page's title and the search need its room more.
@@ -364,7 +379,9 @@ public partial class MainWindow
         if (sender is not Button { DataContext: ConnectionProfile profile } button || ConnectionsList.ContextMenu is not { } menu) return;
         if (!ConnectionsList.SelectedItems.Contains(profile)) SelectOnly(profile);
         UpdateWakeMenuItem();
-        menu.PlacementTarget = button;
+        // Placed from the list, not from the button: a menu takes its colours from what it is placed on, and the button is in a chosen row.
+        menu.PlacementTarget = ConnectionsList;
+        menu.PlacementRectangle = new Rect(button.TranslatePoint(default, ConnectionsList), button.RenderSize);
         menu.Placement = PlacementMode.Bottom;
         menu.Closed += Reset;
         menu.IsOpen = true;
@@ -373,6 +390,7 @@ public partial class MainWindow
         {
             menu.Closed -= Reset;
             menu.Placement = PlacementMode.MousePoint;
+            menu.PlacementRectangle = Rect.Empty;
         }
     }
 

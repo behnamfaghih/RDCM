@@ -124,6 +124,36 @@ internal static class LayoutAuditChecks
         Expect("the page scrolls", new ScrollViewer { Content = new Border { Height = 900 }, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, page: true);
         Expect("dotted focus box", new Button { Content = "Plain", Style = new Style(typeof(Button)), HorizontalAlignment = HorizontalAlignment.Left });
 
+        // A chosen row in High Contrast, in both ways a template paints it: around its content, and beside it.
+        ThemeManager.SimulateHighContrast = true;
+        try
+        {
+            ThemeManager.Apply("Light");
+            foreach (var style in new[] { "NavListItem", "TableRow" })
+            {
+                ListBox Chosen(object colour)
+                {
+                    var text = new FrameworkElementFactory(typeof(TextBlock));
+                    text.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding());
+                    if (colour is string role) text.SetResourceReference(TextBlock.ForegroundProperty, role);
+                    else text.SetValue(TextBlock.ForegroundProperty, colour);
+                    return new ListBox
+                    {
+                        Items = { "Production" }, ItemTemplate = new DataTemplate { VisualTree = text }, SelectedIndex = 0,
+                        ItemContainerStyle = (Style)Application.Current.FindResource(style), VerticalAlignment = VerticalAlignment.Top
+                    };
+                }
+                Expect("High Contrast", Chosen(System.Windows.SystemColors.WindowTextBrush));
+                Expect("High Contrast", Chosen(System.Windows.SystemColors.HighlightBrush));
+                Expect("", Chosen("SecondaryText"));
+            }
+        }
+        finally
+        {
+            ThemeManager.SimulateHighContrast = false;
+            ThemeManager.Apply("Dark");
+        }
+
         var (save, cancel) = (Make("Save"), Make("Cancel"));
         cancel.Margin = new Thickness(8, 0, 0, 0);
         Expect("", new Border { Style = footer, Child = Row(save, cancel), VerticalAlignment = VerticalAlignment.Bottom });

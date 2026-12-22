@@ -55,7 +55,7 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 - Blue is for the one main action, selection and focus, and for the dot beside "Development".
 - A red, amber or purple dot names an environment (Production, Staging, Test) and nothing else. Development's dot is blue. **The word is always beside the colour.**
 - A problem has a warning sign as well as its colour. Nothing is told by colour alone.
-- High Contrast uses Windows' own colours, and Windows' own title bar. Everything in a chosen row uses the selection's pair of colours: a template that paints the selection sets `UiAssist.IsOnSelection` on that part.
+- High Contrast uses Windows' own colours, and Windows' own title bar. Everything in a chosen row uses the selection's pair of colours: a template that paints the selection sets `UiAssist.IsOnSelection` on the part that holds the content.
 
 ## Icons
 
@@ -94,4 +94,4 @@ Say what belongs here in one sentence and offer the one thing that fills it. An 
 
 ## Checking a change
 
-`RDPlex.Tests` runs the layout audit on every window, dialog and page at 100% to 200%, in Light, Dark and High Contrast, with Windows' largest text and with very long names, and checks where every window opens. Look at the changed windows as well: `RDPlex.Tests.exe --surfaces <folder> 100,175 "<name>"` takes pictures of them with fictional data.
+`RDPlex.Tests` runs the layout audit on every window, dialog and page at 100% to 200%, in Light, Dark and High Contrast, with Windows' largest text and with very long names, and checks where every window opens. A menu or another popup is measured at the real scale of its monitor only. Look at the changed windows as well: `RDPlex.Tests.exe --surfaces <folder> 100,175 "<name>"` takes pictures of them with fictional data.
