@@ -1,19 +1,26 @@
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using RDCM;
 using Button = System.Windows.Controls.Button;
+using ComboBox = System.Windows.Controls.ComboBox;
+using DragDropEffects = System.Windows.DragDropEffects;
 using ListBox = System.Windows.Controls.ListBox;
 using Point = System.Windows.Point;
+using Rectangle = System.Drawing.Rectangle;
 using TabControl = System.Windows.Controls.TabControl;
+using TextBox = System.Windows.Controls.TextBox;
 
 /// <summary>Home, its groups and cards, the tabs beside it, and the title bar they are in. Synthetic data and tabs only.</summary>
 internal static class HomeChecks
@@ -86,6 +93,15 @@ internal static class HomeChecks
             bool OnlyWhole() => window.Tabs.Select(tab => Place(tab.Container)).All(place => place.Right <= Place(home).Right + 1 || place.Left >= panel.ViewportWidth - 1 ||
                 (place.Left >= Place(home).Right - 1 && place.Right <= panel.ViewportWidth + 1));
             Check(OnlyWhole(), "a full strip shows only whole tabs, scrolled to its end");
+            var usual = window.Width;
+            foreach (var width in new[] { 900, 1180, 1010, usual })
+            {
+                window.Width = width;
+                Idle(window);
+                Check(OnlyWhole() && Place(last.Container).Left >= Place(home).Right - 1 && Place(last.Container).Right <= panel.ViewportWidth + 1,
+                    $"the chosen tab stays in view when the window becomes {width} wide ({Place(last.Container)} of {panel.ViewportWidth})");
+            }
+            Check(last.View!.StateMessage.FontWeight == FontWeights.Normal, "the chosen tab's name is semibold, and its page isn't");
             panel.MouseWheelUp();
             Idle(window);
             Check(OnlyWhole() && Place(last.Container).Left >= panel.ViewportWidth - 1, "the wheel scrolls by one whole tab");
@@ -112,6 +128,198 @@ internal static class HomeChecks
             Check(window.Tabs.Count == 0 && ReferenceEquals(tabs.SelectedItem, home) && list.IsVisible, "closing the last tab shows Home");
         });
     }
+
+    /// <summary>What a row does on Home: its Connect button, the search's highlights, the narrow layout and dropping rows on a group.</summary>
+    public static void Rows()
+    {
+        using var reserved = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        reserved.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        WithWindow((window, _) =>
+        {
+            var failed = new List<string>();
+            void Expect(bool okay, string scenario) { if (!okay) failed.Add(scenario); }
+            var list = Find<ListBox>(window, "ConnectionsList");
+            T Part<T>(string connection, string name) where T : FrameworkElement
+            {
+                var profile = window.Profiles.Single(item => item.Name == connection);
+                list.ScrollIntoView(profile);
+                Idle(window);
+                return Descendants<T>(list.ItemContainerGenerator.ContainerFromItem(profile)).Single(part => part.Name == name);
+            }
+
+            // The search marks what matched, in the name and in the address.
+            var search = Find<TextBox>(window, "SearchBox");
+            search.Text = "alph";
+            Idle(window);
+            string Marked(TextBlock block) => string.Concat(block.Inlines.OfType<Run>().Where(run => run.FontWeight == FontWeights.Bold).Select(run => run.Text));
+            Expect(Marked(Part<TextBlock>("Alpha", "HomeName")) == "Alph" && Marked(Part<TextBlock>("Alpha", "HomeAddress")) == "" , "a search marks its match in the name");
+            search.Text = "127";
+            Idle(window);
+            Expect(Marked(Part<TextBlock>("Alpha", "HomeAddress")) == "127", "a search marks its match in the address");
+
+            // A narrow window: the address goes under the name, and both are whole and marked.
+            window.Width = window.MinWidth;
+            Idle(window);
+            var below = Part<TextBlock>("Alpha", "HomeAddressBelow");
+            Expect(window.IsNarrowHome && below.IsVisible && !Part<TextBlock>("Alpha", "HomeAddress").IsVisible && Marked(below) == "127", "in a narrow window the address is under the name, still marked");
+            window.Width = 1200;
+            search.Text = "";
+            Idle(window);
+            Expect(!window.IsNarrowHome && Part<TextBlock>("Alpha", "HomeAddress").IsVisible && !Part<TextBlock>("Alpha", "HomeAddressBelow").IsVisible, "in a wide window it has its own column again");
+
+            // Rows dropped on a group are moved there, after the review.
+            var groups = Find<ListBox>(window, "GroupsList");
+            ListBoxItem Group(string path) => (ListBoxItem)groups.ItemContainerGenerator.ContainerFromItem(groups.Items.Cast<HomeGroup>().Single(group => group.Path == path));
+            var dragged = new System.Windows.DataObject(MainWindow.ProfileDragFormat, new[] { window.Profiles.Single(profile => profile.Name == "Alpha").Id });
+            Expect(GroupDragChecks.Drag(Group("Sydney/Production"), DragDrop.DragOverEvent, dragged).Effects == DragDropEffects.None, "a group refuses a connection that is already in it");
+            Expect(GroupDragChecks.Drag(Group("Melbourne"), DragDrop.DragOverEvent, dragged).Effects == DragDropEffects.Move && UiAssist.GetIsDropTarget(Group("Melbourne")), "another group accepts it and is marked");
+            GroupDragChecks.Drag(Group("Melbourne"), DragDrop.DragLeaveEvent, dragged);
+            Expect(!UiAssist.GetIsDropTarget(Group("Melbourne")), "leaving the group takes the mark away");
+            GroupTreeChecks.Drive(window, () => GroupDragChecks.Drag(Group("Melbourne"), DragDrop.DropEvent, dragged),
+                dialog => GroupTreeChecks.Click(GroupTreeChecks.Expect<ProfileReviewDialog>(dialog), "ApplyButton"));
+            Expect(window.Profiles.Single(profile => profile.Name == "Alpha").Group == "Melbourne", "the reviewed drop moves the connection");
+
+            // Connect opens the row's own connection, whatever is selected.
+            list.SelectedItem = window.Profiles.Single(profile => profile.Name == "Bravo");
+            Idle(window);
+            Part<Button>("Alpha", "RowConnectButton").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Idle(window);
+            Expect(window.Tabs is [{ Identity.Name: "Alpha" } opened] && ReferenceEquals(Find<TabControl>(window, "WorkspaceTabs").SelectedItem, opened.Container), "a row's Connect opens it in a tab");
+            var deadline = DateTime.UtcNow.AddSeconds(60);
+            while (window.Tabs.Any(tab => tab.Session.HasActiveSession) && DateTime.UtcNow < deadline) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
+
+            // A tab's page is its logical child, so what happens there reaches the tab too.
+            if (window.Tabs is [var only])
+            {
+                void MiddleClick(UIElement at) => at.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Middle) { RoutedEvent = UIElement.MouseUpEvent });
+                MiddleClick(only.View!.StateTitle);
+                Expect(window.Tabs.Contains(only), "a middle click on a session's page leaves its tab open");
+                MiddleClick((UIElement)only.Container.Header);
+                Expect(!window.Tabs.Contains(only), "a middle click on the tab closes it");
+            }
+            foreach (var tab in window.Tabs.ToArray()) Close(window, tab);
+            Report(failed);
+        }, "127.0.0.1", ((IPEndPoint)reserved.LocalEndPoint!).Port);
+    }
+
+    /// <summary>What the user chose stays chosen between Home and the list beside a session.</summary>
+    public static void Kept()
+    {
+        WithWindow((window, open) =>
+        {
+            var failed = new List<string>();
+            void Expect(bool okay, string scenario) { if (!okay) failed.Add(scenario); }
+            var list = Find<ListBox>(window, "ConnectionsList");
+            var groups = Find<ListBox>(window, "GroupsList");
+            var commands = (CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(window)!;
+            void ChooseGroup(string path)
+            {
+                groups.SelectedItem = groups.Items.Cast<HomeGroup>().Single(group => group.Path == path);
+                Idle(window);
+            }
+
+            // Filters are added to the chosen group.
+            ChooseGroup("Sydney");
+            GroupTreeChecks.Drive(window, () => commands.Get("view.filters").Execute(), dialog =>
+            {
+                Find<ComboBox>(dialog, "FilterGroupBox").SelectedItem = "Sydney/Production";
+                GroupTreeChecks.Click(dialog, "ApplyFiltersButton");
+            });
+            Expect((groups.SelectedItem as HomeGroup)?.Path == "Sydney" && Names(list).SequenceEqual(["Alpha", "Bravo"]), $"adding a filter keeps the chosen group ({(groups.SelectedItem as HomeGroup)?.Path}: {string.Join(", ", Names(list))})");
+            Find<TextBox>(window, "SearchBox").Text = "";
+
+            // A view saved now has the group in it.
+            GroupTreeChecks.Drive(window, () => commands.Get("view.saved").Execute(), dialog =>
+            {
+                var current = (SavedView)typeof(SavedViewsDialog).GetField("_current", NonPublicInstance)!.GetValue(dialog)!;
+                Expect(current.Search == "group:\"Sydney\"", $"the view to save includes the chosen group ({current.Search})");
+                dialog.Close();
+            });
+
+            // A saved view replaces the group, beside a session too, where All is already the chosen section.
+            groups.SelectedIndex = -1;
+            ChooseGroup("Sydney");
+            var first = open("Alpha");
+            typeof(MainWindow).GetMethod("OpenSavedView", NonPublicInstance)!.Invoke(window, [new SavedView(Guid.NewGuid(), "Only Delta", "delta", ConnectionListMode.All)]);
+            Idle(window);
+            Expect(Names(list).SequenceEqual(["Delta"]) && Find<TextBlock>(window, "CurrentSavedViewText").Text == "View: Only Delta", $"beside a session a saved view filters the list ({string.Join(", ", Names(list))})");
+            typeof(MainWindow).GetMethod("ClearDiscoverySearch", NonPublicInstance)!.Invoke(window, null);
+            Idle(window);
+            Expect(list.Items.Count == 4, "leaving the view shows everything");
+            // With the list hidden, its result would be too.
+            commands.Get("view.sidebar").Execute();
+            typeof(MainWindow).GetMethod("OpenSavedView", NonPublicInstance)!.Invoke(window, [new SavedView(Guid.NewGuid(), "Only Delta", "delta", ConnectionListMode.All)]);
+            Idle(window);
+            Expect(list.IsVisible && Names(list).SequenceEqual(["Delta"]), "opening a saved view shows a hidden list");
+            typeof(MainWindow).GetMethod("ClearDiscoverySearch", NonPublicInstance)!.Invoke(window, null);
+            Idle(window);
+
+            // The width given to the list by dragging its edge.
+            var column = Find<ColumnDefinition>(window, "ProfileColumn");
+            column.Width = new GridLength(400);
+            Idle(window);
+            commands.Get("view.home").Execute();
+            Idle(window);
+            Find<TabControl>(window, "WorkspaceTabs").SelectedItem = first.Container;
+            Idle(window);
+            Expect(Math.Abs(column.ActualWidth - 400) < 1, $"the list beside a session keeps its width after a visit to Home ({column.ActualWidth})");
+
+            // Many pinned views scroll; they don't push the connections out.
+            var pins = Find<FrameworkElement>(window, "PinnedViewsScroller");
+            typeof(MainWindow).GetField("_savedViews", NonPublicInstance)!.SetValue(window, Enumerable.Range(1, 10).Select(index => new SavedView(Guid.NewGuid(), $"View {index}", "", ConnectionListMode.All)).ToList());
+            typeof(MainWindow).GetMethod("SetPinnedViews", NonPublicInstance)!.Invoke(window,
+                [((IEnumerable<SavedView>)typeof(MainWindow).GetField("_savedViews", NonPublicInstance)!.GetValue(window)!).Select(view => view.Id), ""]);
+            window.Height = window.MinHeight;
+            Idle(window);
+            Expect(pins.IsVisible && pins.ActualHeight < 140 && list.ActualHeight > 120, $"ten pinned views leave room for the connections (pins {pins.ActualHeight}, list {list.ActualHeight})");
+
+            // A connection edited while its tab is open: after it reconnects, its toolbar names the computer it is on.
+            var edited = first.Identity with { Name = "Alpha two", Host = "alpha2.example.test" };
+            typeof(MainWindow).GetMethod("ApplySnapshot", NonPublicInstance)!.Invoke(window, [first, new RdpSessionSnapshot(1, RdpSessionState.Disconnected, RdpEndReason.None, "Disconnected", null, edited)]);
+            Idle(window);
+            Expect(first.View!.SessionName.Text == "Alpha two" && first.View.SessionAddress.Text.Contains("alpha2.example.test", StringComparison.Ordinal),
+                $"the session toolbar names the computer the session is on ({first.View.SessionName.Text}{first.View.SessionAddress.Text})");
+            Report(failed);
+        });
+    }
+
+    /// <summary>The keyboard: Tab leaves the tabs for the page, and the arrow keys go between them.</summary>
+    public static void Keyboard()
+    {
+        WithWindow((window, open) =>
+        {
+            var failed = new List<string>();
+            void Expect(bool okay, string scenario) { if (!okay) failed.Add(scenario); }
+            var tabs = Find<TabControl>(window, "WorkspaceTabs");
+            var home = Find<TabItem>(window, "HomeTab");
+            window.Activate();
+            var first = open("Alpha");
+            var second = open("Bravo");
+            tabs.SelectedItem = home;
+            Idle(window);
+            Expect(home.Focus() && home.IsKeyboardFocused, "Home's tab takes focus");
+            home.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+            Idle(window);
+            Expect(ReferenceEquals(tabs.SelectedItem, home) && System.Windows.Input.Keyboard.FocusedElement is not TabItem, $"Tab on Home's tab goes on to the page, not into a session ({Where()})");
+            home.Focus();
+            home.MoveFocus(new TraversalRequest(FocusNavigationDirection.Right));
+            Idle(window);
+            Expect(ReferenceEquals(tabs.SelectedItem, first.Container), $"the right arrow key goes to the next tab ({Where()})");
+            tabs.SelectedItem = second.Container;
+            Idle(window);
+            Find<Button>(window, "CommandPaletteButton").Focus();
+            Shift(Find<Button>(window, "CommandPaletteButton"));
+            for (var step = 0; step < 6 && System.Windows.Input.Keyboard.FocusedElement is UIElement stop and not TabItem; step++) Shift(stop);
+            Expect(ReferenceEquals(tabs.SelectedItem, second.Container), $"Shift+Tab back into the tabs stays on the chosen one ({Where()})");
+
+            Report(failed);
+
+            static void Shift(UIElement from) => from.MoveFocus(new TraversalRequest(FocusNavigationDirection.Previous));
+            string Where() => $"{(tabs.SelectedItem as TabItem)?.Tag switch { WorkspaceTab tab => tab.Identity.Name, _ => "Home" }}, focus on {System.Windows.Input.Keyboard.FocusedElement?.GetType().Name} {(System.Windows.Input.Keyboard.FocusedElement as FrameworkElement)?.Name}";
+        });
+    }
+
+    private static void Report(List<string> failed) => Check(failed.Count == 0, string.Join("; ", failed));
 
     /// <summary>What Windows is told about each part of the strip, and that Windows' own title bar comes back when the tabs leave it.</summary>
     public static void TitleBar()
@@ -152,6 +360,32 @@ internal static class HomeChecks
             var top = strip.PointToScreen(new Point(0, 0)).Y;
             var monitor = MonitorLayout.MonitorNearest(MonitorLayout.GetBounds(handle))!;
             Check(Math.Abs(top - monitor.WorkArea.Top) <= 1, $"a maximised window's strip starts at the work area's top ({top} of {monitor.WorkArea.Top})");
+
+            // A taskbar that hides itself comes back when the pointer reaches its edge, so the window leaves that edge a line.
+            var edges = TitleBarFrame.AutoHideEdges;
+            Rectangle Client()
+            {
+                Frame(window).Update();
+                Idle(window);
+                GetClientRect(handle, out var size);
+                return new Rectangle(0, 0, size.Right, size.Bottom);
+            }
+            try
+            {
+                TitleBarFrame.AutoHideEdges = _ => [];
+                var whole = Client();
+                TitleBarFrame.AutoHideEdges = _ => [3];
+                var bottom = Client();
+                TitleBarFrame.AutoHideEdges = _ => [0, 2];
+                var sides = Client();
+                Check(bottom.Height == whole.Height - 2 && bottom.Width == whole.Width && sides.Width == whole.Width - 4 && sides.Height == whole.Height,
+                    $"a maximised window leaves an auto-hide taskbar's edge free ({whole.Size}, bottom {bottom.Size}, sides {sides.Size})");
+            }
+            finally
+            {
+                TitleBarFrame.AutoHideEdges = edges;
+            }
+            Client();
             window.WindowState = WindowState.Normal;
             Idle(window);
             Check(ClientTop(window) == 0, "restored, it starts at the window's top edge again");
@@ -177,6 +411,8 @@ internal static class HomeChecks
     private const int GwlStyle = -16, WsCaption = 0x00C00000, WsSysMenu = 0x00080000, WsThickFrame = 0x00040000, WsMaximizeBox = 0x00010000;
 
     [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam);
+    private struct ClientSize { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hwnd, out ClientSize size);
     [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] private static extern int GetWindowLong(IntPtr hwnd, int index);
 
     private static int HitTest(IntPtr handle, Point at) =>
@@ -188,16 +424,16 @@ internal static class HomeChecks
     private static int ClientTop(Window window) =>
         (int)Math.Round(((FrameworkElement)window.Content).PointToScreen(new Point(0, 0)).Y) - MonitorLayout.GetBounds(new WindowInteropHelper(window).Handle).Top;
 
-    private static void WithWindow(Action<MainWindow, Func<string, WorkspaceTab>> act)
+    private static void WithWindow(Action<MainWindow, Func<string, WorkspaceTab>> act, string? host = null, int port = 3389)
     {
         var folder = Directory.CreateTempSubdirectory("rdplex-home-");
         var store = new ProfileStore(Path.Combine(folder.FullName, "connections.json"));
         ConnectionProfile[] profiles =
         [
-            new() { Name = "Alpha", Host = "alpha.example.test", Group = "Sydney/Production" },
-            new() { Name = "Bravo", Host = "bravo.example.test", Group = "Sydney/Production" },
-            new() { Name = "Charlie", Host = "charlie.example.test", Group = "Sydney" },
-            new() { Name = "Delta", Host = "delta.example.test", Group = "Melbourne" }
+            new() { Name = "Alpha", Host = host ?? "alpha.example.test", Port = port, Group = "Sydney/Production" },
+            new() { Name = "Bravo", Host = host ?? "bravo.example.test", Port = port, Group = "Sydney/Production" },
+            new() { Name = "Charlie", Host = host ?? "charlie.example.test", Port = port, Group = "Sydney" },
+            new() { Name = "Delta", Host = host ?? "delta.example.test", Port = port, Group = "Melbourne" }
         ];
         store.Save(profiles);
         var settings = new AppSettingsStore(Path.Combine(folder.FullName, "settings.json"));
@@ -242,7 +478,7 @@ internal static class HomeChecks
     private static T Find<T>(FrameworkElement root, string name) where T : class =>
         root.FindName(name) as T ?? throw new InvalidOperationException($"Home check failed: {name} is missing.");
 
-    private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+    internal static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
     {
         for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
         {

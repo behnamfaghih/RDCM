@@ -34,9 +34,9 @@
                         <TextBlock x:Name="BackupCounts" Style="{StaticResource BodyStrongText}" TextWrapping="Wrap"
                                    Focusable="True" FocusVisualStyle="{StaticResource FocusRing}" />
                         <TextBlock Text="Preferences included" Style="{StaticResource BodyStrongText}" Margin="0,12,0,2" AutomationProperties.HeadingLevel="Level2" />
-                        <TextBlock x:Name="PortablePreferences" Text="Theme, connection list density, sidebar visibility and collapsed groups."
+                        <TextBlock x:Name="PortablePreferences" Text="Theme, row density, whether the connection list is shown, and collapsed groups."
                                    Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Focusable="True" FocusVisualStyle="{StaticResource FocusRing}"
-                                   AutomationProperties.Name="Preferences included. Theme, connection list density, sidebar visibility and collapsed groups." />
+                                   AutomationProperties.Name="Preferences included. Theme, row density, whether the connection list is shown, and collapsed groups." />
                         <TextBlock Text="Not included" Style="{StaticResource BodyStrongText}" Margin="0,12,0,2" AutomationProperties.HeadingLevel="Level2" />
                         <TextBlock x:Name="ExcludedData" Text="Passwords and stored credentials, recent history, open sessions, window placement and recovery history."
                                    Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Focusable="True" FocusVisualStyle="{StaticResource FocusRing}"

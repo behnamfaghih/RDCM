@@ -72,3 +72,33 @@ public sealed class CardPanel : Panel
 
     private static double CardWidth(double width) => Math.Max(0, (width - (Columns(width) - 1) * Gap) / Columns(width));
 }
+
+/// <summary>
+/// One line of a compact row: the name, its address and its environment. The environment is always whole, the name takes
+/// what it needs of the rest, and the address shows only when all of it fits after the name.
+/// </summary>
+public sealed class NameLinePanel : Panel
+{
+    protected override Size MeasureOverride(Size available)
+    {
+        var (name, address, last) = Parts();
+        last.Measure(new Size(double.PositiveInfinity, available.Height));
+        var room = Math.Max(0, available.Width - last.DesiredSize.Width);
+        name.Measure(new Size(room, available.Height));
+        address.Measure(new Size(double.PositiveInfinity, available.Height));
+        if (address.DesiredSize.Width > room - name.DesiredSize.Width) address.Measure(new Size(0, available.Height));
+        var width = name.DesiredSize.Width + address.DesiredSize.Width + last.DesiredSize.Width;
+        return new Size(double.IsInfinity(available.Width) ? width : Math.Min(width, available.Width), InternalChildren.Cast<UIElement>().Max(child => child.DesiredSize.Height));
+    }
+
+    protected override Size ArrangeOverride(Size final)
+    {
+        var (name, address, last) = Parts();
+        last.Arrange(new Rect(Math.Max(0, final.Width - last.DesiredSize.Width), 0, last.DesiredSize.Width, final.Height));
+        address.Arrange(new Rect(name.DesiredSize.Width, 0, address.DesiredSize.Width, final.Height));
+        name.Arrange(new Rect(0, 0, name.DesiredSize.Width, final.Height));
+        return final;
+    }
+
+    private (UIElement Name, UIElement Address, UIElement Last) Parts() => (InternalChildren[0], InternalChildren[1], InternalChildren[2]);
+}

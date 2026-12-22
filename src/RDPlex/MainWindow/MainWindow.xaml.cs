@@ -11,7 +11,6 @@ using System.Windows.Forms.Integration;
 using Binding = System.Windows.Data.Binding;
 using Button = System.Windows.Controls.Button;
 using ComboBox = System.Windows.Controls.ComboBox;
-using Ellipse = System.Windows.Shapes.Ellipse;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using Orientation = System.Windows.Controls.Orientation;
 using TextTrimming = System.Windows.TextTrimming;
@@ -616,12 +615,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         };
         // B18: built as it opens, so it says how long the session has been connected, and reset as it closes. The
         // description screen readers get is set on its own (WPF would otherwise use the last tooltip shown).
-        tab.Container.ToolTipOpening += (_, _) => tab.Container.ToolTip = SessionToolTip(tab);
+        // Events from its page pass through the tab too, because the page is its logical child; there it isn't the tab that's pointed at.
+        tab.Container.ToolTipOpening += (_, args) =>
+        {
+            if (tab.Container.Content is UIElement { IsMouseOver: true }) args.Handled = true;
+            else tab.Container.ToolTip = SessionToolTip(tab);
+        };
         tab.Container.ToolTipClosing += (_, _) => tab.Container.ToolTip = WorkspaceTab.Describe(tab.Identity);
         AutomationProperties.SetHelpText(tab.Container, WorkspaceTab.Describe(identity));
         tab.Container.MouseUp += (_, args) =>
         {
-            if (args.ChangedButton == MouseButton.Middle)
+            if (args.ChangedButton == MouseButton.Middle && args.OriginalSource is System.Windows.Media.Visual source && tab.Container.IsAncestorOf(source))
             {
                 CloseTab(tab, confirm: true);
                 args.Handled = true;
@@ -726,6 +730,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (snapshot.Identity != tab.Identity)
         {
             tab.UpdateIdentity(snapshot.Identity);
+            tab.View?.SetIdentity(SessionLabel(tab), snapshot.Identity);
             tab.Container.ContextMenu = CreateSessionContextMenu(tab);
         }
         tab.Status = snapshot.Message;
@@ -808,7 +813,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    /// <summary>State, name, environment and close. The name gives way when the strip is short of room (<see cref="TabStripPanel"/>).</summary>
+    /// <summary>State, name, environment and close. The name gives way when the strip is short of room (<see cref="SessionTabsPanel"/>).</summary>
     private Grid CreateTabHeader(WorkspaceTab tab, SessionIdentity identity)
     {
         var header = new Grid { VerticalAlignment = VerticalAlignment.Center };
@@ -1601,6 +1606,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void UpdateFirstRunWelcome()
     {
         var visibility = Profiles.Count == 0 && _onHome ? Visibility.Visible : Visibility.Collapsed;
+        if (visibility == Visibility.Visible) FirstRunRestore.Visibility = CanRestoreConnections() ? Visibility.Visible : Visibility.Collapsed;
         if (FirstRunWelcome.Visibility == visibility)
         {
             return;
@@ -1628,6 +1634,21 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     ConnectionsList.Focus();
                 }
             }, System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+    }
+
+    /// <summary>There were connections here before: a recovery point, or a file that couldn't be read.</summary>
+    private bool CanRestoreConnections()
+    {
+        if (!_profilesLoaded) return true;
+        try
+        {
+            return _store.GetRecoveryPoints().Count > 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Restore says what is wrong with the folder.
+            return true;
         }
     }
 
@@ -1749,10 +1770,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     /// <summary>Shows or hides the narrow list beside a session. Home always shows the connections.</summary>
     private void SetSidebarCollapsed(bool collapsed)
     {
-        if (collapsed && ProfileColumn.ActualWidth > 0)
-        {
-            _settings.SidebarWidth = Math.Clamp(ProfileColumn.ActualWidth, SidebarMinWidth, SidebarMaxWidth);
-        }
+        if (collapsed) KeepSidebarWidth();
         var focusWasInSidebar = !_onHome && ProfileSidebar.IsKeyboardFocusWithin;
         _settings.SidebarCollapsed = collapsed;
         ApplySidebar();
@@ -1762,10 +1780,16 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
+    /// <summary>The width the user gave the list by dragging its edge.</summary>
+    private void KeepSidebarWidth()
+    {
+        if (ProfileColumn.ActualWidth > 0) _settings.SidebarWidth = Math.Clamp(ProfileColumn.ActualWidth, SidebarMinWidth, SidebarMaxWidth);
+    }
+
     private void ApplySidebar()
     {
         var collapsed = _settings.SidebarCollapsed;
-        ProfileColumn.MinWidth = collapsed ? 0 : SidebarMinWidth;
+        ProfileColumn.MinWidth = collapsed ? 0 : Math.Min(AppSettings.DefaultSidebarWidth, SidebarMinWidth * TextScale.WindowFactor);
         ProfileColumn.MaxWidth = SidebarMaxWidth;
         ProfileColumn.Width = new GridLength(collapsed ? 0 : _settings.SidebarWidth);
         ProfileSidebar.Visibility = collapsed && !_onHome ? Visibility.Collapsed : Visibility.Visible;
@@ -1773,7 +1797,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         var action = collapsed ? "Show" : "Hide";
         SidebarToggleButton.ToolTip = $"{action} connections (Ctrl+B)";
-        AutomationProperties.SetName(SidebarToggleButton, $"{action} connections sidebar");
+        AutomationProperties.SetName(SidebarToggleButton, $"{action} connections");
     }
 
     private bool SaveProfiles()
@@ -1879,10 +1903,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             }
         }
 
-        if (ProfileColumn.ActualWidth > 0)
-        {
-            _settings.SidebarWidth = Math.Clamp(ProfileColumn.ActualWidth, SidebarMinWidth, SidebarMaxWidth);
-        }
+        KeepSidebarWidth();
         _settings.MainWindow = WindowPlacementService.Capture(this) ?? _settings.MainWindow;
         // B11: the saved connections with tabs, in tab order, for the next start; Quick Connect tabs aren't kept. After an
         // unexpected error none are, so a session that crashes RDCM doesn't do it again at every start. When the

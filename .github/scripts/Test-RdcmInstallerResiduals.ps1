@@ -410,8 +410,9 @@ function Assert-ProfilesListed([string] $Step, $P) {
     Check "${Step}: the list shows the synthetic profiles" ($null -ne $listed) "listed: $(@($listed) -join ', ')"
     $list
 }
+# Every dialog has a title; a tooltip under the mouse pointer and a menu are windows without one.
 function Assert-NoRdcmDialog([string] $Step, $P) {
-    $extra = @(Get-OtherWindows $P.Id $P.MainWindowHandle)
+    $extra = @(Get-OtherWindows $P.Id $P.MainWindowHandle | Where-Object { [RdcmResiduals.Native]::Title($_) })
     $detail = @($extra | ForEach-Object { "'$([RdcmResiduals.Native]::Title($_))' $(Save-WindowImage $_ 'rdcm-unexpected-window')" }) -join '; '
     Check "${Step}: no app dialog open" ($extra.Count -eq 0) $detail
 }

@@ -38,7 +38,7 @@ public partial class MainWindow
     {
         var picker = new SearchFiltersDialog(ProfileGroups(), ProfileTags.Catalog(Profiles)) { Owner = DialogOwner };
         if (picker.ShowDialog() != true || picker.Filters.Length == 0) return;
-        ShowListMode(_listMode);
+        if (ProfileSidebar.Visibility != Visibility.Visible) SetSidebarCollapsed(false);
         SearchBox.Text = $"{SearchBox.Text.Trim()} {picker.Filters}".TrimStart();
         SearchBox.Focus();
         SearchBox.CaretIndex = SearchBox.Text.Length;
@@ -54,7 +54,9 @@ public partial class MainWindow
             ChoiceDialog.ShowMessage(DialogOwner, "Saved views unavailable", SavedViewsDialog.StoreError(exception), ChoiceDialogKind.Warning);
             return;
         }
-        var dialog = new SavedViewsDialog(_savedViewStore, _savedViews, SearchBox.Text, _listMode, _activeSavedView?.Id,
+        // A view holds a search, so a group chosen on Home is saved as one.
+        var search = _onHome && _groupFilter is { } group ? $"{SearchBox.Text.Trim()} group:{SearchQuery.Quote(group)}".TrimStart() : SearchBox.Text;
+        var dialog = new SavedViewsDialog(_savedViewStore, _savedViews, search, _listMode, _activeSavedView?.Id,
             ProfileGroups(), ProfileTags.Catalog(Profiles), _settings.PinnedViews ?? []) { Owner = DialogOwner };
         dialog.ShowDialog();
         _savedViews = dialog.Views;
@@ -124,16 +126,12 @@ public partial class MainWindow
         try
         {
             SearchBox.Text = view.Search;
-            var modeChanged = _listMode != view.Mode || _groupFilter is not null;
             SetListMode(view.Mode);
-            if (!modeChanged) RefreshProfileView();
         }
         finally { _activatingSavedView = false; }
-        if (ProfileSidebar.Visibility == Visibility.Visible)
-        {
-            SearchBox.Focus();
-            SearchBox.CaretIndex = SearchBox.Text.Length;
-        }
+        if (ProfileSidebar.Visibility != Visibility.Visible) SetSidebarCollapsed(false);
+        SearchBox.Focus();
+        SearchBox.CaretIndex = SearchBox.Text.Length;
         StatusText.Text = $"Opened view “{view.Name}”.";
     }
 
@@ -142,13 +140,11 @@ public partial class MainWindow
         if (_activeSavedView is not null)
         {
             _activeSavedView = null;
-            var modeChanged = _listMode != ConnectionListMode.All || _groupFilter is not null;
             _activatingSavedView = true;
             try
             {
                 SearchBox.Clear();
                 SetListMode(ConnectionListMode.All);
-                if (!modeChanged) RefreshProfileView();
             }
             finally { _activatingSavedView = false; }
             return true;

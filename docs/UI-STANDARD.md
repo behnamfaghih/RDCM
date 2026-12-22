@@ -7,7 +7,7 @@ Every window, dialog and page follows this. It is based on Microsoft's [Windows 
 ## Space and size
 
 - Spacing goes in steps of 4: **4** between an icon and its button's edge, **8** from a label to its field and between buttons, **4** between setting rows and between a card and the rows under it, **12** between other cards, **16** between fields, **20** to **24** inside a card, **24** at the edge of a dialog and between blocks, **32** at the edge of Home.
-- Fields and buttons are **36** high (**32** in a toolbar), and a button in a dialog is at least **96** wide. A settings row is at least **68**, a list row **52** (**32** when compact), the tab strip **44**.
+- Fields and buttons are **36** high (**32** in a toolbar), and a button in a dialog is at least **96** wide. A settings row is at least **68**, a list row **52** (**40** when compact), the tab strip **44**.
 - Corners: **6** on controls, **8** on cards and popups.
 
 ## Type
@@ -37,12 +37,16 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 - A button that acts on a list, or on the item chosen in it, is with the list, not in the footer.
 - When actions don't fit, the least used go into a **More** menu. They never go onto a second row.
 - When a row of a list gets narrow, its details go under the name. The name has its line to itself and is the last thing to be cut.
+- A compact row is one line: the name first, then the whole environment, and the address only when all of it fits.
+- Buttons that belong together stand in one row or, when they don't all fit, all below each other at one width. Never some of each. Footers aren't affected: they always fit.
+- With Windows' largest text a pane may give up words that its icons and tooltips also say, and put a second line under the first. It never cuts a name to keep a detail.
+- A page about a session keeps every action in view on a small screen: its gaps get smaller before anything scrolls.
 - An icon alone needs a tooltip and an accessible name, and has to be one people know. If in doubt, use the word.
 
 ## Dialogs
 
 - A dialog keeps one size on all its pages, and opens wholly inside one monitor's work area, over the window that opened it (`WindowPlacer`).
-- Nothing scrolls at the default size at 100% to 150%. On a small screen or with large text only the content scrolls; the title and the footer stay.
+- Nothing scrolls at the default size at 100% to 175%. On a small screen or with large text only the content scrolls; the title and the footer stay.
 - Esc cancels. Enter runs the main action, except in the connection editor: there it saves, as it always has, and Ctrl+Enter saves and connects. Focus starts on the first thing to fill in, or on the safe choice of a warning.
 - One size per kind: a question 440–480 wide, a short task 480–520, a list or a result 600–780, pages 820–940.
 

@@ -510,7 +510,7 @@ internal static class LayoutAuditChecks
     public static void Dialogs()
     {
         var problems = new List<string>();
-        AuditDialogs("", Enum.GetValues<Amount>(), Scales, problems);
+        With("Light", 1, () => AuditDialogs("", Enum.GetValues<Amount>(), Scales, problems));
         // A fault that was fixed leaves the list, so the list can't hide the next one.
         problems.AddRange(Waiting.Where(item => !Found.Contains(item)).Select(item => $"{item.Surface} no longer has '{item.Rule}': take it off the waiting list"));
         Report("layout problems", problems);
@@ -520,23 +520,46 @@ internal static class LayoutAuditChecks
     public static void Appearances()
     {
         var problems = new List<string>();
-        var resources = Application.Current.Resources;
         Amount[] amounts = [Amount.Typical, Amount.Long];
+        With("Dark", 1, () => AuditDialogs("Dark, ", amounts, [96, 168], problems));
+        With("HighContrast", 1, () => AuditDialogs("High Contrast, ", amounts, [96, 168], problems));
+        With("Light", TextScale.Largest, () => AuditDialogs("Largest text, ", amounts, [96, 144, 192], problems));
+        Report("layout problems in other appearances", problems);
+    }
+
+    /// <summary>The palette that windows are measured in now, "Light", "Dark" or "HighContrast"; null when a check doesn't say.</summary>
+    private static string? _palette;
+
+    /// <summary>The setting a main window needs to open in that palette.</summary>
+    internal static string Appearance => _palette == "Dark" ? "Dark" : "Light";
+
+    /// <summary>
+    /// Runs with a palette and a Windows text size. Both hold for a main window too, which applies its own settings when it
+    /// opens, and <see cref="Audit"/> confirms them for everything it measures.
+    /// </summary>
+    internal static void With(string palette, double textSize, Action act)
+    {
+        (_palette, TextScale.Simulated, ThemeManager.SimulateHighContrast) = (palette, textSize, palette == "HighContrast");
         try
         {
-            ThemeManager.Apply("Dark");
-            AuditDialogs("Dark, ", amounts, [96, 168], problems);
-            AccessibilityAuditChecks.WithHighContrastColours(() => AuditDialogs("High Contrast, ", amounts, [96, 168], problems));
-            ThemeManager.Apply("Light");
-            TextScale.Apply(resources, TextScale.Largest);
-            AuditDialogs("Largest text, ", amounts, [96, 144, 192], problems);
+            ThemeManager.Apply(palette);
+            act();
         }
         finally
         {
-            TextScale.Apply(resources, 1);
+            (_palette, TextScale.Simulated, ThemeManager.SimulateHighContrast) = (null, null, false);
             ThemeManager.Apply("System");
         }
-        Report("layout problems in other appearances", problems);
+    }
+
+    /// <summary>What is about to be measured has the text size and the colours the pass is named for.</summary>
+    private static void ConfirmAppearance(string name)
+    {
+        if (_palette is null) return;
+        Check(TextScale.Factor == TextScale.Simulated, $"{name} is measured at text size {TextScale.Simulated}, not {TextScale.Factor}");
+        var resources = Application.Current.Resources;
+        var other = ThemeManager.GetPalette(_palette).Where(role => (resources[role.Key] as System.Windows.Media.SolidColorBrush)?.Color != role.Value).Select(role => role.Key).ToArray();
+        Check(other.Length == 0, $"{name} is measured in the {_palette} colours ({string.Join(", ", other)} differ)");
     }
 
     private static void AuditDialogs(string appearance, Amount[] amounts, int[] scales, List<string> problems)
@@ -581,6 +604,7 @@ internal static class LayoutAuditChecks
 
     internal static void Audit(Window window, string name, Amount amount, int[] scales, List<string> problems, bool formMustFit = true)
     {
+        ConfirmAppearance(name);
         var (width, height) = (window.Width, window.Height);
         var fixedSize = window.ResizeMode is ResizeMode.NoResize or ResizeMode.CanMinimize;
         var pages = window.FindName("PageList") as System.Windows.Controls.ListBox;
@@ -615,6 +639,9 @@ internal static class LayoutAuditChecks
                 // Windows' largest text a form may need more than the screen has.
                 var pagesMustFit = formMustFit && size == "default" && dpi <= 168 && amount != Amount.Long && !LongResults.Contains(name) && TextScale.Factor == 1;
                 var before = new Size(window.ActualWidth, window.ActualHeight);
+                Check(fixedSize || (Math.Abs(before.Width - window.Width) <= 1 && Math.Abs(before.Height - window.Height) <= 1 &&
+                      (size != "largest" || (before.Width >= screenWidth - 1 && before.Height >= screenHeight - 1))),
+                    $"{name} is measured at its {size} size at {dpi * 100 / 96}%: {window.Width:0}x{window.Height:0}, not {before.Width:0}x{before.Height:0}");
                 for (var page = 0; page < Math.Max(1, pages?.Items.Count ?? 1); page++)
                 {
                     var where = name;
@@ -626,13 +653,22 @@ internal static class LayoutAuditChecks
                         if (Math.Abs(window.ActualWidth - before.Width) > 1 || Math.Abs(window.ActualHeight - before.Height) > 1)
                             problems.Add($"{where} ({dpi * 100 / 96}%, {size} size): the window changed from {before} to {window.ActualWidth}x{window.ActualHeight}");
                     }
-                    problems.AddRange(LayoutAudit.Problems((FrameworkElement)window.Content, pagesMustFit)
+                    var content = (FrameworkElement)window.Content;
+                    var popups = HomeChecks.Descendants<System.Windows.Controls.Primitives.Popup>(content).Where(popup => popup.IsOpen).Select(popup => (FrameworkElement)popup.Child);
+                    problems.AddRange(LayoutAudit.Problems(content, pagesMustFit).Concat(popups.SelectMany(popup => LayoutAudit.Problems(popup)))
                         .Where(problem => !IsWaiting(name, problem))
                         .Select(problem => $"{where} ({amount} content, {dpi * 100 / 96}%, {size} size): {problem}"));
                 }
                 if (pages is not null) pages.SelectedIndex = 0;
             }
         }
+        // As it was, so that the next state of the same window, or a window it opens, starts from its own default size.
+        MonitorLayout.Simulated = new(OneScreen(96), _ => { });
+        LayoutAuditWindows.SetDpi(window, 96);
+        window.MaxHeight = 1032;
+        if (!fixedSize) (window.Width, window.Height) = (width, height);
+        LayoutAuditWindows.Idle(window);
+        ConfirmAppearance(name);
     }
 
     /// <summary>

@@ -227,8 +227,13 @@ internal static class ConnectionRecoveryChecks
                 .All(button => button.Focusable && KeyboardNavigation.GetIsTabStop(button)), "Each action is keyboard reachable.");
         Require(AutomationProperties.GetLiveSetting(view.RecoveryResults) == AutomationLiveSetting.Polite &&
                 AutomationProperties.GetLiveSetting(view.WaitingText) == AutomationLiveSetting.Polite, "Results and progress are announced politely.");
-        Require(ReferenceEquals(view.RecoveryResults.Foreground, view.FindResource("PrimaryText")) && ReferenceEquals(view.WaitingText.Foreground, view.FindResource("SecondaryText")),
-            "New text follows the theme, including High Contrast.");
+        // The brushes are the same objects only until the theme changes, so change it.
+        foreach (var palette in new[] { "Light", "Dark" })
+        {
+            LayoutAuditChecks.With(palette, 1, () => Require(
+                ReferenceEquals(view.RecoveryResults.Foreground, view.FindResource("PrimaryText")) && ReferenceEquals(view.WaitingText.Foreground, view.FindResource("SecondaryText")),
+                $"New text follows the theme ({palette})."));
+        }
 
         // Check connection: bounded, single, plain results; stale results are dropped.
         Click(view.CheckConnectionButton);

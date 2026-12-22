@@ -38,7 +38,7 @@ public sealed class TagField : StackPanel
             Content = _chips, Focusable = false, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             // Two rows of chips; more scroll inside the field, so the page keeps its height. With large text the page
             // scrolls anyway, so there the field shows them all.
-            MaxHeight = TextScale.Factor > TextScale.Large ? double.PositiveInfinity : 64 * TextScale.Factor
+            MaxHeight = TextScale.IsLarge ? double.PositiveInfinity : 64 * TextScale.Factor
         };
         var chrome = new ContentControl { Content = scroller, Focusable = false };
         chrome.SetResourceReference(StyleProperty, "TagFieldChrome");

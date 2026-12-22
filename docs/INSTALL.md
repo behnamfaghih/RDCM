@@ -37,7 +37,7 @@ Get RDPlex from its [Microsoft Store page](https://apps.microsoft.com/detail/9NQ
 - **From a terminal:** `winget install 9NQ3HGJ5HB60 -s msstore` installs the Store version with Windows Package Manager (add `--accept-package-agreements --accept-source-agreements` to skip the prompts). It installs whatever the Store has at the time: RDPlex 2.5.0 since 22 December 2026. `winget show --id 9NQ3HGJ5HB60 --source msstore` shows the listing it will use (it reports the version as Unknown). The GitHub MSI isn't in winget's own repository.
 - **Data:** the Store version keeps connections, preferences, templates, recovery points and the diagnostic log in `%USERPROFILE%\.rdcm`, because Windows deletes a Store app's own AppData files when it's removed. Removing the Store app leaves that folder in place ([TD-12](TECHNICAL-DECISIONS.md#td-12-microsoft-store-package-and-where-it-keeps-data)).
 - **Moving from the MSI:** close the MSI version, then install the Store version and start it. The first time, it copies everything in `%LOCALAPPDATA%\RDCM` to `%USERPROFILE%\.rdcm`, checks each file and leaves the original as it was. If the copy fails, nothing is created, RDPlex says so and closes, and the next start tries again. After that the two versions keep separate folders, so uninstall the MSI once you're happy; its data stays where it was.
-- **Going back:** export your connections from the Store version (**Data > Export connections…**, RDPlex JSON) and import that file into the MSI version with **Import connections…**.
+- **Going back:** export your connections from the Store version (**Export connections…** in the **…** menu on Home, RDPlex JSON) and import that file into the MSI version with **Import connections…**.
 
 ### No-install ZIP
 

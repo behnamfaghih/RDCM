@@ -410,7 +410,7 @@ internal static class Program
         Pump(DispatcherPriority.ContextIdle);
         uint osWindow = Rgb(Os(5)), osText = Rgb(Os(8));
 
-        // MainWindow.xaml: <Border x:Name="ProfileSidebar" Background="{DynamicResource PanelBackground}">;
+        // MainWindow.xaml: <Border x:Name="ProfileSidebar" Background="{DynamicResource WindowBackground}">;
         // its first child row has Margin 16,12, so (4,4) is the border's own fill.
         var sidebar = window.FindName("ProfileSidebar") as System.Windows.Controls.Border;
         if (sidebar is null || sidebar.ActualWidth < 8 || sidebar.ActualHeight < 8)

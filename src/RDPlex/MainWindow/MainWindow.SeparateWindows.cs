@@ -75,10 +75,12 @@ public partial class MainWindow
             System.Windows.Input.FocusManager.SetFocusedElement(this, tab.Container);
         }
         tab.Container.Content = CreateSeparatePlaceholder(tab);
+        // As large as the page it leaves, without the tabs and the connection list, so the remote desktop keeps its size.
+        var page = (FrameworkElement)WorkspaceTabs.Template.FindName("PART_SelectedContentHost", WorkspaceTabs);
         var window = new SessionWindow(view, SessionLabel(tab), Icon)
         {
-            Width = Math.Max(WorkspaceTabs.ActualWidth, SeparateWindowMinWidth * TextScale.WindowFactor),
-            Height = Math.Max(WorkspaceTabs.ActualHeight, SeparateWindowMinHeight * TextScale.WindowFactor) + SystemParameters.WindowCaptionHeight
+            Width = Math.Max(page.ActualWidth, SeparateWindowMinWidth * TextScale.WindowFactor),
+            Height = Math.Max(page.ActualHeight, SeparateWindowMinHeight * TextScale.WindowFactor) + SystemParameters.WindowCaptionHeight
         };
         WindowPlacer.Track(window, _ => SeparateWindowPosition());
         window.CloseRequested += () => CloseTab(tab, confirm: true);
@@ -181,7 +183,7 @@ public partial class MainWindow
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level1);
         var about = new TextBlock { Text = "Its tab stays here, so you can bring the window to the front or move the session back.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
         about.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryText");
-        var show = new Button { Content = "Show window", Margin = new Thickness(0, 0, 8, 0) };
+        var show = new Button { Content = "Show window" };
         show.SetResourceReference(StyleProperty, "DialogAccentButton");
         AutomationProperties.SetName(show, $"Show {label} window");
         show.Click += (_, _) => ShowSeparateWindow(tab);
@@ -189,17 +191,25 @@ public partial class MainWindow
         back.SetResourceReference(StyleProperty, "DialogButton");
         AutomationProperties.SetName(back, $"Move {label} back to tabs");
         back.Click += (_, _) => MoveBackToTabs(tab);
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 24, 0, 0) };
+        var actions = new ActionsPanel { Margin = new Thickness(0, 24, 0, 0) };
         actions.Children.Add(show);
         actions.Children.Add(back);
         // The same place and width as the panel of a session that isn't connected.
-        var panel = new StackPanel { VerticalAlignment = System.Windows.VerticalAlignment.Center, MaxWidth = 560, Margin = new Thickness(24) };
+        var panel = new StackPanel { VerticalAlignment = System.Windows.VerticalAlignment.Center, Margin = new Thickness(24, 16, 24, 16) };
+        panel.SetResourceReference(MaxWidthProperty, "PanelMaxWidth");
         panel.Children.Add(title);
         panel.Children.Add(about);
         panel.Children.Add(actions);
         var root = new Grid();
         root.SetResourceReference(Panel.BackgroundProperty, "SurfaceBackground");
-        root.Children.Add(panel);
+        System.Windows.Documents.TextElement.SetFontWeight(root, FontWeights.Normal); // not the chosen tab's semibold
+        // Centred, and scrolled when a long name with large text needs more than the page.
+        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+        var page = new Grid();
+        page.SetBinding(MinHeightProperty, new System.Windows.Data.Binding(nameof(ScrollViewer.ViewportHeight)) { Source = scroll });
+        page.Children.Add(panel);
+        scroll.Content = page;
+        root.Children.Add(scroll);
         return root;
     }
 }

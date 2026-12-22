@@ -74,6 +74,8 @@ internal static class FirstRunChecks
             Check(Find<TextBlock>(window, "FirstRunPasswordNote").Text.Contains("never stores passwords", StringComparison.Ordinal),
                 "The welcome repeats the no-passwords promise.");
 
+            Check(Find<Button>(window, "FirstRunRestore").Visibility == Visibility.Collapsed, "A new installation has nothing to restore, so the welcome doesn't offer it.");
+
             // Reading order is the visual tree order; each button is named and runs the registry command it names.
             var buttons = actions.Children.OfType<Button>().ToList();
             Check(buttons.Select(button => button.Name).SequenceEqual(ExpectedActions.Select(action => action.Name)),
@@ -157,6 +159,17 @@ internal static class FirstRunChecks
             window.Profiles.Add(first);
             window.UpdateLayout();
             Check(welcome.Visibility == Visibility.Collapsed, "Adding a profile hides it again.");
+
+            // Someone whose connections are gone, but who has a recovery point, can get them back from here.
+            var before = store.Apply(store.PreviewBulkRemove([.. window.Profiles], [first.Id]));
+            window.Profiles.Remove(first);
+            window.UpdateLayout();
+            var restore = Find<Button>(window, "FirstRunRestore");
+            Check(welcome.IsVisible && restore.IsVisible && restore.IsEnabled && restore.IsTabStop && (string)restore.Tag == "connection.restore",
+                "With a recovery point the welcome offers to restore the connections.");
+            store.Apply(store.PreviewRestore([], before));
+            window.Profiles.Add(first);
+            window.UpdateLayout();
             window.Close();
             window = null;
 

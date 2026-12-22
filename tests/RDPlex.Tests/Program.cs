@@ -439,8 +439,14 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         LayoutAuditChecks.Appearances);
     Run("Layout audit main window: Home, its narrow list, the tabs, a session's toolbar and panel and its own window, empty, typical and very long, at 100 to 200%, smallest, default and largest, in Light, Dark, High Contrast and Windows' largest text",
         LayoutAuditMainWindow.Verify);
-    Run("Home: the tab comes first and stays in view, a group narrows only Home, favourites are cards, a row's Connect opens it, Ctrl+0 goes back and closing the last tab returns to it",
+    Run("Home: the tab comes first and stays in view, a group narrows only Home, favourites are cards, Ctrl+0 goes back and closing the last tab returns to it",
         HomeChecks.Verify);
+    Run("Home rows: Connect opens the row's own connection, a search marks its matches, a narrow window puts the address under the name, a group accepts dropped rows, and a middle click closes a tab only on the tab itself",
+        HomeChecks.Rows);
+    Run("Home and the list beside a session: filters and views keep the chosen group, a saved view replaces it, the list keeps its width, pinned views leave it room, and the toolbar follows an edited connection",
+        HomeChecks.Kept);
+    Run("Home keyboard: Tab leaves the tabs for the page, the arrow keys go between them, and Shift+Tab comes back to the chosen one",
+        HomeChecks.Keyboard);
     Run("Home: the title bar keeps dragging, double-click, the system menu and Windows' own buttons, and Windows' title bar returns when it's off", HomeChecks.TitleBar);
     Run("S14 shortcut reference: the named list takes focus, Page Down and Page Up scroll it and Tab reaches Close",
         DialogTemplateChecks.ShortcutPaging);

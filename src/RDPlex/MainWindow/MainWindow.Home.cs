@@ -33,9 +33,15 @@ public sealed record HomeGroup(string Path, string Name, int Depth, int Count)
 /// </summary>
 public partial class MainWindow
 {
+    /// <summary>Three pinned views and half of the next, which shows that there are more.</summary>
+    private const double PinnedPaneHeight = 112;
     private const double FavouritesMinHeight = 520;
     private const double TwoCardRowsMinHeight = 800;
     private const double NarrowHomeMaxWidth = 720;
+    private const double TightHomeMaxWidth = 560;
+    private const double HeadingShare = 0.35;
+    private const double TightHeadingShare = 0.6;
+    private const double StorageNoteMinWidth = 720;
     private const double SearchWidth = 280;
     private const double NarrowSearchWidth = 196;
     private const double StripIconWidth = 44;
@@ -48,6 +54,7 @@ public partial class MainWindow
     private bool _switchingLayout;
     private string? _groupFilter;
     private bool _isNarrowHome;
+    private bool _isTightHome;
     private TitleBarFrame? _titleBar;
 
     /// <summary>Home is shown, rather than a session with the narrow list beside it.</summary>
@@ -64,6 +71,34 @@ public partial class MainWindow
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsNarrowHome)));
         }
     }
+
+    /// <summary>Home has no room for one line of controls, which only happens with very large text: its header takes two.</summary>
+    public bool IsTightHome
+    {
+        get => _isTightHome;
+        private set
+        {
+            if (_isTightHome == value) return;
+            _isTightHome = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsTightHome)));
+        }
+    }
+
+    public bool IsLargeText => TextScale.IsLarge;
+
+    /// <summary>Windows' text size changed while RDPlex runs: what the text's size decides is laid out again.</summary>
+    private void FollowTextSize()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsLargeText)));
+        foreach (var section in ConnectionSections.Children.OfType<RadioButton>()) UiAssist.SetIconOnly(section, !_onHome && IsLargeText);
+        ApplySidebar();
+        UpdateHome();
+        UpdateStrip();
+    }
+
+    private void StatusBar_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        // The status itself comes first.
+        StorageNote.Visibility = e.NewSize.Width / TextScale.WindowFactor >= StorageNoteMinWidth ? Visibility.Visible : Visibility.Collapsed;
 
     private void InitializeHome()
     {
@@ -113,6 +148,7 @@ public partial class MainWindow
         var hadFocus = ProfileSidebar.IsKeyboardFocusWithin;
         var focused = Keyboard.FocusedElement as UIElement;
         var rowFocused = focused is ListBoxItem && ConnectionsList.IsAncestorOf(focused);
+        if (!_onHome && PaneSearch.Child is not null && !_settings.SidebarCollapsed) KeepSidebarWidth();
         _onHome = home;
         _switchingLayout = true;
         try
@@ -120,11 +156,14 @@ public partial class MainWindow
             MovePart(SearchField, home ? HomeSearch : PaneSearch);
             MovePart(ConnectionSections, home ? HomeSections : PaneSections);
             MovePart(PinnedViewsScroller, home ? HomePins : PanePins);
+            // On Home the navigation scrolls as a whole; in the narrow list many pinned views would push the connections out.
+            PinnedViewsScroller.MaxHeight = home ? double.PositiveInfinity : PinnedPaneHeight * TextScale.WindowFactor;
             MovePart(ListStatus, home ? HomeStatus : PaneStatus);
             MovePart(ListTools, home ? HomeTools : PaneTools);
             ConnectionSections.Columns = home ? 1 : 3;
             foreach (var section in ConnectionSections.Children.OfType<RadioButton>())
                 section.SetResourceReference(StyleProperty, home ? "NavSection" : "PaneSection");
+            foreach (var section in ConnectionSections.Children.OfType<RadioButton>()) UiAssist.SetIconOnly(section, !home && IsLargeText);
             UiAssist.SetIconOnly(ConnectionFiltersButton, !home);
             UiAssist.SetIconOnly(SavedViewsButton, !home);
             HomeNavigation.Visibility = HomeHeader.Visibility = ListHeader.Visibility = home ? Visibility.Visible : Visibility.Collapsed;
@@ -182,10 +221,23 @@ public partial class MainWindow
     private void UpdateHome()
     {
         if (!_homeReady || !_onHome || _profileView is null) return;
-        IsNarrowHome = ConnectionsPage.ActualWidth is > 0 and < NarrowHomeMaxWidth;
+        var width = ConnectionsPage.ActualWidth / TextScale.WindowFactor;
+        IsNarrowHome = width is > 0 and < NarrowHomeMaxWidth;
+        IsTightHome = width is > 0 and < TightHomeMaxWidth;
         // Import is in the … menu too; the page's title and the search need its room more.
         ImportButton.Visibility = IsNarrowHome ? Visibility.Collapsed : Visibility.Visible;
-        HomeSearch.Width = IsNarrowHome ? NarrowSearchWidth : SearchWidth;
+        HomeSearch.Width = IsTightHome ? double.NaN : (IsNarrowHome ? NarrowSearchWidth : SearchWidth) * TextScale.WindowFactor;
+        HomeSearch.Margin = IsTightHome ? new Thickness(0, 12, 0, 0) : new Thickness(24, 0, 4, 0);
+        Grid.SetRow(HomeSearch, IsTightHome ? 1 : 0);
+        Grid.SetColumn(HomeSearch, IsTightHome ? 0 : 1);
+        Grid.SetColumnSpan(HomeSearch, IsTightHome ? 5 : 1);
+        UiAssist.SetIcon(NewButton, IsTightHome ? "\uE710" : null);
+        foreach (var button in new[] { NewButton, ConnectionFiltersButton, SavedViewsButton }) UiAssist.SetIconOnly(button, IsTightHome);
+        ListHeading.MaxWidth = ConnectionsPage.ActualWidth * (IsTightHome ? TightHeadingShare : HeadingShare);
+        Grid.SetRow(HomeStatus, IsTightHome ? 1 : 0);
+        Grid.SetColumn(HomeStatus, IsTightHome ? 0 : 1);
+        Grid.SetColumnSpan(HomeStatus, IsTightHome ? 3 : 1);
+        HomeStatus.Margin = IsTightHome ? default : new Thickness(12, 0, 12, 0);
         UpdateHomeGroups();
         UpdateFavouriteCards();
         ListHeading.Text = _groupFilter is { } group ? group.Replace("/", " / ", StringComparison.Ordinal)
@@ -217,10 +269,10 @@ public partial class MainWindow
     private void UpdateFavouriteCards()
     {
         var favourites = _listMode == ConnectionListMode.All && _groupFilter is null && _searchQuery.IsEmpty &&
-                         ConnectionsPage.ActualHeight >= FavouritesMinHeight
+                         ConnectionsPage.ActualHeight >= FavouritesMinHeight * (1 + TextScale.WindowFactor) / 2
             ? Profiles.Where(profile => _favoriteIds.Contains(profile.Id)).OrderBy(profile => profile.Name, StringComparer.CurrentCultureIgnoreCase).ToArray()
             : [];
-        var room = CardPanel.Columns(ConnectionsPage.ActualWidth) * (ConnectionsPage.ActualHeight >= TwoCardRowsMinHeight ? 2 : 1);
+        var room = CardPanel.Columns(ConnectionsPage.ActualWidth) * (ConnectionsPage.ActualHeight >= TwoCardRowsMinHeight * TextScale.WindowFactor ? 2 : 1);
         var cards = favourites.Take(room).ToArray();
         if (FavouriteCards.ItemsSource is not ConnectionProfile[] shown || !shown.SequenceEqual(cards)) FavouriteCards.ItemsSource = cards;
         AllFavouritesButton.Visibility = favourites.Length > cards.Length ? Visibility.Visible : Visibility.Collapsed;
@@ -240,11 +292,12 @@ public partial class MainWindow
         ApplyListMode();
     }
 
-    /// <summary>The groups are as tall as they are; the wheel scrolls the navigation around them.</summary>
-    private void GroupsList_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    /// <summary>The groups, and on Home the pinned views, are as tall as they are; the wheel scrolls the navigation around them.</summary>
+    private void Navigation_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
+        if (sender is ScrollViewer { ScrollableHeight: > 0 } || (sender as FrameworkElement)?.Parent is not UIElement around) return;
         e.Handled = true;
-        (GroupsList.Parent as UIElement)?.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent, Source = sender });
+        around.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent, Source = sender });
     }
 
     private void GroupsList_DragOver(object sender, DragEventArgs e)

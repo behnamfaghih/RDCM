@@ -349,7 +349,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "view.sidebar", Title = "Show or hide connections sidebar", Category = ViewCategory, Icon = "\uE90C",
+            Id = "view.sidebar", Title = "Show or hide the connection list", Category = ViewCategory, Icon = "\uE90C",
             Shortcut = new(Key.B, ModifierKeys.Control), Keywords = "panel toggle",
             CanExecute = () => !_onHome, UnavailableReason = () => _onHome ? "Home always shows the connections." : null,
             Execute = () => SetSidebarCollapsed(ProfileSidebar.Visibility == Visibility.Visible)
@@ -434,6 +434,8 @@ public partial class MainWindow
         var inTextInput = e.OriginalSource is TextBoxBase or PasswordBox;
         if (_commands.FindByShortcut(key, ShortcutModifiers(), inTextInput) is not { } command)
         {
+            // With one session Ctrl+Tab has nowhere to go; WPF's own tab control would leave it for Home.
+            if (key == Key.Tab && Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) e.Handled = true;
             return;
         }
         command.Execute();

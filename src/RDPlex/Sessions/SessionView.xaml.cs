@@ -16,6 +16,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
     private const double CompactWidth = 760;
     private const double NarrowWidth = 600;
     private const double SmallestWidth = 520;
+    private const double TightPanelHeight = 580;
     private EmbeddedRdpControl? _session;
     private WindowsFormsHost? _host;
     private RdpSessionSnapshot? _snapshot;
@@ -26,6 +27,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
         InitializeComponent();
         SizeChanged += (_, args) => UpdateDensity(args.NewSize.Width);
         HostContainer.SizeChanged += (_, _) => UpdateSessionAreaSize();
+        StatePanel.SizeChanged += (_, args) => UpdatePanelGaps(args.NewSize.Height);
         _copyFeedbackTimer.Tick += (_, _) => ResetCopyButton();
     }
 
@@ -55,6 +57,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
     internal event Action<bool>? WaitRequested;
 
     private bool _showingWait;
+    private bool _tightPanel;
 
     private void WaitSwitch_Changed(object sender, RoutedEventArgs e)
     {
@@ -439,6 +442,20 @@ public partial class SessionView : System.Windows.Controls.UserControl
         _session.SetSessionArea(new SessionAreaMetrics(dpi.ToPhysical(HostContainer.ActualWidth), dpi.ToPhysical(HostContainer.ActualHeight), dpi));
     }
 
+    // On a small screen at 175% the panel still fits without scrolling, with every action it can have.
+    private void UpdatePanelGaps(double height)
+    {
+        var tight = height < TightPanelHeight * TextScale.WindowFactor;
+        if (tight == _tightPanel) return;
+        _tightPanel = tight;
+        Resources["PanelMargin"] = new Thickness(24, tight ? 6 : 16, 24, tight ? 6 : 16);
+        Resources["BlockGap"] = new Thickness(0, tight ? 10 : 24, 0, 0);
+        Resources["CheckRowPadding"] = new Thickness(16, tight ? 5 : 12, 16, tight ? 5 : 12);
+        Resources["CheckFootMargin"] = new Thickness(16, tight ? 2 : 8, 8, tight ? 2 : 8);
+        Resources["OptionPadding"] = new Thickness(0, tight ? 6 : 12, 0, tight ? 6 : 12);
+        Resources["LastOptionPadding"] = new Thickness(0, tight ? 6 : 12, 0, 0);
+    }
+
     // What gives way when the toolbar is short of room: the state in words, then the buttons' words, then the buttons whose
     // commands are in the "…" menu too. A lost connection always shows.
     private void UpdateDensity(double width)
@@ -447,6 +464,12 @@ public partial class SessionView : System.Windows.Controls.UserControl
         var state = _snapshot?.State;
         StatusTextBlock.Visibility = state == RdpSessionState.AutoReconnecting || (state == RdpSessionState.Connected && width >= CompactWidth)
             ? Visibility.Visible : Visibility.Collapsed;
+        // With very large text the name gets a line of its own.
+        var twoLines = TextScale.IsLarge && width < NarrowWidth;
+        Grid.SetColumnSpan(SessionTitle, twoLines ? 5 : 1);
+        foreach (var item in new UIElement[] { StatusTextBlock, EnvironmentBadge, ProfileChangedPlace, ToolbarButtons }) Grid.SetRow(item, twoLines ? 1 : 0);
+        SessionTitle.Margin = twoLines ? new Thickness(0, 6, 8, 2) : new Thickness(0, 0, 16, 0);
+        ToolbarButtons.Margin = twoLines ? new Thickness(0, 0, 0, 6) : default;
         UiAssist.SetIconOnly(MoveBackButton, width < NarrowWidth);
         UiAssist.SetIconOnly(ProfileChangedChip, width < CompactWidth);
         // Their places collapse, not the buttons: MainWindow decides whether each button applies.

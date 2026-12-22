@@ -703,7 +703,7 @@ internal static class WorkspaceCheckChecks
             // The scan runs off the UI thread; the review opens when it ends.
             void Open()
             {
-                command.Execute();
+                owner.Dispatcher.Invoke(command.Execute);
                 Until(owner, () => !owner.IsCheckingWorkspace);
             }
 
@@ -730,7 +730,7 @@ internal static class WorkspaceCheckChecks
                 };
                 try
                 {
-                    command.Execute();
+                    owner.Dispatcher.Invoke(command.Execute);
                     Check(started.Wait(TimeSpan.FromSeconds(10)) && owner.IsCheckingWorkspace &&
                           owner.StatusText.Text == "Checking the workspace… Press Esc to cancel.",
                         "the scan runs in the background and says how to cancel");
@@ -772,7 +772,7 @@ internal static class WorkspaceCheckChecks
                 {
                     try
                     {
-                        command.Execute();
+                        owner.Dispatcher.Invoke(command.Execute);
                         Check(started.Wait(TimeSpan.FromSeconds(10)), "the scan is paused part-way");
                         typeof(MainWindow).GetMethod("RecordRecentConnection", BindingFlags.Instance | BindingFlags.NonPublic)!
                             .Invoke(owner, [other.Id]);

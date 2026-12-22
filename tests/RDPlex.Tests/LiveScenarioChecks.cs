@@ -1360,7 +1360,8 @@ internal static partial class LiveScenarioChecks
         {
             var peer = UIElementAutomationPeer.CreatePeerForElement(button);
             if (peer.GetPattern(PatternInterface.Invoke) is IInvokeProvider invoke) invoke.Invoke();
-            else if (peer.GetPattern(PatternInterface.Toggle) is IToggleProvider toggle) toggle.Toggle();
+            // Through the dispatcher, as Windows calls it: what the switch starts comes back to the UI's thread only then.
+            else if (peer.GetPattern(PatternInterface.Toggle) is IToggleProvider toggle) button.Dispatcher.Invoke(toggle.Toggle);
         }
         catch (ElementNotEnabledException)
         {

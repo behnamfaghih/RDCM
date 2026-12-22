@@ -18,17 +18,31 @@ internal static class TextScale
     [
         ("FontSizeCaption", 12, 1), ("FontSizeBody", 14, 1), ("FontSizeIcon", 16, 0.8),
         ("FontSizeSubtitle", 18, 0.8), ("FontSizeTitle", 22, 0.6), ("FontSizeDisplay", 28, 0.5),
-        ("TabStripHeight", 44, 0.5)
+        ("TabStripHeight", 44, 0.5), ("IconButtonSize", 32, 0.36), ("HeaderButtonHeight", 36, 0.28), ("HomeNavigationWidth", 256, 0.35),
+        ("PanelMaxWidth", 560, 0.6)
+    ];
+
+    /// <summary>Columns that hold one word of text, such as an environment.</summary>
+    private static readonly (string Token, double Size, double Share)[] Columns =
+    [
+        ("EnvironmentWidth", 128, 0.5), ("NarrowEnvironmentWidth", 104, 0.5)
     ];
 
     /// <summary>The factor in use: 1 at Windows' default text size.</summary>
     public static double Factor { get; private set; } = 1;
 
+    /// <summary>True when the text is so large that some lines are shared differently.</summary>
+    public static bool IsLarge => Factor > Large;
+
     /// <summary>How much larger a window has to be for the text in it: between the text's own growth and none.</summary>
     public static double WindowFactor => 1 + (Factor - 1) * 0.6;
 
+    /// <summary>For checks: used instead of Windows' own setting, also by a window that applies its settings when it opens.</summary>
+    internal static double? Simulated { get; set; }
+
     public static double Read()
     {
+        if (Simulated is { } simulated) return simulated;
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Accessibility");
@@ -44,6 +58,9 @@ internal static class TextScale
     public static void Apply(ResourceDictionary resources, double factor)
     {
         Factor = Math.Clamp(factor, 1, Largest);
-        foreach (var (token, size, share) in Sizes) resources[token] = Math.Round(size * (1 + (Factor - 1) * share), 1);
+        foreach (var (token, size, share) in Sizes) resources[token] = Scaled(size, share);
+        foreach (var (token, size, share) in Columns) resources[token] = new GridLength(Scaled(size, share));
+
+        static double Scaled(double size, double share) => Math.Round(size * (1 + (Factor - 1) * share), 1);
     }
 }

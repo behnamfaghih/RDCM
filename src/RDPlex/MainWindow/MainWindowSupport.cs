@@ -355,6 +355,7 @@ public partial class MainWindow
         Dispatcher.BeginInvoke(new Action(() =>
         {
             ThemeManager.Apply(_settings.Appearance);
+            FollowTextSize();
             // High Contrast uses Windows' own title bar; the tabs move to and from it as it's turned on and off.
             _titleBar?.Update();
         }));

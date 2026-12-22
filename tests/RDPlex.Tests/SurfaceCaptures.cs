@@ -137,7 +137,7 @@ internal static class SurfaceCaptures
             ("Confirmation", () => new ChoiceDialog("Save changes to “SQL 01”?", "It has an open session to sql01.syd.example.com. Save keeps that session as it is; Save and reconnect uses the new settings now.",
                 [new("Save", "Save, and keep the open session unchanged", true), new("Save and reconnect", "Save and reconnect with the new settings"), new("Cancel", "Cancel the change")])),
             ("Keyboard shortcuts", () => Shortcuts(folder)),
-            ("Settings", typical["Settings"]),
+            ("Settings", () => new SettingsDialog("System", false, _ => { }, _ => { }, _ => { }, setConfirmProduction: _ => { }, setReopenSessions: _ => { })),
             ("Quick Connect", typical["Quick Connect"]),
             ("Connection editor", () => new ProfileDialog(sql, profiles)),
             ("New connection", () => new ProfileDialog(existingProfiles: profiles, templates: templates)),
@@ -158,7 +158,7 @@ internal static class SurfaceCaptures
             ("Template editor", () => new TemplateEditorDialog("Edit template", templates, templates[0])),
             ("Template editor, Development", () => new TemplateEditorDialog("Edit template", templates, templates.Single(item => item.Environment == "Development"))),
             ("Templates", () => new TemplateManagerDialog(new TemplateStore(Path.Combine(folder, "templates.json")), templates, 1)),
-            ("Workspace backup - preparing", typical["Workspace backup"])
+            ("Workspace backup - cancelled", typical["Workspace backup"])
         ];
     }
 
@@ -315,8 +315,8 @@ internal static class SurfaceCaptures
                         Popup popup => (HwndSource?)PresentationSource.FromVisual(popup.Child),
                         _ => (HwndSource?)PresentationSource.FromVisual(subject)
                     };
-                    if (shown is null) Console.WriteLine($"SURFACE {name}: closed before its picture");
-                    else Save(shown.Handle, name, appearance, scale);
+                    if (shown is null) throw new InvalidOperationException($"{name} closed before its picture.");
+                    Save(shown.Handle, name, appearance, scale);
                 }
             }
         }

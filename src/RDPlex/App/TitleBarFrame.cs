@@ -28,6 +28,9 @@ internal sealed class TitleBarFrame
     private const int DwmwaCaptionButtonBounds = 5;
     private const uint SwpFrameChanged = 0x0020 | 0x0001 | 0x0002 | 0x0004 | 0x0010; // and no size, move, z-order or activation
     private const int Windows11Build = 22000;
+    private const int AbmGetState = 4, AbmGetAutoHideBarEx = 11, AbsAutoHide = 1;
+    private const int EdgeLeft = 0, EdgeTop = 1, EdgeRight = 2, EdgeBottom = 3;
+    private const int RevealSize = 2;
 
     private readonly Window _window;
     private readonly Func<double> _height;
@@ -99,6 +102,16 @@ internal sealed class TitleBarFrame
                 DefWindowProc(hwnd, message, wParam, lParam);
                 var client = Marshal.PtrToStructure<Rect>(lParam);
                 client.Top = top + (IsZoomed(hwnd) ? BorderHeight() : 0);
+                if (IsZoomed(hwnd))
+                {
+                    foreach (var edge in AutoHideEdges(hwnd))
+                    {
+                        if (edge == EdgeLeft) client.Left += RevealSize;
+                        else if (edge == EdgeTop) client.Top += RevealSize;
+                        else if (edge == EdgeRight) client.Right -= RevealSize;
+                        else client.Bottom -= RevealSize;
+                    }
+                }
                 Marshal.StructureToPtr(client, lParam, false);
                 handled = true;
                 return IntPtr.Zero;
@@ -130,6 +143,27 @@ internal sealed class TitleBarFrame
         return element is System.Windows.Controls.Image ? HtSysMenu : IsInteractive(element) ? HtClient : HtCaption;
     }
 
+    /// <summary>
+    /// The edges of the window's monitor where a taskbar hides itself. A window whose content covers its whole monitor counts
+    /// as full screen, and then the pointer can't bring that taskbar back, so a maximised window leaves it a thin line.
+    /// </summary>
+    internal static Func<IntPtr, int[]> AutoHideEdges { get; set; } = ReadAutoHideEdges;
+
+    private static int[] ReadAutoHideEdges(IntPtr hwnd)
+    {
+        var data = new AppBarData { Size = Marshal.SizeOf<AppBarData>() };
+        if ((SHAppBarMessage(AbmGetState, ref data).ToInt64() & AbsAutoHide) == 0) return [];
+        var monitor = MonitorLayout.MonitorBounds(hwnd);
+        data.Bounds = new Rect { Left = monitor.Left, Top = monitor.Top, Right = monitor.Right, Bottom = monitor.Bottom };
+        var edges = new List<int>();
+        for (var edge = EdgeLeft; edge <= EdgeBottom; edge++)
+        {
+            data.Edge = edge;
+            if (SHAppBarMessage(AbmGetAutoHideBarEx, ref data) != IntPtr.Zero) edges.Add(edge);
+        }
+        return [.. edges];
+    }
+
     private bool IsInteractive(DependencyObject? element)
     {
         for (; element is not null && !ReferenceEquals(element, _window); element = element is Visual ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element))
@@ -150,6 +184,20 @@ internal sealed class TitleBarFrame
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Margins { public int Left, Right, Top, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct AppBarData
+    {
+        public int Size;
+        public IntPtr Window;
+        public uint Message;
+        public int Edge;
+        public Rect Bounds;
+        public IntPtr Param;
+    }
+
+    [DllImport("shell32.dll")]
+    private static extern IntPtr SHAppBarMessage(int message, ref AppBarData data);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref Margins margins);

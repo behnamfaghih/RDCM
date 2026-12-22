@@ -127,7 +127,7 @@ internal static class GroupDragChecks
         }
     }
 
-    private static DragEventArgs Drag(UIElement target, RoutedEvent routedEvent, IDataObject data)
+    internal static DragEventArgs Drag(UIElement target, RoutedEvent routedEvent, IDataObject data)
     {
         var constructor = typeof(DragEventArgs).GetConstructor(BindingFlags.Instance | BindingFlags.NonPublic, null,
             [typeof(IDataObject), typeof(DragDropKeyStates), typeof(DragDropEffects), typeof(DependencyObject), typeof(Point)], null)!;

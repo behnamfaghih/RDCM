@@ -320,7 +320,6 @@ public partial class MainWindow
             .OfType<ConnectionProfile>()
             .Take(RecentProfilesShown)
             .ToList();
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RecentProfiles)));
         UpdateSectionCounts();
         QueueJumpListUpdate();
     }
@@ -334,12 +333,18 @@ public partial class MainWindow
         {
             return;
         }
-        _groupFilter = null;
-        _listMode = mode;
-        ApplyListMode();
+        SetListMode(mode);
     }
 
-    private void SetListMode(ConnectionListMode mode) => SectionFor(mode).IsChecked = true;
+    /// <summary>Shows a section in place of the group or section chosen before. Its button may be down already, so nothing waits for its event.</summary>
+    private void SetListMode(ConnectionListMode mode)
+    {
+        (_groupFilter, _listMode) = (null, mode);
+        _switchingLayout = true;
+        try { CheckSection(); }
+        finally { _switchingLayout = false; }
+        ApplyListMode();
+    }
 
     /// <summary>Recent is most recent first. Otherwise Home lists by name, and the narrow list by group.</summary>
     private void ApplyListMode()

@@ -10,7 +10,6 @@
     -->
     <SolidColorBrush x:Key="WindowBackground" Color="#1A1E25" />
     <SolidColorBrush x:Key="HeaderBackground" Color="#15181E" />
-    <SolidColorBrush x:Key="PanelBackground" Color="#1A1E25" />
     <SolidColorBrush x:Key="SurfaceBackground" Color="#171A20" />
     <!-- Cards: the raised surface that groups fields or rows on a page -->
     <SolidColorBrush x:Key="CardBackground" Color="#20242C" />
@@ -89,6 +88,13 @@
     <!-- The tab strip, which is the title bar on Windows 11. -->
     <sys:Double x:Key="TabStripHeight">44</sys:Double>
     <sys:Double x:Key="FontSizeIcon">16</sys:Double>
+    <!-- These follow Windows' text size with the text in and beside them (TextScale). -->
+    <sys:Double x:Key="IconButtonSize">32</sys:Double>
+    <sys:Double x:Key="HeaderButtonHeight">36</sys:Double>
+    <sys:Double x:Key="HomeNavigationWidth">256</sys:Double>
+    <sys:Double x:Key="PanelMaxWidth">560</sys:Double>
+    <GridLength x:Key="EnvironmentWidth">128</GridLength>
+    <GridLength x:Key="NarrowEnvironmentWidth">104</GridLength>
 
     <!-- Spacing: 4 px base -->
     <sys:Double x:Key="Space1">4</sys:Double>

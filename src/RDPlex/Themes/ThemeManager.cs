@@ -20,16 +20,20 @@ public static class ThemeManager
     private static Dictionary<string, Color> _palette = DarkPalette();
     private static bool _isDark = true;
 
+    /// <summary>For checks: High Contrast's colours, also in a window that applies its settings when it opens.</summary>
+    internal static bool SimulateHighContrast { get; set; }
+
     public static void Apply(string appearance)
     {
         var app = System.Windows.Application.Current;
-        _isDark = !SystemParameters.HighContrast && appearance switch
+        var highContrast = SystemParameters.HighContrast || SimulateHighContrast;
+        _isDark = !highContrast && appearance switch
         {
             "Light" => false,
             "Dark" => true,
             _ => !IsWindowsLightTheme()
         };
-        _palette = SystemParameters.HighContrast
+        _palette = highContrast
             ? HighContrastPalette()
             : _isDark ? DarkPalette() : LightPalette();
 
@@ -116,7 +120,6 @@ public static class ThemeManager
     {
         ["WindowBackground"] = Rgb(0x1A1E25),
         ["HeaderBackground"] = Rgb(0x15181E),
-        ["PanelBackground"] = Rgb(0x1A1E25),
         ["SurfaceBackground"] = Rgb(0x171A20),
         ["CardBackground"] = Rgb(0x20242C),
         ["CardBorder"] = Rgb(0x2D323C),
@@ -176,7 +179,6 @@ public static class ThemeManager
     {
         ["WindowBackground"] = Rgb(0xF4F6F9),
         ["HeaderBackground"] = Rgb(0xECEFF4),
-        ["PanelBackground"] = Rgb(0xF4F6F9),
         ["SurfaceBackground"] = Rgb(0xF9FAFC),
         ["CardBackground"] = Rgb(0xFFFFFF),
         ["CardBorder"] = Rgb(0xE3E7ED),
@@ -237,7 +239,6 @@ public static class ThemeManager
     {
         ["WindowBackground"] = SystemColors.WindowColor,
         ["HeaderBackground"] = SystemColors.WindowColor,
-        ["PanelBackground"] = SystemColors.WindowColor,
         ["SurfaceBackground"] = SystemColors.WindowColor,
         ["CardBackground"] = SystemColors.WindowColor,
         ["CardBorder"] = SystemColors.WindowTextColor,

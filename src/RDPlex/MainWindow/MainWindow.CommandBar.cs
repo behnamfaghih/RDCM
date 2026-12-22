@@ -184,6 +184,7 @@ public partial class MainWindow
     {
         _settings.Appearance = appearance;
         ThemeManager.Apply(appearance);
+        FollowTextSize();
     }
 
     /// <summary>C7: each sidebar section shows how many saved connections it holds, whatever the search.</summary>

@@ -90,11 +90,11 @@ internal static class PinnedViewChecks
                 var list = (ListBox)dialog.FindName("SavedViewsList");
                 var pin = (Button)dialog.FindName("PinViewButton");
                 list.SelectedItem = list.Items.OfType<SavedView>().Single(view => view.Id == sql.Id);
-                Require(Equals(pin.Content, "Un_pin from sidebar") && pin.IsEnabled, "A pinned view offers Unpin.");
+                Require(Equals(pin.Content, "Un_pin") && pin.IsEnabled, "A pinned view offers Unpin.");
                 list.SelectedItem = list.Items.OfType<SavedView>().Single(view => view.Id == prod.Id);
-                Require(Equals(pin.Content, "_Pin to sidebar") && pin.IsEnabled && pin.IsTabStop, "Another view offers Pin.");
+                Require(Equals(pin.Content, "_Pin") && pin.IsEnabled && pin.IsTabStop, "Another view offers Pin.");
                 DisplayPreferenceChecks.Invoke(pin);
-                Require(Equals(pin.Content, "Un_pin from sidebar") &&
+                Require(Equals(pin.Content, "Un_pin") &&
                         ((TextBlock)dialog.FindName("SavedViewsStatus")).Text.Contains("pinned", StringComparison.Ordinal),
                     "Pinning says so.");
                 dialog.Close();
@@ -122,7 +122,7 @@ internal static class PinnedViewChecks
             target.ContextMenu.IsOpen = true;
             Idle(window);
             var unpin = target.ContextMenu.Items.OfType<MenuItem>().Single();
-            Require(Equals(unpin.Header, "_Unpin from sidebar"), "Each pin has Unpin on its context menu.");
+            Require(Equals(unpin.Header, "_Unpin"), "Each pin has Unpin on its context menu.");
             ((IInvokeProvider)new MenuItemAutomationPeer(unpin).GetPattern(PatternInterface.Invoke)!).Invoke();
             Idle(window);
             Require(Buttons(pinned).Select(Label).SequenceEqual(["Prod servers"]) &&
@@ -151,7 +151,7 @@ internal static class PinnedViewChecks
             Require(!limited.IsEnabled && AutomationProperties.GetHelpText(limited).Contains("Unpin one first", StringComparison.Ordinal),
                 "At the limit Pin is unavailable and says why.");
             ((ListBox)full.FindName("SavedViewsList")).SelectedItem = many[0];
-            Require(limited.IsEnabled && Equals(limited.Content, "Un_pin from sidebar"), "A pinned view can still be unpinned at the limit.");
+            Require(limited.IsEnabled && Equals(limited.Content, "Un_pin"), "A pinned view can still be unpinned at the limit.");
             full.Close();
         }
         finally

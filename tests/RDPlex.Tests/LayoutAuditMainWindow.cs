@@ -18,32 +18,22 @@ internal static class LayoutAuditMainWindow
 {
     private const BindingFlags NonPublicInstance = BindingFlags.Instance | BindingFlags.NonPublic;
 
-    /// <summary>The window applies its own setting when it opens.</summary>
-    private static string _theme = "Light";
-
     public static void Verify()
     {
         var problems = new List<string>();
-        var resources = Application.Current.Resources;
         try
         {
-            ThemeManager.Apply(_theme = "Light");
-            Everything("", Enum.GetValues<Amount>(), Scales, problems);
-            ThemeManager.Apply(_theme = "Dark");
-            Everything("Dark, ", [Amount.Typical], [96, 168], problems);
+            With("Light", 1, () => Everything("", Enum.GetValues<Amount>(), Scales, problems));
+            With("Dark", 1, () => Everything("Dark, ", [Amount.Typical], [96, 168], problems));
             TitleBarFrame.Disabled = true;
-            AccessibilityAuditChecks.WithHighContrastColours(() => Everything("High Contrast and Windows' own title bar, ", [Amount.Typical], [96, 168], problems));
+            With("HighContrast", 1, () => Everything("High Contrast and Windows' own title bar, ", [Amount.Typical], [96, 168], problems));
             TitleBarFrame.Disabled = false;
-            ThemeManager.Apply(_theme = "Light");
-            TextScale.Apply(resources, TextScale.Largest);
-            Everything("Largest text, ", [Amount.Typical, Amount.Long], [96, 144, 192], problems);
+            With("Light", TextScale.Largest, () => Everything("Largest text, ", Enum.GetValues<Amount>(), [96, 144, 192], problems));
         }
         finally
         {
             TitleBarFrame.Disabled = false;
             MonitorLayout.Simulated = null;
-            TextScale.Apply(resources, 1);
-            ThemeManager.Apply("System");
         }
         Report("layout problems in the main window and a session's own window", problems);
     }
@@ -75,14 +65,20 @@ internal static class LayoutAuditMainWindow
         }
     }
 
+    private const string LongAddress = "reporting-database-second-instance.disaster-recovery.melbourne.asia-pacific.corp.example.com";
+
+    /// <summary>How many tabs very long content has: enough to fill the strip and more.</summary>
+    private const int Opened = 12;
+
     private static MainWindow Create(string folder, Amount amount, int port)
     {
         var text = amount == Amount.Long;
         var longName = "Melbourne disaster recovery reporting database server, second instance (read only)";
+        // The first ones are opened, so they need an address that refuses at once.
         ConnectionProfile[] profiles = amount == Amount.Empty ? [] : [.. Enumerable.Range(1, text ? 40 : 6).Select(index => new ConnectionProfile
         {
             Name = text ? $"{longName} {index}" : $"Web {index:00}",
-            Host = "127.0.0.1",
+            Host = text && index > Opened ? LongAddress : "127.0.0.1",
             Port = port,
             Username = text ? "CORPORATE-SERVICES\\administrator.reporting.database" : "LAB\\alex",
             Group = text ? $"Asia Pacific/Australia/New South Wales/Sydney/Data centre two/Production/Database servers/{index}" : index < 4 ? "Sydney/Production" : "Sydney/Test",
@@ -96,7 +92,7 @@ internal static class LayoutAuditMainWindow
         var settings = new AppSettingsStore(Path.Combine(folder, "settings.json"));
         settings.Save(new AppSettings
         {
-            Appearance = _theme,
+            Appearance = Appearance,
             FavoriteProfileIds = [.. profiles.Take(4).Select(profile => profile.Id)],
             RecentConnections = [.. profiles.Take(2).Select(profile => new RecentConnection { ProfileId = profile.Id, LastConnected = DateTimeOffset.Now })],
             LastAttempts = [.. profiles.Take(3).Select((profile, index) => new ConnectionAttempt { ProfileId = profile.Id, At = DateTimeOffset.Now.AddDays(-index), Outcome = index == 2 ? ConnectionAttempt.Failed : ConnectionAttempt.Connected })],
@@ -120,21 +116,26 @@ internal static class LayoutAuditMainWindow
         Look("Home");
         list.SelectAll();
         Look("Home with several selected");
+        var compact = (System.Windows.Controls.Primitives.ToggleButton)window.FindName("CompactListToggle");
+        compact.IsChecked = true;
+        Look("Home with compact rows");
+        compact.IsChecked = false;
         ((System.Windows.Controls.TextBox)window.FindName("SearchBox")).Text = "nothing has this name";
         Look("Home without results");
         ((System.Windows.Controls.TextBox)window.FindName("SearchBox")).Text = "";
 
         // One tab, or enough of them to fill the strip and more.
         var tabs = (TabControl)window.FindName("WorkspaceTabs");
-        for (var count = 0; count < (amount == Amount.Long ? 12 : 1); count++)
+        for (var count = 0; count < (amount == Amount.Long ? Opened : 1); count++)
             Invoke(window, "OpenTab", [typeof(ConnectionProfile)], window.Profiles[count]);
         var tab = window.Tabs[^1];
         var deadline = DateTime.UtcNow.AddSeconds(60);
         while (window.Tabs.Any(item => item.Session.HasActiveSession) && DateTime.UtcNow < deadline) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
         Check(window.Tabs.All(item => !item.Session.HasActiveSession), "the synthetic sessions have ended");
+        var identity = amount == Amount.Long ? tab.Identity with { Host = LongAddress } : tab.Identity;
 
         void Set(RdpSessionState state, RdpFailureCategory? failure = null, string? detail = null) => Invoke(window, "ApplySnapshot", [typeof(WorkspaceTab), typeof(RdpSessionSnapshot)], tab,
-            new RdpSessionSnapshot(tab.Snapshot!.Sequence + 1, state, RdpEndReason.ConnectFailed, $"{state}", detail, tab.Identity, failure is { } category ? new RdpFailureInfo(category, 516) : null));
+            new RdpSessionSnapshot(tab.Snapshot!.Sequence + 1, state, RdpEndReason.ConnectFailed, $"{state}", detail, identity, failure is { } category ? new RdpFailureInfo(category, 516) : null));
         Set(RdpSessionState.Failed, RdpFailureCategory.Unreachable, "Remote Desktop can't connect to the remote computer for one of these reasons.");
         Look("a failed session", form: true);
         tab.Recovery.Checked = new(NameCheck.NotFound, PortCheck.NotChecked);
@@ -147,9 +148,14 @@ internal static class LayoutAuditMainWindow
         Look("connecting", form: true);
         Set(RdpSessionState.Disconnected);
         Look("a disconnected session", form: true);
+        compact.IsChecked = true;
+        Look("a disconnected session beside compact rows");
+        compact.IsChecked = false;
 
         var commands = (CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(window)!;
-        Set(RdpSessionState.Failed, RdpFailureCategory.TimedOut);
+        Set(RdpSessionState.Failed, RdpFailureCategory.TimedOut, "Remote Desktop can't connect to the remote computer for one of these reasons.");
+        // The first connection has a MAC address, so this panel has everything it can have.
+        Look("a failed session with every action", form: true);
         commands.Get("session.newwindow").Execute();
         LayoutAuditWindows.Idle(window);
         Look("a session in its own window", form: true);
@@ -157,11 +163,19 @@ internal static class LayoutAuditMainWindow
         LayoutAuditWindows.AllowAnySize(separate);
         Audit(separate, "Session window, failed", amount, scales, found);
         // The fullest toolbar: connected, its identity not verified, and its connection changed since.
-        tab.View.Apply(new RdpSessionSnapshot(tab.Snapshot!.Sequence + 1, RdpSessionState.Connected, RdpEndReason.None, "Connected · 2560 x 1440 · 150%", null, tab.Identity,
+        tab.View.Apply(new RdpSessionSnapshot(tab.Snapshot!.Sequence + 1, RdpSessionState.Connected, RdpEndReason.None, "Connected · 2560 x 1440 · 150%", null, identity,
             ServerAuthentication: new ServerAuthenticationStatus(ServerAuthenticationMode.WarnIfUnverified, ServerAuthenticationMode.Off, ServerAuthenticationSource.MachinePolicy)));
         tab.View.HostContainer.Visibility = Visibility.Hidden;
         tab.View.ProfileChangedChip.Visibility = Visibility.Visible;
         Audit(separate, "Session window, connected", amount, scales, found);
+        // It would close when another window is used, such as by whoever is at this PC.
+        tab.View.DisplayPopup.StaysOpen = true;
+        tab.View.DisplayButton.IsChecked = true;
+        LayoutAuditWindows.Idle(separate);
+        Check(tab.View.DisplayPopup.IsOpen, "the display popup is open while it's measured");
+        Audit(separate, "Session window, connected, display popup", amount, scales, found);
+        tab.View.DisplayButton.IsChecked = false;
+        tab.View.DisplayPopup.StaysOpen = false;
         commands.Get("session.backtotabs").Execute();
         LayoutAuditWindows.Idle(window);
         tabs.SelectedItem = tab.Container;

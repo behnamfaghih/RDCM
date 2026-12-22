@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using Panel = System.Windows.Controls.Panel;
 using Point = System.Windows.Point;
@@ -20,6 +21,13 @@ public sealed class SessionTabsPanel : Panel, IScrollInfo
     private double _offset;
     private Size _viewport;
     private Visual? _pending;
+
+    // As in WPF's own tab panel: Tab enters and leaves the tabs once, at the chosen one, and the arrow keys go between them.
+    static SessionTabsPanel()
+    {
+        KeyboardNavigation.TabNavigationProperty.OverrideMetadata(typeof(SessionTabsPanel), new FrameworkPropertyMetadata(KeyboardNavigationMode.Once));
+        KeyboardNavigation.DirectionalNavigationProperty.OverrideMetadata(typeof(SessionTabsPanel), new FrameworkPropertyMetadata(KeyboardNavigationMode.Cycle));
+    }
 
     private double HomeWidth => _widths.Length > 0 ? _widths[0] : 0;
 
@@ -48,6 +56,7 @@ public sealed class SessionTabsPanel : Panel, IScrollInfo
 
     protected override Size MeasureOverride(Size available)
     {
+        var before = (_viewport.Width, Step);
         var children = InternalChildren;
         var wanted = new double[children.Count];
         for (var index = 0; index < children.Count; index++)
@@ -65,6 +74,8 @@ public sealed class SessionTabsPanel : Panel, IScrollInfo
         }
         var extent = _widths.Sum();
         SetViewport(new Size(double.IsInfinity(available.Width) ? extent : available.Width, height));
+        // The chosen tab stays in view in a wider or narrower window. Scrolled away by the user, it stays away.
+        if (before != (_viewport.Width, Step)) _pending ??= children.OfType<TabItem>().FirstOrDefault(tab => tab.IsSelected);
         return new Size(Math.Min(extent, _viewport.Width), height);
     }
 

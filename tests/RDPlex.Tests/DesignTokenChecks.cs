@@ -26,7 +26,7 @@ using SystemColors = System.Windows.SystemColors;
 internal static class DesignTokenChecks
 {
     private static readonly string[] Surfaces =
-        ["WindowBackground", "PanelBackground", "CardBackground", "HeaderBackground", "ControlBackground", "PopupBackground"];
+        ["WindowBackground", "CardBackground", "HeaderBackground", "ControlBackground", "PopupBackground"];
 
     private static readonly string[] Environments = ["Production", "Staging", "Test", "Development"];
 
@@ -212,7 +212,7 @@ internal static class DesignTokenChecks
             {
                 RequireContrast(palette, "TertiaryText", surface, 4.5, theme);
             }
-            foreach (var surface in new[] { "WindowBackground", "PanelBackground", "CardBackground", "SurfaceBackground" })
+            foreach (var surface in new[] { "WindowBackground", "CardBackground", "SurfaceBackground" })
             {
                 foreach (var text in new[] { "AccentText", "ErrorBrush", "WarningBrush", "SuccessBrush" })
                 {
@@ -354,7 +354,7 @@ internal static class DesignTokenChecks
             "the scanner missed a named colour written as a colour property element");
         var clean = XDocument.Parse("""
             <Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                  Background="{DynamicResource PanelBackground}" Tag="Gold Coast">
+                  Background="{DynamicResource CardBackground}" Tag="Gold Coast">
                 <TextBlock Foreground="{StaticResource TransparentBrush}" Text="#1 result" />
                 <TextBlock><TextBlock.Text>Red</TextBlock.Text></TextBlock>
                 <Border><Border.Tag>Green</Border.Tag></Border>
