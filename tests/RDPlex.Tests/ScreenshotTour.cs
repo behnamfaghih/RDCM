@@ -393,8 +393,6 @@ internal static class ScreenshotTour
         dialog.Left = owner.Left + (owner.ActualWidth - dialog.ActualWidth) / 2;
     }
 
-    [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent, EnumProc callback, IntPtr state);
-    private delegate bool EnumProc(IntPtr window, IntPtr state);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr window, System.Text.StringBuilder text, int size);
     private static int _probe;
