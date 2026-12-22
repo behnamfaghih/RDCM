@@ -573,7 +573,29 @@ internal static class ScreenshotTour
             }
         }
         var visible = new Drawing.Rectangle(frame.Left - outer.Left, frame.Top - outer.Top, frame.Width, frame.Height);
-        return whole.Clone(visible, Drawing.Imaging.PixelFormat.Format32bppArgb);
+        var picture = whole.Clone(visible, Drawing.Imaging.PixelFormat.Format32bppArgb);
+        if (outer != frame) FillBorder(picture);
+        return picture;
+    }
+
+    /// <summary>Windows paints a window's one-pixel border on the screen itself; PrintWindow leaves it black. It gets the colour beside it.</summary>
+    private static void FillBorder(Drawing.Bitmap picture)
+    {
+        var (right, bottom) = (picture.Width - 1, picture.Height - 1);
+        void Fill(int x, int y, int fromX, int fromY)
+        {
+            if (picture.GetPixel(x, y) is { R: 0, G: 0, B: 0 }) picture.SetPixel(x, y, picture.GetPixel(fromX, fromY));
+        }
+        for (var x = 1; x < right; x++)
+        {
+            Fill(x, 0, x, 1);
+            Fill(x, bottom, x, bottom - 1);
+        }
+        for (var y = 0; y <= bottom; y++)
+        {
+            Fill(0, y, 1, y);
+            Fill(right, y, right - 1, y);
+        }
     }
 
     private static (Drawing.Rectangle Outer, Drawing.Rectangle Frame) Bounds(IntPtr handle)

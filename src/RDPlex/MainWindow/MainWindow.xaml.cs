@@ -830,6 +830,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             Text = identity.Name,
             VerticalAlignment = VerticalAlignment.Center,
             MaxWidth = 180,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
             TextTrimming = TextTrimming.CharacterEllipsis
         };
         Add(tab.HeaderLabel, 1);

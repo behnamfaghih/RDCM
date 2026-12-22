@@ -10,12 +10,12 @@ namespace RDCM;
 
 /// <summary>
 /// The tabs. Home comes first and stays in view. When the others don't fit they get narrower, down to a width that still
-/// shows what each one is; after that they scroll beside Home, and the strip's list button shows them all.
+/// shows what each one is; after that they scroll beside Home, one whole tab at a time, and the strip's list button shows
+/// them all.
 /// </summary>
 public sealed class SessionTabsPanel : Panel, IScrollInfo
 {
-    private const double Narrowest = 164;
-    private const double Step = 48;
+    private const double Narrowest = 196;
     private double[] _widths = [];
     private double _offset;
     private Size _viewport;
@@ -23,7 +23,13 @@ public sealed class SessionTabsPanel : Panel, IScrollInfo
 
     private double HomeWidth => _widths.Length > 0 ? _widths[0] : 0;
 
-    /// <summary>Each session tab's width: its own when all fit in <paramref name="room"/>, otherwise at most one shared width.</summary>
+    /// <summary>One tab while the strip scrolls, when they all have the same width.</summary>
+    private double Step => _widths.Length > 1 ? _widths[1] : 0;
+
+    /// <summary>
+    /// Each session tab's width: its own when all fit in <paramref name="room"/>, otherwise at most one shared width. When
+    /// that would be less than <paramref name="narrowest"/>, all get the width that fills the room with whole tabs.
+    /// </summary>
     internal static double[] Share(IReadOnlyList<double> wanted, double room, double narrowest)
     {
         if (wanted.Sum() <= room) return [.. wanted];
@@ -35,8 +41,9 @@ public sealed class SessionTabsPanel : Panel, IScrollInfo
             left -= width;
             count--;
         }
-        var most = Math.Max(narrowest, count == 0 ? narrowest : left / count);
-        return [.. wanted.Select(width => Math.Min(width, most))];
+        var most = count == 0 ? 0 : left / count;
+        return most >= narrowest ? [.. wanted.Select(width => Math.Min(width, most))]
+            : [.. Enumerable.Repeat(Math.Max(narrowest, room / Math.Max(1, Math.Floor(room / narrowest))), wanted.Count)];
     }
 
     protected override Size MeasureOverride(Size available)
@@ -83,11 +90,21 @@ public sealed class SessionTabsPanel : Panel, IScrollInfo
         return final;
     }
 
+    /// <summary>The nearest offset, up to <paramref name="most"/>, that starts at a tab's edge.</summary>
+    private double Whole(double offset, double most)
+    {
+        if (most <= 0 || Step <= 0) return 0;
+        return Math.Clamp(Math.Round(offset / Step) * Step, 0, most);
+    }
+
     private void SetViewport(Size viewport)
     {
-        var offset = Math.Clamp(_offset, 0, Math.Max(0, _widths.Sum() - viewport.Width));
-        if (viewport == _viewport && offset == _offset && ExtentWidth == _widths.Sum()) return;
-        (_viewport, _offset, ExtentWidth) = (viewport, offset, _widths.Sum());
+        // Tabs that share the room exactly can add up to a hair more than it; that isn't something to scroll.
+        var extent = _widths.Sum();
+        if (Math.Abs(extent - viewport.Width) < 0.5) extent = viewport.Width;
+        var offset = Whole(_offset, extent - viewport.Width);
+        if (viewport == _viewport && offset == _offset && ExtentWidth == extent) return;
+        (_viewport, _offset, ExtentWidth) = (viewport, offset, extent);
         ScrollOwner?.InvalidateScrollInfo();
     }
 
@@ -105,7 +122,7 @@ public sealed class SessionTabsPanel : Panel, IScrollInfo
 
     public void SetHorizontalOffset(double offset)
     {
-        var next = Math.Clamp(double.IsNaN(offset) ? 0 : offset, 0, Math.Max(0, ExtentWidth - ViewportWidth));
+        var next = Whole(double.IsNaN(offset) ? 0 : offset, ExtentWidth - ViewportWidth);
         if (next == _offset) return;
         _offset = next;
         InvalidateArrange();

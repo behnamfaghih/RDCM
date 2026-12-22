@@ -64,10 +64,10 @@
                     <StackPanel MaxWidth="340">
                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
                         <TextBlock Margin="0,4,0,0" TextWrapping="Wrap">
-                            <Run Text="Host: " Foreground="{DynamicResource SecondaryText}" /><Run Text="{Binding Address, Mode=OneWay}" />
+                            <Run Text="Computer: " Foreground="{DynamicResource SecondaryText}" /><Run Text="{Binding Address, Mode=OneWay}" />
                         </TextBlock>
                         <TextBlock x:Name="TipUser" TextWrapping="Wrap">
-                            <Run Text="User: " Foreground="{DynamicResource SecondaryText}" /><Run Text="{Binding Username, Mode=OneWay}" />
+                            <Run Text="Username: " Foreground="{DynamicResource SecondaryText}" /><Run Text="{Binding Username, Mode=OneWay}" />
                         </TextBlock>
                         <TextBlock TextWrapping="Wrap">
                             <Run Text="Group: " Foreground="{DynamicResource SecondaryText}" /><Run Text="{Binding Group, Mode=OneWay}" />
@@ -98,24 +98,28 @@
                            Foreground="{DynamicResource SecondaryText}"
                            VerticalAlignment="Top" Margin="0,2,10,0" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <!-- A15: the environment badge (text on its colour) after the name; collapsed when none. -->
+                    <!-- A15: the environment (collapsed when none) is beside the address, so the name has its line to itself; a compact row has one line for both. -->
                     <DockPanel>
-                        <local:EnvironmentBadge x:Name="RowEnvironmentBadge" DockPanel.Dock="Right"
-                                                Environment="{Binding Environment}" Margin="6,0,0,0" />
+                        <Border x:Name="CompactEnvironment" DockPanel.Dock="Right" Visibility="Collapsed">
+                            <local:EnvironmentBadge Environment="{Binding Environment}" Margin="6,0,0,0" />
+                        </Border>
                         <!-- A19: search matches in bold on the match colours. -->
                         <TextBlock x:Name="RowName" local:SearchHighlight.Text="{Binding Name}" TextTrimming="CharacterEllipsis"
                                    local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}" />
                     </DockPanel>
-                    <TextBlock x:Name="Subtitle" Style="{StaticResource CaptionText}"
-                               TextTrimming="CharacterEllipsis" Margin="0,1,0,0"
-                               local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}">
-                        <local:SearchHighlight.Text>
-                            <MultiBinding StringFormat="{}{0}  ·  {1}">
-                                <Binding Path="Address" />
-                                <Binding Path="Username" />
-                            </MultiBinding>
-                        </local:SearchHighlight.Text>
-                    </TextBlock>
+                    <DockPanel x:Name="Details" Margin="0,1,0,0">
+                        <local:EnvironmentBadge x:Name="RowEnvironmentBadge" DockPanel.Dock="Right"
+                                                Environment="{Binding Environment}" Margin="6,0,0,0" />
+                        <TextBlock x:Name="Subtitle" Style="{StaticResource CaptionText}" TextTrimming="CharacterEllipsis"
+                                   local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}">
+                            <local:SearchHighlight.Text>
+                                <MultiBinding StringFormat="{}{0}  ·  {1}">
+                                    <Binding Path="Address" />
+                                    <Binding Path="Username" />
+                                </MultiBinding>
+                            </local:SearchHighlight.Text>
+                        </TextBlock>
+                    </DockPanel>
                 </StackPanel>
                 <TextBlock x:Name="InlineAddress" Grid.Column="2" local:SearchHighlight.Text="{Binding Address}"
                            local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}"
@@ -152,7 +156,8 @@
                     <Setter TargetName="TipLastAttempt" Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding DataContext.IsCompactList, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
-                    <Setter TargetName="Subtitle" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="Details" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="CompactEnvironment" Property="Visibility" Value="Visible" />
                     <Setter TargetName="InlineAddressColumn" Property="Width" Value="*" />
                     <Setter TargetName="InlineAddress" Property="Visibility" Value="Visible" />
                     <Setter TargetName="RowGlyph" Property="FontSize" Value="14" />
@@ -201,10 +206,10 @@
                     <StackPanel MaxWidth="340">
                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
                         <TextBlock Margin="0,4,0,0" TextWrapping="Wrap">
-                            <Run Text="Host: " Foreground="{DynamicResource SecondaryText}" /><Run Text="{Binding Address, Mode=OneWay}" />
+                            <Run Text="Computer: " Foreground="{DynamicResource SecondaryText}" /><Run Text="{Binding Address, Mode=OneWay}" />
                         </TextBlock>
                         <TextBlock x:Name="HomeTipUser" TextWrapping="Wrap">
-                            <Run Text="User: " Foreground="{DynamicResource SecondaryText}" /><Run Text="{Binding Username, Mode=OneWay}" />
+                            <Run Text="Username: " Foreground="{DynamicResource SecondaryText}" /><Run Text="{Binding Username, Mode=OneWay}" />
                         </TextBlock>
                         <TextBlock TextWrapping="Wrap">
                             <Run Text="Group: " Foreground="{DynamicResource SecondaryText}" /><Run Text="{Binding Group, Mode=OneWay}" />
@@ -227,14 +232,19 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition x:Name="NameColumn" Width="1.3*" />
-                    <ColumnDefinition Width="1.5*" />
+                    <ColumnDefinition x:Name="AddressColumn" Width="1.5*" />
                     <ColumnDefinition x:Name="GroupColumn" Width="1.1*" />
                     <ColumnDefinition x:Name="EnvironmentColumn" Width="128" />
                     <ColumnDefinition Width="Auto" MinWidth="148" />
                 </Grid.ColumnDefinitions>
                 <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE7F4;" FontSize="16" Foreground="{DynamicResource SecondaryText}" VerticalAlignment="Center" Margin="0,0,14,0" />
-                <TextBlock x:Name="HomeName" Grid.Column="1" local:SearchHighlight.Text="{Binding Name}" Style="{StaticResource BodyStrongText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,16,0"
-                           local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                    <TextBlock x:Name="HomeName" local:SearchHighlight.Text="{Binding Name}" Style="{StaticResource BodyStrongText}" TextTrimming="CharacterEllipsis"
+                               local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}" />
+                    <!-- In a narrow window the address goes under the name, so neither is cut short. -->
+                    <TextBlock x:Name="HomeAddressBelow" local:SearchHighlight.Text="{Binding Address}" Style="{StaticResource CaptionText}" TextTrimming="CharacterEllipsis" Visibility="Collapsed"
+                               local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}" />
+                </StackPanel>
                 <TextBlock x:Name="HomeAddress" Grid.Column="2" local:SearchHighlight.Text="{Binding Address}" Foreground="{DynamicResource SecondaryText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,16,0"
                            local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}" />
                 <TextBlock x:Name="HomeGroup" Grid.Column="3" Text="{Binding Group, Converter={StaticResource GroupPathConverter}}" Foreground="{DynamicResource SecondaryText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,16,0" />
@@ -280,11 +290,15 @@
                 <DataTrigger Binding="{Binding Tag, ElementName=HomeRowGrid}" Value=""><Setter TargetName="HomeTipLastAttempt" Property="Visibility" Value="Collapsed" /></DataTrigger>
                 <DataTrigger Binding="{Binding DataContext.IsNarrowHome, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
                     <Setter TargetName="GroupColumn" Property="Width" Value="0" />
-                    <Setter TargetName="NameColumn" Property="Width" Value="1.7*" />
+                    <Setter TargetName="AddressColumn" Property="Width" Value="0" />
+                    <Setter TargetName="HomeAddress" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="HomeAddressBelow" Property="Visibility" Value="Visible" />
                     <Setter TargetName="HomeGroup" Property="Visibility" Value="Collapsed" />
                     <Setter TargetName="EnvironmentColumn" Property="Width" Value="104" />
                     <Setter TargetName="LastUsed" Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
+                <!-- Never used: no empty text for a screen reader to stop at. -->
+                <DataTrigger Binding="{Binding Text, ElementName=LastUsed}" Value=""><Setter TargetName="LastUsed" Property="Visibility" Value="Collapsed" /></DataTrigger>
                 <DataTrigger Binding="{Binding Text, ElementName=LastUsed}" Value="Open now"><Setter TargetName="RowConnectButton" Property="Content" Value="Show" /></DataTrigger>
                 <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
                     <Setter TargetName="RowActions" Property="Visibility" Value="Visible" /><Setter TargetName="RowStatus" Property="Visibility" Value="Hidden" />
@@ -295,6 +309,7 @@
                 <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
                     <Setter TargetName="RowActions" Property="Visibility" Value="Visible" /><Setter TargetName="RowStatus" Property="Visibility" Value="Hidden" />
                     <Setter TargetName="HomeAddress" Property="Foreground" Value="{DynamicResource SelectedText}" />
+                    <Setter TargetName="HomeAddressBelow" Property="Foreground" Value="{DynamicResource SelectedText}" />
                     <Setter TargetName="HomeGroup" Property="Foreground" Value="{DynamicResource SelectedText}" />
                 </DataTrigger>
             </DataTemplate.Triggers>
@@ -346,7 +361,7 @@
         <!-- ============================== Connections ============================== -->
         <!-- One set of controls: on Home it fills the window with navigation, favourites and a table; beside a session it is
              the narrow list. MainWindow.Home.cs moves the shared parts between the two. -->
-        <Grid Grid.Row="1" KeyboardNavigation.TabIndex="1">
+        <Grid Grid.Row="1" KeyboardNavigation.TabIndex="1" RenderOptions.ClearTypeHint="Enabled">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="ProfileColumn" Width="318" MinWidth="240" MaxWidth="440" />
                 <ColumnDefinition Width="Auto" />
@@ -830,7 +845,7 @@
         </Grid>
 
         <!-- ============================== Status bar ============================== -->
-        <Border Grid.Row="2" Background="{DynamicResource HeaderBackground}"
+        <Border Grid.Row="2" RenderOptions.ClearTypeHint="Enabled" Background="{DynamicResource HeaderBackground}"
                 BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0"
                 Padding="12,0" MinHeight="26">
             <Grid>

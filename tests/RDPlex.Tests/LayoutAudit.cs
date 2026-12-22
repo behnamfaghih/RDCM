@@ -414,16 +414,22 @@ internal static class LayoutAuditWindows
     }
 
     /// <summary>Lets a window be larger than this machine's screen: Windows otherwise caps it, and a hosted runner has 1024 x 768.</summary>
-    public static void AllowAnySize(Window window) => window.SourceInitialized += (_, _) =>
-        HwndSource.FromHwnd(new WindowInteropHelper(window).Handle)?.AddHook(static (IntPtr _, int message, IntPtr _, IntPtr lParam, ref bool handled) =>
-        {
-            if (message != WmGetMinMaxInfo) return IntPtr.Zero;
-            var info = Marshal.PtrToStructure<MinMaxInfo>(lParam);
-            info.MaxTrackSize = new NativePoint { X = 20000, Y = 20000 };
-            Marshal.StructureToPtr(info, lParam, false);
-            // Not handled: WPF's own handler comes next and has to take this limit instead of the screen's.
-            return IntPtr.Zero;
-        });
+    public static void AllowAnySize(Window window)
+    {
+        // A window that is open already, such as a session's own, has its handle.
+        if (new WindowInteropHelper(window).Handle is var handle && handle != IntPtr.Zero) HwndSource.FromHwnd(handle)?.AddHook(AnySize);
+        else window.SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(window).Handle)?.AddHook(AnySize);
+    }
+
+    private static IntPtr AnySize(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (message != WmGetMinMaxInfo) return IntPtr.Zero;
+        var info = Marshal.PtrToStructure<MinMaxInfo>(lParam);
+        info.MaxTrackSize = new NativePoint { X = 20000, Y = 20000 };
+        Marshal.StructureToPtr(info, lParam, false);
+        // Not handled: WPF's own handler comes next and has to take this limit instead of the screen's.
+        return IntPtr.Zero;
+    }
 
     [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);

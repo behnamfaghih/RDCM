@@ -604,7 +604,7 @@
 
     <!-- Toggle with an icon only (for example list density). Checked state uses the selection colours. -->
     <Style x:Key="IconToggleButton" TargetType="ToggleButton">
-        <Setter Property="Foreground" Value="{DynamicResource SecondaryText}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
         <Setter Property="Width" Value="28" />
         <Setter Property="Height" Value="28" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
@@ -1132,6 +1132,8 @@
     </Style>
 
     <Style TargetType="ScrollViewer">
+        <!-- Every page and list is solid; the tab strip, which isn't, turns this off. -->
+        <Setter Property="RenderOptions.ClearTypeHint" Value="Enabled" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ScrollViewer">
@@ -1150,7 +1152,9 @@
                                                 ContentTemplate="{TemplateBinding ContentTemplate}"
                                                 CanContentScroll="{TemplateBinding CanContentScroll}"
                                                 CanHorizontallyScroll="False"
-                                                CanVerticallyScroll="False" />
+                                                CanVerticallyScroll="False"
+                                                RenderOptions.ClearTypeHint="{TemplateBinding RenderOptions.ClearTypeHint}"
+                                                local:UiAssist.HintedContent="{TemplateBinding Content}" />
                         <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Column="1"
                                    AutomationProperties.AutomationId="VerticalScrollBar"
                                    Cursor="Arrow" Minimum="0"
@@ -1647,7 +1651,7 @@
                         </Grid.RowDefinitions>
                         <!-- The strip is the window's title bar on Windows 11; the window sets the room for its icon and buttons. -->
                         <local:TabStripPanel x:Name="TabStrip" Height="{DynamicResource TabStripHeight}" Margin="{DynamicResource TabStripInset}">
-                            <ScrollViewer x:Name="TabScroller" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                            <ScrollViewer x:Name="TabScroller" RenderOptions.ClearTypeHint="Auto" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
                                           CanContentScroll="True" Focusable="False" VerticalAlignment="Bottom" KeyboardNavigation.TabIndex="1">
                                 <local:SessionTabsPanel IsItemsHost="True" />
                             </ScrollViewer>
@@ -1664,7 +1668,8 @@
                                     AutomationProperties.Name="{Binding Tabs.Count, StringFormat='All open sessions, {0} tabs'}"
                                     AutomationProperties.HelpText="Opens a list of every open session that filters as you type" />
                         </local:TabStripPanel>
-                        <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Row="1" ContentSource="SelectedContent"
+                        <!-- The strip is transparent for Windows' title bar, which turns ClearType off for the window; the page is solid. -->
+                        <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Row="1" ContentSource="SelectedContent" RenderOptions.ClearTypeHint="Enabled"
                                           Margin="{TemplateBinding Padding}" KeyboardNavigation.TabIndex="4" />
                     </Grid>
                     <ControlTemplate.Triggers>

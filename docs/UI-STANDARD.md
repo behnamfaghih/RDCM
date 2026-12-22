@@ -36,6 +36,7 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 - A dialog has one footer: one row, one height, 8 between buttons, at the right. Cancel comes first and the main action last. The footer never wraps, stretches or scrolls.
 - A button that acts on a list, or on the item chosen in it, is with the list, not in the footer.
 - When actions don't fit, the least used go into a **More** menu. They never go onto a second row.
+- When a row of a list gets narrow, its details go under the name. The name has its line to itself and is the last thing to be cut.
 - An icon alone needs a tooltip and an accessible name, and has to be one people know. If in doubt, use the word.
 
 ## Dialogs
@@ -72,7 +73,7 @@ Say what belongs here in one sentence and offer the one thing that fills it. An 
 |---|---|---|
 | Home | Page: favourites as cards, every connection as a list, groups at the side | Finding a computer and choosing Connect is the main job, so it gets the whole window |
 | Connections beside a session (Ctrl+B) | Narrow list with the same search, sections and menus | People who switch computers often keep the list in view |
-| Tabs | In the title bar on Windows 11, with Home first; directly below it on Windows 10 and in High Contrast | A session gets almost the whole window |
+| Tabs | In the title bar on Windows 11, with Home first; directly below it on Windows 10 and in High Contrast. A full strip scrolls by whole tabs and has a button that lists them all | A session gets almost the whole window |
 | Session | One toolbar row: name and address, then icons, then a menu with everything else | Nothing can be drawn over a remote desktop, so its chrome has to be small |
 | Session that isn't connected | One column: what happened, what is known, one next step, other ways back | One clear thing to do; details only for those who want them |
 | Session in its own window | The same view in a standard window | The same controls in the same places |

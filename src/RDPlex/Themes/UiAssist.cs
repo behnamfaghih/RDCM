@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Data;
+using System.Windows.Media;
 using Brush = System.Windows.Media.Brush;
 
 namespace RDCM;
@@ -65,4 +67,21 @@ public static class UiAssist
 
     public static Brush? GetPressedBackground(DependencyObject element) => (Brush?)element.GetValue(PressedBackgroundProperty);
     public static void SetPressedBackground(DependencyObject element, Brush? value) => element.SetValue(PressedBackgroundProperty, value);
+
+    /// <summary>
+    /// A scrolling area's content, which gets the area's <see cref="RenderOptions.ClearTypeHintProperty"/>. The main window's
+    /// back buffer is transparent for Windows' title bar, so its text is only sharp where that hint is on, and WPF drops the
+    /// hint at a scrolling area's edge: what is inside needs it again.
+    /// </summary>
+    public static readonly DependencyProperty HintedContentProperty = DependencyProperty.RegisterAttached(
+        "HintedContent", typeof(object), typeof(UiAssist), new FrameworkPropertyMetadata(null, OnHintedContentChanged));
+
+    public static object? GetHintedContent(DependencyObject element) => element.GetValue(HintedContentProperty);
+    public static void SetHintedContent(DependencyObject element, object? value) => element.SetValue(HintedContentProperty, value);
+
+    private static void OnHintedContentChanged(DependencyObject area, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is FrameworkElement content)
+            content.SetBinding(RenderOptions.ClearTypeHintProperty, new System.Windows.Data.Binding { Source = area, Path = new(RenderOptions.ClearTypeHintProperty) });
+    }
 }

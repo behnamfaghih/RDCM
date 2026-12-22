@@ -24,7 +24,8 @@ internal static class HomeChecks
     {
         Check(SessionTabsPanel.Share([100, 120], 300, 80) is [100, 120], "tabs that fit keep their own width");
         Check(SessionTabsPanel.Share([60, 200, 200], 300, 80) is [60, 120, 120], "wide tabs share what the small ones leave");
-        Check(SessionTabsPanel.Share([200, 200, 200], 300, 160) is [160, 160, 160], "tabs never get narrower than their least width");
+        Check(SessionTabsPanel.Share([200, 200, 200, 200], 500, 160) is [500d / 3, 500d / 3, 500d / 3, 500d / 3], "tabs that need to scroll have a width that leaves only whole ones in view");
+        Check(SessionTabsPanel.Share([200, 200], 100, 160) is [160, 160], "tabs never get narrower than their least width");
 
         WithWindow((window, open) =>
         {
@@ -81,9 +82,24 @@ internal static class HomeChecks
             Rect Place(TabItem item) => item.TransformToAncestor(panel).TransformBounds(new Rect(item.RenderSize));
             Check(panel.ExtentWidth > panel.ViewportWidth && Place(home).Left == 0 && home.Clip is null, "Home stays at the start of a full strip");
             Check(Place(last.Container).Right <= panel.ViewportWidth + 1 && Place(last.Container).Left >= Place(home).Right - 1, "the last tab is in view once it's chosen");
+            // Half a tab beside Home would leave its environment's word next to Home's name.
+            bool OnlyWhole() => window.Tabs.Select(tab => Place(tab.Container)).All(place => place.Right <= Place(home).Right + 1 || place.Left >= panel.ViewportWidth - 1 ||
+                (place.Left >= Place(home).Right - 1 && place.Right <= panel.ViewportWidth + 1));
+            Check(OnlyWhole(), "a full strip shows only whole tabs, scrolled to its end");
+            panel.MouseWheelUp();
+            Idle(window);
+            Check(OnlyWhole() && Place(last.Container).Left >= panel.ViewportWidth - 1, "the wheel scrolls by one whole tab");
             tabs.SelectedItem = first.Container;
             Idle(window);
             Check(Place(first.Container).Left >= Place(home).Right - 1 && first.Container.Clip is null, $"the first session is beside Home, not under it ({Place(first.Container).Left} of {Place(home).Right})");
+
+            // The window's back buffer is transparent for Windows' title bar, so text is only sharp where ClearType is asked for,
+            // and a scrolling area drops the hint of what is around it. Only the strip itself isn't solid.
+            var areas = Descendants<ScrollContentPresenter>(window).Where(area => area.IsVisible && area.Content is FrameworkElement).ToArray();
+            var blurred = areas.Where(area => !Descendants<SessionTabsPanel>(area).Any() && RenderOptions.GetClearTypeHint((FrameworkElement)area.Content) != ClearTypeHint.Enabled).ToArray();
+            Check(areas.Length > 3 && blurred.Length == 0, $"every scrolling area's text is sharp ({blurred.Length} of {areas.Length} aren't)");
+            Check(RenderOptions.GetClearTypeHint(panel) != ClearTypeHint.Enabled && areas.Where(area => Descendants<SessionTabsPanel>(area).Any())
+                .All(area => RenderOptions.GetClearTypeHint((FrameworkElement)area.Content) == ClearTypeHint.Auto), "the tabs, which have nothing solid behind them, aren't asked for ClearType");
 
             // Closing: the neighbour, then Home after the last one.
             foreach (var tab in window.Tabs.Skip(2).ToArray()) Close(window, tab);
