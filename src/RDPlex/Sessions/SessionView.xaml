@@ -69,7 +69,7 @@
                             local:UiAssist.IconOnly="True" Content="Security" Click="Security_Click" local:UiAssist.Icon="&#xEA18;"
                             AutomationProperties.Name="Open connection security details"
                             ToolTip="Connection security and local resources" />
-                    <Button x:Name="AppControlsButton" Content="Release keyboard" MinWidth="{DynamicResource IconButtonSize}" MinHeight="{DynamicResource IconButtonSize}" Margin="4,0,0,0">
+                    <Button x:Name="AppControlsButton" Content="Release keyboard" ToolTipService.ShowOnDisabled="True" MinWidth="{DynamicResource IconButtonSize}" MinHeight="{DynamicResource IconButtonSize}" Margin="4,0,0,0">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource SubtleButton}">
                                 <Setter Property="local:UiAssist.Icon" Value="&#xE765;" />
@@ -85,6 +85,10 @@
                                         <Setter Property="local:UiAssist.PressedBackground" Value="{DynamicResource AccentButtonPressed}" />
                                         <Setter Property="ToolTip" Value="RDPlex has keyboard focus. Press F1 for shortcuts." />
                                         <Setter Property="AutomationProperties.HelpText" Value="RDPlex has keyboard focus. Press F1 for shortcuts." />
+                                    </Trigger>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter Property="ToolTip" Value="Release keyboard is available once the session is connected." />
+                                        <Setter Property="AutomationProperties.HelpText" Value="Release keyboard is available once the session is connected." />
                                     </Trigger>
                                 </Style.Triggers>
                             </Style>
@@ -126,7 +130,7 @@
                                       AutomationProperties.LabeledBy="{Binding ElementName=ResolutionLabel}"
                                       AutomationProperties.HelpText="Changes resolution in the remote desktop session."
                                       ToolTip="Remote desktop resolution (changes the remote session, not RDPlex)" />
-                            <TextBlock x:Name="ScaleLabel" Style="{StaticResource PickerLabel}" Text="Scale" Margin="0,16,0,8" IsEnabled="{Binding IsEnabled, ElementName=ScalePicker}" />
+                            <TextBlock x:Name="ScaleLabel" Style="{StaticResource PickerLabel}" Text="DPI scale" Margin="0,16,0,8" IsEnabled="{Binding IsEnabled, ElementName=ScalePicker}" />
                             <ComboBox x:Name="ScalePicker"
                                       AutomationProperties.Name="DPI scale"
                                       AutomationProperties.LabeledBy="{Binding ElementName=ScaleLabel}"

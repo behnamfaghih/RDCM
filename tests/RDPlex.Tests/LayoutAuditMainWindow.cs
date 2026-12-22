@@ -18,12 +18,12 @@ internal static class LayoutAuditMainWindow
 {
     private const BindingFlags NonPublicInstance = BindingFlags.Instance | BindingFlags.NonPublic;
 
-    public static void Verify()
+    public static void Sizes() => Report(problems => With("Light", 1, () => Everything("", Enum.GetValues<Amount>(), Scales, problems)));
+
+    public static void Appearances() => Report(problems =>
     {
-        var problems = new List<string>();
         try
         {
-            With("Light", 1, () => Everything("", Enum.GetValues<Amount>(), Scales, problems));
             With("Dark", 1, () => Everything("Dark, ", [Amount.Typical], [96, 168], problems));
             TitleBarFrame.Disabled = true;
             With("HighContrast", 1, () => Everything("High Contrast and Windows' own title bar, ", [Amount.Typical], [96, 168], problems));
@@ -33,9 +33,21 @@ internal static class LayoutAuditMainWindow
         finally
         {
             TitleBarFrame.Disabled = false;
+        }
+    });
+
+    private static void Report(Action<List<string>> audit)
+    {
+        var problems = new List<string>();
+        try
+        {
+            audit(problems);
+        }
+        finally
+        {
             MonitorLayout.Simulated = null;
         }
-        Report("layout problems in the main window and a session's own window", problems);
+        LayoutAuditChecks.Report("layout problems in the main window and a session's own window", problems);
     }
 
     private static void Everything(string appearance, Amount[] amounts, int[] scales, List<string> problems)
@@ -122,6 +134,8 @@ internal static class LayoutAuditMainWindow
     private static void FromChosenRow(MainWindow window, ListBox list, string where, List<string> found)
     {
         var row = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(list.SelectedItem);
+        // As after a click on the row. The menu gives the keyboard back to where it was, and a tab that gets it is chosen.
+        row.Focus();
         foreach (var element in HomeChecks.Descendants<FrameworkElement>(row).Where(element => element is { IsVisible: true, ToolTip: not null }).ToArray())
         {
             // WPF makes this window itself when the pointer rests on the element.
@@ -264,6 +278,7 @@ internal static class LayoutAuditMainWindow
         Choose(chosen);
         Check(list.ItemContainerGenerator.ContainerFromItem(list.SelectedItem) is ListBoxItem { IsSelected: true, IsVisible: true }, "the list beside the session shows its chosen row");
         FromChosenRow(window, list, $"Main window, the list beside a session ({amount} content)", found);
+        Check(ReferenceEquals(tabs.SelectedItem, session), "the session is still the chosen tab after the list's menu");
         list.SelectAll();
         Look("a session beside several selected connections");
         Choose(chosen);

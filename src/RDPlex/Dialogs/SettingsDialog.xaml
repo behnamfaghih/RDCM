@@ -33,7 +33,7 @@
                         </local:SettingRow>
                     </StackPanel>
                     <StackPanel x:Name="ConnectionsPage">
-                        <local:SettingRow Icon="&#xE8BD;" Title="_Ask before connecting to Production" Description="Asks first, so you don't connect by mistake">
+                        <local:SettingRow Icon="&#xE8BD;" Title="_Ask before connecting to Production" Description="For connections whose environment is Production">
                             <CheckBox x:Name="ConfirmProductionBox" Style="{StaticResource Switch}" AutomationProperties.Name="Ask before connecting to Production"
                                       AutomationProperties.HelpText="RDPlex asks before it connects to a connection labelled Production."
                                       Checked="ConfirmProduction_Changed" Unchecked="ConfirmProduction_Changed" />

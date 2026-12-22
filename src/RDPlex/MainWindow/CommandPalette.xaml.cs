@@ -171,8 +171,8 @@ public partial class CommandPalette : Window
             ActionsModeButton.ToolTip = on ? "Show all results again" : $"Show only the actions for {_actionsFor}";
         }
         KeyboardHint.Text = on ? "↑↓ Select  ·  Enter Run  ·  Esc Close" : "↑↓ Select  ·  Enter Run  ·  Esc Close  ·  > Commands only";
-        ShowPrompt(on ? $"Search actions for {_actionsFor}" : "Search connections, sessions, and commands");
-        AutomationProperties.SetName(QueryBox, on ? $"Search actions for {_actionsFor}" : "Search connections, open sessions, and commands");
+        ShowPrompt(on ? $"Search actions for {_actionsFor}" : "Search connections, sessions and commands");
+        AutomationProperties.SetName(QueryBox, on ? $"Search actions for {_actionsFor}" : "Search connections, open sessions and commands");
         AutomationProperties.SetHelpText(QueryBox, on
             ? "Type to filter these actions. Use the arrow keys to choose one and Enter to run it."
             : "Type to filter. Start with > to show commands only. Use the arrow keys to choose a result and Enter to run it.");

@@ -134,7 +134,7 @@ internal static class ThirdReviewChecks
         tab.View!.WaitSwitch.IsChecked = true;
         LiveLabChecks.Pump(TimeSpan.FromMilliseconds(200));
         Expect(status.Text == $"Alpha: {tab.View.StateTitle.Text}" && summary.Text.Contains("1 waiting", StringComparison.Ordinal), $"it waits, and the status bar says so ({status.Text}, {summary.Text})");
-        Expect(tab.View.WaitingText.Text.Contains("Checked once.", StringComparison.Ordinal) && tab.View.WaitingText.Text.Contains("30 minutes", StringComparison.Ordinal), $"a wait says how long it has lasted and when it ends ({tab.View.WaitingText.Text})");
+        Expect(tab.View.WaitingText.Text.Contains("Checked once so far.", StringComparison.Ordinal) && tab.View.WaitingText.Text.Contains("30 minutes", StringComparison.Ordinal), $"a wait says how long it has lasted and when it ends ({tab.View.WaitingText.Text})");
         // Home is open when the wait ends.
         ((TabControl)window.FindName("WorkspaceTabs")).SelectedIndex = 0;
         HomeChecks.Idle(window);

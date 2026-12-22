@@ -79,7 +79,7 @@
                     <local:Glyph x:Name="PlaintextSign" Style="{StaticResource IconGlyph}" Text="&#xE7BA;" FontSize="{DynamicResource FontSizeCaption}"
                                  Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Top" Margin="0,3,8,0" />
                     <TextBlock x:Name="PlaintextWarning" TextWrapping="Wrap" Focusable="True" Style="{StaticResource CaptionText}" FocusVisualStyle="{StaticResource FocusRing}"
-                               Text="This backup isn't encrypted. Anyone who has the file can read what's in it, such as addresses and Windows account names." />
+                               Text="This backup isn't encrypted. Anyone who has the file can read what's in it, such as addresses and usernames." />
                 </DockPanel>
             </StackPanel>
         </ScrollViewer>

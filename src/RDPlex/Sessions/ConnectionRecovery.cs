@@ -415,7 +415,8 @@ public static class ConnectionRecovery
         {
             NameCheck.Missing => "No computer name is set for this connection.",
             NameCheck.Literal => onFailedTab ? null : "The computer is set by IP address, so no name lookup was needed.",
-            NameCheck.Resolved => "The computer name was found.",
+            // The failed tab has a row for this.
+            NameCheck.Resolved => onFailedTab ? null : "The computer name was found.",
             NameCheck.NotFound => "The computer name wasn't found. Check it for typing errors, or connect to the computer's network or VPN.",
             NameCheck.TimedOut => "Looking up the computer name took too long. Check your network or VPN connection.",
             _ => "The computer name couldn't be checked."
@@ -449,7 +450,7 @@ public static class ConnectionRecovery
 
     /// <summary>How long a wait has lasted and when it ends. The page's title says what it waits for.</summary>
     public static string Waiting(int attempts, TimeSpan elapsed) =>
-        $"Checked {(attempts == 1 ? "once" : $"{attempts} times in {Lasting(elapsed)}")}. Stops after 30 minutes.";
+        $"Checked {(attempts == 1 ? "once so far" : $"{attempts} times in {Lasting(elapsed)}")}. Stops after 30 minutes.";
 
     private static string Lasting(TimeSpan time) => (int)time.TotalMinutes switch
     {

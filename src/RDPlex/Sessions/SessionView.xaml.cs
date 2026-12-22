@@ -108,6 +108,9 @@ public partial class SessionView : System.Windows.Controls.UserControl
             }
             _host.Visibility = showSession ? Visibility.Visible : Visibility.Hidden;
         }
+        // Without a remote desktop there's no keyboard to release.
+        if (!showSession) MoveFocusOffReleaseKeyboard();
+        AppControlsButton.IsEnabled = showSession;
         StatePanel.Visibility = showSession ? Visibility.Collapsed : Visibility.Visible;
         UpdateDensity(ActualWidth);
         if (!showSession)
@@ -338,11 +341,19 @@ public partial class SessionView : System.Windows.Controls.UserControl
 
     /// <summary>
     /// Where keyboard focus goes when the remote desktop is hidden while it has focus: the session's tab (its accessible
-    /// name says which session and its state, and Tab and the arrow keys continue from there), or the release-keyboard
-    /// button when the view isn't in a tab.
+    /// name says which session and its state, and Tab and the arrow keys continue from there), or the button for more
+    /// commands, which names the session too, when the view isn't in a tab.
     /// </summary>
     internal UIElement FocusTargetWhenSessionHides =>
-        System.Windows.LogicalTreeHelper.GetParent(this) is TabItem { IsEnabled: true } tab ? tab : AppControlsButton;
+        System.Windows.LogicalTreeHelper.GetParent(this) is TabItem { IsEnabled: true } tab ? tab : MoreButton;
+
+    /// <summary>A button that is switched off loses the focus it has. In a window that isn't in use only what it remembers changes.</summary>
+    private void MoveFocusOffReleaseKeyboard()
+    {
+        var target = FocusTargetWhenSessionHides;
+        if (AppControlsButton.IsKeyboardFocused) target.Focus();
+        else if (AppControlsButton.IsFocused) System.Windows.Input.FocusManager.SetFocusedElement(System.Windows.Input.FocusManager.GetFocusScope(target), target);
+    }
 
     private void MoveFocusOutOfSession(WindowsFormsHost host)
     {

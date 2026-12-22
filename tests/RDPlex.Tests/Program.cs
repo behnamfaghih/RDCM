@@ -437,8 +437,10 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         LayoutAuditChecks.Dialogs);
     Run("Layout audit appearances: every dialog and page in Dark, in High Contrast's colours and at Windows' largest text size keeps the same rules",
         LayoutAuditChecks.Appearances);
-    Run("Layout audit main window: Home, its narrow list, the tabs, a session's toolbar and panel and its own window, empty, typical and very long, at 100 to 200%, smallest, default and largest, in Light, Dark, High Contrast and Windows' largest text",
-        LayoutAuditMainWindow.Verify);
+    Run("Layout audit main window: Home, its narrow list, the tabs, a session's toolbar and panel and its own window, empty, typical and very long, at 100 to 200%, smallest, default and largest, in Light",
+        LayoutAuditMainWindow.Sizes);
+    Run("Layout audit main window appearances: the same surfaces in Dark, High Contrast and Windows' largest text",
+        LayoutAuditMainWindow.Appearances);
     Run("Home: the tab comes first and stays in view, a group narrows only Home, favourites are cards, Ctrl+0 goes back and closing the last tab returns to it",
         HomeChecks.Verify);
     Run("Home rows: Connect opens the row's own connection, a search marks its matches, a narrow window puts the address under the name, a group accepts dropped rows, and a middle click closes a tab only on the tab itself",
@@ -473,6 +475,8 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("Fifth review session: the toolbar's words show where there's room, labels are faint with what they name, and icons are drawn without colour fringes", FifthReviewChecks.Session);
     Run("Fifth review dialogs: gateway and wake settings wait for an address, a tag needs a new name, and an export and a policy that isn't set say what they are", FifthReviewChecks.Dialogs);
     Run("Fifth review contrast: the field with the cursor, an editor's tile and an action in words are clear in High Contrast", FifthReviewChecks.Contrast);
+    Run("Sixth review session: Release keyboard can be used only while a remote desktop is shown, says when, and hands the keyboard to the session's tab", SixthReviewChecks.Session);
+    Run("Sixth review controls: a field or button that can't be used is faint with its hint and edge in every theme, and Export's last card keeps its distance from the footer", SixthReviewChecks.Controls);
     Run("Fourth review backup: it names the settings and the parts of templates that it leaves out", FourthReviewChecks.Backup);
     Run("Fourth review contrast: what a fill or a tint shows elsewhere has a line, a word or Windows' own colour in High Contrast", FourthReviewChecks.Contrast);
     Run("workspace backup: a cancelled backup goes back to its review with everything still chosen", WorkspaceBackupChecks.CancelledGoesBack);
@@ -1831,12 +1835,12 @@ void RunLifecycleTests()
                 view2.Apply(disconnecting);
                 Assert(ReferenceEquals(System.Windows.Input.FocusManager.GetFocusedElement(window2), search));
 
-                // Outside a tab the release-keyboard button is the target.
+                // Outside a tab the button for more commands is the target: it can always be used.
                 var (view3, session3, host3) = Create();
                 var window3 = new System.Windows.Window { Content = view3 };
                 view3.Apply(connected);
                 view3.Apply(disconnecting);
-                Assert(ReferenceEquals(System.Windows.Input.FocusManager.GetFocusedElement(window3), view3.FindName("AppControlsButton")));
+                Assert(ReferenceEquals(System.Windows.Input.FocusManager.GetFocusedElement(window3), view3.FindName("MoreButton")));
 
                 foreach (var item in new System.IDisposable[] { session, host, session2, host2, session3, host3 })
                 {

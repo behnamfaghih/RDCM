@@ -97,6 +97,7 @@ public static class ThemeManager
         app.Resources["TextSelectionOpacity"] = highContrast ? 1d : 0.4;
         // The field with the cursor: there a change of colour alone can be too faint, such as dark purple beside black.
         app.Resources["InputFocusOutline"] = new Thickness(highContrast ? 2 : 0);
+        app.Resources["InputFocusLineHeight"] = highContrast ? 0d : 2d;
         // Without its colour the line above a Production session would only look like an edge; the word is in the toolbar.
         app.Resources["ProductionLineHeight"] = highContrast ? 0d : 2d;
 

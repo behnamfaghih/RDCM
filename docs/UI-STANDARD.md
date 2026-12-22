@@ -64,14 +64,14 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 
 ## Colour
 
-- Blue is for the one main action, selection and focus, for an action in words without a border (**Copy details**), and for the dot beside "Development".
+- Blue is for the one main action, selection and focus, for an action in words without a border or icon (**Copy details**), and for the dot beside "Development".
 - A red, amber or purple dot names an environment (Production, Staging, Test) and nothing else. Development's dot is blue. **The word is always beside the colour.**
 - A session of a Production connection also has a thin red line above it. The word is in its toolbar, and High Contrast has only the word.
 - No environment is no colour: "None" and "Not set" have no dot.
 - A favourite has the same star in every list, also in Go to….
 - A problem has a warning sign as well as its colour, and the sign is only for a problem. Nothing is told by colour alone. The ring of a session that is connecting is blue because it moves, not because it means Development.
-- A field that can't be used has a fainter border and text; in High Contrast both are Windows' own colour for that.
-- High Contrast has no fills or tints, so what they show elsewhere gets an outline there: a tag, the groups beside a session, an action in words. The field with the cursor has an edge of 2 in the selection's colour all round, an action in words and the tile of an editor have the text's colour, and selected text has Windows' own pair of colours.
+- A field or button that can't be used has a fainter border and text, its hint included; in High Contrast both are Windows' own colour for that.
+- High Contrast has no fills or tints, so what they show elsewhere gets an outline there: a tag, the groups beside a session, an action in words without an icon. The field with the cursor has an edge of 2 in the selection's colour all round, an action in words and the tile of an editor have the text's colour, and selected text has Windows' own pair of colours.
 - High Contrast uses Windows' own colours, and Windows' own title bar. Everything in a chosen row uses the selection's pair of colours: a template that paints the selection sets `UiAssist.IsOnSelection` on the part that holds the content. The command or choice that the keyboard is on, in a menu or a drop-down list, is drawn the same way, because the hover colour can be the window's own.
 
 ## Icons

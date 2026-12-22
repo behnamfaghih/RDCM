@@ -92,7 +92,7 @@ internal static class ConnectionCheckChecks
         Require(ConnectionCheckBatch.MaxConnections == 100 &&
                 ConnectionCheckBatch.TooMany(101) == "101 connections are selected. Select 100 or fewer to check them.",
             "More than 100 selected are refused with a reason.");
-        Require(ConnectionRecovery.Describe(Open, 3389) == "The computer name was found.\nPort 3389 answered. Select Try again to connect.",
+        Require(ConnectionRecovery.Describe(Open, 3389) == "Port 3389 answered. Select Try again to connect.",
             "The failure panel's text is unchanged.");
     }
 

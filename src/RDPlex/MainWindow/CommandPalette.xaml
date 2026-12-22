@@ -17,6 +17,8 @@
     <Window.Resources>
         <Style x:Key="PaletteResult" TargetType="ListBoxItem" BasedOn="{StaticResource NavListItem}">
             <Setter Property="Padding" Value="10,6,8,6" />
+            <!-- The height of a row with keys in it. -->
+            <Setter Property="MinHeight" Value="36" />
             <Setter Property="Focusable" Value="False" />
             <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
             <Setter Property="AutomationProperties.AcceleratorKey" Value="{Binding Shortcut}" />
@@ -46,8 +48,8 @@
                     Visibility="Collapsed" Click="ActionsMode_Click" />
             <TextBox x:Name="QueryBox" KeyboardNavigation.TabIndex="0" MinHeight="34" Padding="8,0,8,0"
                      local:UiAssist.Icon="&#xE721;"
-                     local:UiAssist.Placeholder="Search connections, sessions, and commands"
-                     AutomationProperties.Name="Search connections, open sessions, and commands"
+                     local:UiAssist.Placeholder="Search connections, sessions and commands"
+                     AutomationProperties.Name="Search connections, open sessions and commands"
                      AutomationProperties.HelpText="Type to filter. Start with &gt; to show commands only. Use the arrow keys to choose a result and Enter to run it." />
         </DockPanel>
 

@@ -64,6 +64,7 @@
     <!-- Outlines that only High Contrast shows -->
     <SolidColorBrush x:Key="QuietButtonBorder" Color="Transparent" />
     <Thickness x:Key="InputFocusOutline">0</Thickness>
+    <sys:Double x:Key="InputFocusLineHeight">2</sys:Double>
     <!-- An action in words, and the tile behind a window's own icon -->
     <SolidColorBrush x:Key="QuietButtonText" Color="#A5C5FF" />
     <SolidColorBrush x:Key="TileBackground" Color="#8AB4FF" />

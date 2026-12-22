@@ -45,7 +45,7 @@ internal static class FourthReviewChecks
             Same(Rows("print01.example.test", failure), $"after {failure}:", "Port 3389: Not checked");
         Same(Rows("print01.example.test", RdpFailureCategory.AddressNotFound), "a name wasn't found:", "Computer name: Not found", "Port 3389: Not checked");
         Same(Rows("print01.example.test", RdpFailureCategory.Unreachable, new(NameCheck.Resolved, PortCheck.TimedOut)), "after a check:", "Computer name: Found", "Port 3389: No answer");
-        Expect(ConnectionRecovery.Waiting(1, TimeSpan.Zero) == "Checked once. Stops after 30 minutes.", "one check is \"once\", and says no time that it took");
+        Expect(ConnectionRecovery.Waiting(1, TimeSpan.Zero) == "Checked once so far. Stops after 30 minutes.", "one check is \"once\", and says no time that it took");
         foreach (var (seconds, said) in new[] { (1, "1 second"), (59, "59 seconds"), (60, "1 minute"), (119, "1 minute"), (150, "2 minutes") })
             Expect(ConnectionRecovery.Waiting(12, TimeSpan.FromSeconds(seconds)) == $"Checked 12 times in {said}. Stops after 30 minutes.", $"{seconds} seconds of waiting are {said} ({ConnectionRecovery.Waiting(12, TimeSpan.FromSeconds(seconds))})");
 
