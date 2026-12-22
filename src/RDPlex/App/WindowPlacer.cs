@@ -68,6 +68,7 @@ internal static class WindowPlacer
         private bool _shown;
         private bool _userMoves;
         private bool _scaleChanged;
+        private bool _fitOnReturn;
 
         public Tracker(Window window, Func<Size, Point>? position, bool dialog, bool keepPosition = false)
         {
@@ -82,10 +83,11 @@ internal static class WindowPlacer
             {
                 if (_shown && !_userMoves && (_dialog || _keepPosition)) Later();
             };
-            // A maximised or minimised window is left alone; its normal size may no longer fit when it comes back.
+            // A maximised or minimised window is left alone. When a monitor changed meanwhile, its normal size may no longer
+            // fit when it comes back; otherwise it comes back exactly where the user had it.
             window.StateChanged += (_, _) =>
             {
-                if (_shown && window.WindowState == WindowState.Normal) Later();
+                if (_fitOnReturn && !_userMoves && window.WindowState == WindowState.Normal) Later();
             };
             window.DpiChanged += (_, _) =>
             {
@@ -135,7 +137,7 @@ internal static class WindowPlacer
                 case WmExitSizeMove:
                     _userMoves = false;
                     // Dragged to a monitor with another scale: it has a new size there, and has to fit.
-                    if (_scaleChanged) Later();
+                    if (_scaleChanged || _fitOnReturn) Later();
                     break;
                 case WmDisplayChange:
                 case WmSettingChange when wParam == SpiSetWorkArea:
@@ -149,6 +151,7 @@ internal static class WindowPlacer
         private void Later() => _window.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
             _scaleChanged = false;
+            _fitOnReturn = _window.WindowState != WindowState.Normal;
             Limit();
             if (_keepPosition) PlaceFirst();
             else PutInside();

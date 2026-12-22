@@ -315,7 +315,7 @@ internal static class TabOrderChecks
                 $"The status bar names a Quick Connect session by its private label ({status}).");
             Require(tab.Session.HasActiveSession, "The attempt is still active.");
 
-            // Changing to its tab, a failure while another tab is shown, a display error and closing name it the same way.
+            // Changing to its tab, a failure while another tab is shown and closing name it the same way.
             void Private(string what)
             {
                 var text = ((TextBlock)window.FindName("StatusText")).Text;

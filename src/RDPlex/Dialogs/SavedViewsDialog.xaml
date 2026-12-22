@@ -17,7 +17,7 @@
         </DockPanel>
         <Grid Grid.Row="1" Margin="24,0,24,16">
             <!-- On a small screen the list gives way first, so the actions beside it stay in view. -->
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="140" MaxWidth="232" /><ColumnDefinition Width="3*" MinWidth="376" /></Grid.ColumnDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="1000*" MinWidth="140" MaxWidth="232" /><ColumnDefinition Width="*" MinWidth="376" /></Grid.ColumnDefinitions>
             <DockPanel>
                 <TextBlock x:Name="SavedViewsStatus" DockPanel.Dock="Bottom" Margin="0,8,0,0" Style="{StaticResource CaptionText}"
                            TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />

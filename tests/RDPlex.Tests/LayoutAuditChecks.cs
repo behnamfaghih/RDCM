@@ -67,6 +67,10 @@ internal static class LayoutAuditChecks
         var wrapped = new Border { Style = footer, Child = dock, VerticalAlignment = VerticalAlignment.Bottom };
         Expect("button on a second row in the footer", wrapped);
 
+        var stacked = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right };
+        foreach (var name in new[] { "Cancel", "Save" }) stacked.Children.Add(Make(name));
+        Expect("button on a second row in the footer", new Border { Style = footer, Child = stacked, VerticalAlignment = VerticalAlignment.Bottom });
+
         var tall = Make("Done");
         tall.Height = 64;
         Expect("button heights differ", Row(Make("Edit"), tall));
@@ -380,8 +384,28 @@ internal static class LayoutAuditChecks
                         LayoutAuditWindows.SetDpi(session, monitor.Dpi.Value);
                         LayoutAuditWindows.SetBounds(session, snapped);
                         LayoutAuditWindows.WorkAreaChanged(session);
-                        if (LayoutAuditWindows.Bounds(session) is var kept && (Math.Abs(kept.Height - snapped.Height) > 1 || Math.Abs(kept.Width - snapped.Width) > 1))
-                            problems.Add($"a snapped session window, {layoutName}, {Describe(monitor)}: {Describe(snapped)} became {Describe(kept)}");
+                        void Stays(string what, Rectangle expected)
+                        {
+                            var kept = LayoutAuditWindows.Bounds(session);
+                            if (new[] { kept.Left - expected.Left, kept.Top - expected.Top, kept.Width - expected.Width, kept.Height - expected.Height }.Any(change => Math.Abs(change) > 1))
+                                problems.Add($"{what}, {layoutName}, {Describe(monitor)}: {Describe(expected)} became {Describe(kept)}");
+                        }
+                        Stays("a snapped session window", snapped);
+                        session.WindowState = WindowState.Minimized;
+                        LayoutAuditWindows.Idle(session);
+                        session.WindowState = WindowState.Normal;
+                        LayoutAuditWindows.Idle(session);
+                        Stays("a snapped session window, minimised and restored", snapped);
+                        // Dropped partly off the monitor by the user: it comes back there too.
+                        var dropped = new Rectangle(area.Right - area.Width / 4, area.Bottom - area.Height / 4, area.Width / 2, area.Height / 2);
+                        LayoutAuditWindows.SetBounds(session, dropped);
+                        LayoutAuditWindows.SetDpi(session, monitor.Dpi.Value);
+                        LayoutAuditWindows.SetBounds(session, dropped);
+                        session.WindowState = WindowState.Minimized;
+                        LayoutAuditWindows.Idle(session);
+                        session.WindowState = WindowState.Normal;
+                        LayoutAuditWindows.Idle(session);
+                        Stays("a session window over the edge, minimised and restored", dropped);
                         if (monitor == monitors[0]) continue;
 
                         session.WindowState = WindowState.Maximized;
@@ -570,6 +594,13 @@ internal static class LayoutAuditChecks
                     };
                 }
                 LayoutAuditWindows.Idle(window);
+                if (System.Windows.Media.VisualTreeHelper.GetDpi(window).PixelsPerInchX != dpi)
+                {
+                    // This PC's own monitor under the window sent its scale.
+                    LayoutAuditWindows.SetDpi(window, dpi);
+                    LayoutAuditWindows.Idle(window);
+                    Check(System.Windows.Media.VisualTreeHelper.GetDpi(window).PixelsPerInchX == dpi, $"{name} is measured at {dpi * 100 / 96}%");
+                }
                 // A form fits without scrolling at its default size up to 150%; a list of unknown length may scroll. With
                 // Windows' largest text a form may need more than the screen has.
                 var pagesMustFit = size == "default" && dpi <= 144 && amount != Amount.Long && !LongResults.Contains(name) && TextScale.Factor == 1;
