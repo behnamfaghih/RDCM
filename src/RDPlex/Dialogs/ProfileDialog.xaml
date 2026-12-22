@@ -78,7 +78,7 @@
                                 <StackPanel>
                                     <Label Content="_Computer" Target="{Binding ElementName=HostBox}" />
                                     <TextBox x:Name="HostBox" AutomationProperties.Name="Computer name or IP address"
-                                             local:UiAssist.Placeholder="server.example.com or 192.0.2.10" />
+                                             local:UiAssist.Placeholder="server.example.com" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <Label Content="_Port" Target="{Binding ElementName=PortBox}" />
@@ -111,7 +111,7 @@
                                     <Label Content="_Username" Target="{Binding ElementName=UsernameBox}" />
                                     <TextBox x:Name="UsernameBox" AutomationProperties.Name="Username (optional)"
                                              AutomationProperties.HelpText="Optional. RDPlex never stores passwords; Windows asks when connecting and can remember the sign-in."
-                                             local:UiAssist.Placeholder="Optional, e.g. DOMAIN\user" />
+                                             local:UiAssist.Placeholder="DOMAIN\user" />
                                     <TextBlock x:Name="UsernameError" Style="{StaticResource FieldErrorText}" />
                                 </StackPanel>
                             </Grid>

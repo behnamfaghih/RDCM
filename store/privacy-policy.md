@@ -15,7 +15,7 @@ RDPlex saves what you enter (connection names, computer names and addresses, use
 
 RDPlex never sends these files anywhere. They leave your PC only if you copy or export them, or if your organisation uses roaming profiles, which copy the Store version's `.rdcm` folder with the rest of your profile to its servers. RDPlex's taskbar jump list shows connection names, and Windows keeps that list in your profile too. Removing RDPlex leaves them in place so you don't lose your connections; delete the folder to remove them.
 
-The diagnostic log is off unless you turn it on (**Settings > Troubleshooting**). It's kept in the same folder and records RDPlex's errors, warnings and connection events, with connection names, computer names, addresses, user names, your Windows user folder and your computer's name replaced by placeholders. Free text it can't recognise, such as a note you typed, isn't replaced, so read the log before you share it. RDPlex never sends it anywhere; you choose whether to share it with a support request.
+The diagnostic log is off unless you turn it on (**Settings > Help and diagnostics**). It's kept in the same folder and records RDPlex's errors, warnings and connection events, with connection names, computer names, addresses, user names, your Windows user folder and your computer's name replaced by placeholders. Free text it can't recognise, such as a note you typed, isn't replaced, so read the log before you share it. RDPlex never sends it anywhere; you choose whether to share it with a support request.
 
 ## Passwords and sign-in
 

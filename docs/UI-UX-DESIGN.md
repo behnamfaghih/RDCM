@@ -46,7 +46,7 @@ Text inputs and combo boxes therefore rely on a background difference of about 1
 | **Loading and failure panel** | Classified reason with a next step; **Try again**, **Close tab**, redacted **Copy details**; reconnect attempt counts | No evidence of what failed (name or port); no **Edit…**; no "reconnect when available"; an indeterminate bar with no elapsed time | B5, B6 |
 | **Go to… (command palette)** | A separate window, so it works above sessions; `>` for commands; Sessions mode with counts and state filter; live result count; footer hints | Subtitles truncate (the domain and user crowd out the group); no actions for the selected item; no match highlighting | C8, A19 |
 | **Quick Connect** | Minimal; says "Windows handles sign-in"; IPv6 example; inline error | No way to keep a useful private session as a profile | A22 |
-| **Connection editor** | Labels with access keys; "RDPlex never stores passwords"; **Save** and **Save & connect**; group suggestions; Tags and Local resources expanders; unsaved-changes prompt | Template controls sit above Name; Notes accept one line; no duplicate warning; the form will grow with display, environment and sign-in options | C3, A14, A2 |
+| **Connection editor** | Labels with access keys; "RDPlex never stores passwords"; **Save** and **Save and connect**; group suggestions; Tags and Local resources expanders; unsaved-changes prompt | Template controls sit above Name; Notes accept one line; no duplicate warning; the form will grow with display, environment and sign-in options | C3, A14, A2 |
 | **Settings** | — | There is no settings surface: appearance is in the command bar, density in the sidebar, and other choices are implicit | C5 |
 | **Import and export** | File picker, then a review dialog listing Action, Profile and Reason with a live summary; Apply disabled until there is something to apply | JSON only; no filter by action for a 1,000-row import; no comparison for duplicates | A1a, A2 |
 | **Backup and recovery** | Backup dialog states what's included and excluded, makes notes opt-in with a warning, warns about plaintext and offers a passphrase; Restore uses the same review dialog with a recovery-point picker | Both live on the main bar; recovery is the only undo | C2, A20 |
@@ -286,7 +286,7 @@ Implemented in `Themes/Colors.xaml`, `Themes/Controls.xaml` and `ThemeManager.cs
 1. Find and open the server as today (3 actions).
 2. The panel shows what was checked and a likely cause.
 3. **Reconnect when available** checks the port every few seconds and connects when it answers. The attempt count and elapsed time are announced politely to screen readers.
-4. A wrong host name? **Edit…** opens the editor; **Save & connect** retries in the same tab.
+4. A wrong host name? **Edit…** opens the editor; **Save and connect** retries in the same tab.
 5. If the tab is closed, the row shows "Last attempt failed · 14:02".
 
 **Result:** recovering from a reboot takes one action instead of one per attempt.
@@ -330,7 +330,7 @@ Implemented in `Themes/Colors.xaml`, `Themes/Controls.xaml` and `ThemeManager.cs
 ### W3 — Full screen and back (B1, B4)
 
 1. **⛶ Full screen** in the session toolbar, the tab menu or Go to… (only while connected; otherwise disabled with the reason in its tooltip).
-2. The session fills the monitor RDPlex is on, or every monitor when the connection's **Full screen monitors** preference is **All monitors**. All monitors moves the session into RDPlex's own borderless window across the monitors, with no Minimize button on the connection bar. If the remote computer gives fewer monitors, the window covers the one it gave, or RDPlex's. The control's connection bar shows the profile name. Windows key combinations go to the remote computer unless the connection's **Windows key combinations** preference is **On this computer**.
+2. The session fills the monitor RDPlex is on, or every monitor when the connection's **Full screen monitors** preference is **All monitors**. All monitors moves the session into RDPlex's own borderless window across the monitors, with no Minimize button on the connection bar. If the remote computer gives fewer monitors, the window covers the one it gave, or RDPlex's. The control's connection bar shows the profile name. Windows key combinations go to the remote computer unless the connection's **Windows key combinations** preference is **This computer**.
 3. Ctrl+Alt+Break, or **Restore** on the connection bar, returns to the same tab without reconnecting. The session fits the tab after one display update.
 4. In windowed mode, Ctrl+Alt+Left moves focus to the connection list and Ctrl+Alt+Right to the tab strip; Narrator announces the target.
 
@@ -367,7 +367,7 @@ The **▾ 12** button at the end of the tab strip opens a popup (its own window,
 │  Local resources │ Group     [Production ▾]  Environment [PROD ▾]  │
 │  Notes           │ Tags      [web] [iis] [+]                       │
 ├──────────────────┴─────────────────────────────────────────────────┤
-│ Template [Production web ▾]        [Save & connect] [Save] [Cancel]│
+│ Template [Production web ▾]        [Cancel] [Save] [Save and connect]│
 └────────────────────────────────────────────────────────────────────┘
 ```
 

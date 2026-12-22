@@ -567,11 +567,9 @@ try {
         $editor = Wait-Until { @(Get-OtherWindows $app.Id $app.MainWindowHandle) | Select-Object -First 1 } 30
         Check 'Connection editor opened' ($null -ne $editor) $(if ($editor) { [RdcmResiduals.Native]::Title($editor) })
         $editorElement = $UiaElement::FromHandle($editor)
-        $environment = Find-Element $editorElement 'Environment' $CT::ComboBox 15
+        $environment = Find-Element $editorElement 'Environment' $CT::List 15
         Check 'Environment field found' ($null -ne $environment)
-        $environment.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
         Select-Element (Find-Element $environment $EditEnvironment $CT::ListItem 10)
-        $environment.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse()
         $selected = @($environment.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection() | ForEach-Object { $_.Current.Name })
         Check "Environment set to $EditEnvironment in the editor" ($selected -contains $EditEnvironment) ($selected -join ', ')
         Add-Shot 'Editor captured before Save' $editor 'editor-environment'
