@@ -264,7 +264,7 @@ internal static class DialogTemplateChecks
     [
         ("HostBox", 'C'), ("PortBox", 'P'), ("OpenDuplicateButton", 'O'), ("NameBox", 'N'), ("UsernameBox", 'U'), ("GroupBox", 'G'), ("EnvironmentBox", 'V'),
         ("TemplateButton", 'M'),
-        ("GatewayBox", 'H'), ("GatewayBypassBox", 'B'), ("GatewayShareBox", 'I'),
+        ("GatewayBox", 'Y'), ("GatewayBypassBox", 'B'), ("GatewayShareBox", 'I'),
         ("DisplayResolution", 'E'), ("DisplayScale", 'D'), ("DisplayStartFullScreen", 'F'), ("DisplayWindowsKeys", 'W'), ("DisplayMonitors", 'L'),
         ("WakeMacBox", 'K'), ("ReconnectAttemptsBox", 'X'), ("AdminSessionBox", 'S'), ("NotesBox", 'T')
     ];

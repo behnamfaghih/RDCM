@@ -172,12 +172,15 @@ internal static partial class WorkspaceBackupChecks
             var dialog = owner.OwnedWindows.OfType<WorkspaceBackupDialog>().Single();
             var choose = Find<Button>(dialog, "ChooseLocation");
             WaitUntil(() => choose.IsVisible);
-            Find<CheckBox>(dialog, "IncludeNotes").IsChecked = true;
+            Find<CheckBox>(dialog, "IncludeNotes").IsChecked = Find<CheckBox>(dialog, "ProtectWithPassphrase").IsChecked = true;
+            var fields = new[] { Find<PasswordBox>(dialog, "Passphrase"), Find<PasswordBox>(dialog, "PassphraseConfirmation") };
+            foreach (var field in fields) field.Password = "a passphrase for this check";
             ((IInvokeProvider)new ButtonAutomationPeer(choose)).Invoke();
             WaitUntil(() => writing.IsSet);
             Press(dialog, Key.Escape);
             WaitUntil(() => !Find<ProgressBar>(dialog, "BackupProgressBar").IsVisible);
-            Require(dialog.IsVisible && choose.IsVisible && Find<CheckBox>(dialog, "IncludeNotes").IsChecked == true, "The review is back, with everything still chosen.");
+            Require(dialog.IsVisible && choose.IsVisible && Find<CheckBox>(dialog, "IncludeNotes").IsChecked == true &&
+                    Find<CheckBox>(dialog, "ProtectWithPassphrase").IsChecked == true && fields.All(field => field.IsVisible && field.Password == "a passphrase for this check"), "The review is back, with everything still chosen.");
             Require(Find<TextBlock>(dialog, "BackupStatus").Text == "Backup cancelled. No file was saved." && !File.Exists(output), "It says that nothing was saved.");
             dialog.Close();
         }

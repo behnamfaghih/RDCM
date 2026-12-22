@@ -42,10 +42,40 @@ internal static class CaptureReviewChecks
             view.ShowRecovery(null, null, false, "It's open in another window.", false, check: new ReachabilityResult(NameCheck.NotFound, PortCheck.NotChecked));
             Expect(Filled() == "Try again", $"a connection that can't be edited keeps Try again filled ({Filled()})");
 
-            // The smallest session window: what to do next is in view without scrolling, and Tab reaches it before the card.
+            // Windows' own words are on the page before the check, and one click away once its advice has taken their place.
+            const string windowsWords = "Synthetic words from Windows.";
+            view.Apply(new RdpSessionSnapshot(2, RdpSessionState.Failed, RdpEndReason.None, "Synthetic", windowsWords, identity, new RdpFailureInfo(RdpFailureCategory.Unknown, 516)));
             view.ShowRecovery(null, null, false, null, false);
-            (window.Width, window.Height) = (480, 360);
-            LayoutAuditWindows.Idle(window);
+            Expect(view.StateMessage.Text == windowsWords && view.ReportedText.Text.Length == 0, $"an unknown failure is told in Windows' own words ({view.StateMessage.Text}, {view.ReportedText.Text})");
+            view.ShowRecovery(null, null, false, null, false, check: new ReachabilityResult(NameCheck.NotFound, PortCheck.NotChecked));
+            Expect(view.StateMessage.Text != windowsWords && view.ReportedText.Text == windowsWords && view.ReportedDetail.Visibility == Visibility.Visible,
+                $"they stay available when the check's advice replaces them ({view.StateMessage.Text}, {view.ReportedText.Text})");
+
+            // The filled button belongs to that failure: after a later session Reconnect is the filled one again.
+            view.Apply(new RdpSessionSnapshot(3, RdpSessionState.Disconnected, RdpEndReason.UserDisconnected, "Synthetic", null, identity, null));
+            Expect(Filled() == "Reconnect", $"after a disconnect Reconnect is the filled button ({Filled()})");
+
+            // Tab goes on from the toolbar through the page as it's drawn: the card first, or the buttons in a low window.
+            view.Apply(new RdpSessionSnapshot(4, RdpSessionState.Failed, RdpEndReason.None, "Synthetic", null, identity, new RdpFailureInfo(RdpFailureCategory.Unreachable, 516)));
+            view.ShowRecovery(null, null, false, null, false);
+            window.Activate();
+            void ExpectTabOrder(string where, params FrameworkElement[] order)
+            {
+                LayoutAuditWindows.Idle(window);
+                order[0].Focus();
+                foreach (var next in order.Skip(1))
+                {
+                    if (System.Windows.Input.Keyboard.FocusedElement is UIElement from)
+                        from.MoveFocus(new System.Windows.Input.TraversalRequest(System.Windows.Input.FocusNavigationDirection.Next));
+                    var at = System.Windows.Input.Keyboard.FocusedElement as FrameworkElement;
+                    Expect(ReferenceEquals(at, next), $"{where} Tab reaches {next.Name} (it's at {at?.Name ?? "nothing"})");
+                }
+            }
+            ExpectTabOrder("in a normal window", view.MoreButton, view.CheckConnectionButton, view.PanelPrimaryButton);
+
+            // The smallest session window (SessionWindow): what to do next is in view without scrolling, and Tab reaches it before the card.
+            (window.Width, window.Height) = (420, 240);
+            ExpectTabOrder("in a low window", view.MoreButton, view.PanelPrimaryButton);
             var bottom = view.PanelPrimaryButton.TranslatePoint(new Point(0, view.PanelPrimaryButton.ActualHeight), view).Y;
             Expect(view.PanelPrimaryButton.IsVisible && bottom <= view.ActualHeight, $"in a low window Try again is in view ({bottom:0} of {view.ActualHeight:0})");
             var problems = LayoutAudit.Problems(view);
@@ -114,6 +144,13 @@ internal static class CaptureReviewChecks
                 Expect(marked.SequenceEqual([false, true, false]), $"only the computer that didn't answer has the warning sign ({string.Join(", ", marked)})");
             });
 
+            // Connection security never states a setting as if it were a result, and says that a failed check can be passed over.
+            var identity = new SessionIdentity(Guid.NewGuid(), Guid.NewGuid(), "Payments database", "payments-database-01.example.test", 3389, "", "");
+            var security = SecurityDetails.For(SecurityChecks.Usual(identity)).ToDictionary(row => row.Name);
+            Expect(security["Computer's identity"] is { Value: "Not required." } check && check.Explanation.Contains("you can still connect", StringComparison.Ordinal), $"the identity row says that you can still connect ({security["Computer's identity"].Description})");
+            Expect(security["Network Level Authentication"] is { Value: "Requested." } nla && nla.Explanation.Contains("Whether the connection used it", StringComparison.Ordinal), $"Network Level Authentication is what was asked for ({security["Network Level Authentication"].Description})");
+            Expect(security.TryGetValue("Reported identity method", out var method) && method.Explanation.Contains("doesn't say whether the computer proved its identity", StringComparison.Ordinal), $"the reported method isn't called proof ({string.Join(", ", security.Keys)})");
+
             // Which connection, in one line, instead of the same sentence on every row.
             var web = new ConnectionProfile { Name = "Web 01", Host = "web-01.example.test", Port = 3390, Group = "Sydney/Production", Tags = ["iis", "web"] };
             With(new ProfileReviewDialog(ProfileChangePlan.Import([], [web])), dialog =>
@@ -142,7 +179,7 @@ internal static class CaptureReviewChecks
                 Expect(groups.SequenceEqual(["Melbourne", "Sydney", "Sydney/Production"]), $"the editor offers the groups in use ({string.Join(", ", groups)})");
                 var display = (FrameworkElement)editor.FindName("DisplayPage");
                 var words = LogicalTexts(display).ToArray();
-                Expect(!words.Any(text => text.Contains("keeps each connection's own", StringComparison.Ordinal)) && words.Any(text => text.Contains("all five are copied", StringComparison.Ordinal)),
+                Expect(!words.Any(text => text.Contains("keeps each connection's own", StringComparison.Ordinal)) && words.Any(text => text.Contains("One change copies all five", StringComparison.Ordinal)),
                     $"Display says that its values are copied together ({string.Join(" | ", words)})");
                 editor.Close();
             });
@@ -170,10 +207,12 @@ internal static class CaptureReviewChecks
         var row = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
         Expect((row.Template.FindName("Pill", row) as FrameworkElement)?.IsVisible == true, "a chosen connection has the bar that every chosen row has");
 
-        // Every number in Home's side pane ends in the same place, also when the groups below need a scroll bar.
-        window.Height = 520;
+        // Every number in Home's side pane ends in the same place, also when the groups below need a scroll bar: with
+        // many groups, or here in a window lower than it can really be.
+        (window.MinHeight, window.Height) = (0, 380);
         HomeChecks.Idle(window);
         double Right(FrameworkElement element) => element.TranslatePoint(new Point(element.ActualWidth, 0), window).X;
+        Expect(Find<ScrollViewer>("GroupsScroller").ScrollableHeight > 0, "the groups need their scroll bar");
         var groups = Find<ListBox>("GroupsList");
         var section = Find<FrameworkElement>("HomeSections");
         Expect(Math.Abs(Right(groups) - Right(section)) < 1, $"the groups are as wide as the sections above them ({Right(groups):0} and {Right(section):0})");

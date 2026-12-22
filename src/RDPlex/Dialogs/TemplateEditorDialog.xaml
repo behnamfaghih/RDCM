@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:RDCM"
-        Width="940" Height="600" ResizeMode="NoResize"
+        Width="964" Height="600" ResizeMode="NoResize"
         ShowInTaskbar="False" Style="{StaticResource AppWindowStyle}">
     <!-- Named elements and handlers must match TemplateEditorDialog.xaml.cs; RDPlex.Tests compares them with the compiled class. -->
     <Grid>
@@ -43,7 +43,7 @@
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                 <StackPanel>
                                     <Label Content="_Group" Target="{Binding ElementName=TemplateGroupBox}" />
-                                    <ComboBox x:Name="TemplateGroupBox" IsEditable="True" AutomationProperties.Name="Template group"
+                                    <ComboBox x:Name="TemplateGroupBox" IsEditable="True" IsTextSearchEnabled="False" AutomationProperties.Name="Template group"
                                               AutomationProperties.HelpText="Choose an existing group or type a new one." />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
@@ -76,7 +76,7 @@
                         <local:SettingRow Icon="&#xE765;" Title="_Windows key combinations" Description="Where Alt+Tab and similar keys go">
                             <local:SegmentedList x:Name="TemplateWindowsKeysBox" DisplayMemberPath="Label" AutomationProperties.Name="Template Windows key combinations" />
                         </local:SettingRow>
-                        <TextBlock Text="With all five at their defaults, connections keep their own display settings. Change one, and all five are copied." Style="{StaticResource FieldHintText}" />
+                        <TextBlock Text="At the defaults, connections keep their own display settings. One change copies all five." Style="{StaticResource FieldHintText}" />
                     </StackPanel>
                     <StackPanel x:Name="DevicesPage">
                         <local:SettingRow Icon="&#xE77F;" Title="Clipboard" Description="Copy and paste between the computers">

@@ -208,7 +208,6 @@ public partial class ProfileDialog : Window
             : environment is null ? "An optional label for the connection and its tabs." : "The label shows on the connection and its tabs.";
     }
 
-    /// <summary>A page is marked when it has settings other than the defaults, or a field to correct.</summary>
     /// <summary>The groups in use, each once, for a field that offers them.</summary>
     internal static List<string> GroupsOf(IEnumerable<ConnectionProfile> connections) => connections
         .Select(connection => connection.Group?.Trim())
@@ -218,6 +217,7 @@ public partial class ProfileDialog : Window
         .Order(StringComparer.OrdinalIgnoreCase)
         .ToList();
 
+    /// <summary>A page is marked when it has settings other than the defaults, or a field to correct.</summary>
     private void UpdatePages()
     {
         _gatewayItem.IsInUse = !string.IsNullOrWhiteSpace(GatewayBox.Text);

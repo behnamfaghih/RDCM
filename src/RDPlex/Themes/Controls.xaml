@@ -548,16 +548,21 @@
         <Setter Property="local:UiAssist.Icon" Value="&#xE711;" />
         <Setter Property="local:UiAssist.IconSize" Value="10" />
         <Setter Property="local:UiAssist.HoverBackground" Value="{DynamicResource ControlHover}" />
+        <!-- Not shown, it lies over the end of a narrow tab's name, so it takes no clicks either. -->
         <Setter Property="Opacity" Value="0" />
+        <Setter Property="IsHitTestVisible" Value="False" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=TabItem}}" Value="True">
                 <Setter Property="Opacity" Value="1" />
+                <Setter Property="IsHitTestVisible" Value="True" />
             </DataTrigger>
             <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=TabItem}}" Value="True">
                 <Setter Property="Opacity" Value="1" />
+                <Setter Property="IsHitTestVisible" Value="True" />
             </DataTrigger>
             <Trigger Property="IsKeyboardFocused" Value="True">
                 <Setter Property="Opacity" Value="1" />
+                <Setter Property="IsHitTestVisible" Value="True" />
             </Trigger>
         </Style.Triggers>
     </Style>

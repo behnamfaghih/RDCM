@@ -158,8 +158,9 @@
         <Grid x:Name="StatePanel" Grid.Row="1" Background="{DynamicResource SurfaceBackground}">
             <ScrollViewer x:Name="StateScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
                 <Grid Width="{Binding ViewportWidth, ElementName=StateScroll}" MinHeight="{Binding ViewportHeight, ElementName=StateScroll}">
-                    <!-- In a very low window the buttons go above the card (UpdatePanelGaps), so the next step is in view without scrolling. -->
-                    <Grid VerticalAlignment="Center" MaxWidth="{DynamicResource PanelMaxWidth}" Margin="{DynamicResource PanelMargin}">
+                    <!-- In a very low window the buttons go above the card (UpdatePanelGaps), so the next step is in view without scrolling.
+                         The groups' order for the Tab key counts among themselves only, not beside the tabs and the toolbar. -->
+                    <Grid KeyboardNavigation.TabNavigation="Local" VerticalAlignment="Center" MaxWidth="{DynamicResource PanelMaxWidth}" Margin="{DynamicResource PanelMargin}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />

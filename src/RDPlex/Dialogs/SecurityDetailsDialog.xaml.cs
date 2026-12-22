@@ -64,7 +64,7 @@ public static class SecurityDetails
             ServerAuthenticationMode.Required =>
                 ("Required.", "Remote Desktop connects only when the computer proves its identity."),
             ServerAuthenticationMode.WarnIfUnverified =>
-                ("Checked.", "When the computer can't prove its identity, you're asked before it connects."),
+                ("Not required.", "When the computer can't prove its identity, you're asked, and you can still connect."),
             _ => ("Unknown.", "RDPlex couldn't confirm whether the computer's identity is checked.")
         };
         var policy = identity?.PolicyState switch
@@ -94,8 +94,8 @@ public static class SecurityDetails
             new("Computer's identity", checking, meaning),
             new("Decided by", source, $"RDPlex asked for {Describe(identity?.Requested ?? ServerAuthentication.RequestedMode)}; " +
                 $"Remote Desktop reports {Describe(identity?.ControlSetting)}. Windows policy: {policy}."),
-            new("Proof of identity", proof),
-            new("Network Level Authentication", $"{OnOff(native?.CredSspSetting)}.", "RDPlex always asks for it. Whether the computer requires it isn't reported."),
+            new("Reported identity method", proof, "What Remote Desktop reports about this attempt. It doesn't say whether the computer proved its identity."),
+            new("Network Level Authentication", $"{Asked(native?.CredSspSetting)}.", "RDPlex always asks for it. Whether the connection used it, or the computer requires it, isn't reported."),
             new("Credential delegation", $"Saved sign-ins: {DescribePolicy(native?.Policy.SavedDelegation)}. " +
                 $"This PC's sign-in: {DescribePolicy(native?.Policy.DefaultDelegation)}.",
                 "What this PC's policies say about passing on a sign-in. Whether they allow this computer couldn't be confirmed."),
@@ -134,7 +134,8 @@ public static class SecurityDetails
         _ => "Unknown"
     };
 
-    private static string OnOff(bool? value) => value switch { true => "On", false => "Off", _ => "Unknown" };
+    // The setting that was read back says what is asked for, not what the connection used.
+    private static string Asked(bool? value) => value switch { true => "Requested", false => "Not requested", _ => "Unknown" };
 
     private static string DescribePolicy(SecurityPolicyState? value) => value switch
     {

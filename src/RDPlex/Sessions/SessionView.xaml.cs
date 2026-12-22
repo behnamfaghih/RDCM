@@ -173,8 +173,8 @@ public partial class SessionView : System.Windows.Controls.UserControl
         PanelCancelButton.Visibility = canCancel ? Visibility.Visible : Visibility.Collapsed;
         StateActions.Visibility = canRetry || canCancel ? Visibility.Visible : Visibility.Collapsed;
         PanelCopyButton.Visibility = EditProfileButton.Visibility = failed ? Visibility.Visible : Visibility.Collapsed;
-        ReportedText.Text = failed && snapshot.Detail is { } reported && reported != message ? reported : "";
-        ReportedDetail.Visibility = ReportedText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        FillButton(PanelPrimaryButton, EditProfileButton);
+        ShowReported(snapshot);
         if (!failed) ReportedDetail.IsExpanded = false;
         ResetCopyButton();
         ShowRecoveryForState(failed, canCancel);
@@ -201,8 +201,22 @@ public partial class SessionView : System.Windows.Controls.UserControl
             : notFound ? (address.Title, address.Hint!)
             : Advice(snapshot, category);
         var editFirst = notFound && EditProfileButton.IsEnabled && !isWaiting;
-        PanelPrimaryButton.SetResourceReference(StyleProperty, editFirst ? "DialogButton" : "DialogAccentButton");
-        EditProfileButton.SetResourceReference(StyleProperty, editFirst ? "DialogAccentButton" : "DialogButton");
+        if (editFirst) FillButton(EditProfileButton, PanelPrimaryButton);
+        else FillButton(PanelPrimaryButton, EditProfileButton);
+        ShowReported(snapshot);
+    }
+
+    private static void FillButton(FrameworkElement filled, FrameworkElement plain)
+    {
+        filled.SetResourceReference(StyleProperty, "DialogAccentButton");
+        plain.SetResourceReference(StyleProperty, "DialogButton");
+    }
+
+    /// <summary>What Windows reported about a failure, unless the page already says exactly that.</summary>
+    private void ShowReported(RdpSessionSnapshot snapshot)
+    {
+        ReportedText.Text = snapshot.State == RdpSessionState.Failed && snapshot.Detail is { } reported && reported != StateMessage.Text ? reported : "";
+        ReportedDetail.Visibility = ReportedText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>
