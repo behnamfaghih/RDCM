@@ -133,10 +133,15 @@ internal static class LayoutAuditMainWindow
                 $"the row's menu keeps the window's {role}");
         // A menu taller than the screen scrolls to the command the keyboard reaches: Up in a menu that has just opened goes to the last one.
         var last = menu.Items.OfType<MenuItem>().Last(item => item is { IsVisible: true, IsEnabled: true });
-        menu.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(menu)!, 0, System.Windows.Input.Key.Up)
-            { RoutedEvent = System.Windows.Input.Keyboard.KeyDownEvent });
-        LayoutAuditWindows.Idle(window);
-        Check(last.IsHighlighted, "the Up key goes to the menu's last command");
+        // On a busy computer the menu can open a moment before it gets the keyboard; until then no command is highlighted.
+        for (var attempt = 0; attempt < 10 && menu.IsOpen && !menu.Items.OfType<MenuItem>().Any(item => item.IsHighlighted); attempt++)
+        {
+            if (attempt > 0) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(200));
+            menu.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(menu)!, 0, System.Windows.Input.Key.Up)
+                { RoutedEvent = System.Windows.Input.Keyboard.KeyDownEvent });
+            LayoutAuditWindows.Idle(window);
+        }
+        Check(last.IsHighlighted, $"the Up key goes to the menu's last command (menu open: {menu.IsOpen}, highlighted: {menu.Items.OfType<MenuItem>().FirstOrDefault(item => item.IsHighlighted)?.Header ?? "nothing"})");
         found.AddRange(LayoutAudit.Problems(menu).Where(problem => problem.StartsWith("High Contrast", StringComparison.Ordinal)).Select(problem => $"{where}, the row's menu on its last command: {problem}"));
         var end = last.TranslatePoint(new System.Windows.Point(0, last.ActualHeight), menu).Y;
         Check(end > 0 && end <= menu.ActualHeight, $"the menu's last command comes into view ({end:0} of {menu.ActualHeight:0})");
