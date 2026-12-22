@@ -111,6 +111,7 @@ public static class MonitorLayout
     /// <summary>The work area of the monitor a window is on (nearest monitor if it is off-screen).</summary>
     public static (Rectangle WorkArea, Dpi Dpi)? GetWorkAreaForWindow(IntPtr hwnd)
     {
+        if (Simulated is not null) return MonitorNearest(GetBounds(hwnd)) is { } simulated ? (simulated.WorkArea, simulated.Dpi) : null;
         var monitor = hwnd == IntPtr.Zero ? IntPtr.Zero : MonitorFromWindow(hwnd, MonitorDefaultToNearest);
         var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
         if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info))
@@ -135,9 +136,20 @@ public static class MonitorLayout
     internal static Rectangle GetBounds(IntPtr hwnd) => GetWindowRect(hwnd, out var rect) ? rect.ToRectangle() : Rectangle.Empty;
 
     /// <summary>What a person sees of a window: without the invisible borders Windows adds for resizing, which a snapped window has off the screen.</summary>
-    internal static Rectangle GetVisibleBounds(IntPtr hwnd) =>
-        DwmGetWindowAttribute(hwnd, DwmExtendedFrameBounds, out var rect, Marshal.SizeOf<NativeRect>()) == 0 && rect.Right > rect.Left
-            ? rect.ToRectangle() : GetBounds(hwnd);
+    internal static Rectangle GetVisibleBounds(IntPtr hwnd)
+    {
+        var bounds = GetBounds(hwnd);
+        return DwmGetWindowAttribute(hwnd, DwmExtendedFrameBounds, out var rect, Marshal.SizeOf<NativeRect>()) == 0
+            ? VisibleBounds(bounds, rect.ToRectangle()) : bounds;
+    }
+
+    /// <summary>
+    /// While Windows restores a window, the frame it reports can still be the one from before, of quite another size. The
+    /// invisible border is narrow, so a frame that doesn't fit closely isn't this window's, and its whole bounds are used.
+    /// </summary>
+    internal static Rectangle VisibleBounds(Rectangle bounds, Rectangle frame) =>
+        bounds.Contains(frame) && bounds.Width - frame.Width <= 2 * WidestResizeBorder && bounds.Height - frame.Height <= 2 * WidestResizeBorder
+            ? frame : bounds;
 
     /// <summary>Moves a window without resizing or activating it. Windows changes its scale on the way when the monitor has another one.</summary>
     internal static void Move(IntPtr hwnd, System.Drawing.Point position)
@@ -152,6 +164,7 @@ public static class MonitorLayout
     internal sealed record SimulatedMonitors(IReadOnlyList<MonitorDescription> Monitors, Action<IntPtr> Moved);
 
     private const int DwmExtendedFrameBounds = 9;
+    private const int WidestResizeBorder = 32;
     private const int MonitorDpiTypeEffective = 0;
     private const uint MonitorInfoPrimary = 1;
     private const uint MonitorDefaultToPrimary = 1;

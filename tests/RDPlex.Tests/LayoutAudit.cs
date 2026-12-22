@@ -13,7 +13,7 @@ using Rectangle = System.Drawing.Rectangle;
 using Size = System.Windows.Size;
 
 /// <summary>
-/// The layout rules every RDPlex window has to keep (docs/UI-STANDARD.md): what a person sees at once when a window is
+/// The layout rules every RDPlex window has to keep: what a person sees at once when a window is
 /// careless. It reads the arranged visual tree only, so it needs no picture and gives the same answer on every machine.
 /// Each problem is one line that names the element and the measurement.
 /// </summary>
@@ -156,7 +156,8 @@ internal static class LayoutAudit
         if (row.Count < 2) return;
         var ordered = row.OrderBy(item => item.Bounds.Left).ToList();
         var first = ordered[0].Bounds;
-        if (row.All(item => Math.Abs(item.Bounds.Left - first.Left) <= Tolerance && Math.Abs(item.Bounds.Width - first.Width) <= Tolerance))
+        // Buttons one below the other are a column, except in a footer: there it is a row that wrapped.
+        if (where != "footer" && row.All(item => Math.Abs(item.Bounds.Left - first.Left) <= Tolerance && Math.Abs(item.Bounds.Width - first.Width) <= Tolerance))
         {
             Gaps([.. row.OrderBy(item => item.Bounds.Top)], item => item.Bounds.Top, item => item.Bounds.Bottom, where, items, found, vertical: true);
             return;
@@ -412,7 +413,7 @@ internal static class LayoutAuditWindows
             var info = Marshal.PtrToStructure<MinMaxInfo>(lParam);
             info.MaxTrackSize = new NativePoint { X = 20000, Y = 20000 };
             Marshal.StructureToPtr(info, lParam, false);
-            handled = true;
+            // Not handled: WPF's own handler comes next and has to take this limit instead of the screen's.
             return IntPtr.Zero;
         });
 
