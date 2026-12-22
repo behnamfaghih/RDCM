@@ -56,7 +56,8 @@ internal static class LayoutAudit
             if (element is ScrollContentPresenter && element.TemplatedParent is ScrollViewer viewer)
             {
                 clip = Rect.Intersect(clip, bounds);
-                scroller = viewer;
+                // A field that shows everything it holds scrolls with its page.
+                if (scroller is null || viewer.ScrollableHeight > 0 || viewer.ScrollableWidth > 0) scroller = viewer;
             }
             if (IsControl(element)) insideControl = true;
         }

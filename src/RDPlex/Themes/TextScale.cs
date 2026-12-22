@@ -9,6 +9,9 @@ namespace RDCM;
 /// </summary>
 internal static class TextScale
 {
+    /// <summary>Above this a few layouts trade an icon or a fixed height for room for the words.</summary>
+    internal const double Large = 1.5;
+
     public const double Largest = 2.25;
 
     private static readonly (string Token, double Size, double Share)[] Sizes =

@@ -434,6 +434,24 @@
         </Setter>
     </Style>
 
+    <!-- Text to read that can also be selected and copied. It isn't a tab stop: the same text can be edited, or copied, from its editor. -->
+    <Style x:Key="SelectableText" TargetType="TextBox">
+        <Setter Property="IsReadOnly" Value="True" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <!-- The text view keeps 2 px free at each side; without them the text lines up with other text. -->
+                    <ScrollViewer x:Name="PART_ContentHost" Margin="-2,0" Focusable="False"
+                                  HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="DetailRows" TargetType="ItemsControl">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="ItemTemplate">
@@ -443,7 +461,8 @@
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="132" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                             <TextBlock Text="{Binding Label, Mode=OneTime}" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,0,12,0" />
-                            <TextBlock Grid.Column="1" Text="{Binding Value, Mode=OneTime}" TextWrapping="Wrap" />
+                            <TextBox x:Name="ValueText" Grid.Column="1" Text="{Binding Value, Mode=OneTime}" Style="{StaticResource SelectableText}"
+                                     AutomationProperties.Name="{Binding Label, Mode=OneTime}" />
                         </Grid>
                     </Border>
                 </DataTemplate>
