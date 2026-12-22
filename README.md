@@ -11,7 +11,7 @@
 
 ## What sets it apart
 
-- **Every session in a tab.** RDPlex hosts the Windows Remote Desktop control itself: no separate mstsc windows, full screen on one monitor or across all of them, and your last set of sessions back at startup if you ask.
+- **Every session in a tab.** RDPlex hosts the Windows Remote Desktop control itself: no separate mstsc windows, a window of its own for any session when you want one, full screen on one monitor or across all of them, and your last set of sessions back at startup if you ask.
 - **Bring your connections over.** Import RDCMan `.rdg` and mRemoteNG files with their groups, and `.rdp` files. You review every import before it's saved, and RDPlex never keeps or decrypts the passwords those files may hold.
 - **RD Gateway per connection.** Reach computers behind a Remote Desktop Gateway, with bypass for local addresses and one shared sign-in when you want it.
 - **No passwords in RDPlex.** Windows Security signs you in and can remember the sign-in. RDPlex never stores, shows or logs a password, and its saved files hold none.

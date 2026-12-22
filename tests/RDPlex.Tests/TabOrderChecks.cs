@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
@@ -278,6 +279,123 @@ internal static class TabOrderChecks
         finally
         {
             window.Close();
+            window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, () => { });
+            folder.Delete(recursive: true);
+        }
+    }
+
+    private static IEnumerable<string> SeparateTexts(object? node) => node switch
+    {
+        TextBlock text => [text.Text, AutomationProperties.GetName(text)],
+        DependencyObject parent => LogicalTreeHelper.GetChildren(parent).Cast<object>().SelectMany(SeparateTexts)
+            .Append(AutomationProperties.GetName(parent)),
+        string value => [value],
+        _ => []
+    };
+
+    /// <summary>
+    /// B16: Move to new window and Move back to tabs (Go to and the tab menu) move a session's whole view, Production label
+    /// and toolbar included, into a window of its own and back, with the same session and control. The window is named
+    /// after the tab's label, the tab keeps its place with a placeholder, closing the window closes the tab (not connected
+    /// here, so without asking) and its window, and closing RDPlex closes any window still open.
+    /// </summary>
+    public static void SeparateWindow()
+    {
+        using var reserved = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        reserved.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        var port = ((IPEndPoint)reserved.LocalEndPoint!).Port;
+        var folder = Directory.CreateTempSubdirectory("rdcm-separate-window-");
+        var profiles = new ProfileStore(Path.Combine(folder.FullName, "connections.json"));
+        profiles.Save(new[] { "Alpha", "Bravo", "Charlie" }.Select(name => new ConnectionProfile
+            { Name = name, Host = "127.0.0.1", Port = port, Environment = name == "Alpha" ? "Production" : null }).ToArray());
+        var window = new MainWindow(profiles, new AppSettingsStore(Path.Combine(folder.FullName, "settings.json")))
+            { ShowActivated = false, ShowInTaskbar = false, ProductionPrompt = _ => true };
+        window.Show();
+        SessionWindow? left = null;
+        try
+        {
+            var open = typeof(MainWindow).GetMethod("OpenTab", NonPublicInstance, [typeof(ConnectionProfile)])!;
+            foreach (var profile in window.Profiles.OrderBy(item => item.Name).ToArray()) open.Invoke(window, [profile]);
+            var strip = (TabControl)window.FindName("WorkspaceTabs");
+            var commands = (CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(window)!;
+            var (alpha, bravo, charlie) = (window.Tabs[0], window.Tabs[1], window.Tabs[2]);
+            var view = alpha.View!;
+            var control = alpha.Session;
+            strip.SelectedItem = alpha.Container;
+            Idle(window);
+            Require(commands.Get("session.newwindow").CanExecute() && !commands.Get("session.backtotabs").CanExecute(),
+                "In its tab, a session can move to a new window, not back to tabs.");
+
+            commands.Get("session.newwindow").Execute();
+            Idle(window);
+            var separate = alpha.SeparateWindow;
+            Require(separate is { IsVisible: true } && ReferenceEquals(Window.GetWindow(view), separate) && separate.Title == "Alpha - RDPlex",
+                $"Go to's Move session to new window shows the view in a window named after the tab ({separate?.Title}).");
+            Idle(separate!);
+            Require(!ReferenceEquals(alpha.Container.Content, view) && window.Tabs.IndexOf(alpha) == 0 && ReferenceEquals(alpha.Session, control) &&
+                    view.EnvironmentBadge.IsVisible && view.ProductionStripe.IsVisible && view.MoveBackButton.IsVisible && view.ReconnectButton.IsVisible,
+                "The tab keeps its place with a placeholder, the session is the same, and the window shows the Production label, " +
+                "the toolbar and Back to tabs.");
+            Require(!commands.Get("session.newwindow").CanExecute() && commands.Get("session.backtotabs").CanExecute(),
+                "In its own window, a session can move back to tabs.");
+            var menu = alpha.Container.ContextMenu!;
+            menu.RaiseEvent(new RoutedEventArgs(ContextMenu.OpenedEvent, menu));
+            var visible = menu.Items.OfType<MenuItem>().Where(item => item.Visibility == Visibility.Visible).Select(AccessText).ToList();
+            Require(visible.Contains("Move back to tabs") && !visible.Contains("Move to new window"),
+                $"The tab menu offers Move back to tabs ({string.Join(", ", visible)}).");
+
+            menu.Items.OfType<MenuItem>().Single(item => AccessText(item) == "Move back to tabs")
+                .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Idle(window);
+            Require(alpha.SeparateWindow is null && !separate!.IsVisible && ReferenceEquals(alpha.Container.Content, view) &&
+                    ReferenceEquals(strip.SelectedItem, alpha.Container) && !view.MoveBackButton.IsVisible && ReferenceEquals(alpha.Session, control),
+                "The tab menu's Move back to tabs puts the view back in its selected tab and closes the window.");
+
+            strip.SelectedItem = bravo.Container;
+            Idle(window);
+            menu = bravo.Container.ContextMenu!;
+            menu.RaiseEvent(new RoutedEventArgs(ContextMenu.OpenedEvent, menu));
+            menu.Items.OfType<MenuItem>().Single(item => AccessText(item) == "Move to new window").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Idle(window);
+            Require(bravo.SeparateWindow is { IsVisible: true }, "The tab menu's Move to new window works too.");
+            var bravoWindow = bravo.SeparateWindow!;
+            var deadline = DateTime.UtcNow.AddSeconds(20);
+            while (bravo.Session.HasActiveSession && DateTime.UtcNow < deadline) Idle(window);
+            Require(!bravo.Session.HasActiveSession, "Bravo's connection attempt ends (nothing listens on its port).");
+            bravoWindow.Close();
+            Idle(window);
+            Idle(window);
+            Require(!window.Tabs.Contains(bravo) && !bravoWindow.IsVisible && !strip.Items.Contains(bravo.Container),
+                "Closing a session's own window closes its tab, as the tab's Close does.");
+
+            strip.SelectedItem = charlie.Container;
+            commands.Get("session.newwindow").Execute();
+            Idle(window);
+            left = charlie.SeparateWindow;
+
+            // A Quick Connect session's window, title, placeholder and status never show its address.
+            typeof(MainWindow).GetMethod("OpenQuickConnect", NonPublicInstance)!.Invoke(window, [new QuickConnectEndpoint("127.0.0.1", port, "")]);
+            Idle(window);
+            var quick = window.Tabs.Last();
+            strip.SelectedItem = quick.Container;
+            Idle(window);
+            commands.Get("session.newwindow").Execute();
+            Idle(window);
+            var quickWindow = quick.SeparateWindow;
+            var shown = SeparateTexts(quick.Container.Content).Append(((TextBlock)window.FindName("StatusText")).Text).ToList();
+            Require(quickWindow is { Title: "Private Quick Connect 1 - RDPlex" } && !AutomationProperties.GetName(quickWindow).Contains("127.0.0.1") &&
+                    shown.Any(text => text.Contains("Private Quick Connect 1")) && !shown.Any(text => text.Contains("127.0.0.1")),
+                $"A Quick Connect session's window and placeholder use its private label ({quickWindow?.Title}; {string.Join(" | ", shown)}).");
+            deadline = DateTime.UtcNow.AddSeconds(20);
+            while (window.Tabs.Any(tab => tab.Session.HasActiveSession) && DateTime.UtcNow < deadline) Idle(window);
+            window.Close();
+            window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, () => { });
+            Require(left is { IsVisible: false } && quickWindow is { IsVisible: false }, "Closing RDPlex closes the session windows still open.");
+        }
+        finally
+        {
+            window.Close();
+            left?.Close();
             window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, () => { });
             folder.Delete(recursive: true);
         }

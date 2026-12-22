@@ -28,7 +28,7 @@ internal static class DialogTemplateChecks
     private static readonly string[] VagueLabels = ["OK", "Yes", "No"];
 
     // Windows that aren't dialogs: the main window and the Go to… palette.
-    private static readonly Type[] NotDialogs = [typeof(MainWindow), typeof(CommandPalette)];
+    private static readonly Type[] NotDialogs = [typeof(MainWindow), typeof(CommandPalette), typeof(SessionWindow)];
 
     public static void Template()
     {

@@ -512,6 +512,24 @@ The move changes no shipped file's name or version: while it is on its own, the 
 
 ---
 
+## TD-15 A session in its own window
+
+**Status:** Adopted 22 December 2026 for 2.6 (backlog B16, Phase 9 brief Part 3: spike first).
+
+**Spike.** The live scenario `b16` moves a connected session's `SessionView` (toolbar, environment label and the Remote Desktop control's host) out of its tab into a new WPF window and back, five times, to another monitor where there is one, and records after each move whether the session is still connected, whether it is the same control window, whether a click puts the keyboard in the session, the display updates sent, and the process's handles and GDI and USER objects. The spike's version finally closed the window with the session still in it; the feature's version moves the session through Go to's commands and also requires the keyboard in the session right after each move.
+
+- Hosted lab, Windows Server 2022, one 1024 × 768 monitor at 100% (run 50918223679): every move kept the session connected with the same control and no new `OnConnected`; a click put the keyboard in the session each time; one display update per move (the size changed); handles +9, GDI +4, USER +15 over five round trips. Closing the window with the session inside left it connected: WPF parks a hosted window whose parent goes away, as it does for an unselected tab.
+- Owner PC, Windows 11, monitors 3440 × 1440 at 100% and 1920 × 1080 at 125%, test servers 1 and 2 (22 December, with the window alternating between the two monitors): every move kept the session connected with the same control and no new `OnConnected`, and nobody signed in again. Test server 1 took one display update per move (handles +85, GDI +6, USER +10 over five round trips); test server 2 takes no display updates (as in TD-05; handles −1, GDI +5, USER +4). Closing the window with the session inside left it connected on both. The workstation had locked itself, so synthetic clicks didn't reach the desktop and keyboard focus wasn't measured there; the hosted lab measured it.
+- Feature, hosted lab (Go to's **Move session to new window** and **Move session back to tabs**; run 50924431628, and run 50926843622 after the review, which requires the keyboard right after each move): five round trips, connected with the same control and no new `OnConnected`, the keyboard in the session right after each move and after a click, no display updates (the window kept the tab's size), handles +0, GDI +4, USER +4.
+
+**Design.**
+
+- The tab stays in the strip, in its place, with a placeholder (**Show window**, **Move back to tabs**); the view moves, never the session. Nothing reconnects and nobody signs in again.
+- Closing the window closes the tab with the tab's rules (it asks first when the session is active, over the window the close came from). `Ctrl+W` in the window, outside the remote desktop, does the same. Closing RDPlex closes every such window after its usual prompt.
+- The window's title is the tab's label, so a Quick Connect session shows "Private Quick Connect *n*", never its address. Settings saved at exit list the sessions as before, and startup reopens them as tabs: where each window was isn't kept.
+- Full screen, the return from it and a keyboard focus release work in the window the session is in: full screen covers that window's monitor, leaving it brings that window back, and `Ctrl+Alt+Right` focuses the window's toolbar (`Ctrl+Alt+Left` still opens the connection list in the main window). A session leaves full screen, and the Windows Security window closes, before it moves either way: both belong to the window that shows the session.
+- The window has no owner, so it can sit on any monitor and has its own taskbar button.
+
 ## Sources
 
 Microsoft documentation, read 11–12 December 2026:
