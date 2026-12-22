@@ -701,7 +701,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             if (notify)
             {
-                StatusText.Text = $"{tab.Identity.Name}: {message}";
+                StatusText.Text = $"{SessionLabel(tab)}: {message}";
             }
             resolutionPicker.SelectedItem = session.RequestedResolution;
             scalePicker.SelectedItem = session.RequestedScale;
@@ -797,7 +797,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (WorkspaceTabs.SelectedItem == tab.Container)
         {
             // A Quick Connect session's address is private, and the message can name it, so its state is shown instead.
-            StatusText.Text = tab.Identity.IsTransient ? $"{SessionLabel(tab)}: {SessionIndicator.Describe(SessionIndicator.For(snapshot.State))}"
+            StatusText.Text = tab.Identity.IsTransient ? $"{SessionLabel(tab)}: {PublicStatus(tab, snapshot)}"
                 : $"{tab.Identity.Name} ({tab.Identity.Address}): {snapshot.Message}";
         }
         else if (previousState != snapshot.State &&
@@ -805,7 +805,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                   (snapshot.State == RdpSessionState.Disconnected && snapshot.EndReason == RdpEndReason.RemoteEnded)))
         {
             // Without this, a failure or interruption in a background tab is only visible as a small dot in its header.
-            ShowBackgroundSessionStatus(tab, snapshot.Message);
+            ShowBackgroundSessionStatus(tab, PublicStatus(tab, snapshot));
         }
         if (snapshot.ServerAuthentication is { IsWeakened: true } weakened && weakened != previousServerAuthentication)
         {
@@ -930,7 +930,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         CloseSeparateWindow(tab);
         RememberClosedTab(tab.Identity);
         UpdateWorkspace();
-        StatusText.Text = $"Closed {tab.Identity.Name} session";
+        StatusText.Text = $"Closed {SessionLabel(tab)} session";
     }
 
     private const int ClosedTabsKept = 10;
@@ -1350,6 +1350,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private static string SessionLabel(WorkspaceTab tab) =>
         tab.Identity.IsTransient ? $"Private Quick Connect {tab.PrivateSessionNumber}" : tab.Identity.Name;
 
+    /// <summary>What the status bar says about a session: its message, or only its state when the message could name a private address.</summary>
+    private static string PublicStatus(WorkspaceTab tab, RdpSessionSnapshot snapshot) =>
+        tab.Identity.IsTransient ? SessionIndicator.Describe(SessionIndicator.For(snapshot.State)) : snapshot.Message;
+
     private static System.Windows.Controls.MenuItem CreateMenuItem(
         string text,
         string automationName,
@@ -1445,7 +1449,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         if (sender == WorkspaceTabs && WorkspaceTabs.SelectedItem is TabItem { Tag: WorkspaceTab tab } item)
         {
-            StatusText.Text = $"{tab.Identity.Name}: {tab.Status}";
+            StatusText.Text = $"{SessionLabel(tab)}: {(tab.Snapshot is { } snapshot ? PublicStatus(tab, snapshot) : tab.Status)}";
             item.BringIntoView();
         }
         if (sender == WorkspaceTabs && ReferenceEquals(e.Source, WorkspaceTabs))

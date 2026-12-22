@@ -293,12 +293,6 @@ internal static class TabOrderChecks
         _ => []
     };
 
-    /// <summary>
-    /// B16: Move to new window and Move back to tabs (Go to and the tab menu) move a session's whole view, Production label
-    /// and toolbar included, into a window of its own and back, with the same session and control. The window is named
-    /// after the tab's label, the tab keeps its place with a placeholder, closing the window closes the tab (not connected
-    /// here, so without asking) and its window, and closing RDPlex closes any window still open.
-    /// </summary>
     /// <summary>A Quick Connect session's address is private: the status bar and the close question use its label.</summary>
     public static void QuickConnectPrivacy()
     {
@@ -320,6 +314,28 @@ internal static class TabOrderChecks
             Require(status.Contains("Private Quick Connect", StringComparison.Ordinal) && !status.Contains(address, StringComparison.Ordinal),
                 $"The status bar names a Quick Connect session by its private label ({status}).");
             Require(tab.Session.HasActiveSession, "The attempt is still active.");
+
+            // Changing to its tab, a failure while another tab is shown, a display error and closing name it the same way.
+            void Private(string what)
+            {
+                var text = ((TextBlock)window.FindName("StatusText")).Text;
+                Require(text.Contains("Private Quick Connect", StringComparison.Ordinal) && !text.Contains(address, StringComparison.Ordinal),
+                    $"{what} doesn't show its address ({text}).");
+            }
+            var workspace = (TabControl)window.FindName("WorkspaceTabs");
+            typeof(MainWindow).GetMethod("OpenQuickConnect", NonPublicInstance)!.Invoke(window, [new QuickConnectEndpoint(address, 3390, "")]);
+            Idle(window);
+            var other = window.Tabs.Single(item => item != tab);
+            workspace.SelectedItem = other.Container;
+            Idle(window);
+            workspace.SelectedItem = tab.Container;
+            Idle(window);
+            Private("Changing to its tab");
+            typeof(MainWindow).GetMethod("ApplySnapshot", NonPublicInstance)!.Invoke(window,
+                [other, other.Session.Snapshot with { State = RdpSessionState.Failed, Message = $"{address} didn't answer." }]);
+            Private("A failure in another tab");
+            typeof(MainWindow).GetMethod("CloseTab", NonPublicInstance)!.Invoke(window, [other, false]);
+            Private("Closing it");
             var asked = "";
             DisplayPreferenceChecks.Modal<ChoiceDialog>(window,
                 () => typeof(MainWindow).GetMethod("CloseTab", NonPublicInstance)!.Invoke(window, [tab, true]),
@@ -340,6 +356,12 @@ internal static class TabOrderChecks
         }
     }
 
+    /// <summary>
+    /// B16: Move to new window and Move back to tabs (Go to and the tab menu) move a session's whole view, Production label
+    /// and toolbar included, into a window of its own and back, with the same session and control. The window is named
+    /// after the tab's label, the tab keeps its place with a placeholder, closing the window closes the tab (not connected
+    /// here, so without asking) and its window, and closing RDPlex closes any window still open.
+    /// </summary>
     public static void SeparateWindow()
     {
         using var reserved = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);

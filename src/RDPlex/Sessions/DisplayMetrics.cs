@@ -111,6 +111,7 @@ public static class MonitorLayout
     /// <summary>The work area of the monitor a window is on (nearest monitor if it is off-screen).</summary>
     public static (Rectangle WorkArea, Dpi Dpi)? GetWorkAreaForWindow(IntPtr hwnd)
     {
+        if (Simulated is not null) return MonitorNearest(GetBounds(hwnd)) is { } simulated ? (simulated.WorkArea, simulated.Dpi) : null;
         var monitor = hwnd == IntPtr.Zero ? IntPtr.Zero : MonitorFromWindow(hwnd, MonitorDefaultToNearest);
         var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
         if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info))

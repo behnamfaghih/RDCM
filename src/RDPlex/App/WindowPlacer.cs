@@ -81,6 +81,11 @@ internal static class WindowPlacer
             {
                 if (_shown && !_userMoves && (_dialog || _keepPosition)) Later();
             };
+            // A maximised or minimised window is left alone; its normal size may no longer fit when it comes back.
+            window.StateChanged += (_, _) =>
+            {
+                if (_shown && window.WindowState == WindowState.Normal) Later();
+            };
             window.DpiChanged += (_, _) =>
             {
                 _scaleChanged = true;
@@ -99,7 +104,7 @@ internal static class WindowPlacer
             // Onto its monitor first, so Windows gives it that monitor's scale before it is measured.
             var area = Home().Monitor.WorkArea;
             var first = _position?.Invoke(Bounds().Size) ?? area.Location;
-            MonitorLayout.Move(_handle, Inside(first, MonitorLayout.MonitorNearest(new Rectangle(first, new Size(1, 1)))?.WorkArea ?? area, new Size(1, 1)));
+            MonitorLayout.Move(_handle, Inside(first, MonitorFor(new Rectangle(first, new Size(1, 1)))?.WorkArea ?? area, new Size(1, 1)));
             Limit();
         }
 
@@ -143,7 +148,7 @@ internal static class WindowPlacer
             if (_position is not null)
             {
                 var wanted = _position(size);
-                if (MonitorLayout.MonitorNearest(new Rectangle(wanted, size)) is { } monitor) MonitorLayout.Move(_handle, Inside(wanted, monitor.WorkArea, size));
+                if (MonitorFor(new Rectangle(wanted, size)) is { } monitor) MonitorLayout.Move(_handle, Inside(wanted, monitor.WorkArea, size));
                 return;
             }
             var (over, home) = Home();
@@ -163,7 +168,7 @@ internal static class WindowPlacer
         /// <summary>No larger than the work area; the content scrolls and the buttons stay in view.</summary>
         private void Limit()
         {
-            if (_handle == IntPtr.Zero || MonitorLayout.MonitorNearest(Bounds()) is not { } monitor) return;
+            if (_handle == IntPtr.Zero || MonitorFor(Bounds()) is not { } monitor) return;
             var scale = VisualTreeHelper.GetDpi(_window);
             var (width, height) = (monitor.WorkArea.Width / scale.DpiScaleX, monitor.WorkArea.Height / scale.DpiScaleY);
             _window.MinWidth = Math.Min(_minimum.MinWidth, width);
@@ -175,9 +180,25 @@ internal static class WindowPlacer
             }
             else if (!_keepPosition && _window.WindowState == WindowState.Normal)
             {
+                // Its bounds include Windows' invisible resize border, which may hang over the edge, as when it is snapped.
+                var border = _shown ? InvisibleBorder() : default;
+                width += border.Width / scale.DpiScaleX;
+                height += border.Height / scale.DpiScaleY;
                 if ((_shown ? _window.ActualWidth : _window.Width) > width) _window.Width = width;
                 if ((_shown ? _window.ActualHeight : _window.Height) > height) _window.Height = height;
             }
+        }
+
+        /// <summary>
+        /// A window kept at its place over the owner belongs to the owner's monitor. Choosing by its own bounds would let its
+        /// size, which changes with each monitor's scale, move it back and forth between two monitors.
+        /// </summary>
+        private MonitorDescription? MonitorFor(Rectangle bounds) => _keepPosition ? Home().Monitor : MonitorLayout.MonitorNearest(bounds);
+
+        private Size InvisibleBorder()
+        {
+            var (bounds, visible) = (Bounds(), MonitorLayout.GetVisibleBounds(_handle));
+            return new Size(Math.Max(0, bounds.Width - visible.Width), Math.Max(0, bounds.Height - visible.Height));
         }
 
         /// <summary>What the window is centred over, and on which monitor: its owner, or the monitor with the mouse pointer.</summary>
