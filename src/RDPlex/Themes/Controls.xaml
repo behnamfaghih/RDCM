@@ -84,8 +84,8 @@
     </Style>
 
     <!--
-        Section expanders (for example the editor's Tags and Local resources) take the theme text colour instead of
-        the Windows control-text default, which was near-black on dark surfaces. High Contrast maps it to WindowText.
+        Expanders take the theme text colour instead of the Windows control-text default, which is near-black on dark
+        surfaces. High Contrast maps it to WindowText.
     -->
     <Style TargetType="Expander">
         <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />

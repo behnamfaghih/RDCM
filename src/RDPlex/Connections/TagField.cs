@@ -45,7 +45,7 @@ public sealed class TagField : StackPanel
         _error.SetResourceReference(StyleProperty, "FieldErrorText");
         Children.Add(chrome);
         Children.Add(_error);
-        Tags.CollectionChanged += (_, _) => { Rebuild(); Changed?.Invoke(this, EventArgs.Empty); };
+        Tags.CollectionChanged += (_, _) => { _error.Text = ""; Rebuild(); Changed?.Invoke(this, EventArgs.Empty); };
         Rebuild();
     }
 
@@ -94,7 +94,8 @@ public sealed class TagField : StackPanel
         {
             _error.Text = ProfileTags.Limits;
             Input.Focus();
-            UIElementAutomationPeer.CreatePeerForElement(_error)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+            // Later, so a dialog that opens the field's page first has it on screen when it's read out.
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, () => UIElementAutomationPeer.CreatePeerForElement(_error)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged));
             return false;
         }
     }

@@ -9,19 +9,11 @@ public static class ProfileValidation
         ConnectionProfile profile,
         IEnumerable<ConnectionProfile> existingProfiles) => Issues(profile, existingProfiles).FirstOrDefault();
 
-    /// <summary>Every problem with a profile, at most one for each field.</summary>
+    /// <summary>Every problem with a profile, at most one for each field, in the order of the editor's fields.</summary>
     public static IEnumerable<ProfileValidationIssue> Issues(
         ConnectionProfile profile,
         IEnumerable<ConnectionProfile> existingProfiles)
     {
-        if (profile.Id == Guid.Empty)
-        {
-            yield return new("name", "This profile has an invalid identifier.");
-        }
-        else if (string.IsNullOrWhiteSpace(profile.Name))
-        {
-            yield return new("name", "Enter a connection name.");
-        }
         if (!ConnectionProfile.IsValidHost(profile.Host))
         {
             yield return new("host", "Enter a valid host name or IP address.");
@@ -29,6 +21,14 @@ public static class ProfileValidation
         if (profile.Port is < 1 or > 65535)
         {
             yield return new("port", "Enter a port between 1 and 65535.");
+        }
+        if (profile.Id == Guid.Empty)
+        {
+            yield return new("name", "This profile has an invalid identifier.");
+        }
+        else if (string.IsNullOrWhiteSpace(profile.Name))
+        {
+            yield return new("name", "Enter a connection name.");
         }
         if (profile.Username is null || ConnectionProfile.ContainsLineBreak(profile.Username))
         {

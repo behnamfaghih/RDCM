@@ -127,6 +127,7 @@ public partial class ProfileDialog : Window
             }));
         }
         TagsField.Input.AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, _) => UpdatePages()));
+        TagsField.Changed += (_, _) => UpdatePages();
         foreach (var box in new[] { HostBox, PortBox, UsernameBox })
         {
             box.TextChanged += (_, _) => UpdateDuplicateWarning();
@@ -455,7 +456,7 @@ public partial class ProfileDialog : Window
         if (problems.OrderBy(problem => _pages.PageOf(problem.Input) is { } page ? PageList.Items.IndexOf(page) : 0).FirstOrDefault() is { Input: { } first } problem)
         {
             _pages.GoTo(first);
-            UIElementAutomationPeer.CreatePeerForElement(problem.Error)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+            if (problem.Error != TagsField.ErrorText) UIElementAutomationPeer.CreatePeerForElement(problem.Error)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
             return;
         }
 

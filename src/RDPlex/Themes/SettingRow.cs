@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using ButtonBase = System.Windows.Controls.Primitives.ButtonBase;
 using CheckBox = System.Windows.Controls.CheckBox;
 
@@ -25,7 +26,8 @@ public sealed class SettingRow : ContentControl
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonUp(e);
-        if (e.Handled || Content is not CheckBox { IsEnabled: true } box || e.OriginalSource is DependencyObject source && (ReferenceEquals(source, box) || box.IsAncestorOf(source))) return;
+        // A click on the letters comes from a Run, which isn't a Visual and is never inside the switch.
+        if (e.Handled || Content is not CheckBox { IsEnabled: true } box || e.OriginalSource is Visual source && (ReferenceEquals(source, box) || box.IsAncestorOf(source))) return;
         box.Focus();
         box.IsChecked = box.IsChecked != true;
         box.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, box));
