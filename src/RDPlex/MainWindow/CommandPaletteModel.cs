@@ -35,6 +35,9 @@ public sealed record PaletteItem(
         Title, IsFavourite ? "Favourite" : null, string.IsNullOrWhiteSpace(Environment) ? null : $"{Environment} environment", Subtitle, Label
     }.Where(part => !string.IsNullOrWhiteSpace(part)));
 
+    /// <summary>All that the row says of the item: with large text its explanation can be left out.</summary>
+    public string Tip => string.IsNullOrWhiteSpace(Subtitle) ? Title : $"{Title}\n{Subtitle}";
+
     /// <summary>The shortcut split into keys for keycap display, for example ["Ctrl", "Shift", "P"].</summary>
     public IReadOnlyList<string> ShortcutKeys => Shortcut is null ? [] : Shortcut.Split('+');
 }

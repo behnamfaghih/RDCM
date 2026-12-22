@@ -94,7 +94,7 @@
                             <local:Glyph Style="{StaticResource IconGlyph}" Text="{Binding Icon}" FontSize="15"
                                          Foreground="{DynamicResource SecondaryText}" Margin="0,0,12,0" />
                             <local:NameLinePanel Grid.Column="1" FitsDetail="True" VerticalAlignment="Center" Margin="0,0,8,0">
-                                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Tip}" VerticalAlignment="Center" />
                                 <Grid>
                                     <TextBlock Text="{Binding Subtitle}" Style="{StaticResource CaptionText}" ToolTip="{Binding Subtitle}"
                                                TextTrimming="CharacterEllipsis" Margin="10,0,0,0" VerticalAlignment="Center" x:Name="SubtitleLine" />

@@ -51,8 +51,7 @@
                 <Border x:Name="ProfileChangedPlace" Grid.Column="4">
                     <Button x:Name="ProfileChangedChip" Style="{StaticResource SubtleButton}" Visibility="Collapsed" Margin="0,0,8,0"
                             Foreground="{DynamicResource WarningBrush}" local:UiAssist.Icon="&#xE7BA;" Content="Reconnect to apply changes"
-                            ToolTip="The saved connection was edited. Reconnect to use its new settings."
-                            AutomationProperties.Name="Connection changed. Reconnect to apply" />
+                            ToolTip="The saved connection was edited. Reconnect to use its new settings." />
                 </Border>
 
                 <StackPanel x:Name="ToolbarButtons" Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center">
@@ -152,8 +151,8 @@
         </Border>
 
         <!-- A15: Production adds a 2 px top line in its environment colour. High Contrast has only the word. -->
-        <Rectangle x:Name="ProductionStripe" Height="2" VerticalAlignment="Top" IsHitTestVisible="False"
-                   Fill="{DynamicResource ProductionLine}" Visibility="Collapsed" />
+        <Rectangle x:Name="ProductionStripe" Height="{DynamicResource ProductionLineHeight}" VerticalAlignment="Top" IsHitTestVisible="False"
+                   Fill="{DynamicResource EnvironmentProductionBrush}" Visibility="Collapsed" />
 
         <ProgressBar x:Name="ActivityBar" Style="{StaticResource ActivityBar}"
                      VerticalAlignment="Bottom" Visibility="Collapsed"
@@ -229,8 +228,7 @@
                             <Button x:Name="PanelCloseButton" Style="{StaticResource DialogButton}" Content="Close tab" />
                             <Button x:Name="PanelCopyButton" Style="{StaticResource QuietButton}" Content="Copy details"
                                     Click="PanelCopyButton_Click" Visibility="Collapsed"
-                                    ToolTip="Copy error codes and versions for a support request. Connection, computer, and user names are left out."
-                                    AutomationProperties.Name="Copy diagnostic details" />
+                                    ToolTip="Copy error codes and versions for a support request. Connection, computer, and user names are left out." />
                         </local:ActionsPanel>
 
                         <!-- B5, A13: other ways back, each with what it does; nothing runs until one is chosen. -->

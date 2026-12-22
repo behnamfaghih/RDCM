@@ -97,6 +97,8 @@ public static class ThemeManager
         app.Resources["TextSelectionOpacity"] = highContrast ? 1d : 0.4;
         // The field with the cursor: there a change of colour alone can be too faint, such as dark purple beside black.
         app.Resources["InputFocusOutline"] = new Thickness(highContrast ? 2 : 0);
+        // Without its colour the line above a Production session would only look like an edge; the word is in the toolbar.
+        app.Resources["ProductionLineHeight"] = highContrast ? 0d : 2d;
 
         TextScale.Apply(app.Resources, TextScale.Read());
 
@@ -225,7 +227,6 @@ public static class ThemeManager
         ["QuietButtonText"] = Rgb(0xA5C5FF),
         ["TileBackground"] = Rgb(0x8AB4FF),
         ["TileText"] = Rgb(0x0F1F3D),
-        ["ProductionLine"] = Rgb(0xF0788A),
         ["DisabledStrokeBrush"] = Rgb(0x2D323C),
         ["FocusStrokeBrush"] = Rgb(0xFFFFFF),
         ["FocusInnerBrush"] = Colors.Transparent,
@@ -295,7 +296,6 @@ public static class ThemeManager
         ["QuietButtonText"] = Rgb(0x2458B8),
         ["TileBackground"] = Rgb(0x2B62C9),
         ["TileText"] = Rgb(0xFFFFFF),
-        ["ProductionLine"] = Rgb(0xC4314B),
         ["DisabledStrokeBrush"] = Rgb(0xE0E5EC),
         ["FocusStrokeBrush"] = Rgb(0x1A1E26),
         ["FocusInnerBrush"] = Colors.Transparent,
@@ -368,10 +368,9 @@ public static class ThemeManager
         ["InputFocusStroke"] = SystemColors.HighlightColor,
         // With an outline of its own an action in words is a button, not a link.
         ["QuietButtonText"] = SystemColors.WindowTextColor,
-        // The accent colour means "chosen" here, so an icon's tile has an outline instead, and Production only its word.
+        // The accent colour means "chosen" here, so an icon's tile has an outline instead.
         ["TileBackground"] = SystemColors.WindowColor,
         ["TileText"] = SystemColors.WindowTextColor,
-        ["ProductionLine"] = Colors.Transparent,
         ["DisabledStrokeBrush"] = SystemColors.GrayTextColor,
         ["FocusStrokeBrush"] = SystemColors.WindowTextColor,
         ["FocusInnerBrush"] = SystemColors.HighlightTextColor,

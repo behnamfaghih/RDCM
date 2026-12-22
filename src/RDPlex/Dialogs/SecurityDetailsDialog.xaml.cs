@@ -36,12 +36,12 @@ public partial class SecurityDetailsDialog : Window
             System.Windows.Clipboard.SetText(RdpDiagnosticReport.Build(_snapshot, DateTimeOffset.UtcNow,
                 typeof(SecurityDetailsDialog).Assembly.GetName().Version?.ToString() ?? "Unknown", Environment.OSVersion.VersionString));
             SecurityCopyButton.Content = "Copied";
-            AutomationProperties.SetName(SecurityCopyButton, "Sanitized diagnostics copied");
+            AutomationProperties.SetName(SecurityCopyButton, "Copied without private information");
         }
         catch (System.Runtime.InteropServices.ExternalException)
         {
             SecurityCopyButton.Content = "Try copying again";
-            AutomationProperties.SetName(SecurityCopyButton, "Clipboard unavailable. Try copying sanitized diagnostics again.");
+            AutomationProperties.SetName(SecurityCopyButton, "Try copying again. The clipboard wasn't available.");
         }
     }
 }

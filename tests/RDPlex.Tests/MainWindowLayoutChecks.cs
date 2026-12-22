@@ -311,7 +311,7 @@ internal static class MainWindowLayoutChecks
         Invoke(owner, "ShowBackgroundSessionStatus", background, "Synthetic failure");
         Idle(owner);
         Check(action.IsVisible && action.Content as string == "Show tab" &&
-              new ButtonAutomationPeer(action).GetName() == "Show Bravo tab" &&
+              new ButtonAutomationPeer(action).GetName() == "Show tab: Bravo" &&
               status.Text == "Bravo (background tab): Synthetic failure",
             "a background failure carries one named action");
         ((IInvokeProvider)new ButtonAutomationPeer(action).GetPattern(PatternInterface.Invoke)!).Invoke();

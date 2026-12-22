@@ -166,10 +166,9 @@ public partial class TemplateManagerDialog : Window
         EditTemplateButton.IsEnabled = DeleteTemplateButton.IsEnabled = Selected is not null;
         DuplicateTemplateButton.IsEnabled = Selected is not null && _templates.Count < TemplateStore.MaxTemplates;
         ApplyTemplateButton.IsEnabled = _selectedConnections > 0 && Selected is not null;
-        AutomationProperties.SetName(ApplyTemplateButton, Selected is { } template
-            ? $"Apply {template.Name} to {_selectedConnections} selected {(_selectedConnections == 1 ? "connection" : "connections")}"
-            : "Apply the selected template to the selected connections");
-        ApplyTemplateButton.Content = $"Apply to {_selectedConnections} {(_selectedConnections == 1 ? "connection" : "connections")}";
+        var apply = $"Apply to {_selectedConnections} {(_selectedConnections == 1 ? "connection" : "connections")}";
+        ApplyTemplateButton.Content = apply;
+        AutomationProperties.SetName(ApplyTemplateButton, Selected is { } template ? $"{apply}: {template.Name}" : apply);
         TemplateDetails.Visibility = Selected is null ? Visibility.Collapsed : Visibility.Visible;
         TemplateDetailsName.Text = Selected?.Name;
         TemplateDetailsName.ToolTip = Selected?.Name;

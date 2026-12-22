@@ -471,7 +471,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("Fourth review words: this PC and the remote computer, one meaning for the shield, and a setting that is off looks off", FourthReviewChecks.Words);
     Run("Fourth review columns: Keyboard shortcuts keeps its three columns beside a scroll bar", FourthReviewChecks.Columns);
     Run("Fifth review session: the toolbar's words show where there's room, labels are faint with what they name, and icons are drawn without colour fringes", FifthReviewChecks.Session);
-    Run("Fifth review dialogs: gateway and wake settings wait for an address, and an export, a backup and a policy that isn't set say what they are", FifthReviewChecks.Dialogs);
+    Run("Fifth review dialogs: gateway and wake settings wait for an address, a tag needs a new name, and an export and a policy that isn't set say what they are", FifthReviewChecks.Dialogs);
     Run("Fifth review contrast: the field with the cursor, an editor's tile and an action in words are clear in High Contrast", FifthReviewChecks.Contrast);
     Run("Fourth review backup: it names the settings and the parts of templates that it leaves out", FourthReviewChecks.Backup);
     Run("Fourth review contrast: what a fill or a tint shows elsewhere has a line, a word or Windows' own colour in High Contrast", FourthReviewChecks.Contrast);

@@ -34,7 +34,7 @@ public partial class MainWindow
         var label = SessionLabel(tab);
         view.CheckConnectionButton.Click += (_, _) => CheckConnection(tab);
         view.CancelCheckButton.Click += (_, _) => CancelCheckByUser(tab);
-        AutomationProperties.SetName(view.CancelCheckButton, $"Cancel connection check for {label}");
+        AutomationProperties.SetName(view.CancelCheckButton, $"Cancel check of the connection to {label}");
         view.WaitRequested += wait =>
         {
             if (wait) StartWaiting(tab);
@@ -46,8 +46,8 @@ public partial class MainWindow
         view.EditProfileButton.Click += (_, _) => EditTabProfile(tab);
         AutomationProperties.SetName(view.CheckConnectionButton, $"Check connection to {label}");
         AutomationProperties.SetName(view.WaitSwitch, $"Reconnect {label} when it's available");
-        AutomationProperties.SetName(view.WakeButton, $"Wake {label} and reconnect when available");
-        AutomationProperties.SetName(view.EditProfileButton, $"Edit {label} connection");
+        AutomationProperties.SetName(view.WakeButton, $"Wake and reconnect {label} when it's available");
+        AutomationProperties.SetName(view.EditProfileButton, $"Edit connection {label}");
     }
 
     /// <summary>Applied with every snapshot: recovery lasts only while the tab stays failed.</summary>
@@ -167,6 +167,7 @@ public partial class MainWindow
         var check = new CancellationTokenSource();
         tab.Recovery.Check = check;
         tab.Recovery.Endpoint = (host, port);
+        tab.Recovery.Checked = null;
         tab.Recovery.Results = ConnectionRecovery.Checking(port);
         ShowRecovery(tab, announce: true);
         ReachabilityResult result;

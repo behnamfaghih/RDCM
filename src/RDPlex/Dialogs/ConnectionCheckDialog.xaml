@@ -50,9 +50,9 @@
         <Border Grid.Row="2" Style="{StaticResource DialogFooter}">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button x:Name="CheckAgainButton" Content="Check _again" Click="CheckAgain_Click" Visibility="Collapsed"
-                        Style="{StaticResource DialogButton}" AutomationProperties.Name="Check the connections again" />
+                        Style="{StaticResource DialogButton}" />
                 <Button x:Name="CancelCheckButton" Content="Cancel _check" Click="CancelCheck_Click"
-                        Style="{StaticResource DialogButton}" AutomationProperties.Name="Cancel the connection checks" />
+                        Style="{StaticResource DialogButton}" />
                 <Button x:Name="CloseButton" Content="Close" IsCancel="True" Style="{StaticResource DialogButton}" Margin="8,0,0,0"
                         AutomationProperties.Name="Close connection check" />
             </StackPanel>

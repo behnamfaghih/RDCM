@@ -119,6 +119,9 @@ public sealed class NameLinePanel : Panel
     /// <summary>The detail gets what the name leaves, such as <see cref="WholeDetails"/>, which shows the parts that fit.</summary>
     public bool FitsDetail { get; set; }
 
+    /// <summary>In less than this a detail is a letter or two and an ellipsis.</summary>
+    private const double LeastDetail = 48;
+
     protected override Size MeasureOverride(Size available)
     {
         var (name, address, last) = Parts();
@@ -126,8 +129,9 @@ public sealed class NameLinePanel : Panel
         var lastWidth = last?.DesiredSize.Width ?? 0;
         var room = Math.Max(0, available.Width - lastWidth);
         name.Measure(new Size(room, available.Height));
-        address.Measure(new Size(FitsDetail ? Math.Max(0, room - name.DesiredSize.Width) : double.PositiveInfinity, available.Height));
-        if (address.DesiredSize.Width > room - name.DesiredSize.Width) address.Measure(new Size(0, available.Height));
+        var left = Math.Max(0, room - name.DesiredSize.Width);
+        address.Measure(new Size(!FitsDetail ? double.PositiveInfinity : left >= LeastDetail ? left : 0, available.Height));
+        if (!FitsDetail && address.DesiredSize.Width > left) address.Measure(new Size(0, available.Height));
         var width = name.DesiredSize.Width + address.DesiredSize.Width + lastWidth;
         return new Size(double.IsInfinity(available.Width) ? width : Math.Min(width, available.Width), InternalChildren.Cast<UIElement>().Max(child => child.DesiredSize.Height));
     }

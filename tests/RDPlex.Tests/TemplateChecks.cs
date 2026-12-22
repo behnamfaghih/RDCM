@@ -447,7 +447,7 @@ internal static class TemplateChecks
                     var dialog = Expect<TemplateManagerDialog>(window);
                     Find<ListBox>(dialog, "TemplatesList").SelectedIndex = 0;
                     var button = Find<Button>(dialog, "ApplyTemplateButton");
-                    Check(button.IsVisible && button.IsEnabled && AutomationProperties.GetName(button) == "Apply Synthetic rich to 2 selected connections",
+                    Check(button.IsVisible && button.IsEnabled && AutomationProperties.GetName(button) == "Apply to 2 connections: Synthetic rich",
                         $"Apply names the template and the selection: {AutomationProperties.GetName(button)}");
                     Click(dialog, "ApplyTemplateButton");
                 },

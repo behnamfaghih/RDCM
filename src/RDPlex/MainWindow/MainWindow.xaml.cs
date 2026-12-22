@@ -654,12 +654,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         view.AppControlsButton.Tag = tab;
         view.AppControlsButton.Click += FocusApplication_Click;
         AutomationProperties.SetName(view.AppControlsButton,
-            $"Return focus to RDPlex controls from {identity.Name} remote desktop");
+            $"Release keyboard from {SessionLabel(tab)} remote desktop");
         tab.AppControlsButton = view.AppControlsButton;
 
         // B16: shown only while the session is in a window of its own.
         view.MoveBackButton.Click += (_, _) => MoveBackToTabs(tab);
-        AutomationProperties.SetName(view.MoveBackButton, $"Move {SessionLabel(tab)} back to tabs");
+        AutomationProperties.SetName(view.MoveBackButton, $"Move back to tabs: {SessionLabel(tab)}");
 
         WireFullScreenButton(tab, view.FullScreenButton);
         session.FullScreenChanged += _ => Dispatcher.BeginInvoke(new Action(() => OnFullScreenChanged(tab)));
@@ -667,13 +667,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         view.PanelPrimaryButton.Tag = tab;
         view.PanelPrimaryButton.Click += ReconnectTab_Click;
-        AutomationProperties.SetName(view.PanelPrimaryButton, $"Reconnect {identity.Name} session");
         view.PanelCancelButton.Tag = tab;
         view.PanelCancelButton.Click += DisconnectTab_Click;
         AutomationProperties.SetName(view.PanelCancelButton, $"Cancel connecting to {identity.Name}");
         view.PanelCloseButton.Tag = tab;
         view.PanelCloseButton.Click += CloseTab_Click;
-        AutomationProperties.SetName(view.PanelCloseButton, $"Close {identity.Name} session tab");
+        AutomationProperties.SetName(view.PanelCloseButton, $"Close tab: {identity.Name}");
         view.StatusMessage += message => StatusText.Text = message;
         WireRecovery(tab);
 

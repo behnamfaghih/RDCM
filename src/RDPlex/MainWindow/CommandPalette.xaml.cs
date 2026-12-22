@@ -60,7 +60,7 @@ public partial class CommandPalette : Window
         StateFilter.SelectionChanged += (_, _) => UpdateSessions(announce: true);
         if (IsLargeText)
         {
-            UiAssist.SetPlaceholder(QueryBox, "Search");
+            ShowPrompt("");
             KeyboardHint.Visibility = Visibility.Collapsed;
         }
         QueryBox.Text = initialText;
@@ -158,6 +158,9 @@ public partial class CommandPalette : Window
         QueryBox.Focus();
     }
 
+    /// <summary>What the empty field says. Its accessible name always has all of it.</summary>
+    private void ShowPrompt(string words) => UiAssist.SetPlaceholder(QueryBox, IsLargeText ? "Search" : words);
+
     private void SetActionsMode(bool on)
     {
         _actionsMode = on;
@@ -168,7 +171,7 @@ public partial class CommandPalette : Window
             ActionsModeButton.ToolTip = on ? "Show all results again" : $"Show only the actions for {_actionsFor}";
         }
         KeyboardHint.Text = on ? "↑↓ Select  ·  Enter Run  ·  Esc Close" : "↑↓ Select  ·  Enter Run  ·  Esc Close  ·  > Commands only";
-        UiAssist.SetPlaceholder(QueryBox, on ? $"Search actions for {_actionsFor}" : "Search connections, sessions, and commands");
+        ShowPrompt(on ? $"Search actions for {_actionsFor}" : "Search connections, sessions, and commands");
         AutomationProperties.SetName(QueryBox, on ? $"Search actions for {_actionsFor}" : "Search connections, open sessions, and commands");
         AutomationProperties.SetHelpText(QueryBox, on
             ? "Type to filter these actions. Use the arrow keys to choose one and Enter to run it."
@@ -194,7 +197,7 @@ public partial class CommandPalette : Window
         {
             _normalQuery = QueryBox.Text;
             QueryBox.Clear();
-            UiAssist.SetPlaceholder(QueryBox, "Search open sessions");
+            ShowPrompt("Search open sessions");
             AutomationProperties.SetName(QueryBox, "Search open sessions");
             AutomationProperties.SetHelpText(QueryBox, "Type to filter. Use the arrow keys to focus a result and Enter to open its tab.");
             StateFilter.SelectedItem = SessionPaletteFilter.All;

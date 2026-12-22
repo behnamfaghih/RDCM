@@ -221,7 +221,7 @@ internal static class ConnectionRecoveryChecks
         Require(view.WaitOptions.Visibility == Visibility.Visible && view.CheckCard.IsVisible && view.CheckConnectionButton.IsEnabled &&
                 view.WaitSwitch.IsEnabled && view.EditProfileButton.IsEnabled, "The failure panel offers the recovery actions.");
         Require(Name(view.CheckConnectionButton) == "Check connection to Recovery saved" &&
-                Name(view.WaitSwitch) == "Reconnect Recovery saved when it's available" && Name(view.EditProfileButton) == "Edit Recovery saved connection",
+                Name(view.WaitSwitch) == "Reconnect Recovery saved when it's available" && Name(view.EditProfileButton) == "Edit connection Recovery saved",
             "Each action has a specific accessible name.");
         Require(new Control[] { view.CheckConnectionButton, view.CancelCheckButton, view.WaitSwitch, view.EditProfileButton }
                 .All(button => button.Focusable && KeyboardNavigation.GetIsTabStop(button)), "Each action is keyboard reachable.");
@@ -430,7 +430,7 @@ internal static class ConnectionRecoveryChecks
         var other = fixture.Add(SessionIdentity.Capture(awake), new FakeReconnect());
         fixture.Select(tab);
         Require(probe.Calls.Count == 0 && sender.Sent.Count == 0, "Failing and selecting a tab sends and probes nothing.");
-        Require(view.WakeButton.IsVisible && view.WakeButton.IsEnabled && Name(view.WakeButton) == "Wake Recovery sleeper and reconnect when available" &&
+        Require(view.WakeButton.IsVisible && view.WakeButton.IsEnabled && Name(view.WakeButton) == "Wake and reconnect Recovery sleeper when it's available" &&
                 view.WakeButton.Focusable && KeyboardNavigation.GetIsTabStop(view.WakeButton) &&
                 (view.WakeButton.ToolTip as string)?.Contains("Wake-on-LAN", StringComparison.Ordinal) == true &&
                 other.View!.WakeButton.Visibility == Visibility.Collapsed,
@@ -556,7 +556,7 @@ internal static class ConnectionRecoveryChecks
         // A standalone check can be cancelled from the panel at once; its late answer is ignored.
         Command("session.checkconnection").Execute();
         Require(probe.Calls.Count == 1 && view.CancelCheckButton.Visibility == Visibility.Visible &&
-                Name(view.CancelCheckButton) == "Cancel connection check for Recovery list" && Titles().Contains(Stop) &&
+                Name(view.CancelCheckButton) == "Cancel check of the connection to Recovery list" && Titles().Contains(Stop) &&
                 !Command("session.checkconnection").CanExecute(), "A palette check runs once and can be stopped.");
         view.CancelCheckButton.Focus();
         Click(view.CancelCheckButton);

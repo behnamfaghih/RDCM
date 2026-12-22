@@ -27,7 +27,8 @@ public partial class SessionView : System.Windows.Controls.UserControl
     {
         InitializeComponent();
         SizeChanged += (_, args) => UpdateDensity(args.NewSize.Width);
-        // These come and go without a change of size or state.
+        // The name's own size also tells of another scale or text size. The other two come and go without a change of size or state.
+        SessionName.SizeChanged += (_, _) => UpdateDensity(ActualWidth);
         ProfileChangedChip.IsVisibleChanged += (_, _) => UpdateDensity(ActualWidth);
         MoveBackButton.IsVisibleChanged += (_, _) => UpdateDensity(ActualWidth);
         HostContainer.SizeChanged += (_, _) => UpdateSessionAreaSize();
@@ -173,6 +174,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
         StateHint.Text = hint ?? "";
         StateHint.Visibility = hint is null ? Visibility.Collapsed : Visibility.Visible;
         PanelPrimaryButton.Content = primaryLabel;
+        AutomationProperties.SetName(PanelPrimaryButton, $"{primaryLabel}: {snapshot.Identity.Name}");
         PanelPrimaryButton.Visibility = canRetry ? Visibility.Visible : Visibility.Collapsed;
         PanelCloseButton.Visibility = canRetry && !failed ? Visibility.Visible : Visibility.Collapsed;
         PanelCancelButton.Visibility = canCancel ? Visibility.Visible : Visibility.Collapsed;
@@ -424,8 +426,8 @@ public partial class SessionView : System.Windows.Controls.UserControl
         // An icon while all is well; in words when it isn't.
         UiAssist.SetIconOnly(SecurityButton, !off && !unknown);
         SecurityButton.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, off ? "WarningBrush" : "PrimaryText");
-        var label = off ? "The computer's identity isn't checked. Open connection security details" :
-            unknown ? "It isn't known whether the computer's identity is checked. Open connection security details" : "Open connection security details";
+        var label = off ? "Identity off. The computer's identity isn't checked. Open connection security details" :
+            unknown ? "Identity unknown. It isn't known whether the computer's identity is checked. Open connection security details" : "Open connection security details";
         AutomationProperties.SetName(SecurityButton, label);
         AutomationProperties.SetHelpText(SecurityButton, status?.Describe() ?? "Security setting unknown for this attempt.");
     }

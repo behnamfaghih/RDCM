@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
@@ -33,6 +34,7 @@ internal static class LayoutAudit
         Clipping(items, found);
         Edges(items, found);
         Buttons(items, found);
+        SpokenNames(items, found);
         Overlaps(items, found);
         Labels(items, found);
         MainButton(items, found);
@@ -198,6 +200,19 @@ internal static class LayoutAudit
             {
                 ButtonRow(row, group.Key is Border ? "footer" : $"{group.Key.GetType().Name} '{group.Key.Name}'", items, found);
             }
+        }
+    }
+
+    /// <summary>Voice control finds a button by the words on it, so its accessible name has to contain them.</summary>
+    private static void SpokenNames(List<Item> items, List<string> found)
+    {
+        foreach (var item in items)
+        {
+            if (item.Element is not ButtonBase { Content: string content } button || !content.Any(char.IsLetter)) continue;
+            // The access key's mark and the dots of a command that asks for more aren't spoken.
+            var words = content.Replace("_", "").TrimEnd('…', '.').Trim();
+            var name = UIElementAutomationPeer.CreatePeerForElement(button)?.GetName() ?? "";
+            if (!name.Contains(words, StringComparison.CurrentCultureIgnoreCase)) found.Add($"button named differently from its words: \"{words}\" is called \"{name}\"");
         }
     }
 

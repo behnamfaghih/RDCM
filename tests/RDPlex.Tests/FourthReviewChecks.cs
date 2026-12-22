@@ -74,6 +74,11 @@ internal static class FourthReviewChecks
         Show();
         Expect(tab.View.CheckHint.Text == "Looks up the name and tries the port once.", $"after a check, too, the hint is about the next one ({tab.View.CheckHint.Text})");
         Same(Now(), "and the answer stays about what was tried:", "Port 3390: Refused");
+        // A check that is cancelled has no answer, and the one before it was about another port.
+        window.ReachabilityProbe = new Probe(() => new TaskCompletionSource<ReachabilityResult>().Task);
+        typeof(MainWindow).GetMethod("CheckConnection", NonPublicInstance)!.Invoke(window, [tab]);
+        typeof(MainWindow).GetMethod("CancelCheckByUser", NonPublicInstance)!.Invoke(window, [tab]);
+        Same(Now(), "after a cancelled check:", "Port 3389: No answer");
         saved.Host = "192.0.2.10";
         window.ReachabilityProbe = new Probe(() => throw new InvalidOperationException("Synthetic"));
         typeof(MainWindow).GetMethod("CheckConnection", NonPublicInstance)!.Invoke(window, [tab]);

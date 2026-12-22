@@ -52,6 +52,7 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 - The close button of a tab that isn't chosen or pointed at gives its place to the name.
 - A detail in one line, such as an address after a name, is whole or it isn't there. Half an address names no computer.
 - An icon alone needs a tooltip and an accessible name, and has to be one people know. If in doubt, use the word. A session's toolbar has the words **Display** and **Release keyboard** beside their icons for as long as the session's whole name fits as well.
+- The accessible name of a button with words contains those words, so that voice control finds it by what it shows.
 
 ## Dialogs
 

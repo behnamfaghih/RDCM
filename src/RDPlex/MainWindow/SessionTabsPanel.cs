@@ -108,6 +108,8 @@ public sealed class SessionTabsPanel : Panel, IScrollInfo
             child.Arrange(new Rect(at, 0, _widths[index], final.Height));
             // What has scrolled past Home's edge isn't drawn, and can't be clicked, over Home.
             var hidden = index == 0 ? 0 : HomeWidth - at;
+            // Whole pixels can leave a few over at the end, too few for more than the next tab's edge.
+            if (index > 1 && final.Width - at < _widths[index] / 2) hidden = _widths[index];
             child.Clip = hidden <= 0 ? null : new RectangleGeometry(new Rect(Math.Min(hidden, _widths[index]), 0, Math.Max(0, _widths[index] - hidden), final.Height));
             left += _widths[index];
         }

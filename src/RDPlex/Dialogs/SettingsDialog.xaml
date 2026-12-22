@@ -57,7 +57,7 @@
                                       Checked="DiagnosticLog_Changed" Unchecked="DiagnosticLog_Changed" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xF12B;" Title="Diagnostics folder" Description="Where RDPlex keeps the log">
-                            <Button x:Name="OpenDiagnosticsButton" Content="Open _folder" Click="OpenDiagnostics_Click" AutomationProperties.Name="Open diagnostics folder"
+                            <Button x:Name="OpenDiagnosticsButton" Content="Open _folder" Click="OpenDiagnostics_Click" AutomationProperties.Name="Open folder: Diagnostics folder"
                                     AutomationProperties.HelpText="Opens the folder that holds the diagnostic log in File Explorer." />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xE946;" Title="Version" Description="Free and open source, under the MIT licence">

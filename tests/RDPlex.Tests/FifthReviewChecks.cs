@@ -93,6 +93,18 @@ internal static class FifthReviewChecks
             Expect(Find<TextBox>("WakeBroadcastBox").IsEnabled, "with one there is");
             Type("WakeBroadcastBox", "192.0.2.255");
             Type("WakeMacBox", "");
+            Find<ListBox>("PageList").SelectedItem = Find<ListBox>("PageList").Items.OfType<PageItem>().Single(page => page.Content is "Advanced");
+            HomeChecks.Idle(editor);
+            editor.Activate();
+            if (Find<TextBox>("WakeBroadcastBox").Focus())
+            {
+                Type("WakeBroadcastBox", "");
+                Expect(Find<TextBox>("WakeBroadcastBox").IsEnabled, "the broadcast address can be emptied and typed again");
+                Find<TextBox>("WakeMacBox").Focus();
+                HomeChecks.Idle(editor);
+                Expect(!Find<TextBox>("WakeBroadcastBox").IsEnabled, "once it's left empty there's nothing to broadcast");
+                Type("WakeBroadcastBox", "192.0.2.255");
+            }
             Expect(Find<TextBox>("WakeBroadcastBox").IsEnabled, "a broadcast address without a MAC address can still be corrected");
             // As it was, so that closing asks nothing.
             Type("WakeBroadcastBox", "");
@@ -102,7 +114,7 @@ internal static class FifthReviewChecks
         With(new ExportDialog([plain], [plain]), dialog =>
         {
             var said = string.Join(" ", HomeChecks.Descendants<TextBlock>(dialog).Select(text => text.Text));
-            foreach (var part in new[] { "without group, tags, notes, display or devices", "RDPlex can import them" }) Expect(said.Contains(part, StringComparison.Ordinal), $"exporting .rdp files says \"{part}\"");
+            foreach (var part in new[] { "without group, environment, tags, notes, display or devices", "RDPlex can import them" }) Expect(said.Contains(part, StringComparison.Ordinal), $"exporting .rdp files says \"{part}\"");
         });
 
         var tagged = new ConnectionProfile { Name = "SQL 01", Host = "sql01.example.test", Tags = ["sql"] };
@@ -125,7 +137,7 @@ internal static class FifthReviewChecks
         With(unset, () =>
         {
             var said = string.Join(" | ", HomeChecks.Descendants<TextBlock>(unset).Select(text => text.Text));
-            Expect(!said.Contains("Not configured. | Windows' policies decide it", StringComparison.Ordinal), $"a policy that isn't set decides nothing ({said})");
+            Expect(said.Contains("Passing on a sign-in | No Windows policy is set. | Windows' own rules decide it.", StringComparison.Ordinal), $"a policy that isn't set decides nothing ({said})");
         });
         Report(failed);
     }
@@ -149,7 +161,9 @@ internal static class FifthReviewChecks
                 var before = Edge();
                 if (field is TagField tags) tags.Input.Focus(); else field.Focus();
                 HomeChecks.Idle(editor);
-                if (field.IsKeyboardFocusWithin) Expect(before == 0 && Edge() == 2, $"{(field.Name.Length > 0 ? field.Name : "the tags")} with the cursor has an edge of 2 all round (it has {Edge()}, and {before} without the cursor)");
+                // Another program can have the foreground, and then nothing here gets the cursor.
+                if (!field.IsKeyboardFocusWithin) Console.WriteLine($"  (not checked: the edge of {field.GetType().Name}, because the window didn't get the keyboard)");
+                else Expect(before == 0 && Edge() == 2, $"{(field.Name.Length > 0 ? field.Name : "the tags")} with the cursor has an edge of 2 all round (it has {Edge()}, and {before} without the cursor)");
             }
             var tile = HomeChecks.Descendants<Border>(editor).First(border => border is { ActualWidth: 48, ActualHeight: 48 });
             Expect(tile.Background is SolidColorBrush { Color: var fill } && fill == SystemColors.WindowColor && tile.BorderThickness.Top > 0 && tile.BorderBrush is SolidColorBrush { Color: var line } && line == SystemColors.WindowTextColor &&
@@ -163,7 +177,7 @@ internal static class FifthReviewChecks
             tab.View.ShowRecovery(null, null, false, null, false);
             HomeChecks.Idle(window);
             Expect(Ink(tab.View.PanelCopyButton) == SystemColors.WindowTextColor, "an action in words has the text's colour inside its outline");
-            Expect(tab.View.ProductionStripe.Fill is SolidColorBrush { Color.A: 0 } && tab.View.EnvironmentBadge.IsVisible, "Production has its word, and no line that could be taken for an edge");
+            Expect(tab.View.ProductionStripe.ActualHeight == 0 && tab.View.EnvironmentBadge.IsVisible, "Production has its word, and no line that could be taken for an edge");
         });
         With(new SettingsDialog("Dark", false, _ => { }, _ => { }, _ => { }), dialog => Expect(
             HomeChecks.Descendants<TextBlock>(dialog).Any(text => text.IsVisible && text.Text.Contains("contrast theme", StringComparison.Ordinal)), "Settings says when the theme applies"));

@@ -855,11 +855,11 @@
                             <UniformGrid x:Name="ConnectionSections" Columns="1" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle"
                                          AutomationProperties.Name="Connection list filter">
                                 <RadioButton x:Name="ShowAllButton" Content="All connections" GroupName="ConnectionFilter" IsChecked="True" local:UiAssist.Icon="&#xE80A;"
-                                             Checked="ConnectionFilter_Checked" ToolTip="Every connection" AutomationProperties.Name="Show all connections" />
+                                             Checked="ConnectionFilter_Checked" ToolTip="Every connection" />
                                 <RadioButton x:Name="ShowFavoritesButton" Content="Favourites" GroupName="ConnectionFilter" local:UiAssist.Icon="&#xE734;"
-                                             Checked="ConnectionFilter_Checked" ToolTip="Favourite connections only" AutomationProperties.Name="Show favourite connections" />
+                                             Checked="ConnectionFilter_Checked" ToolTip="Favourite connections only" />
                                 <RadioButton x:Name="ShowRecentButton" Content="Recent" GroupName="ConnectionFilter" local:UiAssist.Icon="&#xE81C;"
-                                             Checked="ConnectionFilter_Checked" ToolTip="Recently connected, most recent first" AutomationProperties.Name="Show recent connections" />
+                                             Checked="ConnectionFilter_Checked" ToolTip="Recently connected, most recent first" />
                             </UniformGrid>
                         </Decorator>
                         <Decorator>

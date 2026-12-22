@@ -261,7 +261,7 @@ public partial class MainWindow
             SetStatus($"{label} (own window): {message}", "Show window", $"Show {label} window", () => ShowSeparateWindow(tab));
             return;
         }
-        SetStatus($"{label} (background tab): {message}", "Show tab", $"Show {label} tab",
+        SetStatus($"{label} (background tab): {message}", "Show tab", $"Show tab: {label}",
             () => ActivatePaletteSession(sessionId));
     }
 }

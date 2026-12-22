@@ -301,6 +301,18 @@ internal static class DialogTemplateChecks
                 Check(!tags.HandleInputKey(Key.Enter, ModifierKeys.None), "Enter in an empty tag field is left to the form");
                 Check(tags.HandleInputKey(Key.Back, ModifierKeys.None) && tags.Tags.Count == 0, "Backspace in an empty tag field removes the last tag");
 
+                // Without a gateway its switches are off, and their keys lead to what turns them on, from every page.
+                var address = Find<TextBox>(dialog, "GatewayBox");
+                foreach (var key in "BI")
+                    foreach (var page in new[] { pages.PageOf(address)!, pages.Pages[0] })
+                    {
+                        list.SelectedItem = page;
+                        list.Focus();
+                        Idle(dialog);
+                        Check(pages.HandleKey(key - 'A' + Key.A, ModifierKeys.Alt) && address.IsKeyboardFocused, $"Alt+{key} leads from {page.Content} to the gateway's address while there is none");
+                    }
+                address.Text = "gateway.example.test";
+
                 // A key for a field on another page opens that page first; from its own page WPF handles it.
                 foreach (var (target, key) in EditorKeys.Where(item => item.Target is not ("OpenDuplicateButton" or "TemplateButton")))
                 {

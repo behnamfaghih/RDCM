@@ -45,7 +45,7 @@ public sealed class ShortcutReferenceDialog : Window
         });
         root.Children.Add(header);
 
-        var list = new CategoryPanel { Margin = new Thickness(24, 0, 24, 16) };
+        var list = new CategoryPanel();
         foreach (var category in commands
                      .Where(command => command.ShowInReference && command.DisplayShortcut is not null)
                      .GroupBy(command => command.Category))
@@ -59,6 +59,11 @@ public sealed class ShortcutReferenceDialog : Window
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Focusable = true
         };
+        // A scroll bar stands in the margin. Narrower columns would wrap their text, and could need the bar only because it's there.
+        const double margin = 24, scrollBar = 10;
+        var beside = new DataTrigger { Binding = new System.Windows.Data.Binding(nameof(ScrollViewer.ComputedVerticalScrollBarVisibility)) { Source = scroll }, Value = Visibility.Visible };
+        beside.Setters.Add(new Setter(MarginProperty, new Thickness(margin, 0, margin - scrollBar, 16)));
+        list.Style = new Style(typeof(CategoryPanel)) { Setters = { new Setter(MarginProperty, new Thickness(margin, 0, margin, 16)) }, Triggers = { beside } };
         scroll.SetResourceReference(FocusVisualStyleProperty, "FocusRingInset");
         AutomationProperties.SetName(scroll, "Keyboard shortcut list");
         Grid.SetRow(scroll, 1);
@@ -154,7 +159,7 @@ public sealed class ShortcutReferenceDialog : Window
     private sealed class CategoryPanel : System.Windows.Controls.Panel
     {
         private const double Gap = 24;
-        // Three of these fit the window's usual width with room to spare for a scroll bar and for Windows' own frame.
+        // Three of these fit the window's usual width with room to spare for Windows' own frame.
         private const double NarrowestColumn = 300;
         private const int MostColumns = 3;
         private int[] _columnOf = [];

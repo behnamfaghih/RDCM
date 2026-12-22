@@ -128,6 +128,7 @@ public partial class ProfileDialog : Window
             box.TextChanged += (_, _) => UpdateDuplicateWarning();
         }
         UpdateDuplicateWarning(announce: false);
+        WakeBroadcastBox.LostFocus += (_, _) => UpdatePages();
         NameBox.TextChanged += (_, _) => UpdateHeader();
         HostBox.TextChanged += (_, _) => UpdateHeader();
         PortBox.TextChanged += (_, _) => UpdateHeader();
@@ -222,7 +223,8 @@ public partial class ProfileDialog : Window
     {
         // Without a gateway or a MAC address the rest of these has nothing to act on. It keeps what was set.
         GatewayBypassRow.IsEnabled = GatewayShareRow.IsEnabled = _gatewayItem.IsInUse = !string.IsNullOrWhiteSpace(GatewayBox.Text);
-        WakeBroadcastField.IsEnabled = new[] { WakeMacBox, WakeBroadcastBox }.Any(box => !string.IsNullOrWhiteSpace(box.Text));
+        // The box that is being emptied stays on until the user leaves it.
+        WakeBroadcastField.IsEnabled = WakeBroadcastBox.IsFocused || new[] { WakeMacBox, WakeBroadcastBox }.Any(box => !string.IsNullOrWhiteSpace(box.Text));
         _displayItem.IsInUse = ReadDisplayPreferences() is not null;
         _devicesItem.IsInUse = ReadResourcePreferences() != RdpLocalResources.Defaults;
         _advancedItem.IsInUse = AdminSessionBox.IsChecked == true ||

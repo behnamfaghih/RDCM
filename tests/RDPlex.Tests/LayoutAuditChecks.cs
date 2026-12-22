@@ -119,6 +119,15 @@ internal static class LayoutAuditChecks
         Expect("label out of line", Field(new Thickness(12, 0, 0, 0), beside: false));
         Expect("", Field(default, beside: false));
 
+        Button Spoken(string words, string name)
+        {
+            var button = new Button { Content = words, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, FocusVisualStyle = (Style)Application.Current.FindResource("FocusRing") };
+            System.Windows.Automation.AutomationProperties.SetName(button, name);
+            return button;
+        }
+        Expect("button named differently", Spoken("_Release keyboard", "Return focus to RDPlex"));
+        Expect("", Spoken("_Connect…", "Connect to Web 1"));
+
         var main = new Button { Content = "Save", IsDefault = true, Margin = new Thickness(0, 600, 0, 0) };
         Expect("the main button can't be seen", new ScrollViewer { Content = main, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         Expect("the page scrolls", new ScrollViewer { Content = new Border { Height = 900 }, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, page: true);

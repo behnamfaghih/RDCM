@@ -136,7 +136,16 @@ internal static class LayoutAuditMainWindow
         // On a busy computer the menu can open a moment before it gets the keyboard; until then no command is highlighted.
         for (var attempt = 0; attempt < 10 && menu.IsOpen && !menu.Items.OfType<MenuItem>().Any(item => item.IsHighlighted); attempt++)
         {
-            if (attempt > 0) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(200));
+            if (attempt > 0)
+            {
+                LiveLabChecks.Pump(TimeSpan.FromMilliseconds(200));
+                // Another program can take the foreground while the menu opens, and then no key reaches it. Opened again, it does.
+                menu.IsOpen = false;
+                window.Activate();
+                LayoutAuditWindows.Idle(window);
+                more.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                LayoutAuditWindows.Idle(window);
+            }
             menu.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(menu)!, 0, System.Windows.Input.Key.Up)
                 { RoutedEvent = System.Windows.Input.Keyboard.KeyDownEvent });
             LayoutAuditWindows.Idle(window);
@@ -259,6 +268,8 @@ internal static class LayoutAuditMainWindow
         Set(RdpSessionState.Failed, RdpFailureCategory.TimedOut, "Remote Desktop can't connect to the remote computer for one of these reasons.");
         // The connection has a MAC address, so this panel has everything it can have.
         Check(tab.View!.WakeButton.IsVisible, "the failed session offers Wake and reconnect");
+        Check(System.Windows.Automation.AutomationProperties.GetName(tab.View.AppControlsButton).StartsWith((string)tab.View.AppControlsButton.Content, StringComparison.Ordinal),
+            "the name of Release keyboard starts with the words on it, for voice control");
         Look("a failed session with every action", form: true);
         commands.Get("session.newwindow").Execute();
         LayoutAuditWindows.Idle(window);

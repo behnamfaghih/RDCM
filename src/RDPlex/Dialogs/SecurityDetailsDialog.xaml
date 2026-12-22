@@ -47,7 +47,7 @@
         <Border Grid.Row="2" Style="{StaticResource DialogFooter}">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button x:Name="SecurityCopyButton" Content="Copy details" Click="Copy_Click" Style="{StaticResource DialogButton}"
-                        AutomationProperties.Name="Copy sanitized connection diagnostics" />
+                        AutomationProperties.Name="Copy details of the connection without private information" />
                 <Button x:Name="CloseButton" Content="Close" IsCancel="True" Style="{StaticResource DialogButton}" Margin="8,0,0,0" />
             </StackPanel>
         </Border>

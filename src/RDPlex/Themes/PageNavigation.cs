@@ -128,7 +128,12 @@ internal sealed class PageNavigator
 
     private bool OpenAccessKey(char letter)
     {
-        if (Current.Page is { } shown && AccessKeyTarget(shown, letter) is not null) return false;
+        if (Current.Page is { } shown && AccessKeyTarget(shown, letter) is { } here)
+        {
+            if (here.IsEnabled || IsHidden(here, shown)) return false;
+            GoTo(here);
+            return true;
+        }
         foreach (var item in Pages)
         {
             if (item.Page is null || AccessKeyTarget(item.Page, letter) is not { } target || IsHidden(target, item.Page)) continue;
