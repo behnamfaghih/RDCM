@@ -39,6 +39,8 @@ internal static class FullScreenChecks
             "receiver stays out of COM", SpanningRequests);
         run("B3 monitors: a session connected across every monitor gets one display update that fits it to its tab, and one for the " +
             "monitor full screen covers when the host laid out the tab's size", SpanningConnectFitsTab);
+        run("B3 monitors: after an auto-reconnect in full screen, a host that laid out the tab's size again is asked once more to fill " +
+            "the monitor, and leaving still fits the tab once", SpanningReconnectAsksAgain);
         run("B3 monitors: full screen covers every monitor when the host gives them all, else the one it gave, else the monitor RDPlex is on",
             SpanningBounds);
         run("B3 monitors: the spanning window covers the virtual screen, is owned by RDPlex, ignores scale changes, turns a close into " +
@@ -69,6 +71,86 @@ internal static class FullScreenChecks
         var silent = new RdpClientEventSink(_ => { }, _ => true);
         silent.OnRequestGoFullScreen();
         silent.OnRequestLeaveFullScreen();
+    }
+
+    private static void SpanningReconnectAsksAgain()
+    {
+        static string Sizes(FakeDisplayClient client) =>
+            string.Join(", ", client.Applied.Select(s => $"{s.DesktopWidth}x{s.DesktopHeight}"));
+        var monitor = new SessionAreaMetrics(1920, 1080, new Dpi(120));
+
+        // The host accepted the monitor's size, then an auto-reconnect restored the tab's desktop (black bars again).
+        var client = new FakeDisplayClient { Connected = true };
+        var delay = new FakeSettleDelay();
+        var display = new RemoteDisplayCoordinator(client, () => client.Connected, delay.Restart,
+            () => new SessionAreaMetrics(1024, 768, new Dpi(96)));
+        display.SetSessionArea(new SessionAreaMetrics(1024, 768, new Dpi(96)));
+        display.SettingsForConnect();
+        display.OnConnected();
+        delay.Elapse(display);
+        display.SuspendForFullScreen();
+        display.FitFullScreen(monitor);
+        Require(client.Applied is [{ DesktopWidth: 1920, DesktopHeight: 1080 }], $"Full screen fills the monitor first ({Sizes(client)}).");
+        client.Connected = false;
+        display.FitFullScreen(monitor);
+        client.Connected = true;
+        display.OnConnected();
+        display.OnRemoteSizeAcrossMonitors(1024, 768);
+        delay.Elapse(display);
+        Require(display.IsSuspended && client.Applied.Count == 1 && display.FullScreenUpdatesTried == 1,
+            "Reconnecting in full screen, and the host reporting the tab's size again, send nothing by themselves.");
+        display.FitFullScreen(monitor);
+        display.FitFullScreen(monitor);
+        Require(client.Applied is [_, { DesktopWidth: 1920, DesktopHeight: 1080 }] && display.FullScreenUpdatesTried == 2,
+            $"After the reconnect the host is asked once more for the monitor, and only once ({Sizes(client)}; " +
+            $"{display.FullScreenUpdatesTried} tried).");
+        display.ResumeAfterFullScreen(resync: true);
+        delay.Elapse(display);
+        Require(client.Applied is [_, _, { DesktopWidth: 1024, DesktopHeight: 768 }], $"Leaving fits the tab once ({Sizes(client)}).");
+
+        // A host that refused is asked again once after a reconnect, never more within it.
+        var refusing = new FakeDisplayClient { Connected = true };
+        var refusingDelay = new FakeSettleDelay();
+        var refused = new RemoteDisplayCoordinator(refusing, () => refusing.Connected, refusingDelay.Restart,
+            () => new SessionAreaMetrics(1024, 768, new Dpi(96)));
+        refused.SetSessionArea(new SessionAreaMetrics(1024, 768, new Dpi(96)));
+        refused.SettingsForConnect();
+        refused.OnConnected();
+        refusingDelay.Elapse(refused);
+        refused.SuspendForFullScreen();
+        refusing.Reject = true;
+        refused.FitFullScreen(monitor);
+        refused.FitFullScreen(monitor);
+        refused.OnConnected();
+        refused.FitFullScreen(monitor);
+        refused.FitFullScreen(monitor);
+        Require(refused.FullScreenUpdatesTried == 2 && refused.FullScreenUpdatesAccepted == 0,
+            $"A refusing host is asked once per connection ({refused.FullScreenUpdatesTried} tried).");
+        // Leaving tries the tab's size once; later settles with the tab unchanged don't try again.
+        var failures = 0;
+        refused.UpdateFailed += (_, _, _) => failures++;
+        refused.ResumeAfterFullScreen(resync: true);
+        refusingDelay.Elapse(refused);
+        refused.OnControlResized();
+        refusingDelay.Elapse(refused);
+        refused.OnControlResized();
+        refusingDelay.Elapse(refused);
+        Require(failures <= 1, $"After leaving, a refusing host isn't asked again at every settle ({failures} refused updates).");
+
+        // A reconnect out of full screen changes nothing here: the usual fit check runs instead.
+        var windowed = new FakeDisplayClient { Connected = true };
+        var windowedDelay = new FakeSettleDelay();
+        var tab = new RemoteDisplayCoordinator(windowed, () => windowed.Connected, windowedDelay.Restart,
+            () => new SessionAreaMetrics(1024, 768, new Dpi(96)));
+        tab.SetSessionArea(new SessionAreaMetrics(1024, 768, new Dpi(96)));
+        tab.SettingsForConnect();
+        tab.OnConnected();
+        windowedDelay.Elapse(tab);
+        tab.OnConnected();
+        windowedDelay.Elapse(tab);
+        tab.FitFullScreen(monitor);
+        Require(windowed.Applied.Count == 0 && tab.FullScreenUpdatesTried == 0,
+            $"A reconnect in the tab sends nothing when the tab's size is unchanged ({Sizes(windowed)}).");
     }
 
     private static void SpanningConnectFitsTab()

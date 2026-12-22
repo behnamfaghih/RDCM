@@ -1241,7 +1241,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void FocusSessionAfterTabClick(WorkspaceTab tab) =>
         Dispatcher.InvokeAsync(() =>
         {
-            if (!ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container))
+            // Never past a modal dialog (a sign-in prompt can open during a drag), nor while the tab or RDPlex is closing.
+            if (!ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container) || tab.PendingClose || _allowClose ||
+                System.Windows.Interop.ComponentDispatcher.IsThreadModal || Tabs.Any(other => other.Session.IsNativeDialogOpen))
             {
                 return;
             }

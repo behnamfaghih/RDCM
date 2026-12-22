@@ -191,4 +191,4 @@ The rules are in [TD-01](TECHNICAL-DECISIONS.md#rules-for-every-future-data-chan
 
 ## Deferred and excluded
 
-Deferred until a decision or evidence changes: B14 Send Ctrl+Alt+Del, D5 portable mode, F9 signing, F10 winget. Excluded permanently, with reasons: [rejected list](FEATURE-BACKLOG.md#rejected-and-out-of-scope).
+Deferred until a decision or evidence changes: B14 Send Ctrl+Alt+Del, D5 portable mode, F9 signing, F10 winget for the MSI (the Store version installs with winget). Excluded permanently, with reasons: [rejected list](FEATURE-BACKLOG.md#rejected-and-out-of-scope).

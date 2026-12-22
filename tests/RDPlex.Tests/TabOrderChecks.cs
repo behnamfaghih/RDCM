@@ -252,6 +252,27 @@ internal static class TabOrderChecks
             Require(bravo.Session.Snapshot.State != RdpSessionState.Connected && bravo.Container.IsKeyboardFocused,
                 $"A click on a tab that isn't connected leaves focus on the tab ({bravo.Session.Snapshot.State}, {Focused()}).");
 
+            // B12 drag of a tab that isn't selected: the press selects Charlie and WPF moves focus to its toolbar's first button;
+            // the drag swallows the release a click ends with, so the end of the drag must put focus where a click would
+            // (Charlie isn't connected: on its tab).
+            bravoView.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+            Idle(window);
+            var charlieHeader = ((Panel)charlie.Container.Header).Children.OfType<TextBlock>().First();
+            foreach (var routed in new[] { UIElement.PreviewMouseDownEvent, UIElement.MouseDownEvent })
+            {
+                charlieHeader.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = routed });
+            }
+            Idle(window);
+            var charlieView = (SessionView)charlie.Container.Content;
+            Require(ReferenceEquals(strip.SelectedItem, charlie.Container) && charlieView.IsKeyboardFocusWithin,
+                $"The press selects Charlie and WPF puts focus in its toolbar, as before a drag ({Focused()}).");
+            var endDrag = typeof(MainWindow).GetMethod("EndTabDrag", NonPublicInstance);
+            Require(endDrag is not null, "The tab drag has an end step that places focus.");
+            endDrag!.Invoke(window, [charlie]);
+            Idle(window);
+            Require(charlie.Container.IsKeyboardFocused,
+                $"After dragging a tab that wasn't selected, focus is where a click puts it, never its toolbar ({Focused()}).");
+
             var close = typeof(MainWindow).GetMethod("CloseTab", NonPublicInstance)!;
             foreach (var tab in window.Tabs.ToArray()) close.Invoke(window, [tab, false]);
         }

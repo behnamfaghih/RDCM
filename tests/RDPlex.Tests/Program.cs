@@ -326,7 +326,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         ReopenSessionChecks.Desktop);
     Run("B12 tab order UI: Ctrl+Shift+Page Up/Page Down, the tab menu and a drop move a session tab, keep it selected with its session's windows where they were, follow Ctrl+1…9 and announce the position",
         TabOrderChecks.Desktop);
-    Run("Tab focus UI: Ctrl+Tab, Ctrl+Shift+Tab and Ctrl+1…9 leave keyboard focus on the tab they select, not its toolbar, and focus outside the tabs where it is; a click on a tab that isn't connected keeps focus on the tab",
+    Run("Tab focus UI: Ctrl+Tab, Ctrl+Shift+Tab and Ctrl+1…9 leave keyboard focus on the tab they select, not its toolbar, and focus outside the tabs where it is; a click on a tab that isn't connected, or the end of a drag of such a tab that wasn't selected, keeps focus on the tab",
         TabOrderChecks.FocusAfterSwitch);
     Run("B16 separate window UI: Move to new window and Move back to tabs, in Go to and the tab menu, move a session's view with its Production label and toolbar into a window of its own and back with the same session; closing that window closes the tab, closing RDPlex closes it, and a Quick Connect session's window shows only its private label",
         TabOrderChecks.SeparateWindow);
@@ -548,6 +548,7 @@ WorkspaceCheckChecks.RunAll(Run);
 DemoModeChecks.RunAll(Run);
 DataLocationChecks.RunAll(Run);
 ReadmeChecks.RunAll(Run);
+StoreTextChecks.RunAll(Run);
 Run("A14 notes storage: several lines save as one-line Notes 1.5.3 accepts plus MultilineNotes, round-trip through the store, exports and recovery points, and keep the 1.7.0 checkpoint",
     EditorSectionChecks.MultilineNotesStorage);
 RunLifecycleTests();
