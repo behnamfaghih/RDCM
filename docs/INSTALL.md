@@ -16,7 +16,7 @@ Requirements: 64-bit Windows 10 or 11 with the built-in Remote Desktop client (`
 - **Repair**: in Control Panel > **Programs and Features**, right-click RDPlex and choose **Repair** to restore missing or damaged program files.
 - **Uninstall**: **Settings > Apps > Installed apps > RDPlex > Uninstall** removes the program files, the shortcut, and the installer's own registry key (`HKCU\Software\RDPlex\Installer`; `HKCU\Software\RDCM\Installer` in 2.4 and older).
 
-The installer leaves all data under `%LOCALAPPDATA%\RDCM` in place, including profiles, preferences, templates, and recovery points. Before upgrading, export your profiles and keep a separate backup of that directory. Older RDCM versions can discard resource restrictions when saving. See the [1.2.0 upgrade and recovery notes](releases/v1.2.0.md#upgrade-and-recovery).
+The installer leaves all data under `%LOCALAPPDATA%\RDCM` in place, including connections, preferences, templates, and recovery points. Before upgrading, export your connections and keep a separate backup of that directory. Older RDCM versions can discard resource restrictions when saving. See the [1.2.0 upgrade and recovery notes](releases/v1.2.0.md#upgrade-and-recovery).
 
 Windows may show an Unknown Publisher or SmartScreen warning for the unsigned MSI. Compare its SHA-256 with the published checksum and keep Windows security protections enabled.
 
@@ -35,7 +35,7 @@ The install folder stays `%LOCALAPPDATA%\Programs\RDCM`, and workspace backups (
 Get RDPlex from its [Microsoft Store page](https://apps.microsoft.com/detail/9NQ3HGJ5HB60) ([how it's published](STORE-SUBMISSION.md)). It has RDPlex 2.5.0 since 22 December 2026 (2.2.0, under the old name **RDCM - Remote Connection Manager**, before that); a new GitHub release can reach the Store some days later. The Store version is the same RDPlex, signed by Microsoft and updated by the Store. It includes the .NET runtime, so there's nothing else to install, and .NET security fixes arrive with RDPlex's own Store updates.
 
 - **From a terminal:** `winget install 9NQ3HGJ5HB60 -s msstore` installs the Store version with Windows Package Manager (add `--accept-package-agreements --accept-source-agreements` to skip the prompts). It installs whatever the Store has at the time: RDPlex 2.5.0 since 22 December 2026. `winget show --id 9NQ3HGJ5HB60 --source msstore` shows the listing it will use (it reports the version as Unknown). The GitHub MSI isn't in winget's own repository.
-- **Data:** the Store version keeps profiles, preferences, templates, recovery points and the diagnostic log in `%USERPROFILE%\.rdcm`, because Windows deletes a Store app's own AppData files when it's removed. Removing the Store app leaves that folder in place ([TD-12](TECHNICAL-DECISIONS.md#td-12-microsoft-store-package-and-where-it-keeps-data)).
+- **Data:** the Store version keeps connections, preferences, templates, recovery points and the diagnostic log in `%USERPROFILE%\.rdcm`, because Windows deletes a Store app's own AppData files when it's removed. Removing the Store app leaves that folder in place ([TD-12](TECHNICAL-DECISIONS.md#td-12-microsoft-store-package-and-where-it-keeps-data)).
 - **Moving from the MSI:** close the MSI version, then install the Store version and start it. The first time, it copies everything in `%LOCALAPPDATA%\RDCM` to `%USERPROFILE%\.rdcm`, checks each file and leaves the original as it was. If the copy fails, nothing is created, RDPlex says so and closes, and the next start tries again. After that the two versions keep separate folders, so uninstall the MSI once you're happy; its data stays where it was.
 - **Going back:** export your connections from the Store version (**Data > Export connections…**, RDPlex JSON) and import that file into the MSI version with **Import connections…**.
 
@@ -46,7 +46,7 @@ From RDCM 2.3, each release also publishes `RDPlex-<version>-win-x64.zip` (`RDCM
 - **Choose the MSI** for everyday use: Start menu entry, upgrades, repair, uninstall from **Installed apps**, and a check for the .NET runtime before anything is installed.
 - **Choose the ZIP** to try RDPlex without installing it, or where you can't run installers. Extract it to a folder you own and run `RDPlex.exe`. You update it by replacing the folder and remove it by deleting the folder. There's no Start menu entry or uninstall entry.
 - **Runtime:** the ZIP has the same requirements as the MSI, including the .NET 10 Desktop Runtime (x64), but nothing checks for the runtime in advance. If it's missing, Windows shows a prompt to download it when you start `RDPlex.exe`.
-- **Shared data:** both builds keep profiles, preferences, templates and recovery points in `%LOCALAPPDATA%\RDCM` for your Windows account, never in the program folder. A ZIP copy and an installed copy therefore use the same data, and deleting the ZIP folder leaves that data in place. Don't run a newer and an older version against the same data without the backup described above.
+- **Shared data:** both builds keep connections, preferences, templates and recovery points in `%LOCALAPPDATA%\RDCM` for your Windows account, never in the program folder. A ZIP copy and an installed copy therefore use the same data, and deleting the ZIP folder leaves that data in place. Don't run a newer and an older version against the same data without the backup described above.
 
 ## Build and run from source
 
@@ -76,7 +76,7 @@ Run the built-in, dependency-free model and persistence checks with:
 dotnet run --project .\tests\RDPlex.Tests\RDPlex.Tests.csproj
 ```
 
-On your own PC, you can also build and then run `.\tests\RDPlex.Tests\bin\<Configuration>\net10.0-windows\RDPlex.Tests.exe` directly, as [CONTRIBUTING.md](../CONTRIBUTING.md#run-the-checks) describes. The suite runs without contacting an RDP host. It checks that saved profiles and settings contain no password or credential fields. It exercises profile migration and recovery, workspace changes, keyboard routing, WPF windows, the native control and scripted session failures. The runner reports display checks it skips when monitors with different scaling are unavailable. See [local release checks](ARCHITECTURE.md#local-release-checks-14-december-2026) for both build configurations and the remaining manual work.
+On your own PC, you can also build and then run `.\tests\RDPlex.Tests\bin\<Configuration>\net10.0-windows\RDPlex.Tests.exe` directly, as [CONTRIBUTING.md](../CONTRIBUTING.md#run-the-checks) describes. The suite runs without contacting an RDP host. It checks that saved connections and settings contain no password or credential fields. It exercises connection migration and recovery, workspace changes, keyboard routing, WPF windows, the native control and scripted session failures. The runner reports display checks it skips when monitors with different scaling are unavailable. See [local release checks](ARCHITECTURE.md#local-release-checks-14-december-2026) for both build configurations and the remaining manual work.
 
 ## Releasing
 
@@ -89,7 +89,7 @@ On your own PC, you can also build and then run `.\tests\RDPlex.Tests\bin\<Confi
    ```
 
    `RDPlex.exe` and `RDPlex.dll` are signed before packaging, then the MSI is signed. The optional pipeline uses SHA-256, RFC 3161 timestamping, and `signtool verify /pa`. `signtool.exe` comes from the Windows SDK. Pass `-p:SignToolPath=<path>` if it isn't on `PATH`. Signing is optional for RDPlex releases.
-4. **Test the MSI** before publishing it: a clean install, an upgrade from the previous release with profiles present, uninstall (profiles kept) and reinstall, an older version being refused, an upgrade while RDPlex is running, and a connection to a real server from the installed build.
+4. **Test the MSI** before publishing it: a clean install, an upgrade from the previous release with connections present, uninstall (connections kept) and reinstall, an older version being refused, an upgrade while RDPlex is running, and a connection to a real server from the installed build.
 5. **Publish** the MSI and the no-install ZIP, each with its `.sha256` file. The main CI workflow builds both for every candidate (artifact `RDPlex-<version>-windows-release-candidate`) and checks that the ZIP's four files match the MSI's own, from an administrative extraction.
 
 Rules for `installer\Package.wxs`:

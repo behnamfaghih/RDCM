@@ -234,7 +234,7 @@ internal static class SecurityChecks
                 {
                     if (dialog is null) return;
                     var rows = ((ItemsControl)dialog.FindName("DetailsRows")).Items.OfType<SecurityDetailRow>().ToArray();
-                    Check(rows.First().Description.Contains("Not enforced") && rows[1].Description.Contains("NLA use and server requirement: Unknown"));
+                    Check(rows.First().Description.Contains("Not enforced") && rows[1].Description.Contains("Whether the server requires it isn't reported"));
                     Check(AutomationProperties.GetName((ScrollViewer)dialog.FindName("DetailsScroll")) == "Connection security observations");
                     // The scroll viewer takes focus for scrolling; the list itself isn't a second, unnamed Tab stop.
                     var detailsList = (ItemsControl)dialog.FindName("DetailsRows");

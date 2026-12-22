@@ -71,7 +71,7 @@ internal static class TemplateChecks
         Check(!Directory.Exists(Path.Combine(folder, "profile-recovery", "before-1.7.0")), "an environment alone keeps no 1.7.0 display checkpoint");
         Check(new ProfileStore(path).Load().Single().Environment == "Production", "the environment round-trips through the store");
         var listed = store.GetRecoveryPoints().Single(point => point.UpgradeVersion == "1.9.0");
-        Check(listed.DisplayName.StartsWith("Before 1.9.0 profile changes", StringComparison.Ordinal) &&
+        Check(listed.DisplayName.StartsWith("Before 1.9.0 connection changes", StringComparison.Ordinal) &&
               store.ReadRecoveryPoint(listed).Single().Environment is null, "the checkpoint is listed, verified and holds no environment");
         var restore = store.PreviewRestore(store.Load(), listed);
         Check(restore.CanApply && restore.Rows.Single().Reason == "Environment: Production → none.",

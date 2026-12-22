@@ -146,8 +146,8 @@ public partial class MainWindow
         Tabs.Contains(tab) && !tab.PendingClose && tab.Snapshot?.State == RdpSessionState.Failed;
 
     private string? EditUnavailableReason(WorkspaceTab tab) =>
-        tab.Identity.IsTransient ? "Quick Connect sessions have no saved profile to edit."
-        : SavedProfile(tab) is null ? "This connection's saved profile was removed, so there's nothing to edit."
+        tab.Identity.IsTransient ? "Quick Connect sessions have no saved connection to edit."
+        : SavedProfile(tab) is null ? "This connection was removed from your saved connections, so there's nothing to edit."
         : null;
 
     private async void CheckConnection(WorkspaceTab tab)

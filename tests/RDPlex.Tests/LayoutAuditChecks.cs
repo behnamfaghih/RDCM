@@ -683,7 +683,7 @@ internal static class LayoutAuditChecks
             ("Add several connections", () => new AddSeveralDialog(GroupPath.Tree(groups))),
             ("Export connections", () => new ExportDialog(some, some)),
             ("Review import", () => new ProfileReviewDialog(ProfileChangePlan.Import([], some))),
-            ("Restore profiles", () => new ProfileReviewDialog([], _ => throw new InvalidOperationException("No synthetic recovery point."))),
+            ("Restore connections", () => new ProfileReviewDialog([], _ => throw new InvalidOperationException("No synthetic recovery point."))),
             ("Saved views", () => new SavedViewsDialog(new SavedViewStore(Path.Combine(folder, $"views-{amount}.json")), views, "",
                 ConnectionListMode.All, views.FirstOrDefault()?.Id, groups, [], [])),
             ("Saved view editor", () => new SavedViewEditorDialog(text ? "Edit saved view" : "Save current view",

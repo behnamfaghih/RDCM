@@ -2,7 +2,7 @@ namespace RDCM;
 
 /// <summary>Undo is offered only for the file RDCM last saved; anything saved since, inside or outside RDCM, ends it.</summary>
 public sealed class ProfileUndoUnavailableException() : InvalidOperationException(
-    "Undo is no longer available because the saved connections changed since. Use Restore profiles to go back to an earlier recovery point.");
+    "Undo is no longer available because the saved connections changed since. Use Restore connections to go back to an earlier recovery point.");
 
 /// <summary>
 /// A20 (TD-10): the single undo step. It holds, in memory only, the profile list before the last profile change, the

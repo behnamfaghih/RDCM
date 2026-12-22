@@ -387,12 +387,12 @@ public partial class MainWindow
         }
         catch (ProfileSourceChangedException exception)
         {
-            ChoiceDialog.ShowMessage(DialogOwner, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Connections changed", exception.Message, ChoiceDialogKind.Warning);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
         {
             ChoiceDialog.ShowMessage(DialogOwner, unavailableTitle,
-                "The current profiles could not be read or verified. Check file access and try again.", ChoiceDialogKind.Warning);
+                "The current connections could not be read or verified. Check file access and try again.", ChoiceDialogKind.Warning);
         }
     }
 
@@ -401,7 +401,7 @@ public partial class MainWindow
         // The list must still be the one that was reviewed; otherwise nothing is written.
         if (Profiles.Count != plan.Before.Count || Profiles.Where((profile, index) => profile.Id != plan.Before[index].Id).Any())
         {
-            ChoiceDialog.ShowMessage(DialogOwner, "Profiles changed",
+            ChoiceDialog.ShowMessage(DialogOwner, "Connections changed",
                 "The connection list changed while you were reviewing. Nothing was saved. Select the connections and try again.",
                 ChoiceDialogKind.Warning);
             return;
@@ -416,18 +416,18 @@ public partial class MainWindow
         }
         catch (ProfileSourceChangedException exception)
         {
-            ChoiceDialog.ShowMessage(DialogOwner, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Connections changed", exception.Message, ChoiceDialogKind.Warning);
             return;
         }
         catch (NotSupportedException exception)
         {
-            ChoiceDialog.ShowMessage(DialogOwner, "Profile change could not be saved", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Connection change could not be saved", exception.Message, ChoiceDialogKind.Warning);
             return;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
         {
-            ChoiceDialog.ShowMessage(DialogOwner, "Profile change could not be saved",
-                "RDPlex could not save the profiles and their recovery point. Check file access and free disk space, then try again.",
+            ChoiceDialog.ShowMessage(DialogOwner, "Connection change could not be saved",
+                "RDPlex could not save the connections and their recovery point. Check file access and free disk space, then try again.",
                 ChoiceDialogKind.Error);
             return;
         }
@@ -449,7 +449,7 @@ public partial class MainWindow
             RefreshProfileView();
             UpdateWorkspace();
             UpdateSelectionCommands();
-            var removed = $"Removed {changed.Count} profile(s). A recovery point was saved; open sessions stay connected.";
+            var removed = $"Removed {changed.Count} connection(s). A recovery point was saved; open sessions stay connected.";
             // A failed preferences save keeps its message; Ctrl+Z still undoes the removal.
             OfferUndo($"removed {changed.Count} connection(s)", before, SavePreferences(removed) ? removed : null);
         }
@@ -481,10 +481,10 @@ public partial class MainWindow
             UpdateSelectionCommands();
             var moved = plan is { Kind: ProfileChangeKind.MoveToGroup, TargetGroup: { } target } ? target : null;
             OfferUndo(plan is { Kind: ProfileChangeKind.ApplyTemplate, TemplateName: { } template }
-                    ? $"Applied template “{template}” to {changed.Count} profile(s). A recovery point was saved."
+                    ? $"Applied template “{template}” to {changed.Count} connection(s). A recovery point was saved."
                     : moved is null ? $"changed {changed.Count} connection(s)" : $"moved {changed.Count} connection(s) to “{moved}”", before,
                 (moved is null
-                    ? $"Changed {changed.Count} profile(s). A recovery point was saved."
+                    ? $"Changed {changed.Count} connection(s). A recovery point was saved."
                     : $"Moved {changed.Count} connection(s) to “{moved}”. A recovery point was saved.") +
                 (reconnect > 0 ? " Open sessions keep their settings; reconnect to apply." : ""));
         }

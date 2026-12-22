@@ -97,12 +97,12 @@ public partial class MainWindow
         }
         catch (ProfileSourceChangedException exception)
         {
-            ChoiceDialog.ShowMessage(DialogOwner, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Connections changed", exception.Message, ChoiceDialogKind.Warning);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
         {
             ChoiceDialog.ShowMessage(DialogOwner, "Workspace check unavailable",
-                "The current profiles could not be read or verified. Check file access and try again.", ChoiceDialogKind.Warning);
+                "The current connections could not be read or verified. Check file access and try again.", ChoiceDialogKind.Warning);
         }
     }
 
@@ -136,7 +136,7 @@ public partial class MainWindow
         // The list must still be the one that was checked; otherwise nothing is written.
         if (Profiles.Count != plan.Before.Count || Profiles.Where((profile, index) => profile.Id != plan.Before[index].Id).Any())
         {
-            ChoiceDialog.ShowMessage(DialogOwner, "Profiles changed",
+            ChoiceDialog.ShowMessage(DialogOwner, "Connections changed",
                 "The connection list changed while you were reviewing. Nothing was saved. Run the workspace check again.",
                 ChoiceDialogKind.Warning);
             return;
@@ -155,7 +155,7 @@ public partial class MainWindow
             }
             catch (ProfileSourceChangedException exception)
             {
-                ChoiceDialog.ShowMessage(DialogOwner, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+                ChoiceDialog.ShowMessage(DialogOwner, "Connections changed", exception.Message, ChoiceDialogKind.Warning);
                 return;
             }
             catch (NotSupportedException exception)
@@ -166,7 +166,7 @@ public partial class MainWindow
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
             {
                 ChoiceDialog.ShowMessage(DialogOwner, "Fixes could not be saved",
-                    "RDPlex could not save the profiles and their recovery point. Check file access and free disk space, then try again.",
+                    "RDPlex could not save the connections and their recovery point. Check file access and free disk space, then try again.",
                     ChoiceDialogKind.Error);
                 return;
             }

@@ -453,10 +453,10 @@
                                     <ContextMenu x:Name="MoreMenu" Opened="CommandMenu_Opened">
                                         <MenuItem Header="Add several…" Tag="connection.addseveral" Click="CommandMenuItem_Click"
                                                   local:UiAssist.Icon="&#xE710;"
-                                                  AutomationProperties.Name="Add several connection profiles" />
+                                                  AutomationProperties.Name="Add several connections" />
                                         <MenuItem Header="Quick Connect…" Tag="connection.quick" Click="CommandMenuItem_Click"
                                                   local:UiAssist.Icon="&#xE768;"
-                                                  AutomationProperties.Name="Quick Connect without saving a profile" />
+                                                  AutomationProperties.Name="Quick Connect without saving a connection" />
                                         <MenuItem Header="Manage connection templates…" Tag="connection.templates" Click="CommandMenuItem_Click"
                                                   local:UiAssist.Icon="&#xE8B7;"
                                                   AutomationProperties.Name="Manage connection templates" />
@@ -470,16 +470,16 @@
                                         <MenuItem x:Name="ImportMenuItem" Header="Import connections…" Tag="connection.import"
                                                   Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xE8B5;"
                                                   ToolTip="Import .rdp files or an RDPlex JSON export (or drop files on the window)"
-                                                  AutomationProperties.Name="Import connection profiles" />
+                                                  AutomationProperties.Name="Import connections" />
                                         <MenuItem x:Name="ExportMenuItem" Header="Export connections…" Tag="connection.export"
                                                   Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xEDE1;"
                                                   ToolTip="Export all, the selected or one group's connections to a JSON or CSV file"
-                                                  AutomationProperties.Name="Export connection profiles" />
+                                                  AutomationProperties.Name="Export connections" />
                                         <Separator />
-                                        <MenuItem x:Name="RestoreProfilesMenuItem" Header="Restore profiles…" Tag="connection.restore"
+                                        <MenuItem x:Name="RestoreProfilesMenuItem" Header="Restore connections…" Tag="connection.restore"
                                                   Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xE81C;"
-                                                  ToolTip="Review and restore a profile recovery point"
-                                                  AutomationProperties.Name="Restore connection profiles" />
+                                                  ToolTip="Review and restore a connection recovery point"
+                                                  AutomationProperties.Name="Restore connections" />
                                         <MenuItem x:Name="WorkspaceBackupMenuItem" Header="Back up workspace…" Tag="workspace.backup"
                                                   Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xE74E;"
                                                   ToolTip="Create workspace backup…"
@@ -488,7 +488,7 @@
                                 </Button.ContextMenu>
                             </Button>
                             <Button x:Name="NewButton" Grid.Column="4" Style="{StaticResource AccentButton}" Content="New connection" Click="Add_Click" Margin="8,0,0,0"
-                                    VerticalAlignment="Center" ToolTip="New connection (Ctrl+N)" AutomationProperties.Name="Create new connection profile" />
+                                    VerticalAlignment="Center" ToolTip="New connection (Ctrl+N)" AutomationProperties.Name="Create new connection" />
                         </Grid>
 
                         <!-- Beside a session: a small header, search and the sections. -->
@@ -569,26 +569,26 @@
                         ContextMenuOpening="ConnectionsList_ContextMenuOpening"
                         Expander.Expanded="ConnectionGroup_ExpansionChanged"
                         Expander.Collapsed="ConnectionGroup_ExpansionChanged"
-                        AutomationProperties.Name="Connection profiles">
+                        AutomationProperties.Name="Connections">
                             <ListBox.ContextMenu>
                                 <ContextMenu>
                                     <!-- A3: Tag "single" items need exactly one selected connection; "selection" items act on all. -->
                                     <MenuItem Header="Connect" Tag="single" Click="Connect_Click"
                                               local:UiAssist.Icon="&#xE768;" InputGestureText="Enter"
-                                              AutomationProperties.Name="Connect selected profile" />
+                                              AutomationProperties.Name="Connect selected connection" />
                                     <MenuItem x:Name="ConnectSelectedMenuItem" Header="Connect to all selected" Tag="multiple"
                                               Click="ConnectSelected_Click"
                                               local:UiAssist.Icon="&#xE768;" InputGestureText="Ctrl+Shift+Enter"
-                                              AutomationProperties.Name="Connect to all selected profiles" />
+                                              AutomationProperties.Name="Connect to all selected connections" />
                                     <MenuItem Header="Edit…" Tag="single" Click="Edit_Click"
                                               local:UiAssist.Icon="&#xE70F;" InputGestureText="F2"
-                                              AutomationProperties.Name="Edit selected profile" />
+                                              AutomationProperties.Name="Edit selected connection" />
                                     <MenuItem x:Name="BulkEditMenuItem" Header="Edit selected together…" Tag="multiple"
                                               Click="BulkEdit_Click" local:UiAssist.Icon="&#xE70F;"
-                                              AutomationProperties.Name="Edit the selected profiles together" />
+                                              AutomationProperties.Name="Edit the selected connections together" />
                                     <MenuItem x:Name="MoveMenuItem" Header="Move to group…" Tag="selection"
                                               Click="MoveToGroup_Click" local:UiAssist.Icon="&#xE8DE;"
-                                              AutomationProperties.Name="Move the selected profiles to a group" />
+                                              AutomationProperties.Name="Move the selected connections to a group" />
                                     <MenuItem Header="Copy address" Tag="selection" Click="CopyAddress_Click"
                                               local:UiAssist.Icon="&#xE8C8;" InputGestureText="Ctrl+C"
                                               AutomationProperties.Name="Copy the selected connections' addresses" />
@@ -601,21 +601,21 @@
                                               AutomationProperties.Name="Wake the selected computers with Wake-on-LAN" />
                                     <MenuItem Header="Duplicate…" Tag="single" Click="Duplicate_Click"
                                               local:UiAssist.Icon="&#xE8C8;"
-                                              AutomationProperties.Name="Duplicate selected profile" />
+                                              AutomationProperties.Name="Duplicate selected connection" />
                                     <MenuItem x:Name="FavoriteMenuItem" Header="Add to favourites" Tag="single"
                                               Click="ToggleFavorite_Click"
                                               local:UiAssist.Icon="&#xE734;" InputGestureText="Ctrl+D"
-                                              AutomationProperties.Name="Add selected profile to favourites" />
+                                              AutomationProperties.Name="Add selected connection to favourites" />
                                     <MenuItem x:Name="ListRemoveMenuItem" Header="Remove" Tag="selection" Click="Remove_Click"
                                               local:UiAssist.Icon="&#xE74D;" InputGestureText="Del"
-                                              AutomationProperties.Name="Remove selected profile" />
+                                              AutomationProperties.Name="Remove selected connection" />
                                     <Separator />
                                     <MenuItem Header="New connection…" Click="Add_Click"
                                               local:UiAssist.Icon="&#xE710;" InputGestureText="Ctrl+N"
-                                              AutomationProperties.Name="Create new connection profile" />
+                                              AutomationProperties.Name="Create new connection" />
                                     <MenuItem Header="Add several…" Click="AddSeveral_Click"
                                               local:UiAssist.Icon="&#xE710;"
-                                              AutomationProperties.Name="Add several connection profiles" />
+                                              AutomationProperties.Name="Add several connections" />
                                 </ContextMenu>
                             </ListBox.ContextMenu>
 
@@ -745,7 +745,7 @@
                                          local:UiAssist.Placeholder="Search connections"
                                          TextChanged="SearchBox_TextChanged"
                                          PreviewKeyDown="SearchBox_PreviewKeyDown"
-                                         AutomationProperties.Name="Search connection profiles"
+                                         AutomationProperties.Name="Search connections"
                                          AutomationProperties.HelpText="Search names, hosts, users, groups, tags, and notes. Use Filters to narrow the list."
                                          ToolTip="Search connections and tags (Ctrl+F)" />
                                 <Button x:Name="SearchClearButton" Style="{StaticResource IconButton}"
@@ -753,7 +753,7 @@
                                         local:UiAssist.Icon="&#xE711;" local:UiAssist.IconSize="10"
                                         Click="ClearSearch_Click" Visibility="Collapsed" IsTabStop="False"
                                         ToolTip="Clear search (Esc)"
-                                        AutomationProperties.Name="Clear profile search" />
+                                        AutomationProperties.Name="Clear search" />
                             </Grid>
                         </Decorator>
                         <Decorator>

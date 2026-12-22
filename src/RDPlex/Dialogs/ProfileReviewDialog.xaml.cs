@@ -20,22 +20,22 @@ public partial class ProfileReviewDialog : Window
         {
             case ProfileChangeKind.BulkEdit:
                 Title = "Review changes to selected connections";
-                DescriptionText.Text = "RDPlex saves a recovery point before changing the selected profiles. Open sessions stay connected; reconnect them to use the new values.";
+                DescriptionText.Text = "RDPlex saves a recovery point before changing the selected connections. Open sessions stay connected; reconnect them to use the new values.";
                 ApplyButton.Content = "_Apply changes";
                 break;
             case ProfileChangeKind.BulkRemove:
                 Title = "Review removal of selected connections";
-                DescriptionText.Text = "RDPlex saves a recovery point before removing the selected profiles. Removed profiles leave Favourites and Recent. Open sessions stay connected.";
-                ApplyButton.Content = "_Remove profiles";
+                DescriptionText.Text = "RDPlex saves a recovery point before removing the selected connections. Removed connections leave Favourites and Recent. Open sessions stay connected.";
+                ApplyButton.Content = "_Remove connections";
                 break;
             case ProfileChangeKind.MoveToGroup:
                 Title = "Review moving connections to a group";
-                DescriptionText.Text = "RDPlex saves a recovery point before moving the selected profiles. Only their group changes. Open sessions stay connected.";
+                DescriptionText.Text = "RDPlex saves a recovery point before moving the selected connections. Only their group changes. Open sessions stay connected.";
                 ApplyButton.Content = "_Move connections";
                 break;
             case ProfileChangeKind.ApplyTemplate:
                 Title = "Review applying a template";
-                DescriptionText.Text = "RDPlex saves a recovery point before copying the template's values into the selected profiles. They keep these copies if the template changes later. Open sessions stay connected; reconnect them to use the new values.";
+                DescriptionText.Text = "RDPlex saves a recovery point before copying the template's values into the selected connections. They keep these copies if the template changes later. Open sessions stay connected; reconnect them to use the new values.";
                 ApplyButton.Content = "_Apply template";
                 break;
             case ProfileChangeKind.WorkspaceCheck:
@@ -66,11 +66,11 @@ public partial class ProfileReviewDialog : Window
         InitializeComponent();
         ThemeManager.TrackWindow(this);
         WindowPlacer.TrackDialog(this);
-        Title = restore ? "Restore connection profiles" : "Review profile import";
+        Title = restore ? "Restore connections" : "Review connection import";
         DescriptionText.Text = restore
-            ? "RDPlex saves your current profiles before restoring. Removed profiles leave Favourites and Recent. Open sessions stay connected."
-            : "RDPlex saves a recovery point before adding eligible profiles.";
-        ApplyButton.Content = restore ? "_Restore profiles" : "_Apply import";
+            ? "RDPlex saves your current connections before restoring. Removed connections leave Favourites and Recent. Open sessions stay connected."
+            : "RDPlex saves a recovery point before adding eligible connections.";
+        ApplyButton.Content = restore ? "_Restore connections" : "_Apply import";
         Loaded += (_, _) => CancelButton.Focus();
     }
 

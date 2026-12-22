@@ -83,7 +83,7 @@ public partial class MainWindow
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
         {
             ChoiceDialog.ShowMessage(DialogOwner, "Undo could not be saved",
-                "RDPlex could not save the profiles and their recovery point. Check file access and free disk space, then try again.",
+                "RDPlex could not save the connections and their recovery point. Check file access and free disk space, then try again.",
                 ChoiceDialogKind.Error);
             return;
         }

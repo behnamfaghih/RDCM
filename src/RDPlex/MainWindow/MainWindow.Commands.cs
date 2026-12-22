@@ -34,7 +34,7 @@ public partial class MainWindow
         _commands.Add(new AppCommand
         {
             Id = "connection.new", Title = "New connection…", Category = ConnectionsCategory, Icon = "\uE710",
-            Shortcut = new(Key.N, ModifierKeys.Control), Keywords = "add create profile",
+            Shortcut = new(Key.N, ModifierKeys.Control), Keywords = "add create connection profile",
             Execute = () => Add_Click(this, new RoutedEventArgs())
         });
         _commands.Add(new AppCommand
@@ -161,7 +161,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "connection.restore", Title = "Restore connection profiles…", Category = ConnectionsCategory, Icon = "\uE81C",
+            Id = "connection.restore", Title = "Restore connections…", Category = ConnectionsCategory, Icon = "\uE81C",
             Keywords = "backup recover undo import recovery point", Execute = () => RestoreProfiles_Click(this, new RoutedEventArgs())
         });
         _commands.Add(new AppCommand
@@ -253,7 +253,7 @@ public partial class MainWindow
         {
             Id = "session.saveasconnection", Title = "Save Quick Connect session as connection…", Category = SessionsCategory, Icon = "\uE74E",
             ActsOnCurrentSession = true,
-            Keywords = "keep add new profile remember temporary private",
+            Keywords = "keep add new connection profile remember temporary private",
             CanExecute = () => CurrentTab is { PendingClose: false, Identity.IsTransient: true },
             Execute = () => { if (CurrentTab is { } tab) SaveSessionAsConnection(tab); }
         });

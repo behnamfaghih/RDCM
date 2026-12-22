@@ -23,7 +23,7 @@ public static class CredentialEligibility
     {
         if (approved.ProfileId is null || current.ProfileId is null)
         {
-            return new(CredentialEligibilityStatus.Blocked, "Quick Connect has no saved profile binding.");
+            return new(CredentialEligibilityStatus.Blocked, "Quick Connect has no saved connection binding.");
         }
         if (!current.IsCurrent || !approved.IsCurrent || current.AttemptId == Guid.Empty ||
             current.Generation <= 0 || current.AttemptId != approved.AttemptId || current.Generation != approved.Generation)
@@ -36,7 +36,7 @@ public static class CredentialEligibility
             !string.Equals(current.Host, approved.Host, StringComparison.OrdinalIgnoreCase) || current.Port != approved.Port ||
             !string.Equals(current.Username, approved.Username, StringComparison.Ordinal))
         {
-            return new(CredentialEligibilityStatus.Blocked, "The endpoint, port, username or profile binding is invalid or changed.");
+            return new(CredentialEligibilityStatus.Blocked, "The endpoint, port, username or connection binding is invalid or changed.");
         }
         (Evidence Observed, string Setting)[] required =
         [

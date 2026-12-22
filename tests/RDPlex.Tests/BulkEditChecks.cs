@@ -316,7 +316,7 @@ internal static class BulkEditChecks
                 Click(Expect<ProfileReviewDialog>(window), "ApplyButton");
             }, window =>
             {
-                Check(window is ChoiceDialog && window.Title == "Profiles changed", $"a stale review reports 'Profiles changed', not '{window.Title}'");
+                Check(window is ChoiceDialog && window.Title == "Connections changed", $"a stale review reports 'Profiles changed', not '{window.Title}'");
                 window.Close();
             });
             Check(store.GetRecoveryPoints().Count == 0 && owner.Profiles.Select(profile => profile.Group).OrderBy(group => group)
@@ -350,7 +350,7 @@ internal static class BulkEditChecks
                 "the edited connections stay selected and announced");
             Check(owner.Tabs.Single() == tab && tab.Identity == identity && tab.Identity.Username == "alice" && tabs.Items.Contains(tab.Container),
                 "the open session tab stays open with the settings it started with");
-            Check(Find<TextBlock>(owner, "StatusText").Text.StartsWith("Changed 2 profile(s). A recovery point was saved.", StringComparison.Ordinal),
+            Check(Find<TextBlock>(owner, "StatusText").Text.StartsWith("Changed 2 connection(s). A recovery point was saved.", StringComparison.Ordinal),
                 "the status reports the change and the recovery point");
 
             // Delete with two selected reviews removing both.
@@ -358,7 +358,7 @@ internal static class BulkEditChecks
             {
                 var review = Expect<ProfileReviewDialog>(window);
                 Check(review.Plan is { Kind: ProfileChangeKind.BulkRemove } && review.Title == "Review removal of selected connections" &&
-                      (string)Find<Button>(review, "ApplyButton").Content == "_Remove profiles" &&
+                      (string)Find<Button>(review, "ApplyButton").Content == "_Remove connections" &&
                       review.Plan.Rows.Count(row => row.Action == "Remove") == 2, "Remove with two selected opens the removal review");
                 Click(review, "ApplyButton");
             });

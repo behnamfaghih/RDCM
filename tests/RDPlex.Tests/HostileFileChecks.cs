@@ -22,14 +22,14 @@ internal static class HostileFileChecks
 
     private const string ConnectionsNewer =
         "The connections file was saved in a newer format by a later version of RDPlex. Open it with that version. RDPlex won't change the file.";
-    private const string ConnectionsDamaged = "Restore a verified recovery point before saving over the damaged profiles.";
+    private const string ConnectionsDamaged = "Restore a verified recovery point before saving over the damaged connections.";
     private const string SettingsUnsupported = "The preferences use an unsupported format.";
     private const string TemplatesInvalid = "The template file is invalid.";
     private const string TemplatesMissing = "The template file is missing required data.";
     private const string ViewsInvalid = "The saved views file is invalid.";
     private const string ViewsVersion = "The saved views file has an invalid version.";
     // What Import connections shows for a JsonException (MainWindow.ImportFiles).
-    private const string NotAnExport = "The selected file is not a valid RDPlex profile export.";
+    private const string NotAnExport = "The selected file is not a valid RDPlex connection export.";
     private const string BackupUnverified = "RDPlex could not verify the workspace backup.";
     // Not a message: a JSON import that the review lists with U+FFFD in place of the invalid bytes.
     private const string ReadWithReplacement = "(read with U+FFFD)";
@@ -885,7 +885,7 @@ internal static class HostileFileChecks
     // ProfileStore.SafeJsonMessage's form: a line and a value-free description, never the reader's own text.
     private static bool SafeJson(Exception? error) => error is JsonException { Message: var message } &&
         (message.StartsWith("The data isn't in a form this version can read", StringComparison.Ordinal) ||
-         message is "The connection profile file must contain a JSON array." or "The settings file must contain a JSON object.") &&
+         message is "The connection file must contain a JSON array." or "The settings file must contain a JSON object.") &&
         !message.Contains("Fictional", StringComparison.OrdinalIgnoreCase);
 
     private static byte[] Utf8(string text) => Encoding.UTF8.GetBytes(text);

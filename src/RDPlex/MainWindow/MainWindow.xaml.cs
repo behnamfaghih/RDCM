@@ -55,7 +55,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _templateStore = new TemplateStore(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(store.FilePath))!, "templates.json"));
         _savedViewStore = new SavedViewStore(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(store.FilePath))!, "savedviews.json"));
         InitializeComponent();
-        StorageNote.ToolTip = $"Profiles are stored locally in {DataLocation.DisplayFolder}. RDPlex never saves passwords: " +
+        StorageNote.ToolTip = $"Connections are stored locally in {DataLocation.DisplayFolder}. RDPlex never saves passwords: " +
             "Windows signs you in, and Windows may remember the sign-in in Credential Manager.";
         ThemeManager.TrackWindow(this);
         LoadSettings();
@@ -340,7 +340,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 [
                     new("Save", "Save, and keep the open session unchanged", true),
                     new("Save and reconnect", "Save and reconnect with the new settings"),
-                    new("Cancel", "Cancel profile changes")
+                    new("Cancel", "Cancel connection changes")
                 ],
                 ChoiceDialogKind.Information) { Owner = DialogOwner };
             if (choice.ShowDialog() != true || choice.SelectedChoice == 2)
@@ -391,7 +391,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         UpdateConnectionCount();
         UpdateRecentRanks();
         OfferUndo($"updated “{current.Name}”", before, activeTabs.Count > 0 && !reconnect && !tagsOnly
-            ? $"Saved {current.Name}. Profile changed; reconnect to apply."
+            ? $"Saved {current.Name}. Connection changed; reconnect to apply."
             : $"Updated {current.Name}");
     }
 
@@ -421,7 +421,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 [
                     new("Remove", "Remove the saved connection, and keep its sessions open", true),
                     new("Remove and disconnect", "Remove and disconnect its sessions"),
-                    new("Cancel", "Cancel profile removal")
+                    new("Cancel", "Cancel connection removal")
                 ]) { Owner = DialogOwner };
             if (choice.ShowDialog() != true || choice.SelectedChoice == 2)
             {
@@ -432,11 +432,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         else
         {
             var confirm = new ChoiceDialog(
-                "Remove connection profile",
-                $"Remove the saved profile “{profile.Name}”? No active session uses this profile.",
+                "Remove connection",
+                $"Remove the saved connection “{profile.Name}”? No active session uses this connection.",
                 [
-                    new("Remove", "Remove the saved connection profile", true),
-                    new("Cancel", "Keep the saved connection profile")
+                    new("Remove", "Remove the saved connection", true),
+                    new("Cancel", "Keep the saved connection")
                 ]) { Owner = DialogOwner };
             if (confirm.ShowDialog() != true || confirm.SelectedChoice != 0)
             {
@@ -1536,18 +1536,18 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 };
             }
             AutomationProperties.SetName(ListRemoveMenuItem,
-                count > 1 ? $"Remove {count} selected profiles" : "Remove selected profile");
+                count > 1 ? $"Remove {count} selected connections" : "Remove selected connection");
             UpdateWakeMenuItem();
             ConnectSelectedMenuItem.Header = count > 1 ? $"Connect to all {count} selected" : "Connect to all selected";
             AutomationProperties.SetName(ConnectSelectedMenuItem,
-                count > 1 ? $"Connect to all {count} selected profiles" : "Connect to all selected profiles");
+                count > 1 ? $"Connect to all {count} selected connections" : "Connect to all selected connections");
         }
         UpdateSelectionAnnouncement(count);
         var isFavorite = selected is not null && _favoriteIds.Contains(selected.Id);
         FavoriteMenuItem.Header = isFavorite ? "Remove from favourites" : "Add to favourites";
         UiAssist.SetIcon(FavoriteMenuItem, isFavorite ? "\uE735" : "\uE734");
         AutomationProperties.SetName(FavoriteMenuItem,
-            isFavorite ? "Remove selected profile from favourites" : "Add selected profile to favourites");
+            isFavorite ? "Remove selected connection from favourites" : "Add selected connection to favourites");
     }
 
     private void ConnectionsList_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
@@ -1655,8 +1655,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         ConnectionCountText.Visibility = narrowed || _onHome ? Visibility.Visible : Visibility.Collapsed;
         ConnectionCountText.Text = narrowed ? $"{filtered} of {Profiles.Count}" : $"{Profiles.Count}";
         AutomationProperties.SetName(ConnectionCountText, narrowed
-            ? $"Showing {filtered} of {Profiles.Count} profiles"
-            : $"{Profiles.Count} saved profile{(Profiles.Count == 1 ? "" : "s")}");
+            ? $"Showing {filtered} of {Profiles.Count} connections"
+            : Profiles.Count == 1 ? "1 saved connection" : $"{Profiles.Count} saved connections");
         UpdateSectionCounts();
         UpdateSavedViewIndicator();
         UpdateProfileEmptyState();
@@ -1673,7 +1673,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (Profiles.Count == 0)
         {
             ShowProfileEmptyState("\uE7F4", "No connections yet",
-                "Create a connection profile to start your remote desktop workspace.", "New connection", accent: true);
+                "Create a connection to start your remote desktop workspace.", "New connection", accent: true);
             return;
         }
 
@@ -1790,7 +1790,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         catch (ProfileSourceChangedException exception)
         {
-            ChoiceDialog.ShowMessage(DialogOwner, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Connections changed", exception.Message, ChoiceDialogKind.Warning);
         }
         catch (NotSupportedException exception)
         {
@@ -1799,7 +1799,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         catch (Exception exception) when (exception is InvalidDataException or JsonException)
         {
             ChoiceDialog.ShowMessage(DialogOwner, "Couldn't verify a recovery copy",
-                "Your changes were kept off disk. Check the profile recovery files before saving again.", ChoiceDialogKind.Warning);
+                "Your changes were kept off disk. Check the connection recovery files before saving again.", ChoiceDialogKind.Warning);
         }
         catch (IOException exception)
         {
@@ -2034,7 +2034,7 @@ public sealed class WorkspaceTab(SessionIdentity identity, EmbeddedRdpControl se
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ProfileChanged)));
             if (value)
             {
-                Status = $"{Status} · Profile changed; reconnect to apply";
+                Status = $"{Status} · Connection changed; reconnect to apply";
             }
         }
     }

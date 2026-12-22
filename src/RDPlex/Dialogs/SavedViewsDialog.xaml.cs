@@ -96,7 +96,7 @@ public partial class SavedViewsDialog : Window
     private void Delete_Click(object sender, RoutedEventArgs e)
     {
         if (Selected is not { } view) return;
-        var confirm = new ChoiceDialog("Delete saved view", $"Delete “{view.Name}”? Your connection profiles are kept.",
+        var confirm = new ChoiceDialog("Delete saved view", $"Delete “{view.Name}”? Your connections are kept.",
             [new("Delete view", "Remove this saved view"), new("Cancel", "Keep this saved view", true, true)]) { Owner = this };
         if (confirm.ShowDialog() == true && confirm.SelectedChoice == 0)
             Save(Views.Where(item => item.Id != view.Id).ToArray(), null);

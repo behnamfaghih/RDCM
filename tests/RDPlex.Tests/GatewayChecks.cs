@@ -56,7 +56,7 @@ internal static class GatewayChecks
                     !new[] { "password", "credential", "domain" }.Any(word => text.Contains(word, StringComparison.OrdinalIgnoreCase)),
                 "It is saved with no sign-in detail and read back.");
             var listed = store.GetRecoveryPoints().Single(point => point.UpgradeVersion == "2.4.0");
-            Require(listed.DisplayName.StartsWith("Before 2.4.0 profile changes", StringComparison.Ordinal) &&
+            Require(listed.DisplayName.StartsWith("Before 2.4.0 connection changes", StringComparison.Ordinal) &&
                     store.ReadRecoveryPoint(listed).Single().Gateway is null, "The checkpoint is listed, verified and holds the connection without it.");
             var restore = store.PreviewRestore(store.Load(), listed);
             Require(restore.CanApply && restore.Rows.Single().Reason == $"RD Gateway: “{GatewayHost}”, sign-in shared → none.",

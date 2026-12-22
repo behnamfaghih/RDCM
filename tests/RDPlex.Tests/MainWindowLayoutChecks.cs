@@ -26,12 +26,12 @@ internal static class MainWindowLayoutChecks
     // C2: names from before the regrouping are kept, so assistive technology finds the same commands.
     private static readonly (string Element, string Name)[] KeptNames =
     [
-        ("NewButton", "Create new connection profile"),
+        ("NewButton", "Create new connection"),
         ("CommandPaletteButton", "Open command palette"),
-        ("ListRemoveMenuItem", "Remove selected profile"),
-        ("ImportMenuItem", "Import connection profiles"),
-        ("ExportMenuItem", "Export connection profiles"),
-        ("RestoreProfilesMenuItem", "Restore connection profiles"),
+        ("ListRemoveMenuItem", "Remove selected connection"),
+        ("ImportMenuItem", "Import connections"),
+        ("ExportMenuItem", "Export connections"),
+        ("RestoreProfilesMenuItem", "Restore connections"),
         ("WorkspaceBackupMenuItem", "Create workspace backup")
     ];
 
@@ -45,7 +45,7 @@ internal static class MainWindowLayoutChecks
         ("Check workspace…", "view.workspaceCheck"),
         ("Import connections…", "connection.import"),
         ("Export connections…", "connection.export"),
-        ("Restore profiles…", "connection.restore"),
+        ("Restore connections…", "connection.restore"),
         ("Back up workspace…", "workspace.backup")
     ];
 

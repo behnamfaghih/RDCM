@@ -51,7 +51,7 @@ internal static class AdminSessionChecks
             Require(File.ReadAllText(path).Contains("\"AdminSession\": true", StringComparison.Ordinal) &&
                     new ProfileStore(path).Load().Single().AdminSession, "It is saved and read back.");
             var listed = store.GetRecoveryPoints().Single(point => point.UpgradeVersion == "2.1.0");
-            Require(listed.DisplayName.StartsWith("Before 2.1.0 profile changes", StringComparison.Ordinal) &&
+            Require(listed.DisplayName.StartsWith("Before 2.1.0 connection changes", StringComparison.Ordinal) &&
                     !store.ReadRecoveryPoint(listed).Single().AdminSession, "The checkpoint is listed, verified and holds the connection without it.");
             var restore = store.PreviewRestore(store.Load(), listed);
             Require(restore.CanApply && restore.Rows.Single().Reason == "Administrative session: on → off.",

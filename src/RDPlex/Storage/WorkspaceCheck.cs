@@ -221,7 +221,7 @@ public static class WorkspaceCheck
             }
             else if (since is { } start && start <= cutoff)
             {
-                detail = $"No connection to this profile appears in the complete history retained since {Date(start)}, {StaleDays} or more days ago.";
+                detail = $"It has no recorded use in the complete history retained since {Date(start)}, {StaleDays} or more days ago.";
             }
             else
             {

@@ -163,7 +163,7 @@ public partial class MainWindow
         SearchClearButton.Visibility = _activeSavedView is not null || SearchBox.Text.Length > 0
             ? Visibility.Visible : Visibility.Collapsed;
         SearchClearButton.ToolTip = _activeSavedView is null ? "Clear search (Esc)" : "Leave saved view (Esc)";
-        AutomationProperties.SetName(SearchClearButton, _activeSavedView is null ? "Clear profile search" : "Leave saved view");
+        AutomationProperties.SetName(SearchClearButton, _activeSavedView is null ? "Clear search" : "Leave saved view");
         var label = _activeSavedView is { } view
             ? "View: " + view.Name + (view.Search != SearchBox.Text.Trim() || view.Mode != _listMode ? " (modified)" : "")
             : "";
@@ -207,12 +207,12 @@ public partial class MainWindow
         }
         catch (ProfileSourceChangedException exception)
         {
-            ChoiceDialog.ShowMessage(owner, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(owner, "Connections changed", exception.Message, ChoiceDialogKind.Warning);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
         {
             ChoiceDialog.ShowMessage(owner, "Tag change could not be saved",
-                "Check access and free disk space for the profiles and recovery files, then try again.", ChoiceDialogKind.Warning);
+                "Check access and free disk space for the connections and recovery files, then try again.", ChoiceDialogKind.Warning);
         }
         return false;
     }
@@ -221,7 +221,7 @@ public partial class MainWindow
     {
         if (_profilesLoaded) return true;
         ChoiceDialog.ShowMessage(DialogOwner, "Connections are unavailable",
-            "RDPlex could not load the saved inventory. Restore a verified recovery point or repair the profile file before saving changes.",
+            "RDPlex could not load the saved inventory. Restore a verified recovery point or repair the connection file before saving changes.",
             ChoiceDialogKind.Warning);
         return false;
     }

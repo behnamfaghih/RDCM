@@ -100,7 +100,7 @@ public sealed class ProfileChangePlan
         {
             var profile = incoming[index];
             var title = RowName(profile, index);
-            var issue = InvalidReason(profile) ?? (ids.Contains(profile!.Id) ? "A profile with this identifier is already present." : null);
+            var issue = InvalidReason(profile) ?? (ids.Contains(profile!.Id) ? "A connection with this identifier is already present." : null);
             if (issue is not null)
             {
                 rows.Add(new(title, "Skip", issue));
@@ -116,7 +116,7 @@ public sealed class ProfileChangePlan
                 if (ProfileIdentity.Compare(named, profile) == DuplicateKind.Exact)
                 {
                     rows.Add(new(title, "Skip",
-                        $"A profile with this name and the same computer, port and username is already {where} as {Quoted(named.Name)}.{RdcmOnlyNote(named, saved)}")
+                        $"A connection with this name and the same computer, port and username is already {where} as {Quoted(named.Name)}.{RdcmOnlyNote(named, saved)}")
                         { Comparison = comparison });
                     continue;
                 }
@@ -130,7 +130,7 @@ public sealed class ProfileChangePlan
                 if (choice == ImportChoice.Skip)
                 {
                     rows.Add(new(title, "Skip",
-                        $"A profile with this name but a different configuration is already {where} as {Quoted(named.Name)}. Choose Add as copy to keep both.{RdcmOnlyNote(named, saved)}")
+                        $"A connection with this name but a different configuration is already {where} as {Quoted(named.Name)}. Choose Add as copy to keep both.{RdcmOnlyNote(named, saved)}")
                         { Options = options, Choice = choice, Comparison = comparison });
                     continue;
                 }
@@ -262,7 +262,7 @@ public sealed class ProfileChangePlan
             var file = files[index];
             var profile = file.Profile;
             var issue = file.SkipReason ?? InvalidReason(profile) ??
-                (ids.Contains(profile!.Id) ? "A profile with this identifier is already present." : null);
+                (ids.Contains(profile!.Id) ? "A connection with this identifier is already present." : null);
             if (issue is not null)
             {
                 rows.Add(new(PreviewLabel(file.RowLabel ?? file.FileName), "Skip", issue));
@@ -394,7 +394,7 @@ public sealed class ProfileChangePlan
 
     // A row the reviewer explicitly skipped stays skipped when another row's choice removes its conflict (A2).
     private static ProfileChangeRow KeptSkip(string title) =>
-        new(title, "Skip", "Skipped as you chose. After your other choices it no longer matches another profile; choose Add to include it.")
+        new(title, "Skip", "Skipped as you chose. After your other choices it no longer matches another connection; choose Add to include it.")
             { Options = KeptSkipOptions, Choice = ImportChoice.Skip };
 
     private static string Quoted(string name) => $"“{PreviewLabel(name.Trim())}”";
@@ -483,7 +483,7 @@ public sealed class ProfileChangePlan
         }
         var hasChanges = added + replaced + removed > 0;
         var summary = hasChanges ? $"{added} to add · {replaced} to replace · {removed} to remove"
-            : "Your profiles already match this recovery point.";
+            : "Your connections already match this recovery point.";
         return new(current, result, rows, summary, hasChanges, isRestore: true);
     }
 
@@ -496,7 +496,7 @@ public sealed class ProfileChangePlan
     }
 
     private static string? InvalidReason(ConnectionProfile? profile) =>
-        profile is null ? "This entry does not contain a connection profile." : ProfileValidation.Validate(profile, [])?.Message;
+        profile is null ? "This entry does not contain a connection." : ProfileValidation.Validate(profile, [])?.Message;
 
     private static string RowName(ConnectionProfile? profile, int index) =>
         string.IsNullOrWhiteSpace(profile?.Name) ? $"Entry {index + 1}" : PreviewLabel(profile.Name);
@@ -531,7 +531,7 @@ public sealed class ProfileChangePlan
             after[index] = updated;
             rows.Add(new(PreviewLabel(profile.Name), replacement is null ? "Remove tag" : "Rename tag", description.TrimStart()));
         }
-        return new(current, after, rows, $"{rows.Count} profiles affected", rows.Count > 0, isRestore: false,
+        return new(current, after, rows, $"{rows.Count} connections affected", rows.Count > 0, isRestore: false,
             normalizeGroups: false) { Kind = ProfileChangeKind.TagChange };
     }
 

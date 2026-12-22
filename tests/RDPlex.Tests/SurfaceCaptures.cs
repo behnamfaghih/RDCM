@@ -144,7 +144,7 @@ internal static class SurfaceCaptures
             ("Add several connections", () => new AddSeveralDialog(GroupPath.Tree(groups))),
             ("Export connections", () => new ExportDialog(profiles, some)),
             ("Review import", () => new ProfileReviewDialog(ProfileChangePlan.Import([], profiles))),
-            ("Restore profiles", () => new ProfileReviewDialog(
+            ("Restore connections", () => new ProfileReviewDialog(
                 [.. Enumerable.Range(0, 3).Select(index => new ProfileRecoveryPoint("demo", new DateTimeOffset(2026, 12, 18 - 3 * index, 16, 42 - 11 * index, 7, TimeSpan.Zero)))],
                 _ => ProfileChangePlan.Restore(profiles, Earlier()))),
             ("Saved views", () => new SavedViewsDialog(new SavedViewStore(Path.Combine(folder, "views.json")), views, "", ConnectionListMode.All, views[0].Id, groups, tags, [])),

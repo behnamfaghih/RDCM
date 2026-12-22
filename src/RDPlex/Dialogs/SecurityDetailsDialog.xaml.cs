@@ -13,7 +13,7 @@ public partial class SecurityDetailsDialog : Window
         InitializeComponent();
         ThemeManager.TrackWindow(this);
         WindowPlacer.TrackDialog(this);
-        ScopeText.Text = "Client settings were read for this connection attempt. Policy is read again when RDPlex starts a new attempt.";
+        ScopeText.Text = "As read for this connection attempt. RDPlex reads Windows' policies again for each new attempt.";
         DetailsRows.ItemsSource = SecurityDetails.For(snapshot);
         Loaded += (_, _) => DetailsScroll.Focus();
     }
@@ -60,17 +60,17 @@ public static class SecurityDetails
         };
         var policy = identity?.PolicyState switch
         {
-            PolicyReadState.Configured => $"Managed by Windows, {Level(identity.PolicySetting)}",
-            PolicyReadState.NotConfigured => "Not configured",
-            PolicyReadState.Invalid => "Unrecognized value",
-            _ => "Unknown"
+            PolicyReadState.Configured => $"set by your organization to {Level(identity.PolicySetting)}",
+            PolicyReadState.NotConfigured => "not set",
+            PolicyReadState.Invalid => "set to a value RDPlex doesn't know",
+            _ => "unknown"
         };
         var source = identity?.Source switch
         {
-            ServerAuthenticationSource.MachinePolicy when identity.Effective is null => "Windows policy present; enforcement unconfirmed",
-            ServerAuthenticationSource.MachinePolicy => "Windows policy confirmed by native read-back",
-            ServerAuthenticationSource.Application => "RDPlex request confirmed by the control",
-            _ => "Native read-back or unknown"
+            ServerAuthenticationSource.MachinePolicy when identity.Effective is null => "A Windows policy is set, but its effect couldn't be confirmed.",
+            ServerAuthenticationSource.MachinePolicy => "The Windows policy is in effect.",
+            ServerAuthenticationSource.Application => "RDPlex's request is in effect.",
+            _ => "What is in effect couldn't be confirmed."
         };
         var settings = snapshot.Security;
         var type = settings?.AuthenticationType switch
@@ -83,30 +83,29 @@ public static class SecurityDetails
         };
         var rows = new List<SecurityDetailRow>
         {
-            new("Server identity", $"{identityText}\nRequested: {Level(identity?.Requested ?? ServerAuthentication.RequestedMode)}. " +
-                $"Control: {Level(identity?.ControlSetting)}. Windows policy: {policy}. Evidence: {source}."),
-            new("Authentication", $"CredSSP support requested. Control setting: {OnOff(settings?.Native.CredSspSetting)}. " +
-                $"Server authentication type reported after connect: {type}. NLA use and server requirement: Unknown."),
+            new("Server identity", $"{identityText}\n{source} RDPlex asked for {Level(identity?.Requested ?? ServerAuthentication.RequestedMode)}; " +
+                $"Remote Desktop reports {Level(identity?.ControlSetting)}. Windows policy: {policy}."),
+            new("Authentication", $"The server's identity was checked with: {type}. " +
+                $"RDPlex asks for Network Level Authentication (CredSSP); Remote Desktop reports {OnOff(settings?.Native.CredSspSetting)}. " +
+                "Whether the server requires it isn't reported."),
             new("Credential delegation", $"Saved credentials: {DescribePolicy(settings?.Native.Policy.SavedDelegation)}. " +
                 $"Default credentials: {DescribePolicy(settings?.Native.Policy.DefaultDelegation)}. " +
-                "These are local policy observations. Target-specific permission could not be confirmed."),
+                "These are the policies of this PC. Whether they allow this computer couldn't be confirmed."),
             new("Password saving policy", $"{DescribePolicy(settings?.Native.Policy.PasswordSaving)}. " + (settings is null ? "" :
                 EmbeddedRdpControl.CredentialSavingAllowed(settings.Native.Policy.PasswordSaving)
                     ? "Windows may offer to remember the sign-in; remove it in Windows Credential Manager. "
-                    : "Windows won't offer to remember the sign-in. ") + "RDPlex does not save passwords."),
-            new("Future credential handoff", settings?.GetEligibility(snapshot) is { } eligibility
-                ? $"{eligibility.Status}. {eligibility.Reason}" : "Unknown. No native attempt has reported security settings.")
+                    : "Windows won't offer to remember the sign-in. ") + "RDPlex does not save passwords.")
         };
         if (settings is null || settings.Native.Resources.Count == 0)
         {
-            rows.Add(new("Local resources", "Unknown. The control has not confirmed local resource settings for this attempt."));
+            rows.Add(new("Local resources", "Unknown. Remote Desktop hasn't confirmed the settings of this attempt."));
         }
         else
         {
-            rows.Add(new("Local resources", "The values below are client read-back. Remote-side policy and resource availability are unknown."));
+            rows.Add(new("Local resources", "What this PC offers to the remote computer. The remote computer may allow less."));
             rows.AddRange(settings.Native.Resources.Select(resource => new SecurityDetailRow(resource.Name,
-                $"Requested: {resource.Requested}. Control: {resource.DescribeControl()}." +
-                (resource.RequestAccepted ? "" : " The requested change could not be confirmed."))));
+                $"RDPlex asked for {resource.Requested}; Remote Desktop reports {resource.DescribeControl()}." +
+                (resource.RequestAccepted ? "" : " The change couldn't be confirmed."))));
         }
         return rows;
     }
