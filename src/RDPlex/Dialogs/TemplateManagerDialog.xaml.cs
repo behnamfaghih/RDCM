@@ -184,7 +184,7 @@ public partial class TemplateManagerDialog : Window
         {
             if (!string.IsNullOrEmpty(value)) rows.Add(new(label, value));
         }
-        Add("Environment", template.Environment);
+        if (!string.IsNullOrEmpty(template.Environment)) rows.Add(new("Environment", template.Environment, template.Environment));
         Add("Username", template.Username);
         Add("Tags", string.Join(", ", template.Tags ?? []));
         if (template.Display is { } display)

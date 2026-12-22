@@ -46,6 +46,7 @@ public partial class MainWindow
     {
         var open = Tabs.Count(tab => tab.Snapshot?.State != RdpSessionState.Disposed);
         var connected = Tabs.Count(tab => !tab.PendingClose && tab.Snapshot?.State == RdpSessionState.Connected);
+        var connecting = Tabs.Count(tab => !tab.PendingClose && tab.Snapshot?.State is RdpSessionState.Created or RdpSessionState.Connecting or RdpSessionState.Reconnecting or RdpSessionState.AutoReconnecting);
         // One that waits for its computer connects by itself, so it isn't counted as failed.
         var waiting = Tabs.Count(tab => !tab.PendingClose && tab.Recovery.Wait is not null);
         var failed = Tabs.Count(tab => !tab.PendingClose && tab.Snapshot?.State == RdpSessionState.Failed && tab.Recovery.Wait is null);
@@ -53,6 +54,7 @@ public partial class MainWindow
         SessionSummaryText.Text = open == 0
             ? "No open sessions"
             : $"{open} session{(open == 1 ? "" : "s")} · {connected} connected" +
+              (connecting > 0 ? $" · {connecting} connecting" : "") +
               (waiting > 0 ? $" · {waiting} waiting" : "") +
               (failed > 0 ? $" · {failed} failed" : "") +
               (current is { } duration ? $" · current tab connected for {FormatDuration(duration)}" : "");

@@ -16,7 +16,10 @@
                     <StackPanel x:Name="WhatChoices" AutomationProperties.Name="What to export">
                         <TextBlock x:Name="WhatHeading" Text="What to export" Style="{StaticResource BodyStrongText}" AutomationProperties.HeadingLevel="Level2" Margin="0,0,0,12" />
                         <RadioButton x:Name="AllOption" GroupName="What" />
-                        <RadioButton x:Name="SelectedOption" GroupName="What" Margin="0,12,0,0" />
+                        <DockPanel Margin="0,12,0,0">
+                            <RadioButton x:Name="SelectedOption" GroupName="What" />
+                            <TextBlock x:Name="SelectedNames" Style="{StaticResource CaptionText}" Margin="16,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
+                        </DockPanel>
                         <Grid Margin="0,4,0,0">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                             <RadioButton x:Name="GroupOption" GroupName="What" Content="A _group and the groups inside it" VerticalAlignment="Center" />

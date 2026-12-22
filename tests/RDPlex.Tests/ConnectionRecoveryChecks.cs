@@ -231,7 +231,7 @@ internal static class ConnectionRecoveryChecks
         foreach (var palette in new[] { "Light", "Dark" })
         {
             LayoutAuditChecks.With(palette, 1, () => Require(
-                ReferenceEquals(view.RecoveryResults.Foreground, view.FindResource("PrimaryText")) && ReferenceEquals(view.WaitingText.Foreground, view.FindResource("SecondaryText")),
+                ReferenceEquals(view.RecoveryResults.Foreground, view.FindResource("SecondaryText")) && ReferenceEquals(view.WaitingText.Foreground, view.FindResource("SecondaryText")),
                 $"New text follows the theme ({palette})."));
         }
 
@@ -262,7 +262,7 @@ internal static class ConnectionRecoveryChecks
         Click(view.WaitSwitch);
         Idle(owner);
         Require(view.IsWaiting && view.WaitingText.IsVisible && view.CheckConnectionButton.Visibility != Visibility.Visible && view.WaitSwitch.IsKeyboardFocused &&
-                view.WaitingText.Text == "Checked 1 time in 0:00. Stops after 30 minutes.", "The switch stays on and focused while waiting, with the attempts and elapsed time.");
+                view.WaitingText.Text == "Checked once in 0:00. Stops after 30 minutes.", "The switch stays on and focused while waiting, with the attempts and elapsed time.");
         probe.Complete(probe.Calls.Count - 1, refused);
         Idle(owner);
         clock.Advance(TimeSpan.FromSeconds(5));
@@ -345,7 +345,7 @@ internal static class ConnectionRecoveryChecks
         Require(!quickView.EditProfileButton.IsEnabled &&
                 AutomationProperties.GetHelpText(quickView.EditProfileButton).Contains("Quick Connect", StringComparison.Ordinal) &&
                 visible.All(text => !text.Contains(PrivateHost, StringComparison.OrdinalIgnoreCase) && !text.Contains(PrivateUser, StringComparison.OrdinalIgnoreCase)) &&
-                quickView.WaitingText.Text.StartsWith("Checked 1 time in ", StringComparison.Ordinal),
+                quickView.WaitingText.Text.StartsWith("Checked once in ", StringComparison.Ordinal),
             "Quick Connect can't be edited, says why, and stays private.");
         Click(quickView.WaitSwitch);
 
@@ -441,7 +441,7 @@ internal static class ConnectionRecoveryChecks
         Idle(owner);
         Require(sender.Sent.SequenceEqual([wake]) && probe.Calls.Count == 1 && probe.Calls[0].Host == SavedHost && probe.Calls[0].Port == 3390 &&
                 view.IsWaiting && view.WaitSwitch.IsKeyboardFocused && view.RecoveryResults.Text == ConnectionRecovery.WakeSent &&
-                view.WaitingText.Text == "Checked 1 time in 0:00. Stops after 30 minutes." &&
+                view.WaitingText.Text == "Checked once in 0:00. Stops after 30 minutes." &&
                 owner.StatusText.Text == "Wake-up packet sent for Recovery sleeper.",
             "One action sends the packet, then waits on this tab's endpoint, with Cancel focused; the status bar says it was sent.");
         probe.Complete(0, refused);

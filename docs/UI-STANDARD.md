@@ -7,7 +7,7 @@ Every window, dialog and page follows this. It is based on Microsoft's [Windows 
 ## Space and size
 
 - Spacing goes in steps of 4: **4** between an icon and its button's edge, **8** from a label to its field and between buttons, **4** between setting rows and between a card and the rows under it, **12** between other cards, **16** between fields, **20** to **24** inside a card, **24** at the edge of a dialog and between blocks, **32** at the edge of Home.
-- Fields and buttons are **36** high (**32** in a toolbar), and a button in a dialog is at least **96** wide. A settings row is at least **68**, a list row **52** (**40** when compact), a row in a side list **36**, the tab strip **44**.
+- Fields and buttons are **36** high (**32** in a toolbar), and a button in a dialog is at least **96** wide. A settings row is at least **68**, a list row **52** (**40** when compact), a row in a side list **36**, the tab strip **44**. Three exceptions: a page in a dialog's page list is **40**, a group beside a session **32**, and a row with two lines is as high as its lines need.
 - Corners: **6** on controls, **8** on cards and popups.
 
 ## Type
@@ -32,6 +32,7 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 - A field that may stay empty says so in the field: "Optional, e.g. DOMAIN\user".
 - An example in an empty field starts with "e.g.", so it doesn't look like a value. A value that's used when the field stays empty stands alone, as "3389" does. When empty means something else, the field says that: "Any group" in a filter, "Keep current" when several connections are edited together.
 - When a choice can also be left out, as in a template, leaving it out is called "Not set", not "Default" or "None". Settings that can only be left out together have one check box above them; while it's off, they can't be used.
+- A setting that can't be used is faint as a whole: its icon, name, line and control.
 - An error is under its field, in words, and says how to put it right. Its page is opened, and every page with a problem is marked.
 
 ## Buttons
@@ -64,8 +65,11 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 
 - Blue is for the one main action, selection and focus, and for the dot beside "Development".
 - A red, amber or purple dot names an environment (Production, Staging, Test) and nothing else. Development's dot is blue. **The word is always beside the colour.**
-- A problem has a warning sign as well as its colour. Nothing is told by colour alone.
+- No environment is no colour: "None" and "Not set" have no dot.
+- A favourite has the same star in every list, also in Go to….
+- A problem has a warning sign as well as its colour, and the sign is only for a problem. Nothing is told by colour alone. The ring of a session that is connecting is blue because it moves, not because it means Development.
 - A field that can't be used has a fainter border and text; in High Contrast both are Windows' own colour for that.
+- High Contrast has no fills or tints, so what they show elsewhere gets an outline there: a tag, the groups beside a session, an action in words. The field with the cursor has the selection's colour all round, and selected text has Windows' own pair of colours.
 - High Contrast uses Windows' own colours, and Windows' own title bar. Everything in a chosen row uses the selection's pair of colours: a template that paints the selection sets `UiAssist.IsOnSelection` on the part that holds the content. The command or choice that the keyboard is on, in a menu or a drop-down list, is drawn the same way, because the hover colour can be the window's own.
 
 ## Icons
@@ -78,12 +82,13 @@ Say what belongs here in one sentence and offer the one thing that fills it. An 
 
 ## Words
 
-- Say "connection", not "profile"; "computer", not "host"; "sign in", not "log on". Use the same words for a command in its button, its menu and Go to….
+- Say "connection", not "profile"; "computer", not "host"; "sign in", not "log on". The computer RDPlex runs on is "this PC", and the other one is "the remote computer" where both could be meant. Use the same words for a command in its button, its menu and Go to….
 - Sentence case. A command that asks for more before it does anything ends in "…" in a menu and in Go to…. A button never does.
 - A button may leave out the word that its page's title already says: **Duplicate** in Templates, **Duplicate selected connection…** in Go to….
 - A window that has nothing left to confirm ends with **Close**, not "Done".
-- A group inside another is written "Sydney / Production" where it's read, and "Sydney/Production" where it's typed.
-- Claim only what is so: no "every", no number and nothing "left out" that RDPlex never has.
+- A group inside another is written "Sydney / Production" where it's read, and "Sydney/Production" where it's typed, or in a line that says what to type.
+- Claim only what is so: no "every", no number and nothing "left out" that RDPlex never has. A list of facts holds only what is known: an IP address has no name that could be found.
+- A page that saves or copies something says what it leaves out.
 - Say it once: a list of changes names each connection by its address, group and tags, not by the same sentence on every row.
 - The status bar never contradicts the page of a session. When a session fails or waits for its computer, both use the same words.
 - A page with nothing to report says so once, as an empty state, not as a list of "Unknown".

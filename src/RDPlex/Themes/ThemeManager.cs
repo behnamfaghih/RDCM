@@ -24,9 +24,9 @@ public static class ThemeManager
     /// <summary>The roles that a chosen row can show, and that High Contrast draws in the selection's text colour there.</summary>
     private static readonly string[] TextOnSelection =
     [
-        "PrimaryText", "SecondaryText", "TertiaryText", "AccentText", "AccentBrush", "ChipText", "SuccessBrush", "WarningBrush", "FavoriteBrush",
+        "PrimaryText", "SecondaryText", "TertiaryText", "AccentText", "AccentBrush", "ChipText", "ChipBorder", "QuietButtonBorder", "SuccessBrush", "WarningBrush", "FavoriteBrush",
         "ErrorBrush", "ConnectedBrush", "BorderBrushColor", "StrongBorderBrush", "InputStrokeBrush", "CardBorder", "DividerBrush", "PopupBorder", "SearchMatchBackground",
-        "EnvironmentNoneBrush", "EnvironmentProductionBrush", "EnvironmentStagingBrush", "EnvironmentTestBrush", "EnvironmentDevelopmentBrush",
+        "EnvironmentProductionBrush", "EnvironmentStagingBrush", "EnvironmentTestBrush", "EnvironmentDevelopmentBrush",
         "EnvironmentProductionTextBrush", "EnvironmentStagingTextBrush", "EnvironmentTestTextBrush", "EnvironmentDevelopmentTextBrush"
     ];
 
@@ -89,6 +89,9 @@ public static class ThemeManager
             app.Resources[key] = brush;
         }
         FillSelectionColors(SelectionColors);
+
+        // Selected text shows through a tint of the accent colour. High Contrast needs Windows' own pair of colours instead.
+        app.Resources["TextSelectionOpacity"] = highContrast ? 1d : 0.4;
 
         TextScale.Apply(app.Resources, TextScale.Read());
 
@@ -182,9 +185,12 @@ public static class ThemeManager
         ["SelectionBar"] = Rgb(0x8AB4FF),
         ["TrackBackground"] = Rgb(0x14171C),
         ["TrackBorder"] = Rgb(0x14171C),
+        ["DisabledTrackBorder"] = Rgb(0x14171C),
         ["SegmentBackground"] = Rgb(0x363E4B),
         ["SegmentText"] = Rgb(0xEDF0F5),
         ["ChipBackground"] = Rgb(0x263655),
+        ["ChipBorder"] = Rgb(0x263655),
+        ["QuietButtonBorder"] = Colors.Transparent,
         ["ChipText"] = Rgb(0xB9D1FF),
         ["SearchMatchBackground"] = Rgb(0x6B5512),
         ["SearchMatchText"] = Rgb(0xF6F8FB),
@@ -210,11 +216,11 @@ public static class ThemeManager
         ["ScrollThumbHover"] = Rgb(0x7A8394),
         ["IconBackground"] = Rgb(0x263655),
         ["InputStrokeBrush"] = Rgb(0x7F8898),
+        ["InputFocusStroke"] = Rgb(0x7F8898),
         ["DisabledStrokeBrush"] = Rgb(0x2D323C),
         ["FocusStrokeBrush"] = Rgb(0xFFFFFF),
         ["FocusInnerBrush"] = Colors.Transparent,
         ["ConnectedBrush"] = Rgb(0x4CC38A),
-        ["EnvironmentNoneBrush"] = Rgb(0x98A1B1),
         ["EnvironmentProductionBrush"] = Rgb(0xF0788A),
         ["EnvironmentStagingBrush"] = Rgb(0xFFC266),
         ["EnvironmentTestBrush"] = Rgb(0xC3A1F2),
@@ -245,9 +251,12 @@ public static class ThemeManager
         ["SelectionBar"] = Rgb(0x2B62C9),
         ["TrackBackground"] = Rgb(0xE9EDF3),
         ["TrackBorder"] = Rgb(0xE9EDF3),
+        ["DisabledTrackBorder"] = Rgb(0xE9EDF3),
         ["SegmentBackground"] = Rgb(0xFFFFFF),
         ["SegmentText"] = Rgb(0x1A1E26),
         ["ChipBackground"] = Rgb(0xE6EDFA),
+        ["ChipBorder"] = Rgb(0xE6EDFA),
+        ["QuietButtonBorder"] = Colors.Transparent,
         ["ChipText"] = Rgb(0x1E4A9C),
         ["SearchMatchBackground"] = Rgb(0xFCE8A6),
         ["SearchMatchText"] = Rgb(0x1A1E26),
@@ -273,11 +282,11 @@ public static class ThemeManager
         ["ScrollThumbHover"] = Rgb(0x7F8898),
         ["IconBackground"] = Rgb(0xE6EDFA),
         ["InputStrokeBrush"] = Rgb(0x7A8394),
+        ["InputFocusStroke"] = Rgb(0x7A8394),
         ["DisabledStrokeBrush"] = Rgb(0xE0E5EC),
         ["FocusStrokeBrush"] = Rgb(0x1A1E26),
         ["FocusInnerBrush"] = Colors.Transparent,
         ["ConnectedBrush"] = Rgb(0x1E8E5A),
-        ["EnvironmentNoneBrush"] = Rgb(0x7F8898),
         ["EnvironmentProductionBrush"] = Rgb(0xC4314B),
         ["EnvironmentStagingBrush"] = Rgb(0xB86E00),
         ["EnvironmentTestBrush"] = Rgb(0x7A52B3),
@@ -300,12 +309,15 @@ public static class ThemeManager
         ["SelectionBar"] = SystemColors.HighlightColor,
         ["TrackBackground"] = SystemColors.WindowColor,
         ["TrackBorder"] = SystemColors.WindowTextColor,
+        ["DisabledTrackBorder"] = SystemColors.GrayTextColor,
         ["SegmentBackground"] = SystemColors.HighlightColor,
         ["SegmentText"] = SystemColors.HighlightTextColor,
         ["ChipBackground"] = SystemColors.WindowColor,
+        // Fills and tints are gone here, so a tag and an action in words have an outline that they don't need elsewhere.
+        ["ChipBorder"] = SystemColors.WindowTextColor,
+        ["QuietButtonBorder"] = SystemColors.WindowTextColor,
         ["ChipText"] = SystemColors.WindowTextColor,
         ["ConnectedBrush"] = SystemColors.WindowTextColor,
-        ["EnvironmentNoneBrush"] = SystemColors.WindowTextColor,
         ["ControlBackground"] = SystemColors.ControlColor,
         ["ControlHover"] = SystemColors.ControlColor,
         ["ControlPressed"] = SystemColors.ControlColor,
@@ -340,6 +352,7 @@ public static class ThemeManager
         ["ScrollThumbHover"] = SystemColors.HighlightColor,
         ["IconBackground"] = SystemColors.ControlColor,
         ["InputStrokeBrush"] = SystemColors.WindowTextColor,
+        ["InputFocusStroke"] = SystemColors.HighlightColor,
         ["DisabledStrokeBrush"] = SystemColors.GrayTextColor,
         ["FocusStrokeBrush"] = SystemColors.WindowTextColor,
         ["FocusInnerBrush"] = SystemColors.HighlightTextColor,

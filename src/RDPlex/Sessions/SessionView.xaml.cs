@@ -259,7 +259,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
         var cancelCheckFocused = CancelCheckButton.IsKeyboardFocusWithin;
         if (failed)
         {
-            var rows = RecoveryCheckRow.For(_snapshot!.Failure?.Category ?? RdpFailureCategory.Unknown, check, isChecking, _snapshot.Identity.Port, lastConnected);
+            var rows = RecoveryCheckRow.For(_snapshot!.Failure?.Category ?? RdpFailureCategory.Unknown, check, isChecking, _snapshot.Identity.Host, _snapshot.Identity.Port, lastConnected);
             if (CheckRows.ItemsSource is not IReadOnlyList<RecoveryCheckRow> shown || !shown.SequenceEqual(rows)) CheckRows.ItemsSource = rows;
         }
         // While a check runs, Cancel check takes Check connection's place; waiting makes its own checks.
@@ -275,6 +275,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
         }
         RecoveryResults.Text = failed ? results ?? "" : "";
         RecoveryResults.Visibility = RecoveryResults.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        CheckHint.Text = ConnectionRecovery.IsAddress(_snapshot?.Identity.Host) ? "Tries the port once." : "Looks up the name and tries the port once.";
         CheckHint.Visibility = RecoveryResults.Text.Length > 0 ? Visibility.Collapsed : Visibility.Visible;
         WaitingText.Text = isWaiting ? waiting ?? "" : "";
         WaitingText.Visibility = isWaiting ? Visibility.Visible : Visibility.Collapsed;

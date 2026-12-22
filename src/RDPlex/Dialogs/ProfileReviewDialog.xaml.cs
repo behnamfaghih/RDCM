@@ -9,6 +9,7 @@ namespace RDCM;
 
 public partial class ProfileReviewDialog : Window
 {
+    private const string ImportDescription = "RDPlex saves a recovery point first, then adds these connections.";
     private readonly Func<ProfileRecoveryPoint, ProfileChangePlan>? _previewRestore;
 
     public ProfileChangePlan? Plan { get; private set; }
@@ -69,7 +70,7 @@ public partial class ProfileReviewDialog : Window
         Title = restore ? "Restore connections" : "Review connection import";
         DescriptionText.Text = restore
             ? "RDPlex saves your current connections before restoring. Removed connections leave Favourites and Recent. Open sessions stay connected."
-            : "RDPlex saves a recovery point first, then adds these connections. Those marked Skip are left out.";
+            : ImportDescription;
         ApplyButton.Content = restore ? "_Restore connections" : "_Add connections";
         Loaded += (_, _) => CancelButton.Focus();
     }
@@ -116,6 +117,8 @@ public partial class ProfileReviewDialog : Window
         }
         ChoicePanel.Visibility = plan?.HasChoices == true ? Visibility.Visible : Visibility.Collapsed;
         UpdateChoice();
+        if (plan?.Kind == ProfileChangeKind.Import)
+            DescriptionText.Text = plan.Rows.Any(row => row.Action == "Skip") ? $"{ImportDescription} Those marked Skip are left out." : ImportDescription;
         SummaryText.Text = error ?? plan?.Summary ?? "Choose a recovery point.";
         ApplyButton.IsEnabled = plan?.CanApply == true;
         UIElementAutomationPeer.FromElement(SummaryText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);

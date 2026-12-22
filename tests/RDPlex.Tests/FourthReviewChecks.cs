@@ -1,0 +1,229 @@
+using System.IO;
+using System.Reflection;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Media;
+using RDCM;
+using Button = System.Windows.Controls.Button;
+using ListBox = System.Windows.Controls.ListBox;
+using SystemColors = System.Windows.SystemColors;
+using TextBox = System.Windows.Controls.TextBox;
+
+/// <summary>What the fourth independent review of the interface's pictures found, each kept right by a check. Fictional data only.</summary>
+internal static class FourthReviewChecks
+{
+    private const BindingFlags NonPublicInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+
+    /// <summary>A failed session's list says only what is known: an IP address has no name to look up, and a port that didn't answer says nothing about the name.</summary>
+    public static void Facts() => HomeChecks.WithWindow((window, open) =>
+    {
+        var failed = new List<string>();
+        void Expect(bool okay, string what) { if (!okay) failed.Add(what); }
+        var tab = open("Alpha");
+        var sequence = 0;
+        string[] Rows(string host, RdpFailureCategory failure, ReachabilityResult? check = null, bool checking = false)
+        {
+            var results = check is null ? null : ConnectionRecovery.Describe(check, 3389);
+            tab.View!.Apply(new RdpSessionSnapshot(++sequence, RdpSessionState.Failed, RdpEndReason.ConnectFailed, "Synthetic", null, tab.Identity with { Host = host }, new RdpFailureInfo(failure, 516)));
+            tab.View.ShowRecovery(results, null, checking, null, false, check: check);
+            return [.. ((IEnumerable<RecoveryCheckRow>)tab.View.CheckRows.ItemsSource).Select(row => $"{row.Label}: {row.Value}")];
+        }
+        void Same(string[] actual, string when, params string[] expected) => Expect(actual.SequenceEqual(expected), $"{when} the list says {string.Join(", ", actual)}");
+        foreach (var address in new[] { "192.0.2.10", "[2001:db8::1]" })
+        {
+            Same(Rows(address, RdpFailureCategory.Unreachable), $"{address} didn't answer:", "Port 3389: No answer");
+            Expect(tab.View!.CheckHint.Text == "Tries the port once.", $"{address}: a check looks nothing up ({tab.View.CheckHint.Text})");
+            Same(Rows(address, RdpFailureCategory.Unreachable, checking: true), $"{address} is checked:", "Port 3389: Checking…");
+            Same(Rows(address, RdpFailureCategory.Unreachable, new(NameCheck.Literal, PortCheck.Refused)), $"{address} refused:", "Port 3389: Refused");
+            Expect(!tab.View.RecoveryResults.Text.Contains("name", StringComparison.OrdinalIgnoreCase), $"{address}: nothing is said about a name ({tab.View.RecoveryResults.Text})");
+        }
+        Same(Rows("print01.example.test", RdpFailureCategory.Unreachable), "a computer didn't answer:", "Port 3389: No answer");
+        Expect(tab.View!.CheckHint.Text == "Looks up the name and tries the port once.", $"a check of a name says so ({tab.View.CheckHint.Text})");
+        Same(Rows("print01.example.test", RdpFailureCategory.AddressNotFound), "a name wasn't found:", "Computer name: Not found", "Port 3389: Not checked");
+        Same(Rows("print01.example.test", RdpFailureCategory.Unreachable, new(NameCheck.Resolved, PortCheck.TimedOut)), "after a check:", "Computer name: Found", "Port 3389: No answer");
+        Expect(ConnectionRecovery.Waiting(1, TimeSpan.FromSeconds(3)) == "Checked once in 0:03. Stops after 30 minutes.", "one check is \"once\"");
+        Report(failed);
+    });
+
+    /// <summary>Go to… marks every favourite as the other lists do, in one place, also one that was used recently.</summary>
+    public static void Favourites() => HomeChecks.WithWindow((window, _) =>
+    {
+        var failed = new List<string>();
+        void Expect(bool okay, string what) { if (!okay) failed.Add(what); }
+        Guid Id(string name) => window.Profiles.Single(profile => profile.Name == name).Id;
+        var settings = (AppSettings)typeof(MainWindow).GetField("_settings", NonPublicInstance)!.GetValue(window)!;
+        settings.RecentConnections = [new() { ProfileId = Id("Alpha"), LastConnected = DateTimeOffset.Now }, new() { ProfileId = Id("Bravo"), LastConnected = DateTimeOffset.Now }];
+        ((ISet<Guid>)typeof(MainWindow).GetField("_favoriteIds", NonPublicInstance)!.GetValue(window)!).UnionWith([Id("Alpha"), Id("Charlie")]);
+        // Words of different widths.
+        foreach (var (name, environment) in new[] { ("Alpha", "Production"), ("Bravo", "Development"), ("Charlie", "Test"), ("Delta", "Staging") }) window.Profiles.Single(profile => profile.Name == name).Environment = environment;
+        typeof(MainWindow).GetMethod("UpdateRecentRanks", NonPublicInstance)!.Invoke(window, []);
+        typeof(MainWindow).GetMethod("ShowCommandPalette", NonPublicInstance)!.Invoke(window, ["a", false]);
+        var palette = window.OwnedWindows.OfType<CommandPalette>().Single();
+        try
+        {
+            HomeChecks.Idle(palette);
+            var results = (ListBox)palette.FindName("ResultsList");
+            var (dots, stars) = (new List<double>(), new List<double>());
+            foreach (var (name, favourite, recent) in new[] { ("Alpha", true, true), ("Bravo", false, true), ("Charlie", true, false), ("Delta", false, false) })
+            {
+                var item = results.Items.Cast<PaletteItem>().Single(entry => entry.Kind == PaletteItemKind.Connection && entry.Title == name);
+                results.ScrollIntoView(item);
+                HomeChecks.Idle(palette);
+                var row = (ListBoxItem)results.ItemContainerGenerator.ContainerFromItem(item);
+                var star = HomeChecks.Descendants<TextBlock>(row).SingleOrDefault(text => text.Name == "FavouriteStar");
+                Expect(star?.IsVisible == favourite, $"{name} has {(favourite ? "a" : "no")} star");
+                Expect(item.AutomationName.Contains("Favourite", StringComparison.Ordinal) == favourite, $"{name} is read as \"{item.AutomationName}\"");
+                Expect(item.Label.Contains("Recent", StringComparison.Ordinal) == recent && !item.Label.Contains("Favourite", StringComparison.Ordinal), $"{name}: \"{item.Label}\"");
+                if (favourite && star is not null) stars.Add(star.TranslatePoint(default, results).X);
+                dots.Add(HomeChecks.Descendants<EnvironmentBadge>(row).Single().TranslatePoint(default, results).X);
+            }
+            Expect(stars.Count == 2 && stars.Max() - stars.Min() <= 1, $"the stars stand in one column ({string.Join(", ", stars.Select(star => $"{star:0}"))})");
+            Expect(dots.Max() - dots.Min() <= 1, $"the environments stand in one column ({string.Join(", ", dots.Select(dot => $"{dot:0}"))})");
+        }
+        finally
+        {
+            palette.Close();
+        }
+        Report(failed);
+    });
+
+    /// <summary>One name for each of the two computers, one meaning for the shield, a setting that is off looks off, and a backup says what it leaves out.</summary>
+    public static void Words()
+    {
+        var failed = new List<string>();
+        void Expect(bool okay, string what) { if (!okay) failed.Add(what); }
+        void With(Window dialog, Action act)
+        {
+            dialog.ShowActivated = false;
+            LayoutAuditWindows.AllowAnySize(dialog);
+            try { dialog.Show(); HomeChecks.Idle(dialog); act(); }
+            finally { dialog.Close(); }
+        }
+        var profile = new ConnectionProfile { Name = "Web 01", Host = "web01.example.test" };
+        var editor = new ProfileDialog(profile, [profile]);
+        With(editor, () =>
+        {
+            var pages = ((ListBox)editor.FindName("PageList")).Items.OfType<PageItem>().ToArray();
+            var shield = UiAssist.GetIcon((Button)new SessionView().FindName("SecurityButton"));
+            Expect(shield == "\uEA18" && pages.All(page => page.Icon != shield), "the shield is for security only, not for RD Gateway");
+            var texts = pages.SelectMany(page => { page.IsSelected = true; HomeChecks.Idle(editor); return HomeChecks.Descendants<TextBlock>(page.Page!).Select(text => text.Text).ToArray(); }).ToArray();
+            Expect(!texts.Any(text => text.Contains("this computer", StringComparison.OrdinalIgnoreCase)), $"\"this computer\" is said nowhere ({string.Join(" | ", texts.Where(text => text.Contains("this computer", StringComparison.OrdinalIgnoreCase)))})");
+            Expect(texts.Contains("This PC"), "the Windows keys can go to \"This PC\"");
+        });
+
+        var template = new TemplateEditorDialog("New template", []);
+        With(template, () =>
+        {
+            ((ListBox)template.FindName("PageList")).SelectedIndex = 1;
+            HomeChecks.Idle(template);
+            var off = ((SolidColorBrush)template.FindResource("DisabledText")).Color;
+            var rows = HomeChecks.Descendants<SettingRow>((DependencyObject)template.FindName("DisplayPage")).ToArray();
+            string[] Strong() => [.. rows.SelectMany(row => HomeChecks.Descendants<TextBlock>(row)).Where(text => text.IsVisible && text.Text.Length > 0 && (text.Foreground as SolidColorBrush)?.Color != off).Select(text => text.Text).Distinct()];
+            Expect(rows.Length == 5 && Strong().Length == 0, $"every word and icon of a setting that is off is faint, but not {string.Join(", ", Strong())}");
+        });
+        Report(failed);
+    }
+
+    /// <summary>Workspace backup names the settings and the parts of templates that a backup doesn't hold.</summary>
+    public static void Backup() => HomeChecks.WithWindow((window, _) =>
+    {
+        var failed = new List<string>();
+        var dialog = new WorkspaceBackupDialog(window.CaptureWorkspaceBackup) { Owner = window, ShowActivated = false };
+        try
+        {
+            dialog.Show();
+            for (var wait = 0; wait < 50 && ((UIElement)dialog.FindName("Review")).Visibility != Visibility.Visible; wait++) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
+            var excluded = (TextBlock)dialog.FindName("ExcludedData");
+            foreach (var part in new[] { "Production question", "reopening sessions", "diagnostic log", "pinned views", "Templates keep only their name, port and group" })
+                if (!excluded.Text.Contains(part, StringComparison.Ordinal) || !AutomationProperties.GetName(excluded).Contains(part, StringComparison.Ordinal)) failed.Add($"a backup's page doesn't say \"{part}\" ({excluded.Text})");
+            // If a backup ever holds more of a template, this text has to change with it.
+            var kept = typeof(BackupTemplate).GetProperties().Select(property => property.Name).Order().ToArray();
+            if (!kept.SequenceEqual(["Group", "Id", "Name", "Port"])) failed.Add($"a backup's template now holds {string.Join(", ", kept)}, so the page has to say something else");
+        }
+        finally
+        {
+            dialog.Close();
+        }
+        Report(failed);
+    });
+
+    /// <summary>
+    /// A contrast theme takes fills and tints away, so what they showed needs a line, Windows' own colour or a word: tags, the
+    /// sections beside a session, actions in words, settings that are off, selected text, the field with the cursor, and "None".
+    /// </summary>
+    public static void Contrast() => LayoutAuditChecks.With("HighContrast", 1, () =>
+    {
+        var failed = new List<string>();
+        void Expect(bool okay, string what) { if (!okay) failed.Add(what); }
+        static bool Has(System.Windows.Media.Brush? brush, System.Windows.Media.Color colour) => brush is SolidColorBrush solid && solid.Color == colour;
+        static IEnumerable<Border> Borders(DependencyObject root) => HomeChecks.Descendants<Border>(root).Where(border => border.IsVisible && border.BorderThickness != default && border.BorderBrush is SolidColorBrush { Color.A: > 0 });
+        void With(Window dialog, Action act)
+        {
+            LayoutAuditWindows.AllowAnySize(dialog);
+            try { dialog.Show(); HomeChecks.Idle(dialog); act(); }
+            finally { dialog.Close(); }
+        }
+
+        var sql = new ConnectionProfile { Name = "SQL 01", Host = "sql01.example.test", Tags = ["payments", "sql"] };
+        var editor = new ProfileDialog(sql, [sql]);
+        With(editor, () =>
+        {
+            var chips = HomeChecks.Descendants<TagField>(editor).Single().Chips.ToArray();
+            Expect(chips.Length == 2 && chips.All(chip => Borders(chip).Any(border => Has(border.BorderBrush, SystemColors.WindowTextColor))), "each tag has an outline");
+            var dots = HomeChecks.Descendants<ListBoxItem>((DependencyObject)editor.FindName("EnvironmentBox")).Select(item => (Name: item.Content?.ToString(), Dot: HomeChecks.Descendants<EnvironmentDot>(item).Any(dot => dot.IsVisible))).ToArray();
+            Expect(dots.Length == 5 && dots.All(item => item.Dot == (item.Name != "None")), $"\"None\" has no dot, the others have ({string.Join(", ", dots.Select(item => $"{item.Name}: {item.Dot}"))})");
+
+            var box = (TextBox)editor.FindName("NameBox");
+            editor.Activate();
+            box.Focus();
+            box.SelectAll();
+            HomeChecks.Idle(editor);
+            var colours = Colours(box);
+            Expect(colours.Contains(SystemColors.HighlightColor) && colours.Contains(SystemColors.HighlightTextColor), $"selected text has Windows' own colours ({string.Join(", ", colours.Take(6))})");
+            if (box.IsKeyboardFocused) Expect(Borders(box).Any(border => Has(border.BorderBrush, SystemColors.HighlightColor) && border.BorderThickness.Top > 0), "the field with the cursor has the selection's colour all round");
+        });
+
+        var template = new TemplateEditorDialog("New template", []);
+        With(template, () =>
+        {
+            ((ListBox)template.FindName("PageList")).SelectedIndex = 1;
+            HomeChecks.Idle(template);
+            foreach (var row in HomeChecks.Descendants<SettingRow>((DependencyObject)template.FindName("DisplayPage")))
+                foreach (var border in Borders((DependencyObject)row.Content).Where(border => !Has(border.BorderBrush, SystemColors.GrayTextColor)))
+                    Expect(false, $"{row.Title}: an outline of a control that is off is {((SolidColorBrush)border.BorderBrush).Color}, not Windows' colour for that");
+        });
+
+        HomeChecks.WithWindow((window, open) =>
+        {
+            var view = open("Alpha").View!;
+            var sections = (FrameworkElement)window.FindName("PaneSections");
+            Expect(sections.IsVisible && VisualTreeHelper.GetParent(sections) is Border { BorderThickness.Left: > 0 } track && Has(track.BorderBrush, SystemColors.WindowTextColor), "the sections beside a session stand in an outline");
+            view.Apply(new RdpSessionSnapshot(1, RdpSessionState.Failed, RdpEndReason.ConnectFailed, "Synthetic", null, SessionIdentity.Capture(sql), new RdpFailureInfo(RdpFailureCategory.Unreachable, 516)));
+            view.ShowRecovery(null, null, false, null, false);
+            HomeChecks.Idle(window);
+            foreach (var button in new[] { view.CheckConnectionButton, view.PanelCopyButton })
+                Expect(button.IsVisible && Borders(button).Any(border => Has(border.BorderBrush, SystemColors.WindowTextColor)), $"{button.Content} has an outline");
+        });
+        Report(failed);
+    });
+
+    /// <summary>The colours an element is drawn in, the most used first.</summary>
+    private static System.Windows.Media.Color[] Colours(FrameworkElement element)
+    {
+        var (width, height) = ((int)Math.Ceiling(element.ActualWidth), (int)Math.Ceiling(element.ActualHeight));
+        var picture = new System.Windows.Media.Imaging.RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        // Rendered through a brush: on its own, an element is drawn where it stands in its window, mostly outside the picture.
+        var drawing = new DrawingVisual();
+        using (var context = drawing.RenderOpen()) context.DrawRectangle(new VisualBrush(element) { Stretch = Stretch.None }, null, new Rect(0, 0, width, height));
+        picture.Render(drawing);
+        var pixels = new int[width * height];
+        picture.CopyPixels(pixels, width * 4, 0);
+        return [.. pixels.GroupBy(pixel => pixel).OrderByDescending(group => group.Count()).Select(group => System.Windows.Media.Color.FromArgb((byte)(group.Key >> 24), (byte)(group.Key >> 16), (byte)(group.Key >> 8), (byte)group.Key))];
+    }
+
+    private static void Report(List<string> failed)
+    {
+        if (failed.Count > 0) throw new InvalidOperationException("Fourth review check failed: " + string.Join(". ", failed) + ".");
+    }
+}

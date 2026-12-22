@@ -33,7 +33,7 @@
                         </local:SettingRow>
                     </StackPanel>
                     <StackPanel x:Name="ConnectionsPage">
-                        <local:SettingRow Icon="&#xE7BA;" Title="_Ask before connecting to Production" Description="For connections with the Production environment">
+                        <local:SettingRow Icon="&#xE8BD;" Title="_Ask before connecting to Production" Description="A question first, so you don't open one by mistake">
                             <CheckBox x:Name="ConfirmProductionBox" Style="{StaticResource Switch}" AutomationProperties.Name="Ask before connecting to Production"
                                       AutomationProperties.HelpText="RDPlex asks before it connects to a connection labelled Production."
                                       Checked="ConfirmProduction_Changed" Unchecked="ConfirmProduction_Changed" />
@@ -46,7 +46,7 @@
                         </local:SettingRow>
                     </StackPanel>
                     <StackPanel x:Name="HelpPage">
-                        <local:SettingRow Icon="&#xE765;" Title="Keyboard" Description="For connections and sessions, by task">
+                        <local:SettingRow Icon="&#xE765;" Title="Keyboard" Description="A list of shortcuts, by task">
                             <Button x:Name="ShortcutsButton" Content="Show _keyboard shortcuts" Click="Shortcuts_Click" ToolTip="Show keyboard shortcuts (F1)"
                                     AutomationProperties.Name="Show keyboard shortcuts" AutomationProperties.AcceleratorKey="F1" />
                         </local:SettingRow>

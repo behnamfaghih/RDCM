@@ -54,7 +54,7 @@
             <ListBox x:Name="PageList" Style="{StaticResource PageNavigation}" VerticalAlignment="Top" Margin="0,0,20,0"
                      AutomationProperties.Name="Connection editor pages">
                 <local:PageItem Content="Connection" Icon="&#xE7F4;" />
-                <local:PageItem Content="RD Gateway" Icon="&#xEA18;" />
+                <local:PageItem Content="RD Gateway" Icon="&#xE774;" />
                 <local:PageItem Content="Display" Icon="&#xE70A;" />
                 <local:PageItem Content="Devices" Icon="&#xE772;" />
                 <local:PageItem Content="Advanced" Icon="&#xE9E9;" />
@@ -211,7 +211,7 @@
                         <Border Style="{StaticResource Card}" Margin="0,0,0,4">
                             <StackPanel>
                                 <TextBlock Text="Wake-on-LAN" Style="{StaticResource BodyStrongText}" AutomationProperties.HeadingLevel="Level2" />
-                                <TextBlock Text="Lets RDPlex wake this computer, when Wake-on-LAN is turned on in its network card and firmware."
+                                <TextBlock Text="Lets RDPlex wake the remote computer, when Wake-on-LAN is turned on in its network card and firmware."
                                            Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,4,0,16" />
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -246,7 +246,7 @@
                         </local:SettingRow>
                         <TextBlock x:Name="ReconnectAttemptsError" Style="{StaticResource FieldErrorText}" Margin="0,2,0,6" />
                         <!-- B7: as mstsc /admin, set before each connection. -->
-                        <local:SettingRow Icon="&#xE7EF;" Title="Connect to the administrative _session" Description="Signs in as mstsc /admin does">
+                        <local:SettingRow Icon="&#xE7EF;" Title="Connect to the administrative _session" Description="For administering the computer, as mstsc /admin does">
                             <CheckBox x:Name="AdminSessionBox" Style="{StaticResource Switch}" AutomationProperties.Name="Connect to the administrative session"
                                       AutomationProperties.HelpText="As mstsc /admin: a session for administering the remote computer, outside Remote Desktop Services licensing and load balancing. The remote computer decides who may use it." />
                         </local:SettingRow>

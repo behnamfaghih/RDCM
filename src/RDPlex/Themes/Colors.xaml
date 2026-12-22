@@ -29,9 +29,11 @@
     <SolidColorBrush x:Key="SegmentBackground" Color="#363E4B" />
     <SolidColorBrush x:Key="SelectionBar" Color="#8AB4FF" />
     <SolidColorBrush x:Key="TrackBorder" Color="#14171C" />
+    <SolidColorBrush x:Key="DisabledTrackBorder" Color="#14171C" />
     <SolidColorBrush x:Key="SegmentText" Color="#EDF0F5" />
     <!-- Tags -->
     <SolidColorBrush x:Key="ChipBackground" Color="#263655" />
+    <SolidColorBrush x:Key="ChipBorder" Color="#263655" />
     <SolidColorBrush x:Key="ChipText" Color="#B9D1FF" />
     <SolidColorBrush x:Key="SearchMatchBackground" Color="#6B5512" />
     <SolidColorBrush x:Key="SearchMatchText" Color="#F6F8FB" />
@@ -58,6 +60,9 @@
     <SolidColorBrush x:Key="IconBackground" Color="#263655" />
     <!-- Resting boundary of text boxes, drop-downs and search fields: at least 3:1 against adjacent surfaces -->
     <SolidColorBrush x:Key="InputStrokeBrush" Color="#7F8898" />
+    <SolidColorBrush x:Key="InputFocusStroke" Color="#7F8898" />
+    <!-- Outlines that only High Contrast shows -->
+    <SolidColorBrush x:Key="QuietButtonBorder" Color="Transparent" />
     <!-- The border of a field that can't be used: faint, or Windows' own colour for that in High Contrast. -->
     <SolidColorBrush x:Key="DisabledStrokeBrush" Color="#2D323C" />
     <!-- Keyboard focus ring -->
@@ -65,7 +70,6 @@
     <SolidColorBrush x:Key="FocusInnerBrush" Color="Transparent" />
     <SolidColorBrush x:Key="ConnectedBrush" Color="#4CC38A" />
     <!-- Environments: a dot, and the text beside it. Colour is never the only cue; the name is always there. -->
-    <SolidColorBrush x:Key="EnvironmentNoneBrush" Color="#98A1B1" />
     <SolidColorBrush x:Key="EnvironmentProductionBrush" Color="#F0788A" />
     <SolidColorBrush x:Key="EnvironmentStagingBrush" Color="#FFC266" />
     <SolidColorBrush x:Key="EnvironmentTestBrush" Color="#C3A1F2" />
@@ -102,6 +106,11 @@
     <GridLength x:Key="NarrowEnvironmentWidth">104</GridLength>
     <sys:Double x:Key="RowStatusWidth">118</sys:Double>
     <sys:Double x:Key="NarrowRowStatusWidth">118</sys:Double>
+
+    <sys:Double x:Key="PaletteLabelWidth">96</sys:Double>
+    <sys:Double x:Key="PaletteEnvironmentWidth">100</sys:Double>
+    <!-- How much of the selection's colour lies on selected text: all of it in High Contrast (ThemeManager). -->
+    <sys:Double x:Key="TextSelectionOpacity">0.4</sys:Double>
 
     <!-- Spacing: 4 px base -->
     <sys:Double x:Key="Space1">4</sys:Double>

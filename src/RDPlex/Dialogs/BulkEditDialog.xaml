@@ -66,6 +66,7 @@
                         <local:SettingRow Icon="&#xE720;" Title="M_icrophone" Description="Use this PC's microphone in the sessions">
                             <ComboBox x:Name="MicrophoneChoice" MinWidth="220" AutomationProperties.Name="Microphone redirection" />
                         </local:SettingRow>
+                        <TextBlock Text="Default uses Remote Desktop's own setting. A remote computer's policy can limit access." Style="{StaticResource FieldHintText}" />
                     </StackPanel>
                 </Grid>
             </ScrollViewer>

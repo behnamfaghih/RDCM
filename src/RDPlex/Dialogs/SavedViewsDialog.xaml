@@ -11,7 +11,7 @@
                     local:UiAssist.Icon="&#xE710;" VerticalAlignment="Center" Margin="16,0,0,0" />
             <StackPanel>
                 <TextBlock Text="Saved views" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
-                <TextBlock Text="A saved view keeps a search, its filters and the list it applies to." Style="{StaticResource CaptionText}"
+                <TextBlock Text="A saved view keeps a search, its filters, and the list and order it shows." Style="{StaticResource CaptionText}"
                            Margin="0,4,0,0" TextWrapping="Wrap" />
             </StackPanel>
         </DockPanel>

@@ -119,7 +119,7 @@ public static class SecurityDetails
             new("Reported identity method", proof, "It doesn't say whether the computer proved its identity."),
             new("Network Level Authentication", $"{Asked(native?.CredSspSetting)}.", "Whether the connection used it, or the computer requires it, isn't reported."),
             new("Passing on a sign-in", saved == own ? $"{saved}." : $"Saved sign-ins: {saved}. This PC's sign-in: {own}.",
-                "Windows' policies decide it. Whether they allow this computer isn't known."),
+                "Windows' policies decide it. Whether they allow the remote computer isn't known."),
             new("Password saving policy", $"{DescribePolicy(native?.Policy.PasswordSaving)}.", (native is null ? "" :
                 EmbeddedRdpControl.CredentialSavingAllowed(native.Policy.PasswordSaving)
                     ? "Windows may offer to remember the sign-in; remove it in Windows Credential Manager. "

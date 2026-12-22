@@ -940,7 +940,7 @@ public sealed class ProfileChangePlan
             parts.Add("Windows key combinations " + display.WindowsKeys switch
             {
                 WindowsKeyTarget.Remote => "on the remote computer",
-                WindowsKeyTarget.Local => "on this computer",
+                WindowsKeyTarget.Local => "on this PC",
                 _ => "set by a later version"
             });
         }

@@ -99,7 +99,9 @@
                                        TextTrimming="CharacterEllipsis" Margin="10,0,8,0" VerticalAlignment="Center" x:Name="SubtitleLine" />
                             <local:WholeDetails x:Name="DetailsLine" Grid.Column="2" Parts="{Binding Details}" Margin="10,0,8,0" VerticalAlignment="Center" Visibility="Collapsed" />
                             <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                                <local:EnvironmentBadge Environment="{Binding Environment}" Margin="0,0,12,0" />
+                                <local:Glyph x:Name="FavouriteStar" Style="{StaticResource IconGlyph}" Text="&#xE735;" FontSize="12"
+                                             Foreground="{DynamicResource FavoriteBrush}" ToolTip="Favourite" Margin="0,0,10,0" Visibility="Collapsed" />
+                                <Border x:Name="EnvironmentPlace"><local:EnvironmentBadge Environment="{Binding Environment}" Margin="0,0,12,0" /></Border>
                                 <ItemsControl ItemsSource="{Binding ShortcutKeys}" Focusable="False" Margin="0,0,6,0">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
@@ -114,7 +116,7 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <TextBlock Text="{Binding Label}" Style="{StaticResource CaptionText}"
+                                <TextBlock x:Name="LabelText" Text="{Binding Label}" Style="{StaticResource CaptionText}" TextAlignment="Right"
                                            Foreground="{DynamicResource TertiaryText}" VerticalAlignment="Center" />
                             </StackPanel>
                         </Grid>
@@ -122,6 +124,12 @@
                             <DataTrigger Binding="{Binding Kind}" Value="{x:Static local:PaletteItemKind.Connection}">
                                 <Setter TargetName="SubtitleLine" Property="Visibility" Value="Collapsed" />
                                 <Setter TargetName="DetailsLine" Property="Visibility" Value="Visible" />
+                                <!-- One width, so the environments and the stars before them stand in columns. -->
+                                <Setter TargetName="EnvironmentPlace" Property="MinWidth" Value="{DynamicResource PaletteEnvironmentWidth}" />
+                                <Setter TargetName="LabelText" Property="MinWidth" Value="{DynamicResource PaletteLabelWidth}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsFavourite}" Value="True">
+                                <Setter TargetName="FavouriteStar" Property="Visibility" Value="Visible" />
                             </DataTrigger>
                         </DataTemplate.Triggers>
                     </DataTemplate>

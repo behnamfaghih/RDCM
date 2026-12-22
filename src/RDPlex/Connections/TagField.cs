@@ -216,7 +216,8 @@ public sealed class TagField : StackPanel
         {
             var width = double.IsInfinity(available.Width) ? 320 : available.Width;
             foreach (UIElement child in InternalChildren) child.Measure(new Size(width, double.PositiveInfinity));
-            return new Size(width, Place(width, arrange: false));
+            // It takes the width it's given. Asking for all of it would round up, and the field's right edge would be cut.
+            return new Size(Math.Min(SmallestInput, width), Place(width, arrange: false));
         }
 
         protected override Size ArrangeOverride(Size final)

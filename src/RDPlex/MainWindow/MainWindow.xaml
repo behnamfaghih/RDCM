@@ -527,7 +527,7 @@
                                 <Button.ContextMenu>
                                     <ContextMenu x:Name="MoreMenu" Opened="CommandMenu_Opened">
                                         <MenuItem Header="Add several connections…" Tag="connection.addseveral" Click="CommandMenuItem_Click"
-                                                  local:UiAssist.Icon="&#xE710;"
+                                                  local:UiAssist.Icon="&#xE762;"
                                                   AutomationProperties.Name="Add several connections" />
                                         <MenuItem Header="Quick Connect…" Tag="connection.quick" Click="CommandMenuItem_Click"
                                                   local:UiAssist.Icon="&#xE945;"
@@ -578,7 +578,7 @@
                                 <Decorator x:Name="PaneTools" Grid.Column="1" />
                             </Grid>
                             <Decorator x:Name="PaneSearch" />
-                            <Border Background="{DynamicResource TrackBackground}" CornerRadius="{StaticResource OverlayCornerRadius}" Padding="3" Margin="0,8,0,0">
+                            <Border Background="{DynamicResource TrackBackground}" BorderBrush="{DynamicResource TrackBorder}" BorderThickness="1" CornerRadius="{StaticResource OverlayCornerRadius}" Padding="2" Margin="0,8,0,0">
                                 <Decorator x:Name="PaneSections" />
                             </Border>
                             <Decorator x:Name="PanePins" Margin="0,6,0,0" />
@@ -694,7 +694,7 @@
                                               local:UiAssist.Icon="&#xE710;" InputGestureText="Ctrl+N"
                                               AutomationProperties.Name="Create new connection" />
                                     <MenuItem Header="Add several connections…" Click="AddSeveral_Click"
-                                              local:UiAssist.Icon="&#xE710;"
+                                              local:UiAssist.Icon="&#xE762;"
                                               AutomationProperties.Name="Add several connections" />
                                 </ContextMenu>
                             </ListBox.ContextMenu>

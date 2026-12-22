@@ -38,7 +38,7 @@ public sealed class ShortcutReferenceDialog : Window
         header.Children.Add(heading);
         header.Children.Add(new TextBlock
         {
-            Text = "They work when RDPlex has the keyboard, not the remote desktop.",
+            Text = "Most work only when RDPlex has the keyboard, not the remote desktop.",
             Style = (Style)Application.Current.FindResource("CaptionText"),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 4, 0, 0)

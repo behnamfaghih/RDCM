@@ -196,13 +196,13 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="CheckHint" Style="{StaticResource CaptionText}" Text="Looks up the name and tries the port once."
+                                    <TextBlock x:Name="CheckHint" Style="{StaticResource CaptionText}"
                                                TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,12,4" />
-                                    <TextBlock x:Name="RecoveryResults" Style="{StaticResource CaptionText}" Foreground="{DynamicResource PrimaryText}"
+                                    <TextBlock x:Name="RecoveryResults" Style="{StaticResource CaptionText}"
                                                TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,12,4" Visibility="Collapsed"
                                                AutomationProperties.LiveSetting="Polite" />
                                     <Button x:Name="CheckConnectionButton" Grid.Column="1" Style="{StaticResource QuietButton}" MinHeight="32" Content="Check connection"
-                                            ToolTip="Check once whether the computer name is found and the port answers. Takes up to 5 seconds." />
+                                            ToolTip="Check once whether the computer can be reached. Takes up to 5 seconds." />
                                     <Button x:Name="CancelCheckButton" Grid.Column="1" Style="{StaticResource QuietButton}" MinHeight="32" Content="Cancel check" Visibility="Collapsed"
                                             ToolTip="Stop the connection check" />
                                 </Grid>

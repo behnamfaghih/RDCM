@@ -466,6 +466,11 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("Third review waiting: the status bar follows a session's line also from Home, and a wait says when it ends", ThirdReviewChecks.Waiting);
     Run("Third review dialogs: a template says what it sets, a dialog names its connections, and nothing is claimed that isn't so", ThirdReviewChecks.Dialogs);
     Run("Third review backup: it doesn't list passwords as left out, and says once that it's done", ThirdReviewChecks.Backup);
+    Run("Fourth review facts: a failed session's list says only what is known, and an IP address has no name to look up", FourthReviewChecks.Facts);
+    Run("Fourth review favourites: Go to marks each one with a star, also one used recently, with the environments in one column", FourthReviewChecks.Favourites);
+    Run("Fourth review words: this PC and the remote computer, one meaning for the shield, and a setting that is off looks off", FourthReviewChecks.Words);
+    Run("Fourth review backup: it names the settings and the parts of templates that it leaves out", FourthReviewChecks.Backup);
+    Run("Fourth review contrast: what a fill or a tint shows elsewhere has a line, a word or Windows' own colour in High Contrast", FourthReviewChecks.Contrast);
     Run("workspace backup: a cancelled backup goes back to its review with everything still chosen", WorkspaceBackupChecks.CancelledGoesBack);
     Run("S14 shortcut reference: the named list takes focus, Page Down and Page Up scroll it and Tab reaches Close",
         DialogTemplateChecks.ShortcutPaging);

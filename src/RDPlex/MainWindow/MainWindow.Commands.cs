@@ -41,7 +41,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "connection.addseveral", Title = "Add several connections…", Category = ConnectionsCategory, Icon = "\uE710",
+            Id = "connection.addseveral", Title = "Add several connections…", Category = ConnectionsCategory, Icon = "\uE762",
             Keywords = "add create many multiple list paste range pattern servers hosts bulk", Execute = AddSeveral
         });
         _commands.Add(new AppCommand
@@ -781,9 +781,7 @@ public partial class MainWindow
             .Where(profile => !open.Contains(profile.Id));
         foreach (var profile in ordered)
         {
-            var label = recent.Contains(profile.Id) ? "Recent · Connect"
-                : _favoriteIds.Contains(profile.Id) ? "Favourite · Connect"
-                : "Connect";
+            var label = recent.Contains(profile.Id) ? "Recent · Connect" : "Connect";
             var address = ConnectionSearch.Address(profile);
             var subtitle = string.IsNullOrWhiteSpace(profile.Username)
                 ? $"{address} · {profile.Group}"

@@ -31,6 +31,7 @@ internal static class LayoutAudit
         Collect(root, root, new Rect(root.RenderSize), null, false, items);
         Text(items, found);
         Clipping(items, found);
+        Edges(items, found);
         Buttons(items, found);
         Overlaps(items, found);
         Labels(items, found);
@@ -246,6 +247,25 @@ internal static class LayoutAudit
             {
                 found.Add($"uneven button gaps in the {where}: {gap:0.#} before {Name(after.Element)}, {expected:0.#} elsewhere");
             }
+        }
+    }
+
+    // ----- Borders that lose a pixel -----
+
+    /// <summary>A border that something cuts by less than the tolerance above: one side of the box is then thinner than the others.</summary>
+    private static void Edges(List<Item> items, List<string> found)
+    {
+        const double least = 0.3;
+        foreach (var item in items)
+        {
+            if (item.Element is not Border { BorderBrush: SolidColorBrush { Color.A: > 0 }, BorderThickness: var edge } border || item.Shown.IsEmpty) continue;
+            var left = edge.Left > 0 ? item.Shown.Left - item.Bounds.Left : 0;
+            var right = edge.Right > 0 ? item.Bounds.Right - item.Shown.Right : 0;
+            // In something that scrolls, the first and the last row may be cut.
+            var top = edge.Top > 0 && item.Scroller is null ? item.Shown.Top - item.Bounds.Top : 0;
+            var bottom = edge.Bottom > 0 && item.Scroller is null ? item.Bounds.Bottom - item.Shown.Bottom : 0;
+            var most = new[] { left, right, top, bottom }.Max();
+            if (most > least && most <= Tolerance) found.Add($"border cut by {most:0.00}: {Name(border)} in {Name((FrameworkElement?)border.TemplatedParent ?? border)}");
         }
     }
 

@@ -412,7 +412,9 @@
                         <Trigger Property="Icon" Value="{x:Null}"><Setter TargetName="Icon" Property="Visibility" Value="Collapsed" /></Trigger>
                         <Trigger Property="Description" Value="{x:Null}"><Setter TargetName="Description" Property="Visibility" Value="Collapsed" /></Trigger>
                         <DataTrigger Binding="{Binding Content.IsEnabled, RelativeSource={RelativeSource Self}}" Value="False">
+                            <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource DisabledText}" />
                             <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource DisabledText}" />
+                            <Setter TargetName="Description" Property="Foreground" Value="{DynamicResource DisabledText}" />
                         </DataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -450,7 +452,7 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Track" Property="Background" Value="{DynamicResource ControlBackground}" />
-                            <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+                            <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource DisabledStrokeBrush}" />
                             <Setter TargetName="Knob" Property="Background" Value="{DynamicResource DisabledText}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -466,6 +468,8 @@
         <Setter Property="TextWrapping" Value="Wrap" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="SelectionTextBrush" Value="{DynamicResource SelectedText}" />
+        <Setter Property="SelectionOpacity" Value="{DynamicResource TextSelectionOpacity}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
@@ -486,10 +490,16 @@
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="132" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                             <TextBlock Text="{Binding Label, Mode=OneTime}" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,0,12,0" />
-                            <TextBox x:Name="ValueText" Grid.Column="1" Text="{Binding Value, Mode=OneTime}" Style="{StaticResource SelectableText}"
-                                     AutomationProperties.Name="{Binding Label, Mode=OneTime}" />
+                            <DockPanel Grid.Column="1">
+                                <local:EnvironmentDot x:Name="Dot" Environment="{Binding Environment, Mode=OneTime}" Margin="0,0,8,0" />
+                                <TextBox x:Name="ValueText" Text="{Binding Value, Mode=OneTime}" Style="{StaticResource SelectableText}"
+                                         AutomationProperties.Name="{Binding Label, Mode=OneTime}" />
+                            </DockPanel>
                         </Grid>
                     </Border>
+                    <DataTemplate.Triggers>
+                        <Trigger SourceName="Dot" Property="Background" Value="{x:Null}"><Setter TargetName="Dot" Property="Visibility" Value="Collapsed" /></Trigger>
+                    </DataTemplate.Triggers>
                 </DataTemplate>
             </Setter.Value>
         </Setter>
@@ -524,6 +534,7 @@
         <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
         <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
         <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="BorderBrush" Value="{DynamicResource QuietButtonBorder}" />
         <Setter Property="Padding" Value="4,0" />
         <Setter Property="MinHeight" Value="20" />
     </Style>
@@ -531,6 +542,7 @@
     <!-- An action in words that waits for the user, at the height of the buttons beside it. -->
     <Style x:Key="QuietButton" TargetType="Button" BasedOn="{StaticResource SubtleButton}">
         <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource QuietButtonBorder}" />
     </Style>
 
     <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource SubtleButton}">
@@ -659,7 +671,8 @@
         <Setter Property="BorderBrush" Value="{DynamicResource InputStrokeBrush}" />
         <Setter Property="CaretBrush" Value="{DynamicResource PrimaryText}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
-        <Setter Property="SelectionOpacity" Value="0.4" />
+        <Setter Property="SelectionTextBrush" Value="{DynamicResource SelectedText}" />
+        <Setter Property="SelectionOpacity" Value="{DynamicResource TextSelectionOpacity}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="8,0" />
         <Setter Property="MinHeight" Value="{StaticResource ControlHeight}" />
@@ -720,6 +733,7 @@
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource InputFocusBackground}" />
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource InputFocusStroke}" />
                             <Setter TargetName="FocusLine" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="local:UiAssist.HasError" Value="True">
@@ -743,7 +757,8 @@
         <Setter Property="BorderBrush" Value="{DynamicResource InputStrokeBrush}" />
         <Setter Property="CaretBrush" Value="{DynamicResource PrimaryText}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
-        <Setter Property="SelectionOpacity" Value="0.4" />
+        <Setter Property="SelectionTextBrush" Value="{DynamicResource SelectedText}" />
+        <Setter Property="SelectionOpacity" Value="{DynamicResource TextSelectionOpacity}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="8,0" />
         <Setter Property="MinHeight" Value="{StaticResource ControlHeight}" />
@@ -773,6 +788,7 @@
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource InputFocusBackground}" />
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource InputFocusStroke}" />
                             <Setter TargetName="FocusLine" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="local:UiAssist.HasError" Value="True">
@@ -796,7 +812,8 @@
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="CaretBrush" Value="{DynamicResource PrimaryText}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
-        <Setter Property="SelectionOpacity" Value="0.4" />
+        <Setter Property="SelectionTextBrush" Value="{DynamicResource SelectedText}" />
+        <Setter Property="SelectionOpacity" Value="{DynamicResource TextSelectionOpacity}" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Template">
@@ -940,6 +957,7 @@
             </Trigger>
             <Trigger Property="IsKeyboardFocusWithin" Value="True">
                 <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource InputFocusBackground}" />
+                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource InputFocusStroke}" />
                 <Setter TargetName="FocusLine" Property="Visibility" Value="Visible" />
             </Trigger>
             <Trigger Property="local:UiAssist.HasError" Value="True">
@@ -1255,6 +1273,7 @@
                         <MultiTrigger>
                             <MultiTrigger.Conditions><Condition Property="IsEnabled" Value="False" /><Condition Property="IsSelected" Value="True" /></MultiTrigger.Conditions>
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ControlBackground}" />
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource DisabledStrokeBrush}" />
                             <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="False" />
                         </MultiTrigger>
                     </ControlTemplate.Triggers>
@@ -1279,9 +1298,14 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="local:SegmentedList">
-                    <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource TrackBorder}" BorderThickness="1" CornerRadius="{StaticResource OverlayCornerRadius}" Padding="2">
+                    <Border x:Name="Track" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource TrackBorder}" BorderThickness="1" CornerRadius="{StaticResource OverlayCornerRadius}" Padding="2">
                         <ItemsPresenter />
                     </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource DisabledTrackBorder}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -1289,9 +1313,13 @@
 
     <DataTemplate x:Key="EnvironmentChoice">
         <StackPanel Orientation="Horizontal">
-            <local:EnvironmentDot Environment="{Binding Mode=OneTime}" Margin="0,0,8,0" />
+            <local:EnvironmentDot x:Name="Dot" Environment="{Binding Mode=OneTime}" Margin="0,0,8,0" />
             <TextBlock Text="{Binding Mode=OneTime}" />
         </StackPanel>
+        <!-- "None" is the absence of one, so it has no dot. -->
+        <DataTemplate.Triggers>
+            <Trigger SourceName="Dot" Property="Background" Value="{x:Null}"><Setter TargetName="Dot" Property="Visibility" Value="Collapsed" /></Trigger>
+        </DataTemplate.Triggers>
     </DataTemplate>
 
     <!-- A dialog's pages (PageNavigator): icon, name, and a dot for settings in use or a warning for a problem. -->
@@ -1370,6 +1398,7 @@
                         </Trigger>
                         <Trigger Property="IsKeyboardFocusWithin" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource InputFocusBackground}" />
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource InputFocusStroke}" />
                             <Setter TargetName="FocusLine" Property="Visibility" Value="Visible" />
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -1387,7 +1416,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding Background}" BorderThickness="1" CornerRadius="4">
+                    <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource ChipBorder}" BorderThickness="1" CornerRadius="4">
                         <DockPanel Margin="7,0">
                             <TextBlock DockPanel.Dock="Right" Text="&#xE711;" Style="{StaticResource IconGlyph}" FontSize="9" Margin="7,1,0,0" />
                             <TextBlock Text="{TemplateBinding Content}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />

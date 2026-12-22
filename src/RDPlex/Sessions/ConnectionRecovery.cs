@@ -325,9 +325,10 @@ public sealed record RecoveryCheckRow(string Icon, string Label, string Value, b
 
     /// <summary>
     /// The computer's name, its port and when it last connected. Until a check runs, the first two come from the failure
-    /// itself, and are left out when the failure came after the computer had answered.
+    /// itself, and are left out when the failure came after the computer had answered. The name is also left out where there
+    /// is none (an IP address) and where nothing is known about it (a port that didn't answer).
     /// </summary>
-    public static IReadOnlyList<RecoveryCheckRow> For(RdpFailureCategory failure, ReachabilityResult? result, bool checking, int port, DateTimeOffset? lastConnected)
+    public static IReadOnlyList<RecoveryCheckRow> For(RdpFailureCategory failure, ReachabilityResult? result, bool checking, string host, int port, DateTimeOffset? lastConnected)
     {
         var rows = new List<RecoveryCheckRow>(3);
         if (checking || result is not null || failure is not (RdpFailureCategory.SignInFailed or RdpFailureCategory.SecurityCheckFailed
@@ -335,10 +336,11 @@ public sealed record RecoveryCheckRow(string Icon, string Label, string Value, b
         {
             var name = result?.Name ?? (failure == RdpFailureCategory.AddressNotFound ? NameCheck.NotFound : null);
             var answer = result?.Port ?? (failure == RdpFailureCategory.Unreachable ? PortCheck.TimedOut : PortCheck.NotChecked);
-            rows.Add(checking ? new(Unknown, "Computer name", "Checking…") : name switch
+            var showsName = checking || result is null ? !ConnectionRecovery.IsAddress(host) && (checking || failure != RdpFailureCategory.Unreachable)
+                : result.Name != NameCheck.Literal;
+            if (showsName) rows.Add(checking ? new(Unknown, "Computer name", "Checking…") : name switch
             {
                 NameCheck.Resolved => new(Good, "Computer name", "Found"),
-                NameCheck.Literal => new(Good, "Computer name", "Set by IP address"),
                 NameCheck.NotFound => new(Problem, "Computer name", "Not found", true),
                 NameCheck.TimedOut => new(Problem, "Computer name", "Lookup took too long", true),
                 NameCheck.Missing => new(Problem, "Computer name", "Missing", true),
@@ -391,15 +393,18 @@ public static class ConnectionRecovery
 
     public static string NormalizeHost(string? host) => (host ?? "").Trim().Trim('[', ']').Trim();
 
+    /// <summary>True for an IP address, which has no name to look up.</summary>
+    public static bool IsAddress(string? host) => IPAddress.TryParse(NormalizeHost(host), out _);
+
     /// <summary>B13: why a connection through an RD Gateway isn't checked or waited for: that would contact the computer directly.</summary>
     public const string ThroughGateway =
         "This connection goes through an RD Gateway, so RDPlex doesn't contact the computer directly to check it or wait for it. Select Try again to connect through the gateway.";
 
-    public static string Checking(int port) => $"Checking the computer name and port {port}…";
+    public static string Checking(int port) => $"Checking the computer and port {port}…";
 
     /// <summary>
     /// Two sentences: the name, then the port. <paramref name="onFailedTab"/> adds the panel's Try again advice, and leaves
-    /// out what to do about a name that wasn't found, because the panel's own text then says it.
+    /// out what to do about a name that wasn't found, because the panel's own text then says it, and what isn't about a name.
     /// </summary>
     public static string Describe(ReachabilityResult result, int port, bool onFailedTab = true)
     {
@@ -407,7 +412,7 @@ public static class ConnectionRecovery
         var name = result.Name switch
         {
             NameCheck.Missing => "No computer name is set for this connection.",
-            NameCheck.Literal => "The computer is set by IP address, so no name lookup was needed.",
+            NameCheck.Literal => onFailedTab ? null : "The computer is set by IP address, so no name lookup was needed.",
             NameCheck.Resolved => "The computer name was found.",
             NameCheck.NotFound => "The computer name wasn't found. Check it for typing errors, or connect to the computer's network or VPN.",
             NameCheck.TimedOut => "Looking up the computer name took too long. Check your network or VPN connection.",
@@ -423,7 +428,7 @@ public static class ConnectionRecovery
             PortCheck.Unreachable => $"Port {port} couldn't be reached: there's no network route to the computer. Check your network or VPN connection.",
             _ => $"Port {port} couldn't be checked."
         };
-        return portText is null ? name : $"{name}\n{portText}";
+        return string.Join('\n', new[] { name, portText }.Where(text => text is not null));
     }
 
     /// <summary>A few words for one row of Check connection (B6 on request); <see cref="Describe"/> has the details.</summary>
@@ -442,7 +447,7 @@ public static class ConnectionRecovery
 
     /// <summary>How long a wait has lasted and when it ends. The page's title says what it waits for.</summary>
     public static string Waiting(int attempts, TimeSpan elapsed) =>
-        $"Checked {attempts} {(attempts == 1 ? "time" : "times")} in {(int)elapsed.TotalMinutes}:{elapsed.Seconds:00}. Stops after 30 minutes.";
+        $"Checked {(attempts == 1 ? "once" : $"{attempts} times")} in {(int)elapsed.TotalMinutes}:{elapsed.Seconds:00}. Stops after 30 minutes.";
 
     public static string Cancelled(int attempts) => $"Stopped waiting after {attempts} {(attempts == 1 ? "check" : "checks")}.";
 

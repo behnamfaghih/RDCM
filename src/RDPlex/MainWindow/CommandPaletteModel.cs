@@ -32,7 +32,7 @@ public sealed record PaletteItem(
     public string? Environment => SearchSession is { } session ? session.Environment : SearchProfile?.Environment;
     public string AutomationName => string.Join(", ", new[]
     {
-        Title, string.IsNullOrWhiteSpace(Environment) ? null : $"{Environment} environment", Subtitle, Label
+        Title, IsFavourite ? "Favourite" : null, string.IsNullOrWhiteSpace(Environment) ? null : $"{Environment} environment", Subtitle, Label
     }.Where(part => !string.IsNullOrWhiteSpace(part)));
 
     /// <summary>The shortcut split into keys for keycap display, for example ["Ctrl", "Shift", "P"].</summary>

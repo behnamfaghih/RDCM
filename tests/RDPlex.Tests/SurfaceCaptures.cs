@@ -116,12 +116,7 @@ internal static class SurfaceCaptures
         var groups = profiles.Select(profile => profile.Group).Distinct().ToArray();
         var tags = ProfileTags.Catalog(profiles).ToArray();
         var sql = profiles.Single(profile => profile.Name == "SQL 01");
-        ConnectionTemplate[] templates =
-        [
-            new(Guid.NewGuid(), "Production server", 3389, "Sydney/Production") { Username = @"CORP\ops.amelia", Environment = "Production", Tags = ["production"] },
-            new(Guid.NewGuid(), "Branch kiosk", 3389, "Branch offices") { Username = @"CORP\ops.sam" },
-            new(Guid.NewGuid(), "Lab machine", 3390, "Lab") { Environment = "Development" }
-        ];
+        var templates = DemoTemplates();
         SavedView[] views =
         [
             new(Guid.NewGuid(), "Payments", "tag:payments", ConnectionListMode.All),
@@ -203,6 +198,13 @@ internal static class SurfaceCaptures
         return [.. ((CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(main)!).Commands];
     }
 
+    private static ConnectionTemplate[] DemoTemplates() =>
+    [
+        new(Guid.NewGuid(), "Production server", 3389, "Sydney/Production") { Username = @"CORP\ops.amelia", Environment = "Production", Tags = ["production"] },
+        new(Guid.NewGuid(), "Branch kiosk", 3389, "Branch offices") { Username = @"CORP\ops.sam" },
+        new(Guid.NewGuid(), "Lab machine", 3390, "Lab") { Environment = "Development", Display = new() { Width = 1920, Height = 1080, Scale = 125 } }
+    ];
+
     internal static ConnectionProfile[] DemoProfiles() =>
         [.. ProfileStore.Deserialize(File.ReadAllText(Path.Combine(ScreenshotTour.RepositoryRoot(), "docs", "screenshots", "demo-profiles.json")))];
 
@@ -216,6 +218,7 @@ internal static class SurfaceCaptures
 
         var seeded = Directory.CreateDirectory(Path.Combine(folder, "seeded")).FullName;
         ScreenshotTour.Seed(seeded, Path.Combine(ScreenshotTour.RepositoryRoot(), "docs", "screenshots", "demo-profiles.json"));
+        new TemplateStore(Path.Combine(seeded, "templates.json")).Save(DemoTemplates());
         Shoot(seeded, "Main window - connections", 1280, 800, window => { Select(window, "Build agent 01"); return null; });
         Shoot(seeded, "Main window - largest", 1920, 1040, window => { Select(window, "Build agent 01"); return null; });
         Shoot(seeded, "Main window - smallest", 1, 1, window => { Select(window, "SQL 01"); return null; });
@@ -306,8 +309,8 @@ internal static class SurfaceCaptures
                 ((CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(window)!).Get("session.newwindow").Execute();
                 Settle(window);
                 var separate = window.Tabs[^1].SeparateWindow!;
-                // A part outside the screen isn't always drawn, so the largest starts where the main window does.
-                if (width > separate.MinWidth) (separate.Left, separate.Top) = (window.Left, window.Top);
+                // A part outside the screen isn't always drawn, so the largest starts in the corner.
+                if (width > separate.MinWidth) ToCorner(separate);
                 if (width > 0) (separate.Width, separate.Height) = (Math.Max(width, separate.MinWidth), Math.Max(height, separate.MinHeight));
                 return separate;
             });
@@ -332,6 +335,7 @@ internal static class SurfaceCaptures
             window.Show();
             Settle(window);
             Invoke(window, "SetAppearance", [typeof(string)], "Light");
+            if (width >= 1900) ToCorner(window);
             (window.Width, window.Height) = (Math.Max(width, window.MinWidth), Math.Max(height, window.MinHeight));
             Settle(window);
             var arranged = arrange(window);
@@ -384,9 +388,15 @@ internal static class SurfaceCaptures
         // Nothing listens on a port that is bound but not listening, so the failure is immediate and honest.
         using var reserved = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
         reserved.Bind(new IPEndPoint(IPAddress.Loopback, 0));
-        var tab = Open(window, "Print server", "127.0.0.1", ((IPEndPoint)reserved.LocalEndPoint!).Port);
+        var saved = window.Profiles.Single(profile => profile.Name == "Print server");
+        var (host, port) = (saved.Host, saved.Port);
+        var tab = Open(window, saved.Name, "127.0.0.1", ((IPEndPoint)reserved.LocalEndPoint!).Port);
         var deadline = DateTime.UtcNow.AddSeconds(60);
         while (tab.Session.HasActiveSession && DateTime.UtcNow < deadline) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(200));
+        // The failure is real; the page then shows it for the computer in the demo data, which has a name.
+        (saved.Host, saved.Port) = (host, port);
+        Invoke(window, "ApplySnapshot", [typeof(WorkspaceTab), typeof(RdpSessionSnapshot)], tab,
+            tab.Snapshot! with { Sequence = tab.Snapshot!.Sequence + 1, Identity = tab.Identity with { Host = host, Port = port } });
     }
 
     /// <summary>A saved connection from the demo data, at another address, so what a session offers for it is all there.</summary>
@@ -415,6 +425,13 @@ internal static class SurfaceCaptures
             var bounds = LayoutAuditWindows.Bounds(window);
             LayoutAuditWindows.SetBounds(window, bounds with { X = monitor.WorkArea.X + 20, Y = monitor.WorkArea.Y + 20 });
         };
+    }
+
+    /// <summary>The corner of the monitor that <see cref="Place"/> uses, for a window as large as the screen.</summary>
+    private static void ToCorner(Window window)
+    {
+        var area = MonitorLayout.GetMonitors().OrderBy(item => item.Dpi.Value).First().WorkArea;
+        LayoutAuditWindows.SetBounds(window, LayoutAuditWindows.Bounds(window) with { X = area.X, Y = area.Y });
     }
 
     private static void Settle(Window window)
