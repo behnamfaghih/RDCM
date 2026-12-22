@@ -395,7 +395,7 @@ internal static class LayoutAuditWindows
             var info = Marshal.PtrToStructure<MinMaxInfo>(lParam);
             info.MaxTrackSize = new NativePoint { X = 20000, Y = 20000 };
             Marshal.StructureToPtr(info, lParam, false);
-            handled = true;
+            // Not handled: WPF's own handler comes next and has to take this limit instead of the screen's.
             return IntPtr.Zero;
         });
 

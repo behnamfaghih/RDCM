@@ -340,6 +340,12 @@ internal static class LayoutAuditChecks
     /// </summary>
     public static void SimulatedWindows()
     {
+        // The frame Windows reports: the ordinary invisible border, then one left from before a restore, which isn't used.
+        var whole = new Rectangle(-8, 0, 976, 1048);
+        Check(MonitorLayout.VisibleBounds(whole, new Rectangle(0, 0, 960, 1040)) == new Rectangle(0, 0, 960, 1040), "a snapped window's visible frame");
+        Check(MonitorLayout.VisibleBounds(whole, new Rectangle(0, 0, 640, 480)) == whole && MonitorLayout.VisibleBounds(whole, default) == whole
+            && MonitorLayout.VisibleBounds(whole, new Rectangle(0, 0, 1920, 1040)) == whole, "a frame of another size isn't this window's");
+
         var problems = new List<string>();
         try
         {
