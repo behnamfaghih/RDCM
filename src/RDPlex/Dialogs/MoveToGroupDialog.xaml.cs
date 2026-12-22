@@ -25,7 +25,7 @@ public partial class MoveToGroupDialog : Window
             : $"{selected.Count} connections: {ChosenConnections.Describe(names)}. You review it before it's saved.";
         GroupBox.ItemsSource = groups;
         var current = selected.Select(profile => profile.Group).Distinct(StringComparer.Ordinal).Take(2).ToArray();
-        GroupCurrent.Text = current.Length == 1 ? $"Now in {Quote(current[0])}." : "They are in different groups now.";
+        GroupCurrent.Text = current.Length == 1 ? $"Now in {Quote(string.Join(" / ", GroupPath.Segments(current[0])))}." : "They are in different groups now.";
         AutomationProperties.SetHelpText(GroupBox, $"{GroupCurrent.Text} {GroupBox.ToolTip}");
         Loaded += (_, _) => GroupBox.Focus();
     }

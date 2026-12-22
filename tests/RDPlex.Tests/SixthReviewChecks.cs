@@ -126,19 +126,51 @@ internal static class SixthReviewChecks
             }
             foreach (var minimise in new[] { false, true }) LeaveAndReturn(window, view, session, Set, "in a tab", minimise);
 
-            // From the jump list: another session is opened and the window comes forward at once, before it is laid out again.
+            // From the jump list: another session is chosen and the window comes forward at once, before it is laid out again.
+            var sessions = (TabControl)window.FindName("WorkspaceTabs");
+            var second = open("Charlie");
+            sessions.SelectedItem = tab.Container;
+            HomeChecks.Idle(window);
             NativeInput.Give(NativeInput.Create(session.Handle));
             HomeChecks.Idle(window);
             if (NativeInput.IsIn(session.Handle) && Typing())
             {
-                var second = open("Charlie");
-                ((TabControl)window.FindName("WorkspaceTabs")).SelectedItem = second.Container;
+                sessions.SelectedItem = second.Container;
                 window.Activate();
                 HomeChecks.Idle(window);
                 Expect(second.Container.IsSelected && second.Container.IsKeyboardFocusWithin && !NativeInput.IsIn(session.Handle),
                     $"a session opened from elsewhere has the keyboard, not the one before it ({System.Windows.Input.Keyboard.FocusedElement?.ToString() ?? "nothing"}, in the first one's desktop {NativeInput.IsIn(session.Handle)})");
             }
             else Console.WriteLine("  (not checked: a session opened from elsewhere while another had the keyboard, because the windows didn't get it)");
+            sessions.SelectedItem = tab.Container;
+            HomeChecks.Idle(window);
+
+            // The window remembers the row that opened the session. It can have the keyboard, so nothing seems wrong with it,
+            // but the remote desktop that had the keyboard since then is gone, or another one is shown.
+            var list = (ListBox)window.FindName("ConnectionsList");
+            foreach (var ends in new[] { true, false })
+            {
+                Set(RdpSessionState.Connected);
+                window.Activate();
+                list.SelectedIndex = 0;
+                list.UpdateLayout();
+                var row = list.ItemContainerGenerator.ContainerFromIndex(0) as ListBoxItem;
+                var chosen = row?.Focus() == true && row.IsKeyboardFocused;
+                NativeInput.Give(NativeInput.Create(session.Handle));
+                HomeChecks.Idle(window);
+                if (!chosen || !NativeInput.IsIn(session.Handle) || !Typing())
+                {
+                    Console.WriteLine($"  (not checked: a session opened from a row, because the windows didn't get the keyboard; {chosen}, {NativeInput.IsIn(session.Handle)})");
+                    continue;
+                }
+                if (ends) Set(RdpSessionState.Failed); else sessions.SelectedItem = second.Container;
+                HomeChecks.Idle(window);
+                window.Activate();
+                HomeChecks.Idle(window);
+                Expect(System.Windows.Input.Keyboard.FocusedElement is UIElement { IsVisible: true } and not System.Windows.Forms.Integration.WindowsFormsHost && !NativeInput.IsIn(session.Handle),
+                    $"a session opened from a row that {(ends ? "ended" : "isn't in front any more")} leaves the keyboard on something that is shown, not on {System.Windows.Input.Keyboard.FocusedElement?.ToString() ?? "nothing"} (in the hidden desktop {NativeInput.IsIn(session.Handle)})");
+            }
+            Set(RdpSessionState.Connected);
             ((TabControl)window.FindName("WorkspaceTabs")).SelectedItem = tab.Container;
             HomeChecks.Idle(window);
 
@@ -176,7 +208,7 @@ internal static class SixthReviewChecks
             }
             finally { separate.Release(); }
 
-            var tabs = (TabControl)window.FindName("WorkspaceTabs");
+            var tabs = sessions;
             tabs.SelectedIndex = 0;
             window.Activate();
             ((TabItem)tabs.Items[0]).Focus();

@@ -58,7 +58,7 @@
                             <local:SegmentedList x:Name="TemplateEnvironmentBox" ItemsPanel="{StaticResource FullWidthSegments}" ItemTemplate="{StaticResource EnvironmentChoice}"
                                                  AutomationProperties.Name="Template environment"
                                                  AutomationProperties.HelpText="The environment copied into connections. Not set keeps each connection's own." />
-                            <TextBlock Text="An empty username and Not set keep each connection's own. Tags are added to the ones it has." Style="{StaticResource FieldHintText}" />
+                            <TextBlock Text="An empty username or Not set keeps each connection's own value. Tags are added to the ones it has." Style="{StaticResource FieldHintText}" />
                         </StackPanel>
                     </Border>
                     <StackPanel x:Name="DisplayPage">

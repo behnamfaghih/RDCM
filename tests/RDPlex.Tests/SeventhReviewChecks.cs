@@ -25,8 +25,8 @@ internal static class SeventhReviewChecks
         void Expect(bool okay, string what) { if (!okay) failed.Add(what); }
         ConnectionProfile[] two =
         [
-            new() { Name = "SQL 01", Host = "sql01.example.test", Username = "FABRIKAM\\operator" },
-            new() { Name = "SQL 02", Host = "sql02.example.test" }
+            new() { Name = "SQL 01", Host = "sql01.example.test", Username = "FABRIKAM\\operator", Group = "Sydney/Production" },
+            new() { Name = "SQL 02", Host = "sql02.example.test", Group = "Sydney/Production" }
         ];
 
         With(new BulkEditDialog(two, ["Sydney"]), dialog =>
@@ -42,13 +42,14 @@ internal static class SeventhReviewChecks
         With(new TemplateEditorDialog("New template", [], null, two), dialog =>
         {
             var words = Shown(dialog);
-            Expect(words.Contains("An empty username and Not set keep each connection's own. Tags are added to the ones it has.", StringComparison.Ordinal), $"a template says what empty fields do ({words})");
+            Expect(words.Contains("An empty username or Not set keeps each connection's own value. Tags are added to the ones it has.", StringComparison.Ordinal), $"a template says what empty fields do ({words})");
         });
 
         With(new MoveToGroupDialog(two, []), dialog =>
         {
             var box = (System.Windows.Controls.ComboBox)dialog.FindName("GroupBox");
-            Expect(!((TextBlock)dialog.FindName("GroupCurrent")).Text.Contains('/'), "help under the field is one short line");
+            var now = ((TextBlock)dialog.FindName("GroupCurrent")).Text;
+            Expect(now == "Now in “Sydney / Production”.", $"help under the field is one short line, with the group as it's read elsewhere ({now})");
             Expect(box.ToolTip is string tip && tip.Contains("such as Production/Web", StringComparison.Ordinal) && AutomationProperties.GetHelpText(box).Contains(tip, StringComparison.Ordinal), "the rest is its tooltip and is read out");
         });
 
