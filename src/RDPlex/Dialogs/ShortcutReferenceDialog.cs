@@ -94,7 +94,7 @@ public sealed class ShortcutReferenceDialog : Window
         AutomationProperties.SetHeadingLevel(header, AutomationHeadingLevel.Level2);
         category.Children.Add(header);
         var rows = new StackPanel();
-        foreach (var command in commands) rows.Children.Add(CreateRow(command.Title, command.DisplayShortcut!));
+        foreach (var command in commands) rows.Children.Add(CreateRow(command.Title.TrimEnd('…'), command.DisplayShortcut!));
         category.Children.Add(new Border
         {
             Style = (Style)Application.Current.FindResource("Card"), Padding = new Thickness(20, 8, 16, 8), Child = rows

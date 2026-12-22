@@ -69,7 +69,7 @@ public static class SecurityDetails
         };
         var policy = identity?.PolicyState switch
         {
-            PolicyReadState.Configured => $"set by your organization to {Describe(identity.PolicySetting)}",
+            PolicyReadState.Configured => $"{Describe(identity.PolicySetting)}, set by your organization",
             PolicyReadState.NotConfigured => "not set",
             PolicyReadState.Invalid => "set to a value RDPlex doesn't know",
             _ => "unknown"
@@ -92,8 +92,8 @@ public static class SecurityDetails
         var rows = new List<SecurityDetailRow>
         {
             new("Computer's identity", checking, meaning),
-            new("Decided by", source, $"RDPlex asked for {Describe(identity?.Requested ?? ServerAuthentication.RequestedMode)}; " +
-                $"Remote Desktop reports {Describe(identity?.ControlSetting)}. Windows policy: {policy}."),
+            new("Decided by", source, $"RDPlex's request: {Describe(identity?.Requested ?? ServerAuthentication.RequestedMode)}. " +
+                $"Remote Desktop's setting: {Describe(identity?.ControlSetting)}. Windows policy: {policy}."),
             new("Reported identity method", proof, "What Remote Desktop reports about this attempt. It doesn't say whether the computer proved its identity."),
             new("Network Level Authentication", $"{Asked(native?.CredSspSetting)}.", "RDPlex always asks for it. Whether the connection used it, or the computer requires it, isn't reported."),
             new("Credential delegation", $"Saved sign-ins: {DescribePolicy(native?.Policy.SavedDelegation)}. " +
@@ -119,10 +119,10 @@ public static class SecurityDetails
 
     private static string Describe(ServerAuthenticationMode? level) => level switch
     {
-        ServerAuthenticationMode.Off => "no check",
-        ServerAuthenticationMode.Required => "proof every time",
-        ServerAuthenticationMode.WarnIfUnverified => "a question when there's no proof",
-        _ => "an unknown setting"
+        ServerAuthenticationMode.Off => "connect without proof",
+        ServerAuthenticationMode.Required => "connect only with proof",
+        ServerAuthenticationMode.WarnIfUnverified => "ask when there's no proof",
+        _ => "unknown"
     };
 
     /// <summary>As the diagnostic report writes it.</summary>
@@ -135,7 +135,7 @@ public static class SecurityDetails
     };
 
     // The setting that was read back says what is asked for, not what the connection used.
-    private static string Asked(bool? value) => value switch { true => "Requested", false => "Not requested", _ => "Unknown" };
+    private static string Asked(bool? value) => value switch { true => "Requested", false => "Reported as off", _ => "Unknown" };
 
     private static string DescribePolicy(SecurityPolicyState? value) => value switch
     {

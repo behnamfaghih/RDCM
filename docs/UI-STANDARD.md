@@ -55,7 +55,7 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 - A dialog keeps one size on all its pages, and opens wholly inside one monitor's work area, over the window that opened it (`WindowPlacer`).
 - Nothing scrolls at the default size at 100% to 175%. On a small screen or with large text only the content scrolls; the title and the footer stay.
 - Esc cancels. Enter runs the main action, except in the connection editor: there it saves, as it always has, and Ctrl+Enter saves and connects. Focus starts on the first thing to fill in, or on the safe choice of a warning.
-- One size per kind: a question 440–480 wide, a short task 480–520, a list or a result 600–780, pages 820–940.
+- One size per kind: a question 440–480 wide, a short task 480–520, a list or a result 600–780, pages 820–964.
 
 ## Colour
 

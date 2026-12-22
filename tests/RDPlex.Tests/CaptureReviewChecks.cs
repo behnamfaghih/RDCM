@@ -21,7 +21,9 @@ internal static class CaptureReviewChecks
         var failed = new List<string>();
         void Expect(bool okay, string what) { if (!okay) failed.Add(what); }
         var view = new SessionView();
-        var window = new Window { Content = view, Width = 900, Height = 760, ShowActivated = false, ShowInTaskbar = false };
+        // Something after the page to go to, as the tabs' buttons are in the main window; nothing of it shows.
+        var after = new Button { Name = "AfterThePage", Width = 1, Height = 1, Opacity = 0, HorizontalAlignment = System.Windows.HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom };
+        var window = new Window { Content = new Grid { Children = { view, after } }, Width = 900, Height = 760, ShowActivated = false, ShowInTaskbar = false };
         LayoutAuditWindows.AllowAnySize(window);
         var identity = new SessionIdentity(Guid.NewGuid(), Guid.NewGuid(), "Payments database", "payments-database-01.example.test", 3389, "", "");
         window.Show();
@@ -71,6 +73,8 @@ internal static class CaptureReviewChecks
                     Expect(ReferenceEquals(at, next), $"{where} Tab reaches {next.Name} (it's at {at?.Name ?? "nothing"})");
                 }
             }
+            view.MoveFocus(new System.Windows.Input.TraversalRequest(System.Windows.Input.FocusNavigationDirection.First));
+            Expect(view.DisplayButton.IsKeyboardFocused, "the toolbar comes before the page");
             ExpectTabOrder("in a normal window", view.MoreButton, view.CheckConnectionButton, view.PanelPrimaryButton);
 
             // The smallest session window (SessionWindow): what to do next is in view without scrolling, and Tab reaches it before the card.

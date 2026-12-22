@@ -158,8 +158,7 @@ internal static class SurfaceCaptures
             ("Manage tags", () => new TagManagerDialog(profiles, (_, _) => false)),
             ("Template editor", () => new TemplateEditorDialog("Edit template", templates, templates[0], profiles)),
             ("Template editor, Development", () => new TemplateEditorDialog("Edit template", templates, templates.Single(item => item.Environment == "Development"))),
-            ("Templates", () => new TemplateManagerDialog(new TemplateStore(Path.Combine(folder, "templates.json")), templates, 1)),
-            ("Workspace backup - cancelled", typical["Workspace backup"])
+            ("Templates", () => new TemplateManagerDialog(new TemplateStore(Path.Combine(folder, "templates.json")), templates, 1))
         ];
     }
 
@@ -201,8 +200,8 @@ internal static class SurfaceCaptures
 
         var seeded = Directory.CreateDirectory(Path.Combine(folder, "seeded")).FullName;
         ScreenshotTour.Seed(seeded, Path.Combine(ScreenshotTour.RepositoryRoot(), "docs", "screenshots", "demo-profiles.json"));
-        Shoot(seeded, "Main window - connections", 1280, 800, window => { Select(window, "SQL 01"); return null; });
-        Shoot(seeded, "Main window - largest", 1920, 1040, window => { Select(window, "SQL 01"); return null; });
+        Shoot(seeded, "Main window - connections", 1280, 800, window => { Select(window, "Build agent 01"); return null; });
+        Shoot(seeded, "Main window - largest", 1920, 1040, window => { Select(window, "Build agent 01"); return null; });
         Shoot(seeded, "Main window - smallest", 1, 1, window => { Select(window, "SQL 01"); return null; });
         Shoot(seeded, "Main window - several selected", 1280, 800, window => { Select(window, "Build agent 01", "Build agent 02", "Domain controller 01"); return null; });
         // A 1920 x 1080 laptop at 175%.
@@ -215,6 +214,20 @@ internal static class SurfaceCaptures
             for (var wait = 0; wait < 50 && ((UIElement)dialog.FindName("Review")).Visibility != Visibility.Visible; wait++) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
             return dialog;
         });
+        foreach (var (state, export) in new (string, Action)[] { ("cancelled", () => throw new OperationCanceledException()), ("created", () => { }) })
+        {
+            Shoot(seeded, $"Workspace backup - {state}", 1280, 800, window =>
+            {
+                // Nothing is written: the picture needs only what the window says afterwards.
+                var dialog = new WorkspaceBackupDialog(window.CaptureWorkspaceBackup, _ => Path.Combine(seeded, "backup.rdcmbackup"), (_, _, _, _, _, _, _) => export()) { Owner = window, ShowActivated = false };
+                dialog.Show();
+                var status = (TextBlock)dialog.FindName("BackupStatus");
+                for (var wait = 0; wait < 50 && ((UIElement)dialog.FindName("Review")).Visibility != Visibility.Visible; wait++) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
+                Raise((Button)dialog.FindName("ChooseLocation"));
+                for (var wait = 0; wait < 50 && !status.Text.Contains(state, StringComparison.Ordinal); wait++) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
+                return dialog;
+            });
+        }
         Shoot(seeded, "Go to", 1280, 800, window =>
         {
             Invoke(window, "ShowCommandPalette", [typeof(string), typeof(bool)], "", false);
