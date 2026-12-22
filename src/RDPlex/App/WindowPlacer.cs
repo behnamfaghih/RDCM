@@ -75,12 +75,11 @@ internal static class WindowPlacer
             if (dialog || position is not null) window.WindowStartupLocation = WindowStartupLocation.Manual;
             window.SourceInitialized += (_, _) => Attach();
             // The content can grow after the window opens: details unfold, a message appears. Windows that aren't dialogs
-            // are only resized by the user or by snapping, and stay where that puts them.
+            // are only resized by the user or by snapping, and stay where that puts them. The window itself is resized after
+            // this event, so its new position waits for that.
             window.SizeChanged += (_, _) =>
             {
-                if (!_shown || _userMoves) return;
-                if (_dialog) PutInside();
-                else if (_keepPosition) PlaceFirst();
+                if (_shown && !_userMoves && (_dialog || _keepPosition)) Later();
             };
             window.DpiChanged += (_, _) =>
             {

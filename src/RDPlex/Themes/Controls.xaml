@@ -86,10 +86,48 @@
 
     <!--
         Check box captions (for example Settings and Filters) likewise take the theme text colour instead of the
-        Windows control-text default, which was near-black on dark surfaces. The Windows box glyph is unchanged.
+        Windows control-text default, which was near-black on dark surfaces. The box is RDPlex's own: Windows' template
+        brings its dotted focus box back whatever the style says.
     -->
     <Style TargetType="CheckBox">
         <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+        <Setter Property="Background" Value="{DynamicResource ControlBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource InputStrokeBrush}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Grid Background="{StaticResource TransparentBrush}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <Border x:Name="Mark" Width="18" Height="18" CornerRadius="4" VerticalAlignment="Top" Margin="0,1,0,0"
+                                Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+                            <TextBlock x:Name="Glyph" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="12" Visibility="Collapsed"
+                                       Foreground="{DynamicResource AccentForeground}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ContentPresenter x:Name="Caption" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="HasContent" Value="False">
+                            <Setter TargetName="Caption" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Mark" Property="Background" Value="{DynamicResource ControlHover}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Glyph" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Mark" Property="Background" Value="{DynamicResource AccentButtonBackground}" />
+                            <Setter TargetName="Mark" Property="BorderBrush" Value="{DynamicResource AccentButtonBorder}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Mark" Property="Background" Value="{DynamicResource ControlBackground}" />
+                            <Setter TargetName="Mark" Property="BorderBrush" Value="{DynamicResource DisabledText}" />
+                            <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource DisabledText}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
         <Style.Triggers>
             <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
@@ -100,6 +138,43 @@
     <!-- D3: dialog option buttons follow the theme like check boxes. The list filter uses the keyed SegmentButton. -->
     <Style TargetType="RadioButton">
         <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+        <Setter Property="Background" Value="{DynamicResource ControlBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource InputStrokeBrush}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid Background="{StaticResource TransparentBrush}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <Border x:Name="Mark" Width="18" Height="18" CornerRadius="9" VerticalAlignment="Top" Margin="0,1,0,0"
+                                Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+                            <Ellipse x:Name="Glyph" Width="8" Height="8" Visibility="Collapsed" Fill="{DynamicResource AccentForeground}"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ContentPresenter x:Name="Caption" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="HasContent" Value="False">
+                            <Setter TargetName="Caption" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Mark" Property="Background" Value="{DynamicResource ControlHover}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Glyph" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Mark" Property="Background" Value="{DynamicResource AccentButtonBackground}" />
+                            <Setter TargetName="Mark" Property="BorderBrush" Value="{DynamicResource AccentButtonBorder}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Mark" Property="Background" Value="{DynamicResource ControlBackground}" />
+                            <Setter TargetName="Mark" Property="BorderBrush" Value="{DynamicResource DisabledText}" />
+                            <Setter TargetName="Glyph" Property="Fill" Value="{DynamicResource DisabledText}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
         <Style.Triggers>
             <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
@@ -249,6 +324,32 @@
         <Setter Property="Background" Value="{DynamicResource HeaderBackground}" />
         <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
         <Setter Property="BorderThickness" Value="0,1,0,0" />
+    </Style>
+
+    <!-- A list beside its details: the selected item's name, actions and values on a card. -->
+    <Style x:Key="DetailCard" TargetType="Border">
+        <Setter Property="Padding" Value="20,16" />
+        <Setter Property="Background" Value="{DynamicResource PanelBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource OverlayCornerRadius}" />
+    </Style>
+
+    <Style x:Key="DetailRows" TargetType="ItemsControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="ItemTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="0,9">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="132" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Label, Mode=OneTime}" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,0,12,0" />
+                            <TextBlock Grid.Column="1" Text="{Binding Value, Mode=OneTime}" TextWrapping="Wrap" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style x:Key="DialogButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">

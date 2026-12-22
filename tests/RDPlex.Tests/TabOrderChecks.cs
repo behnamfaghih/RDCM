@@ -299,6 +299,47 @@ internal static class TabOrderChecks
     /// after the tab's label, the tab keeps its place with a placeholder, closing the window closes the tab (not connected
     /// here, so without asking) and its window, and closing RDPlex closes any window still open.
     /// </summary>
+    /// <summary>A Quick Connect session's address is private: the status bar and the close question use its label.</summary>
+    public static void QuickConnectPrivacy()
+    {
+        var folder = Directory.CreateTempSubdirectory("rdplex-quick-privacy-");
+        var profiles = new ProfileStore(Path.Combine(folder.FullName, "connections.json"));
+        var window = new MainWindow(profiles, new AppSettingsStore(Path.Combine(folder.FullName, "settings.json")))
+            { ShowActivated = false, ShowInTaskbar = false };
+        window.Show();
+        try
+        {
+            // A documentation address (RFC 5737): nothing answers, so the attempt stays active while the check runs.
+            const string address = "192.0.2.77";
+            typeof(MainWindow).GetMethod("OpenQuickConnect", NonPublicInstance)!.Invoke(window, [new QuickConnectEndpoint(address, 3389, "")]);
+            Idle(window);
+            var tab = window.Tabs.Single();
+            ((TabControl)window.FindName("WorkspaceTabs")).SelectedItem = tab.Container;
+            typeof(MainWindow).GetMethod("ApplySnapshot", NonPublicInstance)!.Invoke(window, [tab, tab.Session.Snapshot]);
+            var status = ((TextBlock)window.FindName("StatusText")).Text;
+            Require(status.Contains("Private Quick Connect", StringComparison.Ordinal) && !status.Contains(address, StringComparison.Ordinal),
+                $"The status bar names a Quick Connect session by its private label ({status}).");
+            Require(tab.Session.HasActiveSession, "The attempt is still active.");
+            var asked = "";
+            DisplayPreferenceChecks.Modal<ChoiceDialog>(window,
+                () => typeof(MainWindow).GetMethod("CloseTab", NonPublicInstance)!.Invoke(window, [tab, true]),
+                dialog =>
+                {
+                    asked = string.Join(" | ", SeparateTexts(dialog.Content));
+                    dialog.Close();
+                });
+            Require(asked.Contains("Private Quick Connect", StringComparison.Ordinal) && !asked.Contains(address, StringComparison.Ordinal),
+                $"The question before closing it doesn't show its address ({asked}).");
+        }
+        finally
+        {
+            foreach (var tab in window.Tabs.ToArray()) typeof(MainWindow).GetMethod("CloseTab", NonPublicInstance)!.Invoke(window, [tab, false]);
+            window.Close();
+            window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, () => { });
+            folder.Delete(recursive: true);
+        }
+    }
+
     public static void SeparateWindow()
     {
         using var reserved = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);

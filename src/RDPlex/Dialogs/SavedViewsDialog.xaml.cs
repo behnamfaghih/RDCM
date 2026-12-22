@@ -162,7 +162,15 @@ public partial class SavedViewsDialog : Window
         var limit = full ? $"Up to {AppSettings.MaxPinnedViews} views can be pinned. Unpin one first." : null;
         PinViewButton.ToolTip = limit;
         AutomationProperties.SetHelpText(PinViewButton, limit ?? "");
-        SavedQueryPreview.Visibility = selection is null ? Visibility.Collapsed : Visibility.Visible;
-        SavedQueryPreview.Text = selection?.Search is { Length: > 0 } query ? query : "No search or filters";
+        ViewDetails.Visibility = selection is null ? Visibility.Collapsed : Visibility.Visible;
+        ViewDetailsName.Text = selection?.Name;
+        ViewDetailsName.ToolTip = selection?.Name;
+        ViewRows.ItemsSource = selection is null ? null : new DetailRow[]
+        {
+            new("Search and filters", selection.Search.Length > 0 ? selection.Search : "None"),
+            new("List", selection.ListLabel),
+            new("Order", selection.SortLabel),
+            new("Sidebar", pinned ? "Pinned" : "Not pinned")
+        };
     }
 }

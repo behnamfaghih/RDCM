@@ -796,7 +796,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         if (WorkspaceTabs.SelectedItem == tab.Container)
         {
-            StatusText.Text = $"{tab.Identity.Name} ({tab.Identity.Address}): {snapshot.Message}";
+            // A Quick Connect session's address is private, and the message can name it, so its state is shown instead.
+            StatusText.Text = tab.Identity.IsTransient ? $"{SessionLabel(tab)}: {SessionIndicator.Describe(SessionIndicator.For(snapshot.State))}"
+                : $"{tab.Identity.Name} ({tab.Identity.Address}): {snapshot.Message}";
         }
         else if (previousState != snapshot.State &&
                  (snapshot.State is RdpSessionState.Failed or RdpSessionState.AutoReconnecting ||
@@ -889,14 +891,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         if (tab.PendingClose)
         {
-            StatusText.Text = $"{tab.Identity.Name} closes when the Windows Security window closes";
+            StatusText.Text = $"{SessionLabel(tab)} closes when the Windows Security window closes";
             return;
         }
         if (confirm && tab.Session.HasActiveSession)
         {
             var choice = new ChoiceDialog(
                 "Close remote session",
-                $"Closing “{tab.Identity.Name}” disconnects {tab.Identity.Address}.",
+                tab.Identity.IsTransient ? $"Closing “{SessionLabel(tab)}” disconnects its remote session."
+                    : $"Closing “{tab.Identity.Name}” disconnects {tab.Identity.Address}.",
                 [
                     new("Disconnect & close", "Disconnect and close this remote session tab"),
                     new("Cancel", "Keep this remote session tab open", true)
@@ -916,7 +919,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             tab.Session.DisconnectSession();
             UpdateSessionControls(tab);
             UpdateSessionIndicators();
-            StatusText.Text = $"{tab.Identity.Name} closes when the Windows Security window closes";
+            StatusText.Text = $"{SessionLabel(tab)} closes when the Windows Security window closes";
             return;
         }
 

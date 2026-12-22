@@ -401,6 +401,10 @@ internal static class LayoutAuditWindows
     [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);
 
+    /// <summary>The list of pages of a dialog that has them (its items are named for screen readers), or null.</summary>
+    public static System.Windows.Controls.Primitives.Selector? PageList(Window window) =>
+        window.FindName("PageList") as System.Windows.Controls.Primitives.Selector;
+
     public static void SetBounds(Window window, Rectangle bounds)
     {
         SetWindowPos(new WindowInteropHelper(window).Handle, IntPtr.Zero, bounds.X, bounds.Y, bounds.Width, bounds.Height, 0x0014);

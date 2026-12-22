@@ -118,6 +118,10 @@ if (args is ["--lab-watchdog-stall", var stallFolder])
 
 // README screenshots only (.github/scripts/New-RdcmScreenshots.ps1 on rdcm-screenshots.yml): opens RDCM's real window with the
 // demo data set in a temporary workspace and saves PNGs of RDCM's own windows. Opt-in, never part of the ordinary suite.
+if (args is ["--surfaces", var surfaceFolder, ..])
+{
+    return SurfaceCaptures.Run(surfaceFolder, args.Length > 2 ? args[2] : "100,175", args.Length > 3 ? args[3] : "");
+}
 if (args is ["--screenshots", var screenshotFolder])
     return ScreenshotTour.Run(screenshotFolder);
 // The same tour at the Microsoft Store size (store/screenshots), without the social preview.
@@ -330,6 +334,8 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         TabOrderChecks.FocusAfterSwitch);
     Run("B16 separate window UI: Move to new window and Move back to tabs, in Go to and the tab menu, move a session's view with its Production label and toolbar into a window of its own and back with the same session; closing that window closes the tab, closing RDPlex closes it, and a Quick Connect session's window shows only its private label",
         TabOrderChecks.SeparateWindow);
+    Run("Quick Connect privacy: the status bar and the question before closing the tab use its private label, never its address",
+        TabOrderChecks.QuickConnectPrivacy);
     Run("C8 context Go to: with nothing typed the current item's actions come first; Actions mode lists only them, unavailable ones too, and typing filters them",
         ContextPaletteChecks.Ordering);
     Run("C8 context Go to UI: the selected connection's or focused session's actions lead, Actions for … names the item (never a Quick Connect address), announces the mode and switches back",
