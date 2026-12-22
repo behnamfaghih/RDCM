@@ -64,7 +64,13 @@ RDPlex is MIT licensed. The source code, release notes and issue tracker are on 
 
 ## What's new in this version (release notes)
 
-Leave this blank for the first submission. For later updates, paste the matching section of the release notes, shortened to 1,500 characters at most and without links. The text for 2.5.0, the first update under the name RDPlex (see [submitting 2.5.0](../docs/STORE-SUBMISSION.md#submitting-250-under-the-name-rdplex)), as entered: its last sentence is there because Store users go straight from 2.2.0 to 2.5.0:
+Leave this blank for the first submission. For later updates, paste the matching section of the release notes, shortened to 1,500 characters at most and without links. The text for 2.6.0, the next update (not submitted; the Store has 2.5.0):
+
+```text
+RDPlex 2.6 can give any session a window of its own. Choose Move to new window in the session tab's menu or in Go to, and the session moves with its toolbar and environment label, without reconnecting or signing in again. Put it on another monitor or beside another session, then choose Back to tabs to bring it back. Closing that window closes the session, and RDPlex asks first when it's active. Also fixed: full screen across all monitors fills the monitor again after Windows restores a dropped connection, and dragging a tab leaves the keyboard where a click on that tab would.
+```
+
+The text for 2.5.0, the first update under the name RDPlex (see [submitting 2.5.0](../docs/STORE-SUBMISSION.md#submitting-250-under-the-name-rdplex)), as entered: its last sentence is there because Store users go straight from 2.2.0 to 2.5.0:
 
 ```text
 RDCM is now RDPlex. The old name was easy to mistake for Microsoft's Remote Desktop Connection Manager, so the app has a new name. It's the same app: your connections, settings and recovery points stay where they were, and there's nothing to reinstall. New in 2.5: Wake-on-LAN per connection. Give a connection its network card's MAC address, then wake it from the list or Go to, or choose Wake and reconnect when a computer doesn't answer. Workspace backups can now be protected with a passphrase: the whole backup is encrypted with AES-256-GCM, and the passphrase is never stored, so keep it somewhere safe. Damaged or unexpected saved files are refused more carefully and never overwritten, and closing session tabs frees more memory. Also new since the last Store version: RD Gateway per connection, import from Remote Desktop Connection Manager (.rdg) and mRemoteNG files, export as .rdp files, reopening your last sessions at start-up, and checking many connections at once.
