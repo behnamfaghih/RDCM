@@ -476,6 +476,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("Fifth review dialogs: gateway and wake settings wait for an address, a tag needs a new name, and an export and a policy that isn't set say what they are", FifthReviewChecks.Dialogs);
     Run("Fifth review contrast: the field with the cursor, an editor's tile and an action in words are clear in High Contrast", FifthReviewChecks.Contrast);
     Run("Sixth review session: Release keyboard can be used only while a remote desktop is shown, says when, and hands the keyboard to the session's tab", SixthReviewChecks.Session);
+    Run("Sixth review windows: a session that ends leaves the window in use and its keyboard alone, and a tab opened from elsewhere stays selected when its window is used again", SixthReviewChecks.Windows);
     Run("Sixth review controls: a field or button that can't be used is faint with its hint and edge in every theme, and Export's last card keeps its distance from the footer", SixthReviewChecks.Controls);
     Run("Fourth review backup: it names the settings and the parts of templates that it leaves out", FourthReviewChecks.Backup);
     Run("Fourth review contrast: what a fill or a tint shows elsewhere has a line, a word or Windows' own colour in High Contrast", FourthReviewChecks.Contrast);

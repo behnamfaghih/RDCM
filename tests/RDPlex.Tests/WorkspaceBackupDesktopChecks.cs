@@ -81,7 +81,7 @@ internal static partial class WorkspaceBackupChecks
             var choose = Find<Button>(dialog, "ChooseLocation");
             Require(GetName(counts) == "1 connection · 1 template · 1 saved view · 1 favourite");
             Require(GetName(settings).Contains("collapsed groups") && GetName(exclusions).Contains("never stores passwords") &&
-                    GetName(warning).Contains("isn't encrypted") && GetName(warning).Contains("Windows account names"));
+                    GetName(warning).Contains("isn't encrypted") && GetName(warning).Contains("addresses and usernames"));
             Require(warning.IsVisible && warning.ActualWidth < dialog.ActualWidth && warning.TextWrapping == TextWrapping.Wrap);
             if (dialog.IsActive || dialog.Activate())
             {

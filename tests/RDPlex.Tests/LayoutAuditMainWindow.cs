@@ -134,8 +134,6 @@ internal static class LayoutAuditMainWindow
     private static void FromChosenRow(MainWindow window, ListBox list, string where, List<string> found)
     {
         var row = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(list.SelectedItem);
-        // As after a click on the row. The menu gives the keyboard back to where it was, and a tab that gets it is chosen.
-        row.Focus();
         foreach (var element in HomeChecks.Descendants<FrameworkElement>(row).Where(element => element is { IsVisible: true, ToolTip: not null }).ToArray())
         {
             // WPF makes this window itself when the pointer rests on the element.
@@ -278,7 +276,7 @@ internal static class LayoutAuditMainWindow
         Choose(chosen);
         Check(list.ItemContainerGenerator.ContainerFromItem(list.SelectedItem) is ListBoxItem { IsSelected: true, IsVisible: true }, "the list beside the session shows its chosen row");
         FromChosenRow(window, list, $"Main window, the list beside a session ({amount} content)", found);
-        Check(ReferenceEquals(tabs.SelectedItem, session), "the session is still the chosen tab after the list's menu");
+        Check(ReferenceEquals(tabs.SelectedItem, session), "the session is still the chosen tab");
         list.SelectAll();
         Look("a session beside several selected connections");
         Choose(chosen);

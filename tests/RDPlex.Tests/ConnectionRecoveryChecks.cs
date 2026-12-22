@@ -80,11 +80,16 @@ internal static class ConnectionRecoveryChecks
             new ReachabilityResult(NameCheck.Missing, PortCheck.NotChecked), new(NameCheck.NotFound, PortCheck.NotChecked),
             new(NameCheck.TimedOut, PortCheck.NotChecked), new(NameCheck.Resolved, PortCheck.Refused),
             new(NameCheck.Resolved, PortCheck.TimedOut), new(NameCheck.Resolved, PortCheck.Unreachable),
-            new(NameCheck.Resolved, PortCheck.Open), new(NameCheck.Literal, PortCheck.Open), new(NameCheck.Failed, PortCheck.Failed)
+            new(NameCheck.Resolved, PortCheck.Open), new(NameCheck.Failed, PortCheck.Failed)
         }.Select(result => ConnectionRecovery.Describe(result, 3390)).ToList();
         Require(texts.Distinct().Count() == texts.Count && texts.Skip(3).All(text => text.Contains("3390", StringComparison.Ordinal)) &&
                 texts.All(text => !text.Contains("example", StringComparison.OrdinalIgnoreCase) && !text.Contains("192.0.2", StringComparison.Ordinal)),
             "Each outcome has its own plain text, names the port and never the host or address.");
+        // The failed tab's list has a row for the name, so there the text starts with what isn't in a row.
+        ReachabilityResult found = new(NameCheck.Resolved, PortCheck.Open), address = new(NameCheck.Literal, PortCheck.Open);
+        Require(ConnectionRecovery.Describe(found, 3390) == ConnectionRecovery.Describe(address, 3390) &&
+                ConnectionRecovery.Describe(found, 3390, onFailedTab: false) != ConnectionRecovery.Describe(address, 3390, onFailedTab: false),
+            "Only Check connection, which has no list, says in words whether a name was looked up.");
     }
 
     private static void Waiting()

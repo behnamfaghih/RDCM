@@ -352,7 +352,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
     {
         var target = FocusTargetWhenSessionHides;
         if (AppControlsButton.IsKeyboardFocused) target.Focus();
-        else if (AppControlsButton.IsFocused) System.Windows.Input.FocusManager.SetFocusedElement(System.Windows.Input.FocusManager.GetFocusScope(target), target);
+        else if (AppControlsButton is { IsFocused: true, IsVisible: true } && Window.GetWindow(this) is { } window) WindowFocus.Remember(window, target);
     }
 
     private void MoveFocusOutOfSession(WindowsFormsHost host)
@@ -371,7 +371,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
         if (System.Windows.Input.FocusManager.GetFocusedElement(scope) is not DependencyObject remembered ||
             ReferenceEquals(remembered, host) || (remembered is Visual visual && visual.IsDescendantOf(host)))
         {
-            System.Windows.Input.FocusManager.SetFocusedElement(scope, target);
+            WindowFocus.Remember(window, target);
         }
     }
 
