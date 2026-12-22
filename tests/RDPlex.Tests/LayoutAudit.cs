@@ -261,9 +261,10 @@ internal static class LayoutAudit
             if (item.Element is not Border { BorderBrush: SolidColorBrush { Color.A: > 0 }, BorderThickness: var edge } border || item.Shown.IsEmpty) continue;
             var left = edge.Left > 0 ? item.Shown.Left - item.Bounds.Left : 0;
             var right = edge.Right > 0 ? item.Bounds.Right - item.Shown.Right : 0;
-            // In something that scrolls, the first and the last row may be cut.
-            var top = edge.Top > 0 && item.Scroller is null ? item.Shown.Top - item.Bounds.Top : 0;
-            var bottom = edge.Bottom > 0 && item.Scroller is null ? item.Bounds.Bottom - item.Shown.Bottom : 0;
+            // While something scrolls, its first and last row may be cut.
+            var whole = item.Scroller is not { ScrollableHeight: > 0 };
+            var top = edge.Top > 0 && whole ? item.Shown.Top - item.Bounds.Top : 0;
+            var bottom = edge.Bottom > 0 && whole ? item.Bounds.Bottom - item.Shown.Bottom : 0;
             var most = new[] { left, right, top, bottom }.Max();
             if (most > least && most <= Tolerance) found.Add($"border cut by {most:0.00}: {Name(border)} in {Name((FrameworkElement?)border.TemplatedParent ?? border)}");
         }

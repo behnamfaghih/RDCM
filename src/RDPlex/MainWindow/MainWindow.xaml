@@ -527,7 +527,7 @@
                                 <Button.ContextMenu>
                                     <ContextMenu x:Name="MoreMenu" Opened="CommandMenu_Opened">
                                         <MenuItem Header="Add several connections…" Tag="connection.addseveral" Click="CommandMenuItem_Click"
-                                                  local:UiAssist.Icon="&#xE762;"
+                                                  local:UiAssist.Icon="&#xECC8;"
                                                   AutomationProperties.Name="Add several connections" />
                                         <MenuItem Header="Quick Connect…" Tag="connection.quick" Click="CommandMenuItem_Click"
                                                   local:UiAssist.Icon="&#xE945;"
@@ -694,7 +694,7 @@
                                               local:UiAssist.Icon="&#xE710;" InputGestureText="Ctrl+N"
                                               AutomationProperties.Name="Create new connection" />
                                     <MenuItem Header="Add several connections…" Click="AddSeveral_Click"
-                                              local:UiAssist.Icon="&#xE762;"
+                                              local:UiAssist.Icon="&#xECC8;"
                                               AutomationProperties.Name="Add several connections" />
                                 </ContextMenu>
                             </ListBox.ContextMenu>

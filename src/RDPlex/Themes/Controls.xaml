@@ -104,7 +104,7 @@
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                         <Border x:Name="Mark" Width="18" Height="18" CornerRadius="4" VerticalAlignment="Top" Margin="0,1,0,0"
                                 Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
-                            <TextBlock x:Name="Glyph" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="12" Visibility="Collapsed"
+                            <TextBlock x:Name="Glyph" Text="&#xE73E;" TextOptions.TextRenderingMode="Grayscale" FontFamily="{StaticResource IconFont}" FontSize="12" Visibility="Collapsed"
                                        Foreground="{DynamicResource AccentForeground}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ContentPresenter x:Name="Caption" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True" />
@@ -184,8 +184,10 @@
         </Style.Triggers>
     </Style>
 
+    <!-- ClearType puts a coloured edge on an icon's thin lines, which in a contrast theme can look like the colour for "can't be used". -->
     <Style x:Key="IconGlyph" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale" />
         <Setter Property="FontSize" Value="{DynamicResource FontSizeIcon}" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
@@ -252,6 +254,11 @@
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="Margin" Value="0,0,0,8" />
+        <Style.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <Style x:Key="Keycap" TargetType="Border">
@@ -282,7 +289,7 @@
                         VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
                 <TextBlock x:Name="Icon"
                            Text="{TemplateBinding local:UiAssist.Icon}"
-                           FontFamily="{StaticResource IconFont}"
+                           FontFamily="{StaticResource IconFont}" TextOptions.TextRenderingMode="Grayscale"
                            FontSize="{TemplateBinding local:UiAssist.IconSize}"
                            VerticalAlignment="Center"
                            Margin="0,0,8,0" />
@@ -531,7 +538,7 @@
 
     <!-- An action inside a line of supporting text. -->
     <Style x:Key="LinkButton" TargetType="Button" BasedOn="{StaticResource SubtleButton}">
-        <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+        <Setter Property="Foreground" Value="{DynamicResource QuietButtonText}" />
         <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="BorderBrush" Value="{DynamicResource QuietButtonBorder}" />
@@ -541,7 +548,7 @@
 
     <!-- An action in words that waits for the user, at the height of the buttons beside it. -->
     <Style x:Key="QuietButton" TargetType="Button" BasedOn="{StaticResource SubtleButton}">
-        <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+        <Setter Property="Foreground" Value="{DynamicResource QuietButtonText}" />
         <Setter Property="BorderBrush" Value="{DynamicResource QuietButtonBorder}" />
     </Style>
 
@@ -639,11 +646,21 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
                     <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}">
-                        <TextBlock Text="{TemplateBinding local:UiAssist.Icon}" FontFamily="{StaticResource IconFont}"
-                                   FontSize="{TemplateBinding local:UiAssist.IconSize}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock x:Name="Icon" Text="{TemplateBinding local:UiAssist.Icon}" FontFamily="{StaticResource IconFont}" TextOptions.TextRenderingMode="Grayscale"
+                                       FontSize="{TemplateBinding local:UiAssist.IconSize}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <ContentPresenter x:Name="Content" VerticalAlignment="Center" />
+                        </StackPanel>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="Content" Value="{x:Null}">
+                            <Setter TargetName="Icon" Property="Margin" Value="0" />
+                            <Setter TargetName="Content" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="local:UiAssist.IconOnly" Value="True">
+                            <Setter TargetName="Icon" Property="Margin" Value="0" />
+                            <Setter TargetName="Content" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource PanelHover}" />
                             <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
@@ -720,6 +737,8 @@
                         <Border x:Name="FocusLine" Height="2" VerticalAlignment="Bottom"
                                 CornerRadius="0,0,4,4" Background="{DynamicResource AccentBrush}"
                                 Visibility="Collapsed" />
+                        <Border BorderThickness="{DynamicResource InputFocusOutline}" BorderBrush="{Binding Background, ElementName=FocusLine}" CornerRadius="{StaticResource ControlCornerRadius}"
+                                Visibility="{Binding Visibility, ElementName=FocusLine}" IsHitTestVisible="False" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="local:UiAssist.Icon" Value="{x:Null}">
@@ -781,6 +800,8 @@
                         <Border x:Name="FocusLine" Height="2" VerticalAlignment="Bottom"
                                 CornerRadius="0,0,4,4" Background="{DynamicResource AccentBrush}"
                                 Visibility="Collapsed" />
+                        <Border BorderThickness="{DynamicResource InputFocusOutline}" BorderBrush="{Binding Background, ElementName=FocusLine}" CornerRadius="{StaticResource ControlCornerRadius}"
+                                Visibility="{Binding Visibility, ElementName=FocusLine}" IsHitTestVisible="False" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -938,6 +959,8 @@
             </Grid>
             <Border x:Name="FocusLine" Height="2" VerticalAlignment="Bottom" CornerRadius="0,0,4,4"
                     Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
+            <Border BorderThickness="{DynamicResource InputFocusOutline}" BorderBrush="{Binding Background, ElementName=FocusLine}" CornerRadius="{StaticResource ControlCornerRadius}"
+                    Visibility="{Binding Visibility, ElementName=FocusLine}" IsHitTestVisible="False" />
             <Popup x:Name="PART_Popup" AllowsTransparency="True" Placement="Bottom" HorizontalOffset="-8"
                    Focusable="False" PopupAnimation="{DynamicResource MotionPopupAnimation}"
                    IsOpen="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}}">
@@ -1391,6 +1414,8 @@
                         </Border>
                         <Border x:Name="FocusLine" Height="2" VerticalAlignment="Bottom" CornerRadius="0,0,4,4"
                                 Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
+                        <Border BorderThickness="{DynamicResource InputFocusOutline}" BorderBrush="{Binding Background, ElementName=FocusLine}" CornerRadius="{StaticResource ControlCornerRadius}"
+                                Visibility="{Binding Visibility, ElementName=FocusLine}" IsHitTestVisible="False" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -1901,7 +1926,22 @@
         <Setter Property="Height" Value="36" />
         <Setter Property="CornerRadius" Value="{StaticResource OverlayCornerRadius}" />
         <Setter Property="Background" Value="{DynamicResource ChipBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ChipBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
         <Setter Property="TextElement.Foreground" Value="{DynamicResource ChipText}" />
+    </Style>
+
+    <!-- The tile at the top of an editor. -->
+    <Style x:Key="EditorTile" TargetType="Border">
+        <Setter Property="Width" Value="48" />
+        <Setter Property="Height" Value="48" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Background" Value="{DynamicResource TileBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource QuietButtonBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Margin" Value="0,0,16,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource TileText}" />
     </Style>
 
     <!-- A row of Home's table: a thin line below it, and its background inset so it follows the card's round corners. -->

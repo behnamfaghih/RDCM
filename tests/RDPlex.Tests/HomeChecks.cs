@@ -101,6 +101,21 @@ internal static class HomeChecks
                 Check(OnlyWhole() && Place(last.Container).Left >= Place(home).Right - 1 && Place(last.Container).Right <= panel.ViewportWidth + 1,
                     $"the chosen tab stays in view when the window becomes {width} wide ({Place(last.Container)} of {panel.ViewportWidth})");
             }
+            // Every tab starts and ends on a whole pixel, at any scale: the outline of one that ended between two lost its last line.
+            foreach (var dpi in new[] { 120, 168 })
+            {
+                LayoutAuditWindows.SetDpi(window, dpi);
+                for (var width = 900; width <= 1200; width += 13)
+                {
+                    window.Width = width;
+                    Idle(window);
+                    var cut = LayoutAudit.Problems(panel).Where(problem => problem.StartsWith("border cut", StringComparison.Ordinal)).ToArray();
+                    Check(cut.Length == 0 && OnlyWhole(), $"the tabs are whole at {dpi * 100 / 96}% in a window {width} wide ({string.Join(" | ", cut)})");
+                }
+            }
+            LayoutAuditWindows.SetDpi(window, 96);
+            window.Width = usual;
+            Idle(window);
             Check(last.View!.StateMessage.FontWeight == FontWeights.Normal, "the chosen tab's name is semibold, and its page isn't");
             panel.MouseWheelUp();
             Idle(window);

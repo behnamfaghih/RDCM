@@ -110,6 +110,51 @@ internal static class SurfaceCaptures
         }
     }
 
+    internal static readonly string[] BackupStates = ["", "with a passphrase", "cancelled", "created"];
+
+    private static string BackupName(string state) => state.Length == 0 ? "Workspace backup" : $"Workspace backup - {state}";
+
+    /// <summary>The backup window for one of its states, which <see cref="Prepare"/> brings it to once it's shown. Nothing is written.</summary>
+    private static WorkspaceBackupDialog Backup(Func<CancellationToken, WorkspaceBackupSnapshot> capture, string state) => new(capture,
+        _ => @"D:\Backups\RDPlex workspace.rdcmbackup",
+        (_, _, _, _, _, _, _) => { if (state == "cancelled") throw new OperationCanceledException(); }) { Tag = state };
+
+    /// <summary>The same windows for the audit, about the demo connections and without a main window.</summary>
+    private static (string Name, Func<Window> Create)[] Backups(string folder)
+    {
+        var seeded = Directory.CreateDirectory(Path.Combine(folder, "backup")).FullName;
+        ScreenshotTour.Seed(seeded, Path.Combine(ScreenshotTour.RepositoryRoot(), "docs", "screenshots", "demo-profiles.json"));
+        var store = new ProfileStore(Path.Combine(seeded, "connections.json"));
+        var views = new SavedViewStore(Path.Combine(seeded, "savedviews.json"));
+        var settings = new AppSettingsStore(Path.Combine(seeded, "settings.json"));
+        // A backup is refused when a file isn't the one that was read.
+        settings.Load();
+        WorkspaceBackupSnapshot Capture(CancellationToken cancellation) => WorkspaceBackupCapture.Take(store, settings,
+            new TemplateStore(Path.Combine(seeded, "templates.json")), views, [.. store.Load()], [.. views.Load()], "Dark", false, false, [], [], cancellation);
+        return [.. BackupStates.Select(state => (BackupName(state), (Func<Window>)(() => Backup(Capture, state))))];
+    }
+
+    /// <summary>Brings a window that was just shown to the state it's made for: a backup window reads the workspace first.</summary>
+    internal static void Prepare(Window window)
+    {
+        if (window is not WorkspaceBackupDialog { Tag: string state } dialog) return;
+        void Until(string what, Func<bool> reached)
+        {
+            for (var wait = 0; wait < 100 && !reached(); wait++) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(50));
+            if (!reached()) throw new InvalidOperationException($"The backup window never showed {what}: {((TextBlock)dialog.FindName("BackupStatus")).Text}");
+        }
+        Until("its review", () => ((UIElement)dialog.FindName("Review")).Visibility == Visibility.Visible);
+        if (state == "with a passphrase") ((CheckBox)dialog.FindName("ProtectWithPassphrase")).IsChecked = true;
+        if (state is not ("cancelled" or "created")) return;
+        // From the message loop, as a click does, so that the dialog comes back to this thread after its work.
+        dialog.Dispatcher.BeginInvoke(() => Raise((Button)dialog.FindName("ChooseLocation")));
+        Until($"that it's {state}", () => ((TextBlock)dialog.FindName("BackupStatus")).Text.Contains(state, StringComparison.Ordinal) ||
+            ((TextBlock)dialog.FindName("BackupHeading")).Text.EndsWith(state, StringComparison.Ordinal));
+    }
+
+    /// <summary>Every window that has a picture. The audit measures the same ones, in the same state.</summary>
+    internal static (string Name, Func<Window> Create)[] AllDialogs(string folder) => [.. Surfaces(folder), .. Backups(folder)];
+
     private static (string Name, Func<Window> Create)[] Surfaces(string folder)
     {
         var profiles = DemoProfiles();
@@ -226,25 +271,15 @@ internal static class SurfaceCaptures
         // A 1920 x 1080 laptop at 175%.
         Shoot(seeded, "Main window - laptop", 1097, 617, window => { Select(window, "Build agent 01"); return null; });
         Shoot(seeded, "Main window - search", 1280, 800, window => { ((TextBox)window.FindName("SearchBox")).Text = "tag:web syd"; return null; });
-        Shoot(seeded, "Workspace backup", 1280, 800, window =>
+        foreach (var state in BackupStates)
         {
-            var dialog = new WorkspaceBackupDialog(window.CaptureWorkspaceBackup) { Owner = window, ShowActivated = false };
-            dialog.Show();
-            for (var wait = 0; wait < 50 && ((UIElement)dialog.FindName("Review")).Visibility != Visibility.Visible; wait++) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
-            return dialog;
-        });
-        foreach (var (state, export) in new (string, Action)[] { ("cancelled", () => throw new OperationCanceledException()), ("created", () => { }) })
-        {
-            Shoot(seeded, $"Workspace backup - {state}", 1280, 800, window =>
+            Shoot(seeded, BackupName(state), 1280, 800, window =>
             {
-                // Nothing is written: the picture needs only what the window says afterwards, about an invented place.
-                var dialog = new WorkspaceBackupDialog(window.CaptureWorkspaceBackup, _ => @"D:\Backups\RDPlex workspace.rdcmbackup", (_, _, _, _, _, _, _) => export()) { Owner = window, ShowActivated = false };
+                var dialog = Backup(window.CaptureWorkspaceBackup, state);
+                dialog.Owner = window;
+                dialog.ShowActivated = false;
                 dialog.Show();
-                bool Done() => ((TextBlock)dialog.FindName("BackupStatus")).Text.Contains(state, StringComparison.Ordinal) || ((TextBlock)dialog.FindName("BackupHeading")).Text.EndsWith(state, StringComparison.Ordinal);
-                for (var wait = 0; wait < 50 && ((UIElement)dialog.FindName("Review")).Visibility != Visibility.Visible; wait++) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
-                // From the message loop, as a click does, so that the dialog comes back to this thread after its work.
-                dialog.Dispatcher.BeginInvoke(() => Raise((Button)dialog.FindName("ChooseLocation")));
-                for (var wait = 0; wait < 50 && !Done(); wait++) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
+                Prepare(dialog);
                 return dialog;
             });
         }

@@ -111,10 +111,14 @@ public sealed class WholeDetails : Decorator
 
 /// <summary>
 /// One line: a name, a detail such as its address and, in a compact row, its environment. The environment is always whole,
-/// the name takes what it needs of the rest, and the detail shows only when all of it fits after the name.
+/// the name takes what it needs of the rest, and the detail shows only when all of it fits after the name, unless it can
+/// itself make do with less.
 /// </summary>
 public sealed class NameLinePanel : Panel
 {
+    /// <summary>The detail gets what the name leaves, such as <see cref="WholeDetails"/>, which shows the parts that fit.</summary>
+    public bool FitsDetail { get; set; }
+
     protected override Size MeasureOverride(Size available)
     {
         var (name, address, last) = Parts();
@@ -122,7 +126,7 @@ public sealed class NameLinePanel : Panel
         var lastWidth = last?.DesiredSize.Width ?? 0;
         var room = Math.Max(0, available.Width - lastWidth);
         name.Measure(new Size(room, available.Height));
-        address.Measure(new Size(double.PositiveInfinity, available.Height));
+        address.Measure(new Size(FitsDetail ? Math.Max(0, room - name.DesiredSize.Width) : double.PositiveInfinity, available.Height));
         if (address.DesiredSize.Width > room - name.DesiredSize.Width) address.Measure(new Size(0, available.Height));
         var width = name.DesiredSize.Width + address.DesiredSize.Width + lastWidth;
         return new Size(double.IsInfinity(available.Width) ? width : Math.Min(width, available.Width), InternalChildren.Cast<UIElement>().Max(child => child.DesiredSize.Height));

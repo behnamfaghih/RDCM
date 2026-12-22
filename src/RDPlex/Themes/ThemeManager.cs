@@ -24,7 +24,7 @@ public static class ThemeManager
     /// <summary>The roles that a chosen row can show, and that High Contrast draws in the selection's text colour there.</summary>
     private static readonly string[] TextOnSelection =
     [
-        "PrimaryText", "SecondaryText", "TertiaryText", "AccentText", "AccentBrush", "ChipText", "ChipBorder", "QuietButtonBorder", "SuccessBrush", "WarningBrush", "FavoriteBrush",
+        "PrimaryText", "SecondaryText", "TertiaryText", "AccentText", "AccentBrush", "ChipText", "ChipBorder", "QuietButtonBorder", "QuietButtonText", "SuccessBrush", "WarningBrush", "FavoriteBrush",
         "ErrorBrush", "ConnectedBrush", "BorderBrushColor", "StrongBorderBrush", "InputStrokeBrush", "CardBorder", "DividerBrush", "PopupBorder", "SearchMatchBackground",
         "EnvironmentProductionBrush", "EnvironmentStagingBrush", "EnvironmentTestBrush", "EnvironmentDevelopmentBrush",
         "EnvironmentProductionTextBrush", "EnvironmentStagingTextBrush", "EnvironmentTestTextBrush", "EnvironmentDevelopmentTextBrush"
@@ -64,6 +64,9 @@ public static class ThemeManager
         }
     }
 
+    /// <summary>True while a Windows contrast theme decides every colour.</summary>
+    internal static bool IsHighContrast => _isHighContrast;
+
     /// <summary>For checks: High Contrast's colours, also in a window that applies its settings when it opens.</summary>
     internal static bool SimulateHighContrast { get; set; }
 
@@ -92,6 +95,8 @@ public static class ThemeManager
 
         // Selected text shows through a tint of the accent colour. High Contrast needs Windows' own pair of colours instead.
         app.Resources["TextSelectionOpacity"] = highContrast ? 1d : 0.4;
+        // The field with the cursor: there a change of colour alone can be too faint, such as dark purple beside black.
+        app.Resources["InputFocusOutline"] = new Thickness(highContrast ? 2 : 0);
 
         TextScale.Apply(app.Resources, TextScale.Read());
 
@@ -217,6 +222,10 @@ public static class ThemeManager
         ["IconBackground"] = Rgb(0x263655),
         ["InputStrokeBrush"] = Rgb(0x7F8898),
         ["InputFocusStroke"] = Rgb(0x7F8898),
+        ["QuietButtonText"] = Rgb(0xA5C5FF),
+        ["TileBackground"] = Rgb(0x8AB4FF),
+        ["TileText"] = Rgb(0x0F1F3D),
+        ["ProductionLine"] = Rgb(0xF0788A),
         ["DisabledStrokeBrush"] = Rgb(0x2D323C),
         ["FocusStrokeBrush"] = Rgb(0xFFFFFF),
         ["FocusInnerBrush"] = Colors.Transparent,
@@ -283,6 +292,10 @@ public static class ThemeManager
         ["IconBackground"] = Rgb(0xE6EDFA),
         ["InputStrokeBrush"] = Rgb(0x7A8394),
         ["InputFocusStroke"] = Rgb(0x7A8394),
+        ["QuietButtonText"] = Rgb(0x2458B8),
+        ["TileBackground"] = Rgb(0x2B62C9),
+        ["TileText"] = Rgb(0xFFFFFF),
+        ["ProductionLine"] = Rgb(0xC4314B),
         ["DisabledStrokeBrush"] = Rgb(0xE0E5EC),
         ["FocusStrokeBrush"] = Rgb(0x1A1E26),
         ["FocusInnerBrush"] = Colors.Transparent,
@@ -353,6 +366,12 @@ public static class ThemeManager
         ["IconBackground"] = SystemColors.ControlColor,
         ["InputStrokeBrush"] = SystemColors.WindowTextColor,
         ["InputFocusStroke"] = SystemColors.HighlightColor,
+        // With an outline of its own an action in words is a button, not a link.
+        ["QuietButtonText"] = SystemColors.WindowTextColor,
+        // The accent colour means "chosen" here, so an icon's tile has an outline instead, and Production only its word.
+        ["TileBackground"] = SystemColors.WindowColor,
+        ["TileText"] = SystemColors.WindowTextColor,
+        ["ProductionLine"] = Colors.Transparent,
         ["DisabledStrokeBrush"] = SystemColors.GrayTextColor,
         ["FocusStrokeBrush"] = SystemColors.WindowTextColor,
         ["FocusInnerBrush"] = SystemColors.HighlightTextColor,

@@ -122,6 +122,13 @@ internal static class LayoutAuditChecks
         var main = new Button { Content = "Save", IsDefault = true, Margin = new Thickness(0, 600, 0, 0) };
         Expect("the main button can't be seen", new ScrollViewer { Content = main, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         Expect("the page scrolls", new ScrollViewer { Content = new Border { Height = 900 }, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, page: true);
+        // Its place is a fraction of a pixel to the right of what is shown, as a tab's was, and below it.
+        foreach (var (left, top) in new[] { (0.6, 0d), (0d, 0.6) })
+        {
+            Border Edge() => new() { Width = 80, Height = 30, BorderThickness = new Thickness(1), BorderBrush = System.Windows.Media.Brushes.Gray, RenderTransform = new System.Windows.Media.TranslateTransform(left, top) };
+            Expect("border cut", new Grid { ClipToBounds = true, Width = 80, Height = 30, HorizontalAlignment = HorizontalAlignment.Left, Children = { Edge() } });
+            Expect("border cut", new ScrollViewer { Width = 80, Height = 30, HorizontalAlignment = HorizontalAlignment.Left, Content = Edge(), VerticalScrollBarVisibility = ScrollBarVisibility.Hidden });
+        }
         Expect("dotted focus box", new Button { Content = "Plain", Style = new Style(typeof(Button)), HorizontalAlignment = HorizontalAlignment.Left });
 
         // A chosen row in High Contrast, in both ways a template paints it: around its content, and beside it.
@@ -618,6 +625,7 @@ internal static class LayoutAuditChecks
                     try
                     {
                         window.Show();
+                        SurfaceCaptures.Prepare(window);
                         LayoutAuditWindows.Idle(window);
                         var found = new List<string>();
                         Audit(window, name, amount, scales, found);
@@ -733,7 +741,12 @@ internal static class LayoutAuditChecks
 
     internal static (string Name, Func<Window> Create)[] Surfaces(string folder, Amount amount)
     {
-        if (amount == Amount.Typical) return DialogTemplateChecks.Dialogs(folder);
+        if (amount == Amount.Typical)
+        {
+            // The windows in the pictures, and the states that only the template check has, such as a check that is still running.
+            var pictured = SurfaceCaptures.AllDialogs(folder);
+            return [.. pictured, .. DialogTemplateChecks.Dialogs(folder).Select(item => (pictured.Any(other => other.Name == item.Name) ? $"{item.Name}, plain" : item.Name, item.Create))];
+        }
 
         var text = amount == Amount.Long;
         var longName = "Melbourne disaster recovery reporting database server, second instance (read only)";

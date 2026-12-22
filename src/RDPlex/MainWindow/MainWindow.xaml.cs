@@ -823,7 +823,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             FullName = identity.Name,
             VerticalAlignment = VerticalAlignment.Center,
-            MaxWidth = 180,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Left
         };
         header.Children.Add(tab.HeaderLabel);

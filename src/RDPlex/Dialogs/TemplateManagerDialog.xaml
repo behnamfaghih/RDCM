@@ -13,7 +13,7 @@
                     local:UiAssist.Icon="&#xE710;" VerticalAlignment="Center" Margin="16,0,0,0" AutomationProperties.Name="New template" />
             <StackPanel>
                 <TextBlock Text="Connection templates" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
-                <TextBlock Text="Start new connections with the right settings. A connection keeps its copy when a template changes."
+                <TextBlock Text="Fills in new connections, or changes the ones you select. A connection keeps its copy when a template changes."
                            Style="{StaticResource CaptionText}" Margin="0,4,0,0" TextWrapping="Wrap" />
             </StackPanel>
         </DockPanel>

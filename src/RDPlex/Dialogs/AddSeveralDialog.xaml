@@ -10,7 +10,7 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
         <StackPanel Margin="24,20,24,16">
             <TextBlock Text="Add several connections" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
-            <TextBlock Text="You review the new connections before anything is saved. Windows handles sign-in." Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,4,0,0" />
+            <TextBlock Text="You review the new connections before anything is saved. Windows handles the sign-in." Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,4,0,0" />
         </StackPanel>
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <!-- The list of computers takes the room there is; on a short screen the page scrolls instead. -->

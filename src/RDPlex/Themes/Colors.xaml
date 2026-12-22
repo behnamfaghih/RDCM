@@ -63,6 +63,12 @@
     <SolidColorBrush x:Key="InputFocusStroke" Color="#7F8898" />
     <!-- Outlines that only High Contrast shows -->
     <SolidColorBrush x:Key="QuietButtonBorder" Color="Transparent" />
+    <Thickness x:Key="InputFocusOutline">0</Thickness>
+    <!-- An action in words, the tile behind a window's own icon, and the line above a Production session -->
+    <SolidColorBrush x:Key="QuietButtonText" Color="#A5C5FF" />
+    <SolidColorBrush x:Key="TileBackground" Color="#8AB4FF" />
+    <SolidColorBrush x:Key="TileText" Color="#0F1F3D" />
+    <SolidColorBrush x:Key="ProductionLine" Color="#F0788A" />
     <!-- The border of a field that can't be used: faint, or Windows' own colour for that in High Contrast. -->
     <SolidColorBrush x:Key="DisabledStrokeBrush" Color="#2D323C" />
     <!-- Keyboard focus ring -->

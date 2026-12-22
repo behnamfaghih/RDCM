@@ -64,6 +64,7 @@
         <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerBrush}"
                 Padding="12,6,12,7">
             <DockPanel>
+                <!-- With very large text the count needs the line. -->
                 <TextBlock x:Name="KeyboardHint" DockPanel.Dock="Right" Style="{StaticResource CaptionText}"
                            Foreground="{DynamicResource TertiaryText}"
                            Text="↑↓ Select  ·  Enter Run  ·  Esc Close  ·  &gt; Commands only" />
@@ -87,18 +88,20 @@
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <local:Glyph Style="{StaticResource IconGlyph}" Text="{Binding Icon}" FontSize="15"
                                          Foreground="{DynamicResource SecondaryText}" Margin="0,0,12,0" />
-                            <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis"
-                                       MaxWidth="300" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="2" Text="{Binding Subtitle}" Style="{StaticResource CaptionText}"
-                                       TextTrimming="CharacterEllipsis" Margin="10,0,8,0" VerticalAlignment="Center" x:Name="SubtitleLine" />
-                            <local:WholeDetails x:Name="DetailsLine" Grid.Column="2" Parts="{Binding Details}" Margin="10,0,8,0" VerticalAlignment="Center" Visibility="Collapsed" />
-                            <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                            <local:NameLinePanel Grid.Column="1" FitsDetail="True" VerticalAlignment="Center" Margin="0,0,8,0">
+                                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" VerticalAlignment="Center" />
+                                <Grid>
+                                    <TextBlock Text="{Binding Subtitle}" Style="{StaticResource CaptionText}" ToolTip="{Binding Subtitle}"
+                                               TextTrimming="CharacterEllipsis" Margin="10,0,0,0" VerticalAlignment="Center" x:Name="SubtitleLine" />
+                                    <local:WholeDetails x:Name="DetailsLine" Parts="{Binding Details}" Margin="10,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" />
+                                </Grid>
+                            </local:NameLinePanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                 <local:Glyph x:Name="FavouriteStar" Style="{StaticResource IconGlyph}" Text="&#xE735;" FontSize="12"
                                              Foreground="{DynamicResource FavoriteBrush}" ToolTip="Favourite" Margin="0,0,10,0" Visibility="Collapsed" />
                                 <Border x:Name="EnvironmentPlace"><local:EnvironmentBadge Environment="{Binding Environment}" Margin="0,0,12,0" /></Border>
@@ -127,6 +130,9 @@
                                 <!-- One width, so the environments and the stars before them stand in columns. -->
                                 <Setter TargetName="EnvironmentPlace" Property="MinWidth" Value="{DynamicResource PaletteEnvironmentWidth}" />
                                 <Setter TargetName="LabelText" Property="MinWidth" Value="{DynamicResource PaletteLabelWidth}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsLargeText, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                <Setter TargetName="LabelText" Property="Visibility" Value="Collapsed" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsFavourite}" Value="True">
                                 <Setter TargetName="FavouriteStar" Property="Visibility" Value="Visible" />

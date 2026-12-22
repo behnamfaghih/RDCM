@@ -27,6 +27,9 @@ public partial class SessionView : System.Windows.Controls.UserControl
     {
         InitializeComponent();
         SizeChanged += (_, args) => UpdateDensity(args.NewSize.Width);
+        // These come and go without a change of size or state.
+        ProfileChangedChip.IsVisibleChanged += (_, _) => UpdateDensity(ActualWidth);
+        MoveBackButton.IsVisibleChanged += (_, _) => UpdateDensity(ActualWidth);
         HostContainer.SizeChanged += (_, _) => UpdateSessionAreaSize();
         StatePanel.SizeChanged += (_, args) => UpdatePanelGaps(args.NewSize.Height);
         _copyFeedbackTimer.Tick += (_, _) => ResetCopyButton();
@@ -50,6 +53,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
         SessionAddress.Text = identity.IsTransient || label == identity.Address ? "" : identity.Address;
         SessionAddress.Visibility = SessionAddress.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         SessionTitle.ToolTip = SessionAddress.Text.Length > 0 ? $"{label}   {SessionAddress.Text}" : label;
+        UpdateDensity(ActualWidth);
     }
 
     /// <summary>Reconnect when it's available is on.</summary>
@@ -78,6 +82,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
     {
         EnvironmentBadge.Environment = environment;
         ProductionStripe.Visibility = ProfileEnvironment.IsProduction(environment) ? Visibility.Visible : Visibility.Collapsed;
+        UpdateDensity(ActualWidth);
     }
 
     public void Apply(RdpSessionSnapshot snapshot)
@@ -191,13 +196,14 @@ public partial class SessionView : System.Windows.Controls.UserControl
     /// The failure's title, advice and filled button. A check that couldn't find the computer's name knows more than the
     /// failed attempt did, so its advice replaces the attempt's; the address is then what to put right first.
     /// </summary>
-    private void ShowAdvice(ReachabilityResult? check, bool isWaiting)
+    private void ShowAdvice(ReachabilityResult? check, int? waitsForPort)
     {
+        var isWaiting = waitsForPort is not null;
         if (_snapshot is not { State: RdpSessionState.Failed } snapshot) return;
         var category = snapshot.Failure?.Category ?? (snapshot.EndReason == RdpEndReason.ControlError ? RdpFailureCategory.ClientError : RdpFailureCategory.Unknown);
         var notFound = check?.Name == NameCheck.NotFound || (check is null && category == RdpFailureCategory.AddressNotFound);
         var address = RdpFailureClassifier.Describe(RdpFailureCategory.AddressNotFound, snapshot.EndReason, snapshot.Identity.Port);
-        (StateTitle.Text, StateMessage.Text) = isWaiting ? ("Waiting for the remote computer", $"RDPlex connects as soon as port {snapshot.Identity.Port} answers.")
+        (StateTitle.Text, StateMessage.Text) = isWaiting ? ("Waiting for the remote computer", $"RDPlex connects as soon as port {waitsForPort} answers.")
             : notFound ? (address.Title, address.Hint!)
             : Advice(snapshot, category);
         var editFirst = notFound && EditProfileButton.IsEnabled && !isWaiting;
@@ -248,9 +254,15 @@ public partial class SessionView : System.Windows.Controls.UserControl
     /// Edit connection is available and why not. The text never names the host or user. When the focused action is replaced,
     /// focus moves to its replacement; announcements are polite.
     /// </summary>
+    /// <param name="endpoint">What was checked, is being checked or is waited for: the saved connection can have been edited since
+    /// the attempt that failed. The failure itself stays about the attempt's own address and port.</param>
+    /// <param name="nextHost">The address that the next check would be of.</param>
     internal void ShowRecovery(string? results, string? waiting, bool checking, string? editUnavailableReason, bool announce,
-        bool canWake = false, ReachabilityResult? check = null, DateTimeOffset? lastConnected = null)
+        bool canWake = false, ReachabilityResult? check = null, DateTimeOffset? lastConnected = null, (string Host, int Port)? endpoint = null,
+        string? nextHost = null)
     {
+        var attempt = (Host: _snapshot?.Identity.Host ?? "", Port: _snapshot?.Identity.Port ?? 0);
+        var checks = endpoint ?? attempt;
         var failed = _snapshot?.State == RdpSessionState.Failed;
         var isWaiting = failed && waiting is not null;
         var isChecking = failed && checking && !isWaiting;
@@ -259,7 +271,8 @@ public partial class SessionView : System.Windows.Controls.UserControl
         var cancelCheckFocused = CancelCheckButton.IsKeyboardFocusWithin;
         if (failed)
         {
-            var rows = RecoveryCheckRow.For(_snapshot!.Failure?.Category ?? RdpFailureCategory.Unknown, check, isChecking, _snapshot.Identity.Host, _snapshot.Identity.Port, lastConnected);
+            var (host, port) = isChecking || check is not null ? checks : attempt;
+            var rows = RecoveryCheckRow.For(_snapshot!.Failure?.Category ?? RdpFailureCategory.Unknown, check, isChecking, host, port, lastConnected);
             if (CheckRows.ItemsSource is not IReadOnlyList<RecoveryCheckRow> shown || !shown.SequenceEqual(rows)) CheckRows.ItemsSource = rows;
         }
         // While a check runs, Cancel check takes Check connection's place; waiting makes its own checks.
@@ -275,7 +288,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
         }
         RecoveryResults.Text = failed ? results ?? "" : "";
         RecoveryResults.Visibility = RecoveryResults.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        CheckHint.Text = ConnectionRecovery.IsAddress(_snapshot?.Identity.Host) ? "Tries the port once." : "Looks up the name and tries the port once.";
+        CheckHint.Text = ConnectionRecovery.IsAddress(nextHost ?? attempt.Host) ? "Tries the port once." : "Looks up the name and tries the port once.";
         CheckHint.Visibility = RecoveryResults.Text.Length > 0 ? Visibility.Collapsed : Visibility.Visible;
         WaitingText.Text = isWaiting ? waiting ?? "" : "";
         WaitingText.Visibility = isWaiting ? Visibility.Visible : Visibility.Collapsed;
@@ -290,7 +303,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
         EditProfileButton.IsEnabled = editUnavailableReason is null;
         EditProfileButton.ToolTip = editHelp;
         AutomationProperties.SetHelpText(EditProfileButton, editHelp);
-        ShowAdvice(isChecking ? null : check, isWaiting);
+        ShowAdvice(isChecking ? null : check, isWaiting ? checks.Port : null);
         if (announce)
         {
             UIElementAutomationPeer.CreatePeerForElement(isWaiting ? WaitingText : RecoveryResults)?
@@ -498,13 +511,14 @@ public partial class SessionView : System.Windows.Controls.UserControl
         Resources["PanelMargin"] = new Thickness(24, tight ? 6 : 16, 24, tight ? 6 : 16);
         Resources["BlockGap"] = new Thickness(0, tight ? 10 : 24, 0, 0);
         Resources["CheckRowPadding"] = new Thickness(16, tight ? 5 : 12, 16, tight ? 5 : 12);
-        Resources["CheckFootMargin"] = new Thickness(16, tight ? 2 : 8, 8, tight ? 2 : 8);
+        Resources["CheckFootMargin"] = new Thickness(16, tight ? 4 : 8, 8, tight ? 4 : 8);
         Resources["OptionPadding"] = new Thickness(0, tight ? 6 : 12, 0, tight ? 6 : 12);
         Resources["LastOptionPadding"] = new Thickness(0, tight ? 6 : 12, 0, 0);
     }
 
-    // What gives way when the toolbar is short of room: the state in words, then the buttons' words, then the buttons whose
-    // commands are in the "…" menu too. A lost connection always shows.
+    // What gives way when the toolbar is short of room: the address, then the words of Display and Release keyboard, the state
+    // in words, the other buttons' words, and last the buttons whose commands are in the "…" menu too. A lost connection
+    // always shows.
     private void UpdateDensity(double width)
     {
         width /= TextScale.WindowFactor;
@@ -521,5 +535,33 @@ public partial class SessionView : System.Windows.Controls.UserControl
         UiAssist.SetIconOnly(ProfileChangedChip, width < CompactWidth);
         // Their places collapse, not the buttons: MainWindow decides whether each button applies.
         MoveBackPlace.Visibility = ProfileChangedPlace.Visibility = FullScreenPlace.Visibility = width < SmallestWidth ? Visibility.Collapsed : Visibility.Visible;
+        ShowWords(true);
+        if (!ToolbarFits(width * TextScale.WindowFactor)) ShowWords(false);
+    }
+
+    private void ShowWords(bool show)
+    {
+        UiAssist.SetIconOnly(DisplayButton, !show);
+        UiAssist.SetIconOnly(AppControlsButton, !show);
+    }
+
+    /// <summary>Whether the toolbar has room for its buttons as they are now beside the whole name.</summary>
+    private bool ToolbarFits(double width)
+    {
+        const double edges = 24;
+        double Needs(UIElement part)
+        {
+            Forget(part);
+            part.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
+            return part.DesiredSize.Width;
+        }
+        // A measure is for the room a part has now, and a word that was just hidden reaches the parts around it only with the
+        // next layout. That layout measures all of this again.
+        static void Forget(DependencyObject part)
+        {
+            (part as UIElement)?.InvalidateMeasure();
+            for (var index = 0; index < VisualTreeHelper.GetChildrenCount(part); index++) Forget(VisualTreeHelper.GetChild(part, index));
+        }
+        return edges + SessionTitle.Margin.Right + new UIElement[] { StateMark, SessionName, StatusTextBlock, EnvironmentBadge, ProfileChangedPlace, ToolbarButtons }.Sum(Needs) <= width;
     }
 }

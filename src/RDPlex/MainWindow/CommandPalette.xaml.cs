@@ -58,6 +58,11 @@ public partial class CommandPalette : Window
         StateFilter.ItemsSource = Enum.GetValues<SessionPaletteFilter>();
         StateFilter.SelectedItem = SessionPaletteFilter.All;
         StateFilter.SelectionChanged += (_, _) => UpdateSessions(announce: true);
+        if (IsLargeText)
+        {
+            UiAssist.SetPlaceholder(QueryBox, "Search");
+            KeyboardHint.Visibility = Visibility.Collapsed;
+        }
         QueryBox.Text = initialText;
         QueryBox.CaretIndex = initialText.Length;
         QueryBox.TextChanged += (_, _) =>
@@ -74,6 +79,9 @@ public partial class CommandPalette : Window
         UpdateResults();
     }
 
+    /// <summary>With very large text a row leaves out its kind, which its icon tells too, so that its name has the room.</summary>
+    public bool IsLargeText { get; } = TextScale.IsLarge;
+
     /// <summary>The item to run, available after the palette closes.</summary>
     public PaletteItem? ChosenItem { get; private set; }
     internal Guid? ChosenSessionId { get; private set; }
@@ -88,7 +96,7 @@ public partial class CommandPalette : Window
             return;
         }
 
-        Width = Math.Min(Width, Math.Max(360, anchor.ActualWidth - 48));
+        Width = Math.Min(Width * TextScale.WindowFactor, Math.Max(360, anchor.ActualWidth - 48));
         MaxWidth = monitor.Dpi.ToLogical(monitor.WorkArea.Width);
         MaxHeight = monitor.Dpi.ToLogical(monitor.WorkArea.Height);
         var topCenter = anchor.PointToScreen(new Point(anchor.ActualWidth / 2, 8));

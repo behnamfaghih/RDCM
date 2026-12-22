@@ -21,7 +21,7 @@
             <ScrollViewer x:Name="PageScroller" Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False">
                 <Grid Margin="0,0,24,16">
                     <StackPanel x:Name="AppearancePage">
-                        <local:SettingRow Icon="&#xE793;" Title="_Theme" Description="System follows the Windows app mode">
+                        <local:SettingRow x:Name="ThemeRow" Icon="&#xE793;" Title="_Theme" Description="System follows the Windows app mode">
                             <local:SegmentedList x:Name="ThemeBox" DisplayMemberPath="Label" SelectedValuePath="Value" AutomationProperties.Name="Theme"
                                                  AutomationProperties.HelpText="System follows the Windows app mode. A Windows contrast theme always takes precedence."
                                                  SelectionChanged="Theme_SelectionChanged" />
@@ -33,7 +33,7 @@
                         </local:SettingRow>
                     </StackPanel>
                     <StackPanel x:Name="ConnectionsPage">
-                        <local:SettingRow Icon="&#xE8BD;" Title="_Ask before connecting to Production" Description="A question first, so you don't open one by mistake">
+                        <local:SettingRow Icon="&#xE8BD;" Title="_Ask before connecting to Production" Description="Asks first, so you don't connect by mistake">
                             <CheckBox x:Name="ConfirmProductionBox" Style="{StaticResource Switch}" AutomationProperties.Name="Ask before connecting to Production"
                                       AutomationProperties.HelpText="RDPlex asks before it connects to a connection labelled Production."
                                       Checked="ConfirmProduction_Changed" Unchecked="ConfirmProduction_Changed" />

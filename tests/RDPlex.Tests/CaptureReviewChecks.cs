@@ -225,10 +225,16 @@ internal static class CaptureReviewChecks
         foreach (var name in new[] { "Alpha", "Bravo", "Charlie", "Delta", "Alpha", "Bravo", "Charlie", "Delta", "Alpha", "Bravo" })
             open(name).HeaderLabel.FullName = $"{name} application server in the second data centre";
         HomeChecks.Idle(window);
-        window.Width = 900;
-        HomeChecks.Idle(window);
         var tabs = Find<TabControl>("WorkspaceTabs");
         var chosen = window.Tabs.Single(tab => ReferenceEquals(tab.Container, tabs.SelectedItem));
+        // A strip with room for one tab gives it all of that, so its name isn't short of room; how wide that is depends on
+        // the title bar.
+        for (window.Width = 900; window.Width < 1100; window.Width += 20)
+        {
+            HomeChecks.Idle(window);
+            if (chosen.Container.ActualWidth < 230) break;
+        }
+        Expect(chosen.Container.ActualWidth < 230, $"the tabs are narrow in a window {window.Width:0} wide ({chosen.Container.ActualWidth:0})");
         var other = window.Tabs.Where(tab => tab != chosen && Math.Abs(tab.Container.ActualWidth - chosen.Container.ActualWidth) < 1).ToArray();
         Expect(other.Length > 0 && other.All(tab => tab.HeaderLabel.ActualWidth > chosen.HeaderLabel.ActualWidth + 16),
             $"the other tabs' names have more room than the chosen one's ({string.Join(", ", other.Select(tab => $"{tab.HeaderLabel.ActualWidth:0}"))} and {chosen.HeaderLabel.ActualWidth:0}, in tabs of {chosen.Container.ActualWidth:0})");

@@ -78,11 +78,11 @@ public sealed class SessionTabsPanel : Panel, IScrollInfo
             wanted[index] = children[index].DesiredSize.Width;
         }
         _widths = children.Count == 0 || double.IsInfinity(available.Width) ? wanted
-            : [wanted[0], .. Share(wanted[1..], available.Width - wanted[0], Narrowest * TextScale.WindowFactor)];
+            : [wanted[0], .. Share(wanted[1..], available.Width - wanted[0], Narrowest * TextScale.WindowFactor).Select(OnPixel)];
         var height = 0d;
         for (var index = 0; index < children.Count; index++)
         {
-            if (_widths[index] < wanted[index]) children[index].Measure(new Size(_widths[index], available.Height));
+            if (_widths[index] != wanted[index]) children[index].Measure(new Size(_widths[index], available.Height));
             height = Math.Max(height, children[index].DesiredSize.Height);
         }
         var extent = _widths.Sum();
@@ -114,6 +114,22 @@ public sealed class SessionTabsPanel : Panel, IScrollInfo
         return final;
     }
 
+    /// <summary>
+    /// Down to a whole pixel. WPF puts each tab on whole pixels anyway, and rounds up as often as down: the last tab in view
+    /// then ended a pixel outside the strip, without the line at its edge.
+    /// </summary>
+    private double OnPixel(double width)
+    {
+        var scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        return Math.Floor(width * scale + 0.001) / scale;
+    }
+
+    /// <summary>
+    /// How far the strip scrolls when its tabs are <paramref name="beyond"/> wider than it: to a tab's edge, which can leave
+    /// a pixel or two free at the end.
+    /// </summary>
+    private double Furthest(double beyond) => beyond <= 0.5 || Step <= 0 ? 0 : Math.Min(Math.Ceiling(beyond / Step - 0.001), _widths.Length - 2) * Step;
+
     /// <summary>The nearest offset, up to <paramref name="most"/>, that starts at a tab's edge.</summary>
     private double Whole(double offset, double most)
     {
@@ -123,10 +139,10 @@ public sealed class SessionTabsPanel : Panel, IScrollInfo
 
     private void SetViewport(Size viewport)
     {
-        // Tabs that share the room exactly can add up to a hair more than it; that isn't something to scroll.
         var extent = _widths.Sum();
-        if (Math.Abs(extent - viewport.Width) < 0.5) extent = viewport.Width;
-        var offset = Whole(_offset, extent - viewport.Width);
+        var most = Furthest(extent - viewport.Width);
+        extent = most > 0 ? viewport.Width + most : Math.Min(extent, viewport.Width);
+        var offset = Whole(_offset, most);
         if (viewport == _viewport && offset == _offset && ExtentWidth == extent) return;
         (_viewport, _offset, ExtentWidth) = (viewport, offset, extent);
         ScrollOwner?.InvalidateScrollInfo();
@@ -197,6 +213,9 @@ public sealed class SessionTabsPanel : Panel, IScrollInfo
 /// </summary>
 public sealed class TabHeaderPanel : Panel
 {
+    /// <summary>The most a name takes by itself. A tab that got more room than it asked for gives the rest to its name.</summary>
+    private const double NameWidth = 180;
+
     public static readonly DependencyProperty IsCloseShownProperty = DependencyProperty.Register(
         nameof(IsCloseShown), typeof(bool), typeof(TabHeaderPanel), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsMeasure));
 
@@ -204,13 +223,20 @@ public sealed class TabHeaderPanel : Panel
 
     protected override Size MeasureOverride(Size available)
     {
-        var (mark, name, badge, close) = (InternalChildren[0], InternalChildren[1], InternalChildren[2], InternalChildren[3]);
+        var (mark, name, badge, close) = (InternalChildren[0], (FrameworkElement)InternalChildren[1], InternalChildren[2], InternalChildren[3]);
+        name.MaxWidth = NameWidth;
         var unlimited = new Size(double.PositiveInfinity, available.Height);
         foreach (UIElement child in InternalChildren) child.Measure(unlimited);
         var fixedWidth = mark.DesiredSize.Width + badge.DesiredSize.Width;
         var all = fixedWidth + name.DesiredSize.Width + close.DesiredSize.Width;
         if (all > available.Width)
             name.Measure(new Size(Math.Max(0, available.Width - fixedWidth - (IsCloseShown ? close.DesiredSize.Width : 0)), available.Height));
+        else if (!double.IsInfinity(available.Width))
+        {
+            name.MaxWidth = NameWidth + available.Width - all;
+            name.Measure(unlimited);
+            all = fixedWidth + name.DesiredSize.Width + close.DesiredSize.Width;
+        }
         return new Size(Math.Min(all, available.Width), InternalChildren.Cast<UIElement>().Max(child => child.DesiredSize.Height));
     }
 

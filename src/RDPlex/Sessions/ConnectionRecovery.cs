@@ -311,6 +311,8 @@ internal sealed class TabRecovery
     public AvailabilityWait? Wait { get; set; }
     public string? Results { get; set; }
     public ReachabilityResult? Checked { get; set; }
+    /// <summary>The address and port of the last check or wait, which <see cref="Checked"/> and <see cref="Results"/> are about.</summary>
+    public (string Host, int Port)? Endpoint { get; set; }
 }
 
 /// <summary>One line of the failure panel's list: what was looked at and what is known about it. It names the port, never the computer.</summary>
@@ -325,8 +327,8 @@ public sealed record RecoveryCheckRow(string Icon, string Label, string Value, b
 
     /// <summary>
     /// The computer's name, its port and when it last connected. Until a check runs, the first two come from the failure
-    /// itself, and are left out when the failure came after the computer had answered. The name is also left out where there
-    /// is none (an IP address) and where nothing is known about it (a port that didn't answer).
+    /// itself, and are left out when the failure came after the computer had answered. The name shows only where something is
+    /// known about it: never for an IP address, and before a check only when it wasn't found.
     /// </summary>
     public static IReadOnlyList<RecoveryCheckRow> For(RdpFailureCategory failure, ReachabilityResult? result, bool checking, string host, int port, DateTimeOffset? lastConnected)
     {
@@ -336,8 +338,8 @@ public sealed record RecoveryCheckRow(string Icon, string Label, string Value, b
         {
             var name = result?.Name ?? (failure == RdpFailureCategory.AddressNotFound ? NameCheck.NotFound : null);
             var answer = result?.Port ?? (failure == RdpFailureCategory.Unreachable ? PortCheck.TimedOut : PortCheck.NotChecked);
-            var showsName = checking || result is null ? !ConnectionRecovery.IsAddress(host) && (checking || failure != RdpFailureCategory.Unreachable)
-                : result.Name != NameCheck.Literal;
+            var showsName = result is not null && !checking ? result.Name != NameCheck.Literal
+                : !ConnectionRecovery.IsAddress(host) && (checking || name is not null);
             if (showsName) rows.Add(checking ? new(Unknown, "Computer name", "Checking…") : name switch
             {
                 NameCheck.Resolved => new(Good, "Computer name", "Found"),
@@ -447,7 +449,14 @@ public static class ConnectionRecovery
 
     /// <summary>How long a wait has lasted and when it ends. The page's title says what it waits for.</summary>
     public static string Waiting(int attempts, TimeSpan elapsed) =>
-        $"Checked {(attempts == 1 ? "once" : $"{attempts} times")} in {(int)elapsed.TotalMinutes}:{elapsed.Seconds:00}. Stops after 30 minutes.";
+        $"Checked {(attempts == 1 ? "once" : $"{attempts} times in {Lasting(elapsed)}")}. Stops after 30 minutes.";
+
+    private static string Lasting(TimeSpan time) => (int)time.TotalMinutes switch
+    {
+        0 => time.Seconds == 1 ? "1 second" : $"{time.Seconds} seconds",
+        1 => "1 minute",
+        var minutes => $"{minutes} minutes"
+    };
 
     public static string Cancelled(int attempts) => $"Stopped waiting after {attempts} {(attempts == 1 ? "check" : "checks")}.";
 

@@ -8,8 +8,8 @@
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
         <DockPanel Margin="24,20,24,16">
-            <Border Width="48" Height="48" CornerRadius="10" Background="{DynamicResource AccentButtonBackground}" Margin="0,0,16,0">
-                <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE8A5;" FontSize="22" Foreground="{DynamicResource AccentForeground}" HorizontalAlignment="Center" />
+            <Border Style="{StaticResource EditorTile}">
+                <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE8A5;" FontSize="22" Foreground="{DynamicResource TileText}" HorizontalAlignment="Center" />
             </Border>
             <StackPanel VerticalAlignment="Center">
                 <TextBlock x:Name="TemplateHeading" Style="{StaticResource TitleText}" TextTrimming="CharacterEllipsis"

@@ -22,14 +22,14 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Border Width="48" Height="48" CornerRadius="10" Background="{DynamicResource AccentButtonBackground}" Margin="0,0,16,0" VerticalAlignment="Center">
-                <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE7F4;" FontSize="24" Foreground="{DynamicResource AccentForeground}" HorizontalAlignment="Center" />
+            <Border Style="{StaticResource EditorTile}">
+                <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE7F4;" FontSize="24" Foreground="{DynamicResource TileText}" HorizontalAlignment="Center" />
             </Border>
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <TextBlock x:Name="HeadingText" Text="New connection" Style="{StaticResource TitleText}" TextTrimming="CharacterEllipsis"
                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.HeadingLevel="Level1" />
-                <DockPanel Margin="0,2,0,0" LastChildFill="False">
-                    <TextBlock x:Name="AddressText" Foreground="{DynamicResource SecondaryText}" TextTrimming="CharacterEllipsis" MaxWidth="420"
+                <DockPanel Margin="0,4,0,0" LastChildFill="False">
+                    <TextBlock x:Name="AddressText" Style="{StaticResource CaptionText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="420"
                                ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Margin="0,0,12,0" />
                     <local:EnvironmentBadge x:Name="HeaderEnvironment" />
                 </DockPanel>
@@ -153,11 +153,11 @@
                                 <TextBlock Text="Leave empty to connect directly. Add :port only if it isn't 443." Style="{StaticResource FieldHintText}" />
                             </StackPanel>
                         </Border>
-                        <local:SettingRow Icon="&#xE968;" Title="_Bypass the gateway for local addresses" Description="Connects directly when the computer can be reached">
+                        <local:SettingRow x:Name="GatewayBypassRow" Icon="&#xE968;" Title="_Bypass the gateway for local addresses" Description="Connects directly when the computer can be reached">
                             <CheckBox x:Name="GatewayBypassBox" Style="{StaticResource Switch}" AutomationProperties.Name="Bypass the gateway for local addresses"
                                       AutomationProperties.HelpText="As mstsc's choice of the same name: Remote Desktop connects directly when it can reach the computer, and through the gateway when it can't." />
                         </local:SettingRow>
-                        <local:SettingRow Icon="&#xE77B;" Title="Use the gateway sign-_in for the computer" Description="One sign-in for both; turn it off when they need different accounts">
+                        <local:SettingRow x:Name="GatewayShareRow" Icon="&#xE77B;" Title="Use the gateway sign-_in for the computer" Description="One sign-in for both; turn it off when they need different accounts">
                             <CheckBox x:Name="GatewayShareBox" Style="{StaticResource Switch}" AutomationProperties.Name="Use the gateway sign-in for the computer"
                                       AutomationProperties.HelpText="As mstsc's &quot;Use my RD Gateway credentials for the remote computer&quot;: one sign-in for both. Clear it when the gateway and the computer need different accounts." />
                         </local:SettingRow>
@@ -227,7 +227,7 @@
                                                  local:UiAssist.Placeholder="Optional, e.g. 00-00-5E-00-53-01" />
                                         <TextBlock x:Name="WakeMacError" Style="{StaticResource FieldErrorText}" />
                                     </StackPanel>
-                                    <StackPanel Grid.Column="2">
+                                    <StackPanel x:Name="WakeBroadcastField" Grid.Column="2">
                                         <Label Content="Broadcast address" Target="{Binding ElementName=WakeBroadcastBox}" />
                                         <TextBox x:Name="WakeBroadcastBox" AutomationProperties.Name="Broadcast address (optional)"
                                                  ToolTip="Needed only for another subnet, or when this PC has several network adapters: the computer's network broadcast address, such as 192.0.2.255."
@@ -260,7 +260,7 @@
                                      VerticalContentAlignment="Top" Padding="10,8" VerticalScrollBarVisibility="Auto"
                                      AutomationProperties.Name="Notes (optional)"
                                      AutomationProperties.HelpText="Optional. Enter starts a new line. Ctrl+Enter saves and connects."
-                                     local:UiAssist.Placeholder="Anything worth knowing" />
+                                     local:UiAssist.Placeholder="Optional, e.g. who to call first" />
                             <TextBlock x:Name="NotesError" Style="{StaticResource FieldErrorText}" />
                             <TextBlock x:Name="NotesKeysHint" Text="Enter starts a new line. Ctrl+Enter saves and connects." Style="{StaticResource FieldHintText}" />
                         </StackPanel>

@@ -220,7 +220,9 @@ public partial class ProfileDialog : Window
     /// <summary>A page is marked when it has settings other than the defaults, or a field to correct.</summary>
     private void UpdatePages()
     {
-        _gatewayItem.IsInUse = !string.IsNullOrWhiteSpace(GatewayBox.Text);
+        // Without a gateway or a MAC address the rest of these has nothing to act on. It keeps what was set.
+        GatewayBypassRow.IsEnabled = GatewayShareRow.IsEnabled = _gatewayItem.IsInUse = !string.IsNullOrWhiteSpace(GatewayBox.Text);
+        WakeBroadcastField.IsEnabled = new[] { WakeMacBox, WakeBroadcastBox }.Any(box => !string.IsNullOrWhiteSpace(box.Text));
         _displayItem.IsInUse = ReadDisplayPreferences() is not null;
         _devicesItem.IsInUse = ReadResourcePreferences() != RdpLocalResources.Defaults;
         _advancedItem.IsInUse = AdminSessionBox.IsChecked == true ||

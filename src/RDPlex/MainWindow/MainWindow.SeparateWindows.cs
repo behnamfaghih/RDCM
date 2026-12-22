@@ -89,7 +89,7 @@ public partial class MainWindow
         window.Show();
         window.Activate();
         FocusAfterMove(tab, view);
-        StatusText.Text = $"{SessionLabel(tab)} is in its own window.";
+        StatusText.Text = $"{SessionLabel(tab)} is in its own window";
         AppLog.Information($"Session {tab.Identity.SessionId}: moved to its own window.");
     }
 

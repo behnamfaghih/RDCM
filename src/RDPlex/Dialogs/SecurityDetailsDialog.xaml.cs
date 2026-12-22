@@ -111,15 +111,17 @@ public static class SecurityDetails
             RdpAuthenticationType.CertificateAndKerberos => "A certificate and Kerberos.",
             _ => "Unknown."
         };
-        var saved = DescribePolicy(native?.Policy.SavedDelegation);
-        var own = DescribePolicy(native?.Policy.DefaultDelegation);
+        var (savedPolicy, ownPolicy) = (native?.Policy.SavedDelegation, native?.Policy.DefaultDelegation);
+        var (saved, own) = (DescribePolicy(savedPolicy), DescribePolicy(ownPolicy));
         var rows = new List<SecurityDetailRow>
         {
             new("Computer's identity", checking, string.Join(' ', new[] { meaning, decidedBy, setting }.Where(text => text.Length > 0))),
             new("Reported identity method", proof, "It doesn't say whether the computer proved its identity."),
             new("Network Level Authentication", $"{Asked(native?.CredSspSetting)}.", "Whether the connection used it, or the computer requires it, isn't reported."),
-            new("Passing on a sign-in", saved == own ? $"{saved}." : $"Saved sign-ins: {saved}. This PC's sign-in: {own}.",
-                "Windows' policies decide it. Whether they allow the remote computer isn't known."),
+            savedPolicy == SecurityPolicyState.NotConfigured && ownPolicy == SecurityPolicyState.NotConfigured
+                ? new("Passing on a sign-in", "No Windows policy is set.", "Windows' own rules decide it.")
+                : new("Passing on a sign-in", saved == own ? $"{saved}." : $"Saved sign-ins: {saved}. This PC's sign-in: {own}.",
+                    "Windows' policies decide it. Whether they allow the remote computer isn't known."),
             new("Password saving policy", $"{DescribePolicy(native?.Policy.PasswordSaving)}.", (native is null ? "" :
                 EmbeddedRdpControl.CredentialSavingAllowed(native.Policy.PasswordSaving)
                     ? "Windows may offer to remember the sign-in; remove it in Windows Credential Manager. "

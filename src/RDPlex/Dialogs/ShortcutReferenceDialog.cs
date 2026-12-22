@@ -154,7 +154,8 @@ public sealed class ShortcutReferenceDialog : Window
     private sealed class CategoryPanel : System.Windows.Controls.Panel
     {
         private const double Gap = 24;
-        private const double NarrowestColumn = 312;
+        // Three of these fit the window's usual width with room to spare for a scroll bar and for Windows' own frame.
+        private const double NarrowestColumn = 300;
         private const int MostColumns = 3;
         private int[] _columnOf = [];
         private double _columnWidth;

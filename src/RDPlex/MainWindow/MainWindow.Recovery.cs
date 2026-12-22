@@ -74,6 +74,7 @@ public partial class MainWindow
         }
         tab.Recovery.Results = null;
         tab.Recovery.Checked = null;
+        tab.Recovery.Endpoint = null;
         UpdateRecoveryTimer();
         ShowRecovery(tab);
     }
@@ -165,6 +166,7 @@ public partial class MainWindow
         var (host, port) = RecoveryEndpoint(tab);
         var check = new CancellationTokenSource();
         tab.Recovery.Check = check;
+        tab.Recovery.Endpoint = (host, port);
         tab.Recovery.Results = ConnectionRecovery.Checking(port);
         ShowRecovery(tab, announce: true);
         ReachabilityResult result;
@@ -179,7 +181,7 @@ public partial class MainWindow
         catch (Exception)
         {
             // Not logged: exception text can name the computer.
-            result = new(NameCheck.Failed, PortCheck.Failed);
+            result = new(ConnectionRecovery.IsAddress(host) ? NameCheck.Literal : NameCheck.Failed, PortCheck.Failed);
         }
         if (!ReferenceEquals(tab.Recovery.Check, check))
         {
@@ -233,6 +235,8 @@ public partial class MainWindow
         var endpoint = RecoveryEndpoint(tab);
         var wait = new AvailabilityWait(endpoint.Host, endpoint.Port, ReachabilityProbe, RecoveryClock);
         tab.Recovery.Wait = wait;
+        tab.Recovery.Endpoint = endpoint;
+        tab.Recovery.Checked = null;
         tab.Recovery.Results = results;
         wait.Progress += attemptStarted =>
         {
@@ -319,7 +323,8 @@ public partial class MainWindow
             : null;
         view.ShowRecovery(tab.Recovery.Results, waiting, tab.Recovery.Check is not null, EditUnavailableReason(tab), announce,
             canWake: RecoveryWake(tab) is not null, tab.Recovery.Checked,
-            _settings.RecentConnections.FirstOrDefault(recent => recent.ProfileId == tab.Identity.ProfileId)?.LastConnected);
+            _settings.RecentConnections.FirstOrDefault(recent => recent.ProfileId == tab.Identity.ProfileId)?.LastConnected,
+            tab.Recovery.Endpoint, RecoveryEndpoint(tab).Host);
         // The status bar follows the page, also while Home is open, but never replaces a message about something else.
         if (_sessionStatusOf == tab.Identity.SessionId && tab.Snapshot?.State == RdpSessionState.Failed && StatusText.Text == _sessionStatus)
         {

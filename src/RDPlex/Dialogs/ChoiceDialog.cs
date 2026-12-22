@@ -52,7 +52,7 @@ public sealed class ChoiceDialog : Window
 
         var (glyph, brush) = kind switch
         {
-            ChoiceDialogKind.Information => ("\uE946", "AccentBrush"),
+            ChoiceDialogKind.Information => ("\uE946", "SecondaryText"),
             ChoiceDialogKind.Error => ("\uE783", "ErrorBrush"),
             _ => ("\uE7BA", "WarningBrush")
         };

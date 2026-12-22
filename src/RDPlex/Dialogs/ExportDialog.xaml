@@ -11,10 +11,10 @@
             <TextBlock Text="RDPlex never stores passwords, so an export has none." Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,4,0,0" />
         </StackPanel>
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <StackPanel Margin="24,0,24,16">
+            <StackPanel Margin="24,0,24,8">
                 <Border Style="{StaticResource Card}" Margin="0,0,0,12">
                     <StackPanel x:Name="WhatChoices" AutomationProperties.Name="What to export">
-                        <TextBlock x:Name="WhatHeading" Text="What to export" Style="{StaticResource BodyStrongText}" AutomationProperties.HeadingLevel="Level2" Margin="0,0,0,12" />
+                        <TextBlock x:Name="WhatHeading" Text="What to export" Style="{StaticResource BodyStrongText}" AutomationProperties.HeadingLevel="Level2" Margin="0,0,0,8" />
                         <RadioButton x:Name="AllOption" GroupName="What" />
                         <DockPanel Margin="0,12,0,0">
                             <RadioButton x:Name="SelectedOption" GroupName="What" />
@@ -30,7 +30,7 @@
                 </Border>
                 <Border Style="{StaticResource Card}">
                     <StackPanel x:Name="FormatChoices" AutomationProperties.Name="Format">
-                        <TextBlock x:Name="FormatHeading" Text="Format" Style="{StaticResource BodyStrongText}" AutomationProperties.HeadingLevel="Level2" Margin="0,0,0,12" />
+                        <TextBlock x:Name="FormatHeading" Text="Format" Style="{StaticResource BodyStrongText}" AutomationProperties.HeadingLevel="Level2" Margin="0,0,0,8" />
                         <RadioButton x:Name="JsonOption" GroupName="Format" Content="RDPlex _connections (.json)" IsChecked="True" Margin="0,0,0,0" ToolTip="Everything about each connection, including notes. RDPlex can import it again."
                                      AutomationProperties.HelpText="Everything about each connection, including notes. RDPlex can import it again." />
                         <TextBlock x:Name="JsonHelp" Style="{StaticResource CaptionText}" Margin="26,2,0,0" TextWrapping="Wrap" Text="Everything, including notes. RDPlex can import it again." />
@@ -39,7 +39,7 @@
                         <TextBlock x:Name="CsvHelp" Style="{StaticResource CaptionText}" Margin="26,2,0,0" TextWrapping="Wrap" Text="Names, addresses, groups and tags, without notes. RDPlex can't import it." />
                         <RadioButton x:Name="RdpOption" GroupName="Format" Content="_Remote Desktop files (.rdp)" Margin="0,12,0,0" ToolTip="One file per connection, named after it, for Remote Desktop Connection or a colleague: computer, port, user name, administrative session, reconnect attempts and RD Gateway. Never a password. You choose a folder; existing files are kept."
                                      AutomationProperties.HelpText="One file per connection, named after it, for Remote Desktop Connection or a colleague: computer, port, user name, administrative session, reconnect attempts and RD Gateway. Never a password. You choose a folder; existing files are kept." />
-                        <TextBlock x:Name="RdpHelp" Style="{StaticResource CaptionText}" Margin="26,2,0,0" TextWrapping="Wrap" Text="One file for each connection, in a folder you choose." />
+                        <TextBlock x:Name="RdpHelp" Style="{StaticResource CaptionText}" Margin="26,2,0,0" TextWrapping="Wrap" Text="One file each: address, user name and gateway, without group, tags, notes, display or devices. RDPlex can import them." />
                     </StackPanel>
                 </Border>
             </StackPanel>

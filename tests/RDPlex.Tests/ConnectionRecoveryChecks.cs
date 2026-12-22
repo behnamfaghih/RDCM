@@ -262,12 +262,12 @@ internal static class ConnectionRecoveryChecks
         Click(view.WaitSwitch);
         Idle(owner);
         Require(view.IsWaiting && view.WaitingText.IsVisible && view.CheckConnectionButton.Visibility != Visibility.Visible && view.WaitSwitch.IsKeyboardFocused &&
-                view.WaitingText.Text == "Checked once in 0:00. Stops after 30 minutes.", "The switch stays on and focused while waiting, with the attempts and elapsed time.");
+                view.WaitingText.Text == "Checked once. Stops after 30 minutes.", "The switch stays on and focused while waiting, with the number of checks.");
         probe.Complete(probe.Calls.Count - 1, refused);
         Idle(owner);
         clock.Advance(TimeSpan.FromSeconds(5));
         Idle(owner);
-        Require(view.WaitingText.Text == "Checked 2 times in 0:05. Stops after 30 minutes." &&
+        Require(view.WaitingText.Text == "Checked 2 times in 5 seconds. Stops after 30 minutes." &&
                 view.RecoveryResults.Text == ConnectionRecovery.Describe(refused, 3390), "The second attempt and the last result are shown.");
         probe.Complete(probe.Calls.Count - 1, open);
         Idle(owner);
@@ -345,7 +345,7 @@ internal static class ConnectionRecoveryChecks
         Require(!quickView.EditProfileButton.IsEnabled &&
                 AutomationProperties.GetHelpText(quickView.EditProfileButton).Contains("Quick Connect", StringComparison.Ordinal) &&
                 visible.All(text => !text.Contains(PrivateHost, StringComparison.OrdinalIgnoreCase) && !text.Contains(PrivateUser, StringComparison.OrdinalIgnoreCase)) &&
-                quickView.WaitingText.Text.StartsWith("Checked once in ", StringComparison.Ordinal),
+                quickView.WaitingText.Text.StartsWith("Checked once. ", StringComparison.Ordinal),
             "Quick Connect can't be edited, says why, and stays private.");
         Click(quickView.WaitSwitch);
 
@@ -441,7 +441,7 @@ internal static class ConnectionRecoveryChecks
         Idle(owner);
         Require(sender.Sent.SequenceEqual([wake]) && probe.Calls.Count == 1 && probe.Calls[0].Host == SavedHost && probe.Calls[0].Port == 3390 &&
                 view.IsWaiting && view.WaitSwitch.IsKeyboardFocused && view.RecoveryResults.Text == ConnectionRecovery.WakeSent &&
-                view.WaitingText.Text == "Checked once in 0:00. Stops after 30 minutes." &&
+                view.WaitingText.Text == "Checked once. Stops after 30 minutes." &&
                 owner.StatusText.Text == "Wake-up packet sent for Recovery sleeper.",
             "One action sends the packet, then waits on this tab's endpoint, with Cancel focused; the status bar says it was sent.");
         probe.Complete(0, refused);
@@ -449,7 +449,7 @@ internal static class ConnectionRecoveryChecks
         clock.Advance(TimeSpan.FromSeconds(5));
         Idle(owner);
         Require(probe.Calls.Count == 2 && sender.Sent.Count == 1 && view.RecoveryResults.Text == ConnectionRecovery.Describe(refused, 3390) &&
-                view.WaitingText.Text == "Checked 2 times in 0:05. Stops after 30 minutes.",
+                view.WaitingText.Text == "Checked 2 times in 5 seconds. Stops after 30 minutes.",
             "The wait checks again 5 seconds later, shows the last result, and doesn't send again.");
         probe.Complete(1, open);
         Idle(owner);

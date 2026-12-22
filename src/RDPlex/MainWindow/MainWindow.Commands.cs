@@ -41,7 +41,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "connection.addseveral", Title = "Add several connections…", Category = ConnectionsCategory, Icon = "\uE762",
+            Id = "connection.addseveral", Title = "Add several connections…", Category = ConnectionsCategory, Icon = "\uECC8",
             Keywords = "add create many multiple list paste range pattern servers hosts bulk", Execute = AddSeveral
         });
         _commands.Add(new AppCommand

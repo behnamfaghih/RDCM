@@ -40,11 +40,52 @@ internal static class FourthReviewChecks
         }
         Same(Rows("print01.example.test", RdpFailureCategory.Unreachable), "a computer didn't answer:", "Port 3389: No answer");
         Expect(tab.View!.CheckHint.Text == "Looks up the name and tries the port once.", $"a check of a name says so ({tab.View.CheckHint.Text})");
+        // These say that no session came about, not what became of the name.
+        foreach (var failure in new[] { RdpFailureCategory.TimedOut, RdpFailureCategory.NetworkInterrupted, RdpFailureCategory.ClientError, RdpFailureCategory.Unknown })
+            Same(Rows("print01.example.test", failure), $"after {failure}:", "Port 3389: Not checked");
         Same(Rows("print01.example.test", RdpFailureCategory.AddressNotFound), "a name wasn't found:", "Computer name: Not found", "Port 3389: Not checked");
         Same(Rows("print01.example.test", RdpFailureCategory.Unreachable, new(NameCheck.Resolved, PortCheck.TimedOut)), "after a check:", "Computer name: Found", "Port 3389: No answer");
-        Expect(ConnectionRecovery.Waiting(1, TimeSpan.FromSeconds(3)) == "Checked once in 0:03. Stops after 30 minutes.", "one check is \"once\"");
+        Expect(ConnectionRecovery.Waiting(1, TimeSpan.Zero) == "Checked once. Stops after 30 minutes.", "one check is \"once\", and says no time that it took");
+        foreach (var (seconds, said) in new[] { (1, "1 second"), (59, "59 seconds"), (60, "1 minute"), (119, "1 minute"), (150, "2 minutes") })
+            Expect(ConnectionRecovery.Waiting(12, TimeSpan.FromSeconds(seconds)) == $"Checked 12 times in {said}. Stops after 30 minutes.", $"{seconds} seconds of waiting are {said} ({ConnectionRecovery.Waiting(12, TimeSpan.FromSeconds(seconds))})");
+
+        // The next check is of the saved connection, whose address and port can have been edited since the failure.
+        var saved = window.Profiles.Single(profile => profile.Id == tab.Identity.ProfileId);
+        void Show() => typeof(MainWindow).GetMethod("ShowRecovery", NonPublicInstance)!.Invoke(window, [tab, false]);
+        string[] Now() => [.. ((IEnumerable<RecoveryCheckRow>)tab.View!.CheckRows.ItemsSource).Select(row => $"{row.Label}: {row.Value}")];
+        tab.Snapshot = new RdpSessionSnapshot(++sequence, RdpSessionState.Failed, RdpEndReason.ConnectFailed, "Synthetic", null, tab.Identity with { Host = "print01.example.test" }, new RdpFailureInfo(RdpFailureCategory.Unreachable, 516));
+        tab.View!.Apply(tab.Snapshot);
+        Show();
+        (saved.Host, saved.Port) = ("192.0.2.10", 3390);
+        Show();
+        Expect(tab.View.CheckHint.Text == "Tries the port once.", $"the hint follows an edited address ({tab.View.CheckHint.Text})");
+        Same(Now(), "with an edited port, what failed is still about the old one:", "Port 3389: No answer");
+        var answer = new TaskCompletionSource<ReachabilityResult>();
+        window.ReachabilityProbe = new Probe(() => answer.Task);
+        typeof(MainWindow).GetMethod("CheckConnection", NonPublicInstance)!.Invoke(window, [tab]);
+        Same(Now(), "an edited address is checked:", "Port 3390: Checking…");
+        // Edited again while its answer is awaited: the answer is still about the port that was tried.
+        saved.Port = 3391;
+        answer.SetResult(new(NameCheck.Literal, PortCheck.Refused));
+        HomeChecks.Idle(window);
+        Same(Now(), "after a check of an edited address:", "Port 3390: Refused");
+        Expect(tab.View.RecoveryResults.Text.Contains("Port 3390", StringComparison.Ordinal), $"the result names the port that was tried ({tab.View.RecoveryResults.Text})");
+        saved.Host = "print02.example.test";
+        Show();
+        Expect(tab.View.CheckHint.Text == "Looks up the name and tries the port once.", $"after a check, too, the hint is about the next one ({tab.View.CheckHint.Text})");
+        Same(Now(), "and the answer stays about what was tried:", "Port 3390: Refused");
+        saved.Host = "192.0.2.10";
+        window.ReachabilityProbe = new Probe(() => throw new InvalidOperationException("Synthetic"));
+        typeof(MainWindow).GetMethod("CheckConnection", NonPublicInstance)!.Invoke(window, [tab]);
+        HomeChecks.Idle(window);
+        Same(Now(), "a check of an address that couldn't run:", "Port 3391: Couldn't be checked");
         Report(failed);
     });
+
+    private sealed class Probe(Func<Task<ReachabilityResult>> answer) : IReachabilityProbe
+    {
+        public Task<ReachabilityResult> CheckAsync(string host, int port, TimeSpan timeout, CancellationToken cancellation) => answer();
+    }
 
     /// <summary>Go to… marks every favourite as the other lists do, in one place, also one that was used recently.</summary>
     public static void Favourites() => HomeChecks.WithWindow((window, _) =>
@@ -125,6 +166,35 @@ internal static class FourthReviewChecks
         Report(failed);
     }
 
+    /// <summary>
+    /// Keyboard shortcuts has three columns in its usual size, also beside a scroll bar. Two would be so much longer that
+    /// they need the scroll bar themselves, and then the third never comes back.
+    /// </summary>
+    public static void Columns()
+    {
+        var folder = Directory.CreateTempSubdirectory("rdplex-shortcuts-");
+        var dialog = SurfaceCaptures.Shortcuts(folder.FullName);
+        (dialog.ShowActivated, dialog.ShowInTaskbar) = (false, false);
+        LayoutAuditWindows.AllowAnySize(dialog);
+        try
+        {
+            dialog.Show();
+            HomeChecks.Idle(dialog);
+            var list = HomeChecks.Descendants<ScrollViewer>(dialog).Single(viewer => AutomationProperties.GetName(viewer) == "Keyboard shortcut list");
+            var (all, room) = (list.ExtentHeight, list.ViewportHeight);
+            list.VerticalScrollBarVisibility = ScrollBarVisibility.Visible;
+            HomeChecks.Idle(dialog);
+            // Fonts and Windows' own frame differ a little between versions of Windows.
+            if (all > room - 6 || list.ExtentHeight > all + 1)
+                throw new InvalidOperationException($"Fourth review check failed: the shortcuts are {all:0} high in {room:0}, and {list.ExtentHeight:0} beside a scroll bar.");
+        }
+        finally
+        {
+            dialog.Close();
+            folder.Delete(recursive: true);
+        }
+    }
+
     /// <summary>Workspace backup names the settings and the parts of templates that a backup doesn't hold.</summary>
     public static void Backup() => HomeChecks.WithWindow((window, _) =>
     {
@@ -135,7 +205,7 @@ internal static class FourthReviewChecks
             dialog.Show();
             for (var wait = 0; wait < 50 && ((UIElement)dialog.FindName("Review")).Visibility != Visibility.Visible; wait++) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
             var excluded = (TextBlock)dialog.FindName("ExcludedData");
-            foreach (var part in new[] { "Production question", "reopening sessions", "diagnostic log", "pinned views", "Templates keep only their name, port and group" })
+            foreach (var part in new[] { "Production question", "reopening sessions", "diagnostic log", "which views are pinned", "Templates keep only their name, port and group" })
                 if (!excluded.Text.Contains(part, StringComparison.Ordinal) || !AutomationProperties.GetName(excluded).Contains(part, StringComparison.Ordinal)) failed.Add($"a backup's page doesn't say \"{part}\" ({excluded.Text})");
             // If a backup ever holds more of a template, this text has to change with it.
             var kept = typeof(BackupTemplate).GetProperties().Select(property => property.Name).Order().ToArray();
@@ -179,8 +249,15 @@ internal static class FourthReviewChecks
             box.Focus();
             box.SelectAll();
             HomeChecks.Idle(editor);
-            var colours = Colours(box);
-            Expect(colours.Contains(SystemColors.HighlightColor) && colours.Contains(SystemColors.HighlightTextColor), $"selected text has Windows' own colours ({string.Join(", ", colours.Take(6))})");
+            // Only the characters: the box's own edge has the selection's colour too.
+            var characters = box.GetRectFromCharacterIndex(0);
+            characters.Union(box.GetRectFromCharacterIndex(box.Text.Length));
+            characters.Inflate(0, -1);
+            var colours = Colours(box, characters);
+            // Thin letters are smoothed, so their colour can fall a little short of the exact one.
+            static bool Near(System.Windows.Media.Color one, System.Windows.Media.Color other) => Math.Abs(one.R - other.R) + Math.Abs(one.G - other.G) + Math.Abs(one.B - other.B) < 120;
+            Expect(colours[0] == SystemColors.HighlightColor && colours.Any(colour => Near(colour, SystemColors.HighlightTextColor)) && !colours.Any(colour => Near(colour, SystemColors.WindowTextColor)),
+                $"selected text has Windows' own colours ({string.Join(", ", colours.Take(6))})");
             if (box.IsKeyboardFocused) Expect(Borders(box).Any(border => Has(border.BorderBrush, SystemColors.HighlightColor) && border.BorderThickness.Top > 0), "the field with the cursor has the selection's colour all round");
         });
 
@@ -208,17 +285,18 @@ internal static class FourthReviewChecks
         Report(failed);
     });
 
-    /// <summary>The colours an element is drawn in, the most used first.</summary>
-    private static System.Windows.Media.Color[] Colours(FrameworkElement element)
+    /// <summary>The colours a part of an element is drawn in, the most used first.</summary>
+    private static System.Windows.Media.Color[] Colours(FrameworkElement element, Rect part)
     {
-        var (width, height) = ((int)Math.Ceiling(element.ActualWidth), (int)Math.Ceiling(element.ActualHeight));
-        var picture = new System.Windows.Media.Imaging.RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        var picture = new System.Windows.Media.Imaging.RenderTargetBitmap((int)element.ActualWidth, (int)element.ActualHeight, 96, 96, PixelFormats.Pbgra32);
         // Rendered through a brush: on its own, an element is drawn where it stands in its window, mostly outside the picture.
         var drawing = new DrawingVisual();
-        using (var context = drawing.RenderOpen()) context.DrawRectangle(new VisualBrush(element) { Stretch = Stretch.None }, null, new Rect(0, 0, width, height));
+        using (var context = drawing.RenderOpen()) context.DrawRectangle(new VisualBrush(element) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top }, null, new Rect(0, 0, picture.PixelWidth, picture.PixelHeight));
         picture.Render(drawing);
-        var pixels = new int[width * height];
-        picture.CopyPixels(pixels, width * 4, 0);
+        var area = Int32Rect.Empty;
+        (area.X, area.Y, area.Width, area.Height) = ((int)Math.Ceiling(part.X), (int)Math.Ceiling(part.Y), (int)part.Width - 1, (int)part.Height - 1);
+        var pixels = new int[area.Width * area.Height];
+        picture.CopyPixels(area, pixels, area.Width * 4, 0);
         return [.. pixels.GroupBy(pixel => pixel).OrderByDescending(group => group.Count()).Select(group => System.Windows.Media.Color.FromArgb((byte)(group.Key >> 24), (byte)(group.Key >> 16), (byte)(group.Key >> 8), (byte)group.Key))];
     }
 

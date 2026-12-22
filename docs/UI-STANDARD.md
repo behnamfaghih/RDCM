@@ -32,7 +32,7 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 - A field that may stay empty says so in the field: "Optional, e.g. DOMAIN\user".
 - An example in an empty field starts with "e.g.", so it doesn't look like a value. A value that's used when the field stays empty stands alone, as "3389" does. When empty means something else, the field says that: "Any group" in a filter, "Keep current" when several connections are edited together.
 - When a choice can also be left out, as in a template, leaving it out is called "Not set", not "Default" or "None". Settings that can only be left out together have one check box above them; while it's off, they can't be used.
-- A setting that can't be used is faint as a whole: its icon, name, line and control.
+- A setting that can't be used is faint as a whole: its icon, name, line and control. A setting that belongs to an address waits for it: without an RD Gateway its two switches are faint, and they keep what was set.
 - An error is under its field, in words, and says how to put it right. Its page is opened, and every page with a problem is marked.
 
 ## Buttons
@@ -51,7 +51,7 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 - What can be done with several chosen rows stands above the list, beside their number, and those rows offer nothing for one of them alone.
 - The close button of a tab that isn't chosen or pointed at gives its place to the name.
 - A detail in one line, such as an address after a name, is whole or it isn't there. Half an address names no computer.
-- An icon alone needs a tooltip and an accessible name, and has to be one people know. If in doubt, use the word.
+- An icon alone needs a tooltip and an accessible name, and has to be one people know. If in doubt, use the word. A session's toolbar has the words **Display** and **Release keyboard** beside their icons for as long as the session's whole name fits as well.
 
 ## Dialogs
 
@@ -63,18 +63,19 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 
 ## Colour
 
-- Blue is for the one main action, selection and focus, and for the dot beside "Development".
+- Blue is for the one main action, selection and focus, for an action in words without a border (**Copy details**), and for the dot beside "Development".
 - A red, amber or purple dot names an environment (Production, Staging, Test) and nothing else. Development's dot is blue. **The word is always beside the colour.**
+- A session of a Production connection also has a thin red line above it. The word is in its toolbar, and High Contrast has only the word.
 - No environment is no colour: "None" and "Not set" have no dot.
 - A favourite has the same star in every list, also in Go to….
 - A problem has a warning sign as well as its colour, and the sign is only for a problem. Nothing is told by colour alone. The ring of a session that is connecting is blue because it moves, not because it means Development.
 - A field that can't be used has a fainter border and text; in High Contrast both are Windows' own colour for that.
-- High Contrast has no fills or tints, so what they show elsewhere gets an outline there: a tag, the groups beside a session, an action in words. The field with the cursor has the selection's colour all round, and selected text has Windows' own pair of colours.
+- High Contrast has no fills or tints, so what they show elsewhere gets an outline there: a tag, the groups beside a session, an action in words. The field with the cursor has an edge of 2 in the selection's colour all round, an action in words and the tile of an editor have the text's colour, and selected text has Windows' own pair of colours.
 - High Contrast uses Windows' own colours, and Windows' own title bar. Everything in a chosen row uses the selection's pair of colours: a template that paints the selection sets `UiAssist.IsOnSelection` on the part that holds the content. The command or choice that the keyboard is on, in a menu or a drop-down list, is drawn the same way, because the hover colour can be the window's own.
 
 ## Icons
 
-Segoe Fluent Icons (Segoe MDL2 Assets on Windows 10), 16 px, in the colour of the text beside them. An icon has one meaning in the whole app, and a command has the same icon in every menu, in Go to…, on its button and on the welcome page. A row of plain items has none. Every window has the RDPlex icon.
+Segoe Fluent Icons (Segoe MDL2 Assets on Windows 10), 16 px, in the colour of the text beside them and drawn without ClearType, whose coloured edges would change their colour. An icon has one meaning in the whole app, and a command has the same icon in every menu, in Go to…, on its button and on the welcome page. A row of plain items has none. Every window has the RDPlex icon.
 
 ## Empty states
 
@@ -90,6 +91,7 @@ Say what belongs here in one sentence and offer the one thing that fills it. An 
 - Claim only what is so: no "every", no number and nothing "left out" that RDPlex never has. A list of facts holds only what is known: an IP address has no name that could be found.
 - A page that saves or copies something says what it leaves out.
 - Say it once: a list of changes names each connection by its address, group and tags, not by the same sentence on every row.
+- A duration is in words, "5 seconds" or "12 minutes", and only where it tells something.
 - The status bar never contradicts the page of a session. When a session fails or waits for its computer, both use the same words.
 - A page with nothing to report says so once, as an empty state, not as a list of "Unknown".
 - Say what happened, then what to do. No codes in the first sentence, no blame, no "please", no exclamation marks.
@@ -114,7 +116,7 @@ Say what belongs here in one sentence and offer the one thing that fills it. An 
 | Keyboard shortcuts | Three columns of cards, fewer when the window is narrow | Looked up at a glance, and next to the window it's about |
 | Workspace backup | One page that says what is included and what isn't, then its result in the same place, with the file and its folder. Cancelling goes back to that page | One decision, and it can take a while |
 | Questions and warnings | One sentence, one explanation, two or three buttons | Read in a second |
-| Go to… | Search with results. A connection has its environment beside it, and only the details that fit whole | The keyboard way to everything |
+| Go to… | Search with results. A connection has its environment beside it, and only the details that fit whole. A title or an explanation that is cut has a tooltip | The keyboard way to everything |
 
 ## Checking a change
 

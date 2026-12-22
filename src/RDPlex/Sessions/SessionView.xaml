@@ -61,16 +61,18 @@
                                 local:UiAssist.Icon="&#xE73F;" Content="Move back to tabs" MinHeight="{DynamicResource IconButtonSize}" Margin="0,0,4,0"
                                 ToolTip="Move this session back to a tab in the main window" />
                     </Border>
-                    <ToggleButton x:Name="DisplayButton" Style="{StaticResource IconToggleButton}" Width="{DynamicResource IconButtonSize}" Height="{DynamicResource IconButtonSize}" local:UiAssist.Icon="&#xE799;"
+                    <!-- These two icons aren't ones everyone knows, so their words show wherever there's room (UpdateDensity). -->
+                    <ToggleButton x:Name="DisplayButton" Style="{StaticResource IconToggleButton}" Width="Auto" MinWidth="{DynamicResource IconButtonSize}" Height="{DynamicResource IconButtonSize}" Padding="8,0"
+                                  local:UiAssist.Icon="&#xE799;" Content="Display"
                                   ToolTip="Remote display: resolution and scale" AutomationProperties.Name="Remote display"
                                   AutomationProperties.HelpText="Opens the resolution and scale of this remote session" />
                     <Button x:Name="SecurityButton" Style="{StaticResource SubtleButton}" MinWidth="{DynamicResource IconButtonSize}" MinHeight="{DynamicResource IconButtonSize}" Margin="4,0,0,0"
                             local:UiAssist.IconOnly="True" Content="Security" Click="Security_Click" local:UiAssist.Icon="&#xEA18;"
                             AutomationProperties.Name="Open connection security details"
                             ToolTip="Connection security and local resources" />
-                    <Button x:Name="AppControlsButton" Width="{DynamicResource IconButtonSize}" Height="{DynamicResource IconButtonSize}" Margin="4,0,0,0">
+                    <Button x:Name="AppControlsButton" Content="Release keyboard" MinWidth="{DynamicResource IconButtonSize}" MinHeight="{DynamicResource IconButtonSize}" Margin="4,0,0,0">
                         <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                            <Style TargetType="Button" BasedOn="{StaticResource SubtleButton}">
                                 <Setter Property="local:UiAssist.Icon" Value="&#xE765;" />
                                 <Setter Property="ToolTip" Value="Release keyboard: move keyboard focus from the remote desktop back to RDPlex" />
                                 <!-- Mouse focus may not show a keyboard focus ring. Reflect actual focus, not just a click. -->
@@ -109,13 +111,23 @@
                     <Border Background="{DynamicResource PopupBackground}" BorderBrush="{DynamicResource PopupBorder}" BorderThickness="1"
                             CornerRadius="{StaticResource OverlayCornerRadius}" Padding="16" KeyboardNavigation.TabNavigation="Cycle">
                         <StackPanel Width="248">
-                            <TextBlock x:Name="ResolutionLabel" Text="Resolution" Margin="0,0,0,8" />
+                            <StackPanel.Resources>
+                                <!-- Faint while its list can't be used. -->
+                                <Style x:Key="PickerLabel" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+                                    <Style.Triggers>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Resources>
+                            <TextBlock x:Name="ResolutionLabel" Style="{StaticResource PickerLabel}" Text="Resolution" Margin="0,0,0,8" IsEnabled="{Binding IsEnabled, ElementName=ResolutionPicker}" />
                             <ComboBox x:Name="ResolutionPicker"
                                       AutomationProperties.Name="Resolution"
                                       AutomationProperties.LabeledBy="{Binding ElementName=ResolutionLabel}"
                                       AutomationProperties.HelpText="Changes resolution in the remote desktop session."
                                       ToolTip="Remote desktop resolution (changes the remote session, not RDPlex)" />
-                            <TextBlock x:Name="ScaleLabel" Text="Scale" Margin="0,16,0,8" />
+                            <TextBlock x:Name="ScaleLabel" Style="{StaticResource PickerLabel}" Text="Scale" Margin="0,16,0,8" IsEnabled="{Binding IsEnabled, ElementName=ScalePicker}" />
                             <ComboBox x:Name="ScalePicker"
                                       AutomationProperties.Name="DPI scale"
                                       AutomationProperties.LabeledBy="{Binding ElementName=ScaleLabel}"
@@ -139,9 +151,9 @@
             </Grid>
         </Border>
 
-        <!-- A15: Production adds a 2 px top line in its environment colour (Window in High Contrast, so text only there). -->
+        <!-- A15: Production adds a 2 px top line in its environment colour. High Contrast has only the word. -->
         <Rectangle x:Name="ProductionStripe" Height="2" VerticalAlignment="Top" IsHitTestVisible="False"
-                   Fill="{DynamicResource EnvironmentProductionBrush}" Visibility="Collapsed" />
+                   Fill="{DynamicResource ProductionLine}" Visibility="Collapsed" />
 
         <ProgressBar x:Name="ActivityBar" Style="{StaticResource ActivityBar}"
                      VerticalAlignment="Bottom" Visibility="Collapsed"

@@ -170,6 +170,22 @@ internal static class LayoutAuditMainWindow
         var second = (ConnectionProfile)list.Items[1]!;
         Choose(second);
         Look("Home");
+        // Go to… is as wide as its text needs, or as this window leaves it.
+        var usual = window.Width;
+        foreach (var width in new[] { usual, window.MinWidth })
+        {
+            window.Width = width;
+            LayoutAuditWindows.Idle(window);
+            foreach (var query in new[] { "", "e" })
+            {
+                Invoke(window, "ShowCommandPalette", [typeof(string), typeof(bool)], query, false);
+                var palette = window.OwnedWindows.OfType<CommandPalette>().Single();
+                try { Audit(palette, $"Go to, \"{query}\", over a window {width:0} wide", amount, scales, found); }
+                finally { palette.Close(); }
+            }
+        }
+        window.Width = usual;
+        LayoutAuditWindows.Idle(window);
         FromChosenRow(window, list, $"Main window, Home ({amount} content)", found);
         list.SelectAll();
         Look("Home with several selected");
@@ -198,9 +214,17 @@ internal static class LayoutAuditMainWindow
         list.ScrollIntoView(window.Profiles[0]);
         LayoutAuditWindows.Idle(window);
         var failed = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(list.Items.IndexOf(window.Profiles[0]));
-        Check(HomeChecks.Descendants<SessionMark>(failed).Any(mark => mark.IsVisible) && HomeChecks.Descendants<System.Windows.Controls.Button>(failed).Any(button => button is { Name: "HomeFavoriteButton", Tag: true } && (button.IsVisible || TextScale.IsLarge)),
-            "a favourite's row has its star (with large text only once the window is wide enough) and the mark of its failed session");
+        // A pointer that rests on the row, as a hosted runner's can, would put the row's buttons in its status's place.
+        var pointed = failed.IsMouseOver;
+        list.IsHitTestVisible = false;
+        LayoutAuditWindows.Idle(window);
+        var mark = HomeChecks.Descendants<SessionMark>(failed).FirstOrDefault(item => item.IsVisible);
+        var star = HomeChecks.Descendants<System.Windows.Controls.Button>(failed).Single(button => button.Name == "HomeFavoriteButton");
+        Check(mark is not null && star.Tag is true && (star.IsVisible || TextScale.IsLarge),
+            "a favourite's row has its star (with large text only once the window is wide enough) and the mark of its failed session " +
+            $"(mark: {mark?.State ?? "none"}, star: {star.Tag} {star.Visibility}, pointer on it: {pointed}, then {failed.IsMouseOver}, keyboard in it: {failed.IsKeyboardFocusWithin})");
         Look("Home with a failed session");
+        list.IsHitTestVisible = true;
         tabs.SelectedItem = session;
         LayoutAuditWindows.Idle(window);
         // The list beside the session has a chosen row with an environment, as after connecting from it.
