@@ -521,7 +521,7 @@ internal static class DialogTemplateChecks
                 $"{context}: the content starts at ({left:0.##}, {at.Y:0.##}) DIP, not (24, {titleTop})");
         }
 
-        // One footer band at the bottom, full width, with 24/16 padding, a divider and the header background.
+        // One footer band at the bottom, full width, with 24/16 padding (24/12 on a short screen), a divider and the header background.
         var footerStyle = window.FindResource("DialogFooter");
         var footers = all.OfType<Border>().Where(border => ReferenceEquals(border.Style, footerStyle)).ToArray();
         Check(footers.Length == 1, $"{context}: one footer band with the DialogFooter style, found {footers.Length}");

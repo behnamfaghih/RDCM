@@ -262,6 +262,27 @@ internal static class FourthReviewChecks
                 window.Close();
             }
         });
+        // The field is as high as its rows at every width, also just after a tag has moved to the next one.
+        var host = new Window { Style = (Style)Application.Current.FindResource("AppWindowStyle"), Width = 600, Height = 400, ShowActivated = false, ShowInTaskbar = false };
+        var narrow = new TagField { HorizontalAlignment = System.Windows.HorizontalAlignment.Left };
+        foreach (var tag in new[] { "customer portal", "iis", "web" }) narrow.Insert(tag);
+        host.Content = narrow;
+        try
+        {
+            host.Show();
+            for (var width = 180; width < 420; width++)
+            {
+                narrow.Width = width;
+                narrow.UpdateLayout();
+                var rows = (System.Windows.Controls.Panel)VisualTreeHelper.GetParent(narrow.Input);
+                var end = narrow.Input.TranslatePoint(new System.Windows.Point(0, narrow.Input.ActualHeight), rows).Y;
+                if (rows.ActualHeight - end > 4) failed.Add($"a tag field {width} wide is {rows.ActualHeight:0.#} high inside, and its last row ends at {end:0.#}");
+            }
+        }
+        finally
+        {
+            host.Close();
+        }
         Report(failed);
     }
 

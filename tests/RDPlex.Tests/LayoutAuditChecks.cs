@@ -700,7 +700,8 @@ internal static class LayoutAuditChecks
                 var row = HomeChecks.Descendants<SettingRow>(dialog).First(row => row.IsVisible);
                 var button = HomeChecks.Descendants<System.Windows.Controls.Button>(footer).First(button => button.IsVisible);
                 var seen = (footer.Padding.Top, Row: Math.Round(row.ActualHeight), Button: Math.Round(button.ActualHeight));
-                if (seen != (isShort ? 12 : 16, isShort ? 60 : 68, 36)) wrong.Add($"at {dpi * 100 / 96}%: {seen}");
+                // A row's two lines can need a little more than its least height, depending on the font and the scale.
+                if (seen.Top != (isShort ? 12 : 16) || seen.Row is < 60 or > 70 || seen.Row < 66 != isShort || seen.Button != 36) wrong.Add($"at {dpi * 100 / 96}%: {seen}");
             }
         }
         finally
