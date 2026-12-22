@@ -32,6 +32,11 @@ public partial class SavedViewsDialog : Window
         _groups = groups;
         _tags = tags;
         InitializeComponent();
+        if (TextScale.Factor > TextScale.Large)
+        {
+            // The words need the room; without the icons the four actions still fit one row.
+            foreach (DependencyObject action in ViewActions.Children) UiAssist.SetIcon(action, null);
+        }
         ThemeManager.TrackWindow(this);
         WindowPlacer.TrackDialog(this);
         UpdateList(selected);

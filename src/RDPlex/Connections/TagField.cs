@@ -19,7 +19,6 @@ namespace RDCM;
 /// </summary>
 public sealed class TagField : StackPanel
 {
-    private const double LargeText = 1.5;
     private readonly ChipPanel _chips = new();
     private readonly TextBlock _error = new();
 
@@ -39,7 +38,7 @@ public sealed class TagField : StackPanel
             Content = _chips, Focusable = false, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             // Two rows of chips; more scroll inside the field, so the page keeps its height. With large text the page
             // scrolls anyway, so there the field shows them all.
-            MaxHeight = TextScale.Factor > LargeText ? double.PositiveInfinity : 64 * TextScale.Factor
+            MaxHeight = TextScale.Factor > TextScale.Large ? double.PositiveInfinity : 64 * TextScale.Factor
         };
         var chrome = new ContentControl { Content = scroller, Focusable = false };
         chrome.SetResourceReference(StyleProperty, "TagFieldChrome");

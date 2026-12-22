@@ -47,7 +47,7 @@
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <Label Content="_Username" Target="{Binding ElementName=TemplateUsernameBox}" />
-                                    <TextBox x:Name="TemplateUsernameBox" AutomationProperties.Name="Template username" local:UiAssist.Placeholder="Each connection's own"
+                                    <TextBox x:Name="TemplateUsernameBox" AutomationProperties.Name="Template username" local:UiAssist.Placeholder="Optional"
                                              AutomationProperties.HelpText="The sign-in name copied into profiles. Leave empty to keep each profile's own. RDPlex never stores passwords." />
                                 </StackPanel>
                             </Grid>

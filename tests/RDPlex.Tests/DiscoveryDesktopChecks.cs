@@ -63,6 +63,11 @@ internal static class DiscoveryDesktopChecks
                         Invoke(Find<Button>(editor, "SaveViewButton"));
                     });
                     Check(dialog.Views.Count == 1, "view saved");
+                    dialog.UpdateLayout();
+                    var row = (ContentPresenter)Find<ItemsControl>(dialog, "ViewRows").ItemContainerGenerator.ContainerFromIndex(0);
+                    var shown = (TextBox)row.ContentTemplate.FindName("ValueText", row);
+                    shown.SelectAll();
+                    Check(shown.IsReadOnly && shown.SelectedText == search.Text, "the view's search can be selected and copied");
                     Press(Find<ListBox>(dialog, "SavedViewsList"), Key.Enter);
                 });
                 Check(Find<TextBlock>(window, "CurrentSavedViewText").Text == "View: Database view", "active view");
