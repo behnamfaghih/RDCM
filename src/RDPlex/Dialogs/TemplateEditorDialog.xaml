@@ -54,17 +54,17 @@
                             <Label Content="Tag_s" Target="{Binding Input, ElementName=TemplateTagsField}" Margin="0,16,0,8" />
                             <local:TagField x:Name="TemplateTagsField" SplitsLists="True" />
                             <Label Content="En_vironment" Target="{Binding ElementName=TemplateEnvironmentBox}" Margin="0,16,0,8" />
-                            <local:SegmentedList x:Name="TemplateEnvironmentBox" ItemsPanel="{StaticResource EqualSegments}" ItemTemplate="{StaticResource EnvironmentChoice}"
+                            <local:SegmentedList x:Name="TemplateEnvironmentBox" ItemsPanel="{StaticResource FullWidthSegments}" ItemTemplate="{StaticResource EnvironmentChoice}"
                                                  AutomationProperties.Name="Template environment"
                                                  AutomationProperties.HelpText="The environment copied into connections. None keeps each connection's own." />
                         </StackPanel>
                     </Border>
                     <StackPanel x:Name="DisplayPage">
                         <local:SettingRow Icon="&#xE740;" Title="R_esolution" Description="Fit to tab keeps each connection's own">
-                            <ComboBox x:Name="TemplateResolutionBox" Width="180" DisplayMemberPath="Label" AutomationProperties.Name="Template resolution for new tabs" />
+                            <ComboBox x:Name="TemplateResolutionBox" MinWidth="180" DisplayMemberPath="Label" AutomationProperties.Name="Template resolution for new tabs" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xE8E9;" Title="_DPI scale" Description="100% keeps each connection's own">
-                            <ComboBox x:Name="TemplateScaleBox" Width="180" DisplayMemberPath="Label" AutomationProperties.Name="Template DPI scale for new tabs" />
+                            <ComboBox x:Name="TemplateScaleBox" MinWidth="180" DisplayMemberPath="Label" AutomationProperties.Name="Template DPI scale for new tabs" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xE8A9;" Title="Start in _full screen" Description="When a new session first connects">
                             <CheckBox x:Name="TemplateFullScreenBox" Style="{StaticResource Switch}" AutomationProperties.Name="Template start in full screen" />

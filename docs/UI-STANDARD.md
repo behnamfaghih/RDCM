@@ -6,7 +6,7 @@ Every window, dialog and page follows this. It is based on Microsoft's [Windows 
 
 ## Space and size
 
-- Spacing goes in steps of 4: **4** between an icon and its button's edge, **8** from a label to its field and between buttons, **12** between cards, **16** inside a card and between fields, **24** at the edge of a dialog and between blocks, **32** at the edge of Home.
+- Spacing goes in steps of 4: **4** between an icon and its button's edge, **8** from a label to its field and between buttons, **4** between setting rows, **12** between other cards, **16** between fields, **20** to **24** inside a card, **24** at the edge of a dialog and between blocks, **32** at the edge of Home.
 - Fields and buttons are **36** high (**32** in a toolbar), and a button in a dialog is at least **96** wide. A settings row is at least **68**, a list row **52** (**32** when compact), the tab strip **44**.
 - Corners: **6** on controls, **8** on cards and popups.
 
@@ -42,13 +42,13 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 
 - A dialog keeps one size on all its pages, and opens wholly inside one monitor's work area, over the window that opened it (`WindowPlacer`).
 - Nothing scrolls at the default size at 100% to 150%. On a small screen or with large text only the content scrolls; the title and the footer stay.
-- Esc cancels. Enter runs the main action. Focus starts on the first thing to fill in, or on the safe choice of a warning.
+- Esc cancels. Enter runs the main action, except in the connection editor: there it saves, as it always has, and Ctrl+Enter saves and connects. Focus starts on the first thing to fill in, or on the safe choice of a warning.
 - One size per kind: a question 440–480 wide, a short task 480–520, a list or a result 600–780, pages 820–940.
 
 ## Colour
 
-- Blue is for the one main action, selection and focus.
-- Red, amber, purple and green name an environment (Production, Staging, Test, Development), and **the word is always beside the colour**.
+- Blue is for the one main action, selection and focus, and for the dot beside "Development".
+- Red, amber and purple name an environment (Production, Staging, Test) and nothing else. Development's dot is blue. **The word is always beside the colour.**
 - A problem has a warning sign as well as its colour. Nothing is told by colour alone.
 - High Contrast uses Windows' own colours, and Windows' own title bar.
 
@@ -63,7 +63,7 @@ Say what belongs here in one sentence and offer the one thing that fills it. An 
 ## Words
 
 - Say "connection", not "profile"; "computer", not "host"; "sign in", not "log on". Use the same words for a command in its button, its menu and Go to….
-- Sentence case. A command that opens a dialog ends in "…" in a menu, not on a button.
+- Sentence case. A command that asks for more before it does anything ends in "…", in a menu and on a button. The buttons in a footer don't.
 - Say what happened, then what to do. No codes in the first sentence, no blame, no "please", no exclamation marks.
 
 ## Which pattern each screen uses
@@ -89,4 +89,4 @@ Say what belongs here in one sentence and offer the one thing that fills it. An 
 
 ## Checking a change
 
-`RDPlex.Tests` runs the layout audit on every window at 100% to 200%, in Light, Dark and High Contrast, with Windows' largest text and with very long names. Look at the changed windows as well: `RDPlex.Tests.exe --surfaces <folder> 100,175 "<name>"` takes pictures of them with fictional data.
+`RDPlex.Tests` runs the layout audit on every dialog and page at 100% to 200%, in Light, Dark and High Contrast, with Windows' largest text and with very long names, and checks where every window opens. Look at the changed windows as well: `RDPlex.Tests.exe --surfaces <folder> 100,175 "<name>"` takes pictures of them with fictional data.

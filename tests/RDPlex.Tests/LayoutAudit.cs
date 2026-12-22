@@ -113,7 +113,8 @@ internal static class LayoutAudit
         foreach (var item in items)
         {
             var isText = item.Element is TextBlock block && !IsIcon(block) && !string.IsNullOrWhiteSpace(TextOf(block));
-            if (item.InsideControl ? item.Element is not ButtonBase || IsTemplatePart(item.Element) : !isText && !IsControl(item.Element)) continue;
+            // Text counts wherever it is: a list's item or a button can be narrower than its words.
+            if (!isText && (item.InsideControl ? item.Element is not ButtonBase || IsTemplatePart(item.Element) : !IsControl(item.Element))) continue;
             var lostWidth = item.Bounds.Width - (item.Shown.IsEmpty ? 0 : item.Shown.Width);
             var lostHeight = item.Bounds.Height - (item.Shown.IsEmpty ? 0 : item.Shown.Height);
             if (item.Scroller is { } scroller)

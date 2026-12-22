@@ -94,6 +94,16 @@ internal static class LayoutAuditChecks
         });
 
         Expect("cut off", new Canvas { Children = { Make("Wider than its window", 900) } });
+        // The words of a list's item, in a panel that gives them all the width they ask for, in an item that doesn't have it.
+        ListBox Choices(double width) => new()
+        {
+            Items = { Row(new TextBlock { Text = "Development" }) }, ItemContainerStyle = (Style)Application.Current.FindResource("NavListItem"), Width = width, HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top
+        };
+        var tight = Choices(60);
+        ScrollViewer.SetHorizontalScrollBarVisibility(tight, ScrollBarVisibility.Disabled);
+        Expect("cut off", tight);
+        Expect("", Choices(200));
         Expect("overlap", new Grid { Children = { Make("One"), Make("Two") } });
 
         FrameworkElement Field(Thickness boxMargin, bool beside)
