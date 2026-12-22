@@ -196,6 +196,10 @@ internal static class LayoutAuditMainWindow
         tabs.SelectedIndex = 0;
         Choose(window.Profiles[^1]);
         list.ScrollIntoView(window.Profiles[0]);
+        LayoutAuditWindows.Idle(window);
+        var failed = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(list.Items.IndexOf(window.Profiles[0]));
+        Check(HomeChecks.Descendants<SessionMark>(failed).Any(mark => mark.IsVisible) && HomeChecks.Descendants<System.Windows.Controls.Button>(failed).Any(button => button is { Name: "HomeFavoriteButton", Tag: true } && (button.IsVisible || TextScale.IsLarge)),
+            "a favourite's row has its star (with large text only once the window is wide enough) and the mark of its failed session");
         Look("Home with a failed session");
         tabs.SelectedItem = session;
         LayoutAuditWindows.Idle(window);

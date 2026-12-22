@@ -268,9 +268,9 @@ internal static class LayoutAudit
             (IsControl(item.Element) || item.Element is TextBlock text && !IsIcon(text) && !string.IsNullOrWhiteSpace(TextOf(text)))).ToList();
         Compare(parts, found);
         // A row of a list counts as one control above, but its own texts, icons and buttons mustn't meet either.
-        foreach (var row in items.Where(item => item.InsideControl && !item.Shown.IsEmpty && (item.Element is SessionMark ||
+        foreach (var row in items.Where(item => item.InsideControl && !item.Shown.IsEmpty && (item.Element is SessionMark or EnvironmentBadge ||
                          item.Element is ButtonBase && !IsTemplatePart(item.Element) ||
-                         item.Element is TextBlock text && !string.IsNullOrWhiteSpace(TextOf(text)) && !IsIn<ButtonBase>(text) && !IsIn<SessionMark>(text)))
+                         item.Element is TextBlock text && !string.IsNullOrWhiteSpace(TextOf(text)) && !IsIn<ButtonBase>(text) && !IsIn<SessionMark>(text) && !IsIn<EnvironmentBadge>(text)))
                      .GroupBy(item => RowOf(item.Element)).Where(row => row.Key is not null))
         {
             Compare([.. row], found);

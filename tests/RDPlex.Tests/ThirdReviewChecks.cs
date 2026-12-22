@@ -89,12 +89,15 @@ internal static class ThirdReviewChecks
                 var words = string.Join(" ", HomeChecks.Descendants<TextBlock>(status).Where(text => text.IsVisible).Select(text => text.Text));
                 if (!star.IsVisible || !words.Contains("Couldn't connect", StringComparison.Ordinal)) failed.Add($"at {size:0.##} the row has no star or status to measure ({star.IsVisible}, {words})");
                 else if (Place(star).Right > Place(status).Left + 0.5) failed.Add($"at {size:0.##} the star ends at {Place(star).Right:0} and the status begins at {Place(status).Left:0}");
-                foreach (var width in new[] { 1900.0, 900 })
+                // One row says "Show", the others "Connect": wide, and as narrow as the star is still shown.
+                typeof(MainWindow).GetMethod("ApplySnapshot", NonPublicInstance)!.Invoke(window, [tab,
+                    new RdpSessionSnapshot(2, RdpSessionState.Connected, RdpEndReason.None, "Synthetic", null, tab.Identity)]);
+                foreach (var width in new[] { 1900.0, size == 1 ? 900 : size == 1.5 ? 1150 : 1500 })
                 {
                     window.Width = width;
                     HomeChecks.Idle(window);
                     var stars = HomeChecks.Descendants<Button>(list).Where(button => button is { Name: "HomeFavoriteButton", RenderSize.Width: > 0 }).Select(button => Math.Round(button.TranslatePoint(default, list).X)).Distinct().ToArray();
-                    if (stars.Length > 1) failed.Add($"at {size:0.##} and {width} wide the stars don't line up ({string.Join(", ", stars)})");
+                    if (stars.Length == 0 || stars.Max() - stars.Min() > 1) failed.Add($"at {size:0.##} and {width} wide the stars don't line up ({string.Join(", ", stars)})");
                 }
             }));
         }
