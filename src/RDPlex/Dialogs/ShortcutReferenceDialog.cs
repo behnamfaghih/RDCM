@@ -61,10 +61,10 @@ public sealed class ShortcutReferenceDialog : Window
             Focusable = true
         };
         // A scroll bar stands in the margin. Narrower columns would wrap their text, and could need the bar only because it's there.
-        const double margin = 24, scrollBar = 10;
+        const double margin = 24, scrollBar = 10, end = 4;
         var beside = new DataTrigger { Binding = new System.Windows.Data.Binding(nameof(ScrollViewer.ComputedVerticalScrollBarVisibility)) { Source = scroll }, Value = Visibility.Visible };
-        beside.Setters.Add(new Setter(MarginProperty, new Thickness(margin, 0, margin - scrollBar, 0)));
-        list.Style = new Style(typeof(CategoryPanel)) { Setters = { new Setter(MarginProperty, new Thickness(margin, 0, margin, 0)) }, Triggers = { beside } };
+        beside.Setters.Add(new Setter(MarginProperty, new Thickness(margin, 0, margin - scrollBar, end)));
+        list.Style = new Style(typeof(CategoryPanel)) { Setters = { new Setter(MarginProperty, new Thickness(margin, 0, margin, end)) }, Triggers = { beside } };
         scroll.SetResourceReference(FocusVisualStyleProperty, "FocusRingInset");
         AutomationProperties.SetName(scroll, "Keyboard shortcut list");
         Grid.SetRow(scroll, 1);
@@ -90,7 +90,7 @@ public sealed class ShortcutReferenceDialog : Window
 
     private static StackPanel CreateCategory(string name, IReadOnlyList<AppCommand> commands)
     {
-        // The space below each one also keeps the last from the footer.
+        // The space below each one keeps the next apart; the list has its own below the last.
         var category = new StackPanel();
         category.SetResourceReference(MarginProperty, "CategoryMargin");
         var header = new TextBlock
@@ -175,7 +175,7 @@ public sealed class ShortcutReferenceDialog : Window
             foreach (UIElement child in InternalChildren) child.Measure(new System.Windows.Size(_columnWidth, double.PositiveInfinity));
             var heights = InternalChildren.Cast<UIElement>().Select(child => child.DesiredSize.Height).ToArray();
             _columnOf = Arrangements(heights.Length, columns).MinBy(columnOf => Tallest(heights, columnOf)) ?? [];
-            // The space after a category keeps the next one apart; nothing comes after the last.
+            // Nothing comes after the last category, so its space isn't counted.
             var after = InternalChildren.OfType<FrameworkElement>().Select(child => child.Margin.Bottom).DefaultIfEmpty().Max();
             return new System.Windows.Size(available.Width, Math.Max(0, Tallest(heights, _columnOf) - after));
         }

@@ -23,7 +23,7 @@ internal static class DialogSpacing
         foreach (var (token, value) in Short)
         {
             if (workAreaHeight < ShortScreen) dialog.Resources[token] = value;
-            else dialog.Resources.Remove(token);
+            else if (dialog.Resources.Contains(token)) dialog.Resources.Remove(token);
         }
     }
 }

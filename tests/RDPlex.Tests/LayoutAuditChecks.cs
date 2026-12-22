@@ -673,6 +673,45 @@ internal static class LayoutAuditChecks
     }
 
     /// <summary>
+    /// On a short screen a dialog has less space around its content, and all of it again on a higher one. The text and the
+    /// controls keep their size.
+    /// </summary>
+    public static void ShortScreens()
+    {
+        var wrong = new List<string>();
+        var profile = new ConnectionProfile { Name = "SQL 01", Host = "sql01.example.test" };
+        MonitorLayout.Simulated = new(OneScreen(96), _ => { });
+        var dialog = new ProfileDialog(profile, [profile]) { ShowActivated = false, ShowInTaskbar = false };
+        LayoutAuditWindows.AllowAnySize(dialog);
+        try
+        {
+            dialog.Show();
+            ((System.Windows.Controls.ListBox)dialog.FindName("PageList")).SelectedIndex = 2;
+            foreach (var dpi in new[] { 96, 168, 144, 192, 96 })
+            {
+                MonitorLayout.Simulated = new(OneScreen(dpi), _ => { });
+                for (var attempt = 0; attempt < 2; attempt++) // this PC's own monitor may send its scale in between
+                {
+                    LayoutAuditWindows.SetDpi(dialog, dpi);
+                    LayoutAuditWindows.WorkAreaChanged(dialog);
+                }
+                var isShort = dpi >= 168;
+                var footer = HomeChecks.Descendants<System.Windows.Controls.Border>(dialog).Single(border => ReferenceEquals(border.Style, dialog.FindResource("DialogFooter")));
+                var row = HomeChecks.Descendants<SettingRow>(dialog).First(row => row.IsVisible);
+                var button = HomeChecks.Descendants<System.Windows.Controls.Button>(footer).First(button => button.IsVisible);
+                var seen = (footer.Padding.Top, Row: Math.Round(row.ActualHeight), Button: Math.Round(button.ActualHeight));
+                if (seen != (isShort ? 12 : 16, isShort ? 60 : 68, 36)) wrong.Add($"at {dpi * 100 / 96}%: {seen}");
+            }
+        }
+        finally
+        {
+            dialog.Close();
+            MonitorLayout.Simulated = null;
+        }
+        Report("dialogs with the wrong space for their screen", wrong);
+    }
+
+    /// <summary>
     /// A 1920 x 1080 screen at a scale, whatever the PC running the checks has. Windows 11's taskbar is 48 high at 100% and
     /// grows with the scale, so a larger scale leaves less room in two ways.
     /// </summary>

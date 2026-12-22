@@ -433,6 +433,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("Layout audit other windows: in simulated layouts a session window opens inside its monitor, keeps a snapped size and fits after its monitor is unplugged; Go to stays on its owner's monitor",
         LayoutAuditChecks.SimulatedWindows);
     Run("Layout audit dialog owners: a dialog opened while a session window is in use belongs to that window", LayoutAuditChecks.DialogOwners);
+    Run("Layout audit short screen: a dialog gives up space around its content below 640 units, and has it again on a higher screen", LayoutAuditChecks.ShortScreens);
     Run("Layout audit dialogs: every dialog with empty, typical and very long content, at 100 to 200%, at its smallest, default and largest size: buttons in one even row, no cut-off text or overlap, labels in line, the main button in view, forms that fit",
         LayoutAuditChecks.Dialogs);
     Run("Layout audit appearances: every dialog and page in Dark, in High Contrast's colours and at Windows' largest text size keeps the same rules",
