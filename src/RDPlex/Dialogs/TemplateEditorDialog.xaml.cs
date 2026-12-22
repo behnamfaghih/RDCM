@@ -18,7 +18,9 @@ public partial class TemplateEditorDialog : Window
     internal Func<TemplateEditorDialog, ConnectionTemplate, bool>? Persist { get; init; }
     public ConnectionTemplate? Result { get; private set; }
 
-    public TemplateEditorDialog(string title, IReadOnlyList<ConnectionTemplate> existing, ConnectionTemplate? seed = null)
+    /// <param name="connections">The saved connections, whose groups and tags are offered, as in the connection editor.</param>
+    public TemplateEditorDialog(string title, IReadOnlyList<ConnectionTemplate> existing, ConnectionTemplate? seed = null,
+        IReadOnlyList<ConnectionProfile>? connections = null)
     {
         InitializeComponent();
         ThemeManager.TrackWindow(this);
@@ -29,7 +31,9 @@ public partial class TemplateEditorDialog : Window
         _id = seed?.Id ?? Guid.NewGuid();
         TemplateNameBox.Text = seed?.Name ?? "";
         TemplatePortBox.Text = (seed?.Port ?? 3389).ToString(CultureInfo.InvariantCulture);
+        TemplateGroupBox.ItemsSource = ProfileDialog.GroupsOf(connections ?? []);
         TemplateGroupBox.Text = seed?.Group ?? "General";
+        TemplateTagsField.Input.ItemsSource = ProfileTags.Catalog(connections ?? []);
         TemplateUsernameBox.Text = seed?.Username ?? "";
         foreach (var tag in seed?.Tags ?? []) TemplateTagsField.Tags.Add(tag);
         AutomationProperties.SetName(TemplateTagsField.Input, "Template tags");

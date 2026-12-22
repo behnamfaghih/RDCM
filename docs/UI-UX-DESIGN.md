@@ -344,7 +344,7 @@ Implemented in `Themes/Colors.xaml`, `Themes/Controls.xaml` and `ThemeManager.cs
 ### W5 — Production safeguard (A15)
 
 ```
-┌ Connect to a production server? ─────────────────────────────┐
+┌ Connect to Production? ──────────────────────────────────────┐
 │ ⚠  Web Server 01 (web-01.example.com) is labelled PROD.      │
 │    You can turn this confirmation off in Settings.           │
 │                                         [ Connect ] [Cancel] │

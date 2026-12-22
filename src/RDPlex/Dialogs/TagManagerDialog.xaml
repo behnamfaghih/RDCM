@@ -32,7 +32,7 @@
             <Border Grid.Column="1" Style="{StaticResource DetailCard}" Margin="16,0,0,0">
                 <StackPanel x:Name="TagDetails">
                     <DockPanel Margin="0,0,0,16">
-                        <Button x:Name="DeleteTagButton" DockPanel.Dock="Right" Content="_Delete…" Click="Delete_Click" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE74D;"
+                        <Button x:Name="DeleteTagButton" DockPanel.Dock="Right" Content="_Delete" Click="Delete_Click" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE74D;"
                                 VerticalAlignment="Center" Margin="12,0,-8,0" ToolTip="Remove this tag from every connection" />
                         <StackPanel>
                             <TextBlock x:Name="TagHeading" Style="{StaticResource SubtitleText}" TextTrimming="CharacterEllipsis"
@@ -51,7 +51,7 @@
         </Grid>
         <Border Grid.Row="2" Style="{StaticResource DialogFooter}">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="DoneTagsButton" Content="Done" IsCancel="True" Style="{StaticResource DialogButton}" />
+                <Button x:Name="CloseTagsButton" Content="Close" IsCancel="True" Style="{StaticResource DialogButton}" />
             </StackPanel>
         </Border>
     </Grid>

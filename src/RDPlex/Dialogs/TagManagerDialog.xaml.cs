@@ -83,7 +83,7 @@ public partial class TagManagerDialog : Window
     {
         if (ManagedTags.SelectedItem is not { } selected)
         {
-            DoneTagsButton.Focus();
+            CloseTagsButton.Focus();
             return;
         }
         ManagedTags.ScrollIntoView(selected);

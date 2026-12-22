@@ -154,6 +154,36 @@ internal static partial class WorkspaceBackupChecks
         }
     }
 
+    public static void CancelledGoesBack() => WithFolder(folder =>
+    {
+        var fixture = new WorkspaceFixture(folder);
+        var owner = new MainWindow(fixture.ProfileStore, fixture.SettingsStore) { ShowActivated = false, ShowInTaskbar = false };
+        using var writing = new ManualResetEventSlim();
+        var output = Path.Combine(folder, "cancelled.rdcmbackup");
+        owner.Show();
+        try
+        {
+            owner.ShowWorkspaceBackup(capture => new(capture, _ => output, (_, _, _, _, cancellation, _, _) =>
+            {
+                writing.Set();
+                cancellation.WaitHandle.WaitOne(TimeSpan.FromSeconds(8));
+                cancellation.ThrowIfCancellationRequested();
+            }));
+            var dialog = owner.OwnedWindows.OfType<WorkspaceBackupDialog>().Single();
+            var choose = Find<Button>(dialog, "ChooseLocation");
+            WaitUntil(() => choose.IsVisible);
+            Find<CheckBox>(dialog, "IncludeNotes").IsChecked = true;
+            ((IInvokeProvider)new ButtonAutomationPeer(choose)).Invoke();
+            WaitUntil(() => writing.IsSet);
+            Press(dialog, Key.Escape);
+            WaitUntil(() => !Find<ProgressBar>(dialog, "BackupProgressBar").IsVisible);
+            Require(dialog.IsVisible && choose.IsVisible && Find<CheckBox>(dialog, "IncludeNotes").IsChecked == true, "The review is back, with everything still chosen.");
+            Require(Find<TextBlock>(dialog, "BackupStatus").Text == "Backup cancelled. No file was saved." && !File.Exists(output), "It says that nothing was saved.");
+            dialog.Close();
+        }
+        finally { owner.Close(); }
+    });
+
     public static void Narrator(int dpi, string stateFile) => WithFolder(folder =>
     {
         var monitor = MonitorLayout.GetMonitors().FirstOrDefault(item => item.Dpi.Value == dpi)

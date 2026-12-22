@@ -38,7 +38,7 @@
                                       AutomationProperties.HelpText="RDPlex asks before it connects to a connection labelled Production."
                                       Checked="ConfirmProduction_Changed" Unchecked="ConfirmProduction_Changed" />
                         </local:SettingRow>
-                        <local:SettingRow x:Name="ReopenSessionsRow" Icon="&#xE895;" Title="_Reopen my sessions when RDPlex starts"
+                        <local:SettingRow x:Name="ReopenSessionsRow" Icon="&#xE7A7;" Title="_Reopen my sessions when RDPlex starts"
                                           Description="Up to 20 saved connections, never Quick Connect">
                             <CheckBox x:Name="ReopenSessionsBox" Style="{StaticResource Switch}" AutomationProperties.Name="Reopen my sessions when RDPlex starts"
                                       AutomationProperties.HelpText="Off by default. When RDPlex starts, it reconnects the saved connections that had tabs when it last closed, up to 20. Quick Connect sessions aren't reopened, and RDPlex still asks before connecting to Production."
@@ -67,7 +67,7 @@
         <Border Grid.Row="2" Style="{StaticResource DialogFooter}">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button x:Name="CloseSettingsButton" Content="Close" IsDefault="True" IsCancel="True" Click="Close_Click"
-                        Style="{StaticResource DialogAccentButton}" AutomationProperties.Name="Close settings" />
+                        Style="{StaticResource DialogButton}" AutomationProperties.Name="Close settings" />
             </StackPanel>
         </Border>
     </Grid>

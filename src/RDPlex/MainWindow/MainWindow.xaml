@@ -112,15 +112,13 @@
                     <DockPanel x:Name="Details" Margin="0,1,0,0">
                         <local:EnvironmentBadge x:Name="RowEnvironmentBadge" DockPanel.Dock="Right"
                                                 Environment="{Binding Environment}" Margin="6,0,0,0" />
-                        <TextBlock x:Name="Subtitle" Style="{StaticResource CaptionText}" TextTrimming="CharacterEllipsis"
-                                   local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}">
-                            <local:SearchHighlight.Text>
-                                <MultiBinding StringFormat="{}{0}  ·  {1}">
-                                    <Binding Path="Address" />
-                                    <Binding Path="Username" />
-                                </MultiBinding>
-                            </local:SearchHighlight.Text>
-                        </TextBlock>
+                        <!-- The user name shows only when all of it fits; the tooltip has both. -->
+                        <local:NameLinePanel x:Name="SubtitleLine">
+                            <TextBlock x:Name="Subtitle" local:SearchHighlight.Text="{Binding Address}" Style="{StaticResource CaptionText}" TextTrimming="CharacterEllipsis"
+                                       local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}" />
+                            <TextBlock x:Name="SubtitleUser" local:SearchHighlight.Text="{Binding Username, StringFormat='  ·  {0}'}" Style="{StaticResource CaptionText}"
+                                       local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}" />
+                        </local:NameLinePanel>
                     </DockPanel>
                 </StackPanel>
                 <Button x:Name="FavoriteButton" Grid.Column="2" Style="{StaticResource RowFavoriteButton}"
@@ -143,7 +141,7 @@
             </Grid>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Username}" Value="">
-                    <Setter TargetName="Subtitle" Property="local:SearchHighlight.Text" Value="{Binding Address}" />
+                    <Setter TargetName="SubtitleUser" Property="Visibility" Value="Collapsed" />
                     <Setter TargetName="TipUser" Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Notes}" Value="">
@@ -172,12 +170,13 @@
                         <Condition Binding="{Binding DataContext.IsCompactList, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True" />
                     </MultiDataTrigger.Conditions>
                     <Setter TargetName="Details" Property="Visibility" Value="Visible" />
-                    <Setter TargetName="Subtitle" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="SubtitleLine" Property="Visibility" Value="Collapsed" />
                     <Setter TargetName="CompactEnvironment" Property="Visibility" Value="Collapsed" />
                 </MultiDataTrigger>
                 <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
                     <Setter TargetName="RowGlyph" Property="Foreground" Value="{DynamicResource SelectedText}" />
                     <Setter TargetName="Subtitle" Property="Foreground" Value="{DynamicResource SelectedText}" />
+                    <Setter TargetName="SubtitleUser" Property="Foreground" Value="{DynamicResource SelectedText}" />
                     <Setter TargetName="InlineAddress" Property="Foreground" Value="{DynamicResource SelectedText}" />
                 </DataTrigger>
             </DataTemplate.Triggers>
@@ -416,8 +415,9 @@
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <Decorator x:Name="HomeSections" />
-                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,12,0,0">
-                                <StackPanel>
+                            <!-- As wide as the sections above it, with its scroll bar in the pane's margin, so the counts stay in one column. -->
+                            <ScrollViewer x:Name="GroupsScroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,12,-12,0">
+                                <StackPanel Width="{Binding ActualWidth, ElementName=HomeSections}" HorizontalAlignment="Left">
                                     <StackPanel Margin="0,0,0,12" Visibility="{Binding Visibility, ElementName=PinnedViewsList}">
                                         <TextBlock Text="Pinned views" Style="{StaticResource CaptionText}" FontWeight="SemiBold" Margin="12,4,0,8" AutomationProperties.HeadingLevel="Level2" />
                                         <Decorator x:Name="HomePins" />
@@ -431,7 +431,8 @@
                                             <ListBox.ItemContainerStyle>
                                                 <Style TargetType="ListBoxItem" BasedOn="{StaticResource NavListItem}">
                                                     <Setter Property="Margin" Value="0,0,0,2" />
-                                                    <Setter Property="Padding" Value="12,8" />
+                                                    <Setter Property="Padding" Value="12,0" />
+                                                    <Setter Property="MinHeight" Value="36" />
                                                     <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
                                                     <Setter Property="ToolTip" Value="{Binding Path}" />
                                                     <Style.Triggers>
@@ -513,7 +514,7 @@
                                                   local:UiAssist.Icon="&#xE768;"
                                                   AutomationProperties.Name="Quick Connect without saving a connection" />
                                         <MenuItem Header="Manage connection templates…" Tag="connection.templates" Click="CommandMenuItem_Click"
-                                                  local:UiAssist.Icon="&#xF12B;"
+                                                  local:UiAssist.Icon="&#xE8A5;"
                                                   AutomationProperties.Name="Manage connection templates" />
                                         <MenuItem Header="Manage tags…" Tag="view.tags" Click="CommandMenuItem_Click"
                                                   local:UiAssist.Icon="&#xE8EC;"
@@ -532,7 +533,7 @@
                                                   AutomationProperties.Name="Export connections" />
                                         <Separator />
                                         <MenuItem x:Name="RestoreProfilesMenuItem" Header="Restore connections…" Tag="connection.restore"
-                                                  Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xE81C;"
+                                                  Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xE777;"
                                                   ToolTip="Review and restore a connection recovery point"
                                                   AutomationProperties.Name="Restore connections" />
                                         <MenuItem x:Name="WorkspaceBackupMenuItem" Header="Back up workspace…" Tag="workspace.backup"
@@ -659,12 +660,13 @@
                                               local:UiAssist.Icon="&#xE7E8;" Visibility="Collapsed"
                                               AutomationProperties.Name="Wake the selected computers with Wake-on-LAN" />
                                     <MenuItem Header="Duplicate…" Tag="single" Click="Duplicate_Click"
-                                              local:UiAssist.Icon="&#xE8C8;"
+                                              local:UiAssist.Icon="&#xF413;"
                                               AutomationProperties.Name="Duplicate selected connection" />
                                     <MenuItem x:Name="FavoriteMenuItem" Header="Add to favourites" Tag="single"
                                               Click="ToggleFavorite_Click"
                                               local:UiAssist.Icon="&#xE734;" InputGestureText="Ctrl+D"
                                               AutomationProperties.Name="Add selected connection to favourites" />
+                                    <Separator />
                                     <MenuItem x:Name="ListRemoveMenuItem" Header="Remove" Tag="selection" Click="Remove_Click"
                                               local:UiAssist.Icon="&#xE74D;" InputGestureText="Del"
                                               AutomationProperties.Name="Remove selected connection" />
@@ -769,7 +771,7 @@
                                            Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,8,0,24" />
                                 <!-- Reading and Tab order: Import, New connection, Quick Connect. Names and shortcuts come from the command registry. -->
                                 <StackPanel x:Name="FirstRunActions">
-                                <Button x:Name="FirstRunImport" Tag="connection.import" Style="{StaticResource CardButton}" Margin="0,0,0,8" Click="FirstRunAction_Click">
+                                <Button x:Name="FirstRunImport" Tag="connection.import" Style="{StaticResource CardButton}" Margin="0,0,0,12" Click="FirstRunAction_Click">
                                     <DockPanel>
                                         <Border Style="{StaticResource IconTile}" Margin="0,0,16,0"><local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE8B5;" Foreground="{DynamicResource ChipText}" HorizontalAlignment="Center" /></Border>
                                         <local:Glyph DockPanel.Dock="Right" Style="{StaticResource IconGlyph}" Text="&#xE76C;" FontSize="12" Foreground="{DynamicResource SecondaryText}" Margin="16,0,0,0" />
@@ -779,7 +781,7 @@
                                         </StackPanel>
                                     </DockPanel>
                                 </Button>
-                                <Button x:Name="FirstRunNew" Tag="connection.new" Style="{StaticResource CardButton}" Margin="0,0,0,8" Click="FirstRunAction_Click">
+                                <Button x:Name="FirstRunNew" Tag="connection.new" Style="{StaticResource CardButton}" Margin="0,0,0,12" Click="FirstRunAction_Click">
                                     <DockPanel>
                                         <Border Style="{StaticResource IconTile}" Margin="0,0,16,0"><local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE710;" Foreground="{DynamicResource ChipText}" HorizontalAlignment="Center" /></Border>
                                         <local:Glyph DockPanel.Dock="Right" Style="{StaticResource IconGlyph}" Text="&#xE76C;" FontSize="12" Foreground="{DynamicResource SecondaryText}" Margin="16,0,0,0" />
@@ -789,7 +791,7 @@
                                         </StackPanel>
                                     </DockPanel>
                                 </Button>
-                                <Button x:Name="FirstRunQuick" Tag="connection.quick" Style="{StaticResource CardButton}" Margin="0,0,0,8" Click="FirstRunAction_Click">
+                                <Button x:Name="FirstRunQuick" Tag="connection.quick" Style="{StaticResource CardButton}" Margin="0,0,0,12" Click="FirstRunAction_Click">
                                     <DockPanel>
                                         <Border Style="{StaticResource IconTile}" Margin="0,0,16,0"><local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE768;" Foreground="{DynamicResource ChipText}" HorizontalAlignment="Center" /></Border>
                                         <local:Glyph DockPanel.Dock="Right" Style="{StaticResource IconGlyph}" Text="&#xE76C;" FontSize="12" Foreground="{DynamicResource SecondaryText}" Margin="16,0,0,0" />
@@ -801,7 +803,7 @@
                                 </Button>
                                 </StackPanel>
                                 <!-- Only when there is something to go back to: after the last connection is removed, or when the file can't be read. -->
-                                <Button x:Name="FirstRunRestore" Tag="connection.restore" Style="{StaticResource QuietButton}" Content="Restore connections…" HorizontalAlignment="Left"
+                                <Button x:Name="FirstRunRestore" Tag="connection.restore" Style="{StaticResource QuietButton}" Content="Restore connections" HorizontalAlignment="Left"
                                         Visibility="Collapsed" Click="FirstRunAction_Click" ToolTip="Review and restore a connection recovery point" />
                                 <TextBlock x:Name="FirstRunPasswordNote" Style="{StaticResource CaptionText}"
                                            Text="RDPlex never stores passwords. Windows signs you in and can remember the sign-in."
@@ -820,7 +822,7 @@
                                          TextChanged="SearchBox_TextChanged"
                                          PreviewKeyDown="SearchBox_PreviewKeyDown"
                                          AutomationProperties.Name="Search connections"
-                                         AutomationProperties.HelpText="Search names, hosts, users, groups, tags, and notes. Use Filters to narrow the list."
+                                         AutomationProperties.HelpText="Search names, addresses, user names, groups, tags and notes. Use Filters to narrow the list."
                                          ToolTip="Search connections and tags (Ctrl+F)" />
                                 <Button x:Name="SearchClearButton" Style="{StaticResource IconButton}"
                                         Width="24" Height="24" HorizontalAlignment="Right" Margin="0,0,5,0"
@@ -850,7 +852,7 @@
                                               AutomationProperties.Name="Pinned saved views">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Button Style="{StaticResource NavButton}" MinHeight="32" local:UiAssist.Icon="&#xE71C;" Click="PinnedView_Click"
+                                            <Button Style="{StaticResource NavButton}" Margin="0,0,0,2" local:UiAssist.Icon="&#xE728;" Click="PinnedView_Click"
                                                     AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding OpenHelp}">
                                                 <Button.ToolTip>
                                                     <StackPanel MaxWidth="340">

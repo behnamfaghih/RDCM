@@ -189,3 +189,41 @@ public sealed class SessionTabsPanel : Panel, IScrollInfo
     public void PageUp() { }
     public void PageDown() { }
 }
+
+/// <summary>
+/// A tab's state, name, environment and close button, in that order. The name takes what the others leave. When the tab is
+/// narrower than all of it, the name also gets the close button's place, except in the chosen tab, or while the pointer or
+/// the keyboard is there: only then is that button shown.
+/// </summary>
+public sealed class TabHeaderPanel : Panel
+{
+    public static readonly DependencyProperty IsCloseShownProperty = DependencyProperty.Register(
+        nameof(IsCloseShown), typeof(bool), typeof(TabHeaderPanel), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsMeasure));
+
+    public bool IsCloseShown { get => (bool)GetValue(IsCloseShownProperty); set => SetValue(IsCloseShownProperty, value); }
+
+    protected override Size MeasureOverride(Size available)
+    {
+        var (mark, name, badge, close) = (InternalChildren[0], InternalChildren[1], InternalChildren[2], InternalChildren[3]);
+        var unlimited = new Size(double.PositiveInfinity, available.Height);
+        foreach (UIElement child in InternalChildren) child.Measure(unlimited);
+        var fixedWidth = mark.DesiredSize.Width + badge.DesiredSize.Width;
+        var all = fixedWidth + name.DesiredSize.Width + close.DesiredSize.Width;
+        if (all > available.Width)
+            name.Measure(new Size(Math.Max(0, available.Width - fixedWidth - (IsCloseShown ? close.DesiredSize.Width : 0)), available.Height));
+        return new Size(Math.Min(all, available.Width), InternalChildren.Cast<UIElement>().Max(child => child.DesiredSize.Height));
+    }
+
+    protected override Size ArrangeOverride(Size final)
+    {
+        var (left, close) = (0d, InternalChildren[3]);
+        for (var index = 0; index < 3; index++)
+        {
+            var child = InternalChildren[index];
+            child.Arrange(new Rect(left, 0, child.DesiredSize.Width, final.Height));
+            left += child.DesiredSize.Width;
+        }
+        close.Arrange(new Rect(Math.Max(0, final.Width - close.DesiredSize.Width), 0, close.DesiredSize.Width, final.Height));
+        return final;
+    }
+}

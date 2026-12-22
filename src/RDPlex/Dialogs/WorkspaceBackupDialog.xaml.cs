@@ -123,7 +123,12 @@ public partial class WorkspaceBackupDialog : Window
             await Task.Run(() => _export(destination, snapshot, notes, passphrase, operation.Token, progress, operation.TryBeginPublication));
             Finish(passphrase is null ? "Workspace backup created and verified." : "Encrypted workspace backup created and verified.");
         }
-        catch (OperationCanceledException) { Finish("Backup cancelled. No file was saved."); }
+        // Everything chosen is still there, so another try starts from it.
+        catch (OperationCanceledException)
+        {
+            ShowReview("Backup cancelled. No file was saved.");
+            ChooseLocation.Focus();
+        }
         catch (WorkspaceBackupException exception)
         {
             if (exception.Problem is BackupProblem.DestinationExists or BackupProblem.LocalPath or BackupProblem.Limit or
@@ -204,7 +209,7 @@ public partial class WorkspaceBackupDialog : Window
     private void ShowReviewing(bool reviewing)
     {
         var show = reviewing ? Visibility.Visible : Visibility.Collapsed;
-        (Review.Visibility, PlaintextWarning.Visibility, ChooseLocation.Visibility) = (show, show, show);
+        (Review.Visibility, ChooseLocation.Visibility) = (show, show);
         WorkingState.Visibility = reviewing ? Visibility.Collapsed : Visibility.Visible;
         (reviewing ? WorkingStatus : ReviewStatus).Child = null;
         (reviewing ? ReviewStatus : WorkingStatus).Child = BackupStatus;
@@ -247,6 +252,7 @@ public partial class WorkspaceBackupDialog : Window
         var protect = ProtectWithPassphrase.IsChecked == true;
         PassphraseFields.Visibility = protect ? Visibility.Visible : Visibility.Collapsed;
         PlaintextWarning.Text = protect ? EncryptedNotice : _plaintextNotice;
+        PlaintextSign.Visibility = protect ? Visibility.Collapsed : Visibility.Visible;
         if (protect) return;
         Passphrase.Clear();
         PassphraseConfirmation.Clear();

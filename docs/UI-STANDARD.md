@@ -17,6 +17,7 @@ Every window, dialog and page follows this. It is based on Microsoft's [Windows 
 | Page title (Home, welcome) | 28 | `DisplayText` |
 | Dialog title, failure title | 22 | `TitleText` |
 | Section | 18 | `SubtitleText` |
+| Heading of a list or a card inside a page | 14 semibold | `BodyStrongText` |
 | Text, fields, buttons | 14 | `BodyText` |
 | Supporting text | 12 | `CaptionText`, `FieldHintText` |
 
@@ -28,11 +29,13 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 - Help is one short line under the field. Anything longer is a tooltip.
 - A setting is a row: name, one short line, and the control at the right. On or off is a switch; two or three choices are a segmented control; more are a list.
 - Tags are chips inside their field.
+- An example in an empty field starts with "e.g.", so it doesn't look like a value. A value that's used when the field stays empty stands alone, as "3389" does.
 - An error is under its field, in words, and says how to put it right. Its page is opened, and every page with a problem is marked.
 
 ## Buttons
 
-- **One filled button on a screen:** the thing most people came to do.
+- **One filled button on a screen:** the thing most people came to do. On Home that's **New connection**; **Connect** is on the row itself, outlined. A question about something risky fills none, and neither does a window that is only read: its **Close** is an ordinary button. A message with one button may fill it.
+- When a check has found the reason, the filled button follows it: a computer name that isn't found makes **Edit connection** the next step, not **Try again**.
 - A dialog has one footer: one row, one height, 8 between buttons, at the right. Cancel comes first and the main action last. The footer never wraps, stretches or scrolls.
 - A button that acts on a list, or on the item chosen in it, is with the list, not in the footer.
 - When a toolbar's or a list's actions don't fit, the least used go into a **More** menu. They never go onto a second row.
@@ -40,9 +43,11 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 - A compact row is one line: the name first, then the whole environment, and the address only when all of it fits.
 - The two or three buttons of a message in a page, such as a session that isn't connected, stand in one row or, when they don't all fit, all below each other at one width. Never some of each. A dialog's footer always fits.
 - With Windows' largest text a pane may give up words that its icons and tooltips also say, and put a second line under the first. It never cuts a name to keep a detail.
-- A page about a session keeps every action in view on a small screen: its gaps get smaller before anything scrolls.
+- A page about a session keeps every action in view on a small screen: its gaps get smaller first, and in a very low window the buttons come before the details.
 - A tab that is short of room leaves out the middle of its name, not the end: names that belong together often differ only in their last word. The tooltip has it whole.
 - What can be done with several chosen rows stands above the list, beside their number, and those rows offer nothing for one of them alone.
+- The close button of a tab that isn't chosen or pointed at gives its place to the name.
+- A detail in one line, such as an address after a name, is whole or it isn't there. Half an address names no computer.
 - An icon alone needs a tooltip and an accessible name, and has to be one people know. If in doubt, use the word.
 
 ## Dialogs
@@ -61,7 +66,7 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 
 ## Icons
 
-Segoe Fluent Icons (Segoe MDL2 Assets on Windows 10), 16 px, in the colour of the text beside them. An icon has one meaning in the whole app, and a row of plain items has none. Every window has the RDPlex icon.
+Segoe Fluent Icons (Segoe MDL2 Assets on Windows 10), 16 px, in the colour of the text beside them. An icon has one meaning in the whole app, and a command has the same icon in every menu, in Go to… and on its button. A row of plain items has none. Every window has the RDPlex icon.
 
 ## Empty states
 
@@ -70,7 +75,10 @@ Say what belongs here in one sentence and offer the one thing that fills it. An 
 ## Words
 
 - Say "connection", not "profile"; "computer", not "host"; "sign in", not "log on". Use the same words for a command in its button, its menu and Go to….
-- Sentence case. A command that asks for more before it does anything ends in "…", in a menu and on a button.
+- Sentence case. A command that asks for more before it does anything ends in "…" in a menu and in Go to…. A button never does.
+- A button may leave out the word that its page's title already says: **Duplicate** in Templates, **Duplicate selected connection…** in Go to….
+- A window that has nothing left to confirm ends with **Close**, not "Done".
+- Say it once: a list of changes names each connection by its address, group and tags, not by the same sentence on every row.
 - Say what happened, then what to do. No codes in the first sentence, no blame, no "please", no exclamation marks.
 
 ## Which pattern each screen uses
@@ -89,8 +97,9 @@ Say what belongs here in one sentence and offer the one thing that fills it. An 
 | Quick Connect, move to group, export, filters, saved view | One compact page | A short task |
 | Add several connections | One page whose list takes the space | The length of the list isn't known |
 | Import review, restore, connection check, workspace check | A list that scrolls, with its summary and buttons fixed | The length of the result isn't known |
-| Security details | One column of facts that scrolls | Read, not filled in |
-| Workspace backup | One page that says what is included, then its result in the same place | One decision, and it can take a while |
+| Security details | Names at the left, plain sentences at the right, under a fixed title | Read, not filled in |
+| Keyboard shortcuts | Two columns of cards, one when the window is narrow | Looked up at a glance, and next to the window it's about |
+| Workspace backup | One page that says what is included, then its result in the same place. Cancelling goes back to that page | One decision, and it can take a while |
 | Questions and warnings | One sentence, one explanation, two or three buttons | Read in a second |
 | Go to… | Search with results | The keyboard way to everything |
 

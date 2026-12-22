@@ -27,6 +27,8 @@
     <!-- Segmented choices: the track, the chosen segment and its text -->
     <SolidColorBrush x:Key="TrackBackground" Color="#14171C" />
     <SolidColorBrush x:Key="SegmentBackground" Color="#363E4B" />
+    <SolidColorBrush x:Key="SelectionBar" Color="#8AB4FF" />
+    <SolidColorBrush x:Key="TrackBorder" Color="#14171C" />
     <SolidColorBrush x:Key="SegmentText" Color="#EDF0F5" />
     <!-- Tags -->
     <SolidColorBrush x:Key="ChipBackground" Color="#263655" />

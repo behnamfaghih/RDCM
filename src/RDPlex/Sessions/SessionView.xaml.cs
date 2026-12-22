@@ -17,6 +17,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
     private const double NarrowWidth = 600;
     private const double SmallestWidth = 520;
     private const double TightPanelHeight = 580;
+    private const double LowPanelHeight = 360;
     private EmbeddedRdpControl? _session;
     private WindowsFormsHost? _host;
     private RdpSessionSnapshot? _snapshot;
@@ -46,8 +47,9 @@ public partial class SessionView : System.Windows.Controls.UserControl
     public void SetIdentity(string label, SessionIdentity identity)
     {
         SessionName.Text = label;
-        SessionAddress.Text = identity.IsTransient || label == identity.Address ? "" : $"   {identity.Address}";
-        SessionTitle.ToolTip = label + SessionAddress.Text;
+        SessionAddress.Text = identity.IsTransient || label == identity.Address ? "" : identity.Address;
+        SessionAddress.Visibility = SessionAddress.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SessionTitle.ToolTip = SessionAddress.Text.Length > 0 ? $"{label}   {SessionAddress.Text}" : label;
     }
 
     /// <summary>Reconnect when it's available is on.</summary>
@@ -128,8 +130,8 @@ public partial class SessionView : System.Windows.Controls.UserControl
                 title = $"Connecting to {name}";
                 message = endpoint;
                 hint = snapshot.NativeDialogOpen
-                    ? "Remote Desktop is waiting for you to sign in in the Windows Security window."
-                    : "If Remote Desktop needs credentials, it asks in a separate sign-in window.";
+                    ? "The Windows Security window is waiting for you to sign in."
+                    : "If Windows needs you to sign in, it asks in a separate window.";
                 canCancel = true;
                 break;
             case RdpSessionState.Reconnecting:
@@ -146,10 +148,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
             case RdpSessionState.Failed:
                 var category = snapshot.Failure?.Category
                     ?? (snapshot.EndReason == RdpEndReason.ControlError ? RdpFailureCategory.ClientError : RdpFailureCategory.Unknown);
-                var guidance = RdpFailureClassifier.Describe(category, snapshot.EndReason, snapshot.Identity.Port);
-                title = guidance.Title;
-                // Plain words where the cause is known; otherwise Windows' own, which are the only ones there are.
-                message = snapshot.Failure is not null && guidance.Hint is { } known ? known : snapshot.Detail ?? snapshot.Message;
+                (title, message) = Advice(snapshot, category);
                 canRetry = true;
                 primaryLabel = "Try again";
                 break;
@@ -179,6 +178,31 @@ public partial class SessionView : System.Windows.Controls.UserControl
         if (!failed) ReportedDetail.IsExpanded = false;
         ResetCopyButton();
         ShowRecoveryForState(failed, canCancel);
+    }
+
+    private static (string Title, string Message) Advice(RdpSessionSnapshot snapshot, RdpFailureCategory category)
+    {
+        var guidance = RdpFailureClassifier.Describe(category, snapshot.EndReason, snapshot.Identity.Port);
+        // Plain words where the cause is known; otherwise Windows' own, which are the only ones there are.
+        return (guidance.Title, snapshot.Failure is not null && guidance.Hint is { } known ? known : snapshot.Detail ?? snapshot.Message);
+    }
+
+    /// <summary>
+    /// The failure's title, advice and filled button. A check that couldn't find the computer's name knows more than the
+    /// failed attempt did, so its advice replaces the attempt's; the address is then what to put right first.
+    /// </summary>
+    private void ShowAdvice(ReachabilityResult? check, bool isWaiting)
+    {
+        if (_snapshot is not { State: RdpSessionState.Failed } snapshot) return;
+        var category = snapshot.Failure?.Category ?? (snapshot.EndReason == RdpEndReason.ControlError ? RdpFailureCategory.ClientError : RdpFailureCategory.Unknown);
+        var notFound = check?.Name == NameCheck.NotFound || (check is null && category == RdpFailureCategory.AddressNotFound);
+        var address = RdpFailureClassifier.Describe(RdpFailureCategory.AddressNotFound, snapshot.EndReason, snapshot.Identity.Port);
+        (StateTitle.Text, StateMessage.Text) = isWaiting ? ("Waiting for the remote computer", $"RDPlex connects as soon as port {snapshot.Identity.Port} answers.")
+            : notFound ? (address.Title, address.Hint!)
+            : Advice(snapshot, category);
+        var editFirst = notFound && EditProfileButton.IsEnabled && !isWaiting;
+        PanelPrimaryButton.SetResourceReference(StyleProperty, editFirst ? "DialogButton" : "DialogAccentButton");
+        EditProfileButton.SetResourceReference(StyleProperty, editFirst ? "DialogAccentButton" : "DialogButton");
     }
 
     /// <summary>
@@ -251,6 +275,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
         EditProfileButton.IsEnabled = editUnavailableReason is null;
         EditProfileButton.ToolTip = editHelp;
         AutomationProperties.SetHelpText(EditProfileButton, editHelp);
+        ShowAdvice(isChecking ? null : check, isWaiting);
         if (announce)
         {
             UIElementAutomationPeer.CreatePeerForElement(isWaiting ? WaitingText : RecoveryResults)?
@@ -371,8 +396,8 @@ public partial class SessionView : System.Windows.Controls.UserControl
         // An icon while all is well; in words when it isn't.
         UiAssist.SetIconOnly(SecurityButton, !off && !unknown);
         SecurityButton.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, off ? "WarningBrush" : "PrimaryText");
-        var label = off ? "Server identity not enforced. Open connection security details" :
-            unknown ? "Server identity enforcement unknown. Open connection security details" : "Open connection security details";
+        var label = off ? "The computer's identity isn't checked. Open connection security details" :
+            unknown ? "It isn't known whether the computer's identity is checked. Open connection security details" : "Open connection security details";
         AutomationProperties.SetName(SecurityButton, label);
         AutomationProperties.SetHelpText(SecurityButton, status?.Describe() ?? "Security setting unknown for this attempt.");
     }
@@ -442,9 +467,15 @@ public partial class SessionView : System.Windows.Controls.UserControl
         _session.SetSessionArea(new SessionAreaMetrics(dpi.ToPhysical(HostContainer.ActualWidth), dpi.ToPhysical(HostContainer.ActualHeight), dpi));
     }
 
-    // On a small screen at 175% the panel still fits without scrolling, with every action it can have.
+    // On a small screen at 175% the panel still fits without scrolling, with every action it can have. In a lower window the
+    // buttons come before the card, for the eye and for the Tab key, so what to do next is always in view.
     private void UpdatePanelGaps(double height)
     {
+        var low = height < LowPanelHeight * TextScale.WindowFactor;
+        Grid.SetRow(StateActions, low ? 3 : 4);
+        Grid.SetRow(CheckCard, low ? 4 : 3);
+        System.Windows.Input.KeyboardNavigation.SetTabIndex(StateActions, low ? 1 : 2);
+        System.Windows.Input.KeyboardNavigation.SetTabIndex(CheckCard, low ? 2 : 1);
         var tight = height < TightPanelHeight * TextScale.WindowFactor;
         if (tight == _tightPanel) return;
         _tightPanel = tight;

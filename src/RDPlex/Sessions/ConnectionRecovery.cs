@@ -397,9 +397,13 @@ public static class ConnectionRecovery
 
     public static string Checking(int port) => $"Checking the computer name and port {port}…";
 
-    /// <summary>Two sentences: the name, then the port. <paramref name="onFailedTab"/> adds the panel's Try again advice.</summary>
+    /// <summary>
+    /// Two sentences: the name, then the port. <paramref name="onFailedTab"/> adds the panel's Try again advice, and leaves
+    /// out what to do about a name that wasn't found, because the panel's own text then says it.
+    /// </summary>
     public static string Describe(ReachabilityResult result, int port, bool onFailedTab = true)
     {
+        if (onFailedTab && result is { Name: NameCheck.NotFound, Port: PortCheck.NotChecked }) return $"The computer name wasn't found, so port {port} wasn't checked.";
         var name = result.Name switch
         {
             NameCheck.Missing => "No computer name is set for this connection.",

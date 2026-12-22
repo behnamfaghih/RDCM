@@ -153,9 +153,10 @@ internal static class SurfaceCaptures
             ("Saved views", () => new SavedViewsDialog(new SavedViewStore(Path.Combine(folder, "views.json")), views, "", ConnectionListMode.All, views[0].Id, groups, tags, [])),
             ("Saved view editor", () => new SavedViewEditorDialog("Edit saved view", views[1], views, groups, tags)),
             ("Filters", () => new SearchFiltersDialog(groups, tags)),
-            ("Connection security", () => new SecurityDetailsDialog(new RdpSessionSnapshot(1, RdpSessionState.Connected, RdpEndReason.None, "Connected", null, SessionIdentity.Capture(sql), null))),
+            ("Connection security", () => new SecurityDetailsDialog(SecurityChecks.Usual(SessionIdentity.Capture(sql)))),
+            ("Connection security, nothing reported", () => new SecurityDetailsDialog(new RdpSessionSnapshot(1, RdpSessionState.Connected, RdpEndReason.None, "Connected", null, SessionIdentity.Capture(sql), null))),
             ("Manage tags", () => new TagManagerDialog(profiles, (_, _) => false)),
-            ("Template editor", () => new TemplateEditorDialog("Edit template", templates, templates[0])),
+            ("Template editor", () => new TemplateEditorDialog("Edit template", templates, templates[0], profiles)),
             ("Template editor, Development", () => new TemplateEditorDialog("Edit template", templates, templates.Single(item => item.Environment == "Development"))),
             ("Templates", () => new TemplateManagerDialog(new TemplateStore(Path.Combine(folder, "templates.json")), templates, 1)),
             ("Workspace backup - cancelled", typical["Workspace backup"])
@@ -397,7 +398,18 @@ internal static class SurfaceCaptures
     private static void Save(IntPtr window, string name, string appearance, int scale)
     {
         LiveLabChecks.Pump(TimeSpan.FromMilliseconds(120));
-        using var picture = ScreenshotTour.Capture(window);
+        // Windows can draw a window that has just changed size a moment later than WPF lays it out: taken when two in a row are the same.
+        var picture = ScreenshotTour.Capture(window);
+        for (var attempt = 0; attempt < 20; attempt++)
+        {
+            LiveLabChecks.Pump(TimeSpan.FromMilliseconds(120));
+            var next = ScreenshotTour.Capture(window);
+            var same = ScreenshotTour.SamePixels(picture, next);
+            picture.Dispose();
+            picture = next;
+            if (same) break;
+        }
+        using var final = picture;
         picture.Save(Path.Combine(_output, $"{name} - {appearance} {scale}.png"), System.Drawing.Imaging.ImageFormat.Png);
         _count++;
         Console.WriteLine($"SURFACE {name} - {appearance} {scale}: {picture.Width} x {picture.Height}");

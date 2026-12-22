@@ -47,10 +47,10 @@
                             <ColumnDefinition Width="100" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding Action}" Style="{StaticResource BodyStrongText}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Action}" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" />
                         <StackPanel Grid.Column="1">
                             <TextBlock Text="{Binding Profile}" Style="{StaticResource BodyStrongText}" TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding Reason}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            <TextBlock Text="{Binding Shown}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,2,0,0" />
                             <ItemsControl ItemsSource="{Binding Comparison}" Focusable="False" Margin="0,4,0,0">
                                 <!-- A row without differences has no list: an empty one was an unnamed list on screen (L7, Axe.Windows). -->
                                 <ItemsControl.Style>

@@ -8,7 +8,7 @@
     <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
         <DockPanel Margin="24,20,24,16">
-            <Button x:Name="NewTemplateButton" DockPanel.Dock="Right" Content="New template…" Click="New_Click" Style="{StaticResource DialogButton}"
+            <Button x:Name="NewTemplateButton" DockPanel.Dock="Right" Content="New template" Click="New_Click" Style="{StaticResource DialogButton}"
                     local:UiAssist.Icon="&#xE710;" VerticalAlignment="Center" Margin="16,0,0,0" AutomationProperties.Name="New template" />
             <StackPanel>
                 <TextBlock Text="Connection templates" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
@@ -45,11 +45,11 @@
                     <TextBlock x:Name="TemplateDetailsName" DockPanel.Dock="Top" Style="{StaticResource SubtitleText}" TextTrimming="CharacterEllipsis"
                                AutomationProperties.HeadingLevel="Level2" />
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="-8,8,0,8">
-                        <Button x:Name="EditTemplateButton" Content="Edit…" local:UiAssist.Icon="&#xE70F;" Click="Edit_Click"
+                        <Button x:Name="EditTemplateButton" Content="Edit" local:UiAssist.Icon="&#xE70F;" Click="Edit_Click"
                                 Style="{StaticResource SubtleButton}" AutomationProperties.Name="Edit selected template" />
-                        <Button x:Name="DuplicateTemplateButton" Content="Duplicate…" local:UiAssist.Icon="&#xE8C8;" Click="Duplicate_Click"
+                        <Button x:Name="DuplicateTemplateButton" Content="Duplicate" local:UiAssist.Icon="&#xF413;" Click="Duplicate_Click"
                                 Style="{StaticResource SubtleButton}" Margin="4,0,0,0" AutomationProperties.Name="Duplicate selected template" />
-                        <Button x:Name="DeleteTemplateButton" Content="Delete…" local:UiAssist.Icon="&#xE74D;" Click="Delete_Click"
+                        <Button x:Name="DeleteTemplateButton" Content="Delete" local:UiAssist.Icon="&#xE74D;" Click="Delete_Click"
                                 Style="{StaticResource SubtleButton}" Margin="4,0,0,0" AutomationProperties.Name="Delete selected template" />
                     </StackPanel>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="True" FocusVisualStyle="{StaticResource FocusRing}"
@@ -59,11 +59,11 @@
                 </DockPanel>
             </Border>
         </Grid>
-        <!-- Template edits save immediately. Apply to selected opens a review when connections are selected. Done or Esc closes the manager. -->
+        <!-- Template edits save immediately. Apply to selected opens a review when connections are selected. Close or Esc closes the manager. -->
         <Border Grid.Row="2" Style="{StaticResource DialogFooter}">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="Done" IsCancel="True" Style="{StaticResource DialogButton}" />
-                <Button x:Name="ApplyTemplateButton" Content="Apply to selected…" Click="Apply_Click" Style="{StaticResource DialogAccentButton}"
+                <Button Content="Close" IsCancel="True" Style="{StaticResource DialogButton}" />
+                <Button x:Name="ApplyTemplateButton" Content="Apply to connections" Click="Apply_Click" Style="{StaticResource DialogAccentButton}"
                         Margin="8,0,0,0" Visibility="Collapsed"
                         AutomationProperties.HelpText="Copies this template's values into the connections selected in the main window. You review every change before it's saved." />
             </StackPanel>

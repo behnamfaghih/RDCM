@@ -28,7 +28,7 @@
                 <Border Style="{StaticResource Card}">
                     <StackPanel x:Name="FormatChoices" AutomationProperties.Name="Format">
                         <TextBlock x:Name="FormatHeading" Text="Format" Style="{StaticResource BodyStrongText}" AutomationProperties.HeadingLevel="Level2" Margin="0,0,0,12" />
-                        <RadioButton x:Name="JsonOption" GroupName="Format" Content="RDPlex _profiles (.json)" IsChecked="True" Margin="0,0,0,0" ToolTip="Everything about each connection, including notes. RDPlex can import it again."
+                        <RadioButton x:Name="JsonOption" GroupName="Format" Content="RDPlex _connections (.json)" IsChecked="True" Margin="0,0,0,0" ToolTip="Everything about each connection, including notes. RDPlex can import it again."
                                      AutomationProperties.HelpText="Everything about each connection, including notes. RDPlex can import it again." />
                         <TextBlock x:Name="JsonHelp" Style="{StaticResource CaptionText}" Margin="26,2,0,0" TextWrapping="Wrap" Text="Everything, including notes. RDPlex can import it again." />
                         <RadioButton x:Name="CsvOption" GroupName="Format" Content="Spreadsheet _inventory (.csv)" Margin="0,12,0,0" ToolTip="Name, group, computer, port, user name, environment and tags, without notes. Text a spreadsheet would run as a formula starts with an apostrophe. RDPlex can't import it."
@@ -44,7 +44,7 @@
         <Border Grid.Row="2" Style="{StaticResource DialogFooter}">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Style="{StaticResource DialogButton}" />
-                <Button x:Name="ExportButton" Content="_Export…" IsDefault="True" Click="Export_Click" Margin="8,0,0,0"
+                <Button x:Name="ExportButton" Content="_Export" IsDefault="True" Click="Export_Click" Margin="8,0,0,0"
                         Style="{StaticResource DialogAccentButton}" AutomationProperties.Name="Choose where to save the export" />
             </StackPanel>
         </Border>

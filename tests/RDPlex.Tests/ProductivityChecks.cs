@@ -236,7 +236,7 @@ internal static class ProductivityChecks
             {
                 Control<TextBox>(dialog, "TemplateNameBox").Text = "Synthetic defaults";
                 Control<TextBox>(dialog, "TemplatePortBox").Text = "3395";
-                Control<TextBox>(dialog, "TemplateGroupBox").Text = "Synthetic group";
+                Control<System.Windows.Controls.ComboBox>(dialog, "TemplateGroupBox").Text = "Synthetic group";
                 Click(dialog, "TemplateSaveButton");
             });
             Idle(manager);
@@ -363,7 +363,7 @@ internal static class ProductivityChecks
         }
     }
 
-    private static void WithModal<T>(Window owner, Action open, Action<T> drive) where T : Window
+    internal static void WithModal<T>(Window owner, Action open, Action<T> drive) where T : Window
     {
         var found = false;
         ExceptionDispatchInfo? failure = null;

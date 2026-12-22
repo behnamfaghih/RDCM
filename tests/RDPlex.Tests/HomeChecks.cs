@@ -589,7 +589,7 @@ internal static class HomeChecks
     private static int ClientTop(Window window) =>
         (int)Math.Round(((FrameworkElement)window.Content).PointToScreen(new Point(0, 0)).Y) - MonitorLayout.GetBounds(new WindowInteropHelper(window).Handle).Top;
 
-    private static void WithWindow(Action<MainWindow, Func<string, WorkspaceTab>> act, string? host = null, int port = 3389)
+    internal static void WithWindow(Action<MainWindow, Func<string, WorkspaceTab>> act, string? host = null, int port = 3389)
     {
         var folder = Directory.CreateTempSubdirectory("rdplex-home-");
         var store = new ProfileStore(Path.Combine(folder.FullName, "connections.json"));
@@ -655,7 +655,7 @@ internal static class HomeChecks
         }
     }
 
-    private static void Idle(Window window) => window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, window.UpdateLayout);
+    internal static void Idle(Window window) => window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, window.UpdateLayout);
 
     private static void Check(bool okay, string scenario)
     {

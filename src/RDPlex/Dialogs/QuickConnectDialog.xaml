@@ -17,7 +17,7 @@
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="96" /></Grid.ColumnDefinitions>
                         <StackPanel>
                             <Label Content="_Computer" Target="{Binding ElementName=ComputerBox}" />
-                            <TextBox x:Name="ComputerBox" AutomationProperties.Name="Computer" local:UiAssist.Placeholder="server01 or [IPv6]:port" />
+                            <TextBox x:Name="ComputerBox" AutomationProperties.Name="Computer" local:UiAssist.Placeholder="e.g. server01 or server01:3390" />
                         </StackPanel>
                         <StackPanel Grid.Column="2">
                             <Label Content="_Port" Target="{Binding ElementName=QuickPortBox}" />
@@ -25,7 +25,7 @@
                         </StackPanel>
                     </Grid>
                     <Label Content="_Username" Target="{Binding ElementName=QuickUsernameBox}" Margin="0,16,0,8" />
-                    <TextBox x:Name="QuickUsernameBox" AutomationProperties.Name="Username, optional" local:UiAssist.Placeholder="DOMAIN\user" />
+                    <TextBox x:Name="QuickUsernameBox" AutomationProperties.Name="Username, optional" local:UiAssist.Placeholder="e.g. DOMAIN\user" />
                     <TextBlock x:Name="QuickConnectError" Style="{StaticResource FieldErrorText}" AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
             </Border>

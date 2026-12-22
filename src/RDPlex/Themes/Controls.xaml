@@ -562,6 +562,20 @@
         </Style.Triggers>
     </Style>
 
+    <Style TargetType="local:TabHeaderPanel">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=TabItem}}" Value="True">
+                <Setter Property="IsCloseShown" Value="True" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=TabItem}}" Value="True">
+                <Setter Property="IsCloseShown" Value="True" />
+            </DataTrigger>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                <Setter Property="IsCloseShown" Value="True" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <!--
         Favourite toggle shown inside a list row. Tag carries the favourite state (bool).
         Not a tab stop: keyboard users use Ctrl+D or the context menu instead.
@@ -979,7 +993,7 @@
                     <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}">
                         <Grid>
                             <Border x:Name="Pill" Width="3" Height="14" CornerRadius="1.5" HorizontalAlignment="Left"
-                                    Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
+                                    Background="{DynamicResource SelectionBar}" Visibility="Collapsed" />
                             <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
                         </Grid>
                     </Border>
@@ -1176,7 +1190,7 @@
                     <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}">
                         <Grid>
                             <Border x:Name="Pill" Width="3" Height="16" CornerRadius="1.5" HorizontalAlignment="Left"
-                                    Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
+                                    Background="{DynamicResource SelectionBar}" Visibility="Collapsed" />
                             <ContentPresenter Margin="{TemplateBinding Padding}" />
                         </Grid>
                     </Border>
@@ -1245,7 +1259,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="local:SegmentedList">
-                    <Border Background="{TemplateBinding Background}" CornerRadius="{StaticResource OverlayCornerRadius}" Padding="3">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource TrackBorder}" BorderThickness="1" CornerRadius="{StaticResource OverlayCornerRadius}" Padding="2">
                         <ItemsPresenter />
                     </Border>
                 </ControlTemplate>
@@ -1263,7 +1277,8 @@
     <!-- A dialog's pages (PageNavigator): icon, name, and a dot for settings in use or a warning for a problem. -->
     <Style x:Key="PageNavigation" TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
         <Setter Property="KeyboardNavigation.TabNavigation" Value="Once" />
-        <Setter Property="MinWidth" Value="188" />
+        <!-- One width for every page: the chosen page's name is bold, which would widen the list and move the page. -->
+        <Setter Property="MinWidth" Value="212" />
         <Setter Property="AutomationProperties.HelpText" Value="Use the arrow keys to change page, then press Enter to go to its first field." />
     </Style>
 
@@ -1276,7 +1291,7 @@
                     <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}" MinHeight="40">
                         <Grid>
                             <Border x:Name="Pill" Width="3" Height="16" CornerRadius="1.5" HorizontalAlignment="Left"
-                                    Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
+                                    Background="{DynamicResource SelectionBar}" Visibility="Collapsed" />
                             <Grid Margin="{TemplateBinding Padding}" VerticalAlignment="Center">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
@@ -1286,7 +1301,7 @@
                                 <TextBlock Text="{TemplateBinding Icon}" Style="{StaticResource IconGlyph}" Margin="0,0,12,0" />
                                 <ContentPresenter x:Name="Content" Grid.Column="1" VerticalAlignment="Center" />
                                 <Border x:Name="InUse" Grid.Column="2" Width="6" Height="6" CornerRadius="3" Margin="8,0,0,0" Visibility="Collapsed"
-                                        Background="{DynamicResource AccentBrush}" ToolTip="This page has settings other than the defaults." />
+                                        Background="{DynamicResource SecondaryText}" ToolTip="This page has settings other than the defaults." />
                                 <TextBlock x:Name="Problem" Grid.Column="2" Text="&#xE7BA;" Style="{StaticResource IconGlyph}" Margin="8,0,0,0"
                                            Foreground="{DynamicResource ErrorBrush}" Visibility="Collapsed" ToolTip="Something on this page needs attention." />
                             </Grid>
@@ -1710,7 +1725,7 @@
                     <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}">
                         <Grid>
                             <Border x:Name="Pill" Width="3" Height="16" CornerRadius="1.5" HorizontalAlignment="Left"
-                                    Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
+                                    Background="{DynamicResource SelectionBar}" Visibility="Collapsed" />
                             <DockPanel Margin="12,0" VerticalAlignment="Center">
                                 <TextBlock Text="{TemplateBinding local:UiAssist.Icon}" Style="{StaticResource IconGlyph}" Margin="0,0,12,0" />
                                 <TextBlock DockPanel.Dock="Right" Text="{TemplateBinding local:UiAssist.Detail}" Style="{StaticResource CaptionText}" VerticalAlignment="Center" Margin="8,0,0,0" />
@@ -1852,6 +1867,8 @@
                 <ControlTemplate TargetType="ListBoxItem">
                     <Grid Background="{StaticResource TransparentBrush}">
                         <Border x:Name="Chrome" Margin="4,2" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}" />
+                        <Border x:Name="Pill" Width="3" Height="16" CornerRadius="1.5" HorizontalAlignment="Left" Margin="4,0,0,0"
+                                Background="{DynamicResource SelectionBar}" Visibility="Collapsed" />
                         <ContentPresenter x:Name="Content" Margin="16,0,12,0" VerticalAlignment="Center" />
                         <Border Height="1" VerticalAlignment="Bottom" Margin="16,0" Background="{DynamicResource DividerBrush}" />
                     </Grid>
@@ -1862,6 +1879,7 @@
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SelectedBackground}" />
                             <Setter TargetName="Content" Property="local:UiAssist.IsOnSelection" Value="True" />
+                            <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
                             <Setter Property="Foreground" Value="{DynamicResource SelectedText}" />
                         </Trigger>
                     </ControlTemplate.Triggers>

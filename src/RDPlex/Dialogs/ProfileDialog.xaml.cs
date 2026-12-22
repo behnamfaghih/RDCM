@@ -53,12 +53,7 @@ public partial class ProfileDialog : Window
         (_gatewayItem, _displayItem, _devicesItem, _advancedItem, _notesItem) = (_pages.Pages[1], _pages.Pages[2], _pages.Pages[3], _pages.Pages[4], _pages.Pages[5]);
         _templates = templates ?? [];
 
-        GroupBox.ItemsSource = _existingProfiles
-            .Select(existing => existing.Group?.Trim())
-            .Where(group => !string.IsNullOrEmpty(group))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Order(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        GroupBox.ItemsSource = GroupsOf(_existingProfiles);
         GroupBox.Text = "General";
         TagsField.Input.ItemsSource = ProfileTags.Catalog(_existingProfiles);
 
@@ -214,6 +209,15 @@ public partial class ProfileDialog : Window
     }
 
     /// <summary>A page is marked when it has settings other than the defaults, or a field to correct.</summary>
+    /// <summary>The groups in use, each once, for a field that offers them.</summary>
+    internal static List<string> GroupsOf(IEnumerable<ConnectionProfile> connections) => connections
+        .Select(connection => connection.Group?.Trim())
+        .OfType<string>()
+        .Where(group => group.Length > 0)
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .Order(StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
     private void UpdatePages()
     {
         _gatewayItem.IsInUse = !string.IsNullOrWhiteSpace(GatewayBox.Text);

@@ -12,13 +12,17 @@ public partial class TemplateManagerDialog : Window
     private IReadOnlyList<ConnectionTemplate> _templates;
     private ConnectionTemplate? Selected => TemplatesList.SelectedItem as ConnectionTemplate;
     private readonly int _selectedConnections;
+    private readonly IReadOnlyList<ConnectionProfile> _connections;
 
     /// <summary>A8: the template chosen with Apply to selected; the owner reviews it before anything changes.</summary>
     public ConnectionTemplate? ApplyRequested { get; private set; }
 
     /// <param name="selectedConnections">Connections selected in the main window; with any, Apply to selected is offered.</param>
-    public TemplateManagerDialog(TemplateStore store, IReadOnlyList<ConnectionTemplate> templates, int selectedConnections = 0)
+    /// <param name="connections">The saved connections, whose groups and tags the editor offers.</param>
+    public TemplateManagerDialog(TemplateStore store, IReadOnlyList<ConnectionTemplate> templates, int selectedConnections = 0,
+        IReadOnlyList<ConnectionProfile>? connections = null)
     {
+        _connections = connections ?? [];
         _store = store;
         _templates = templates;
         _selectedConnections = selectedConnections;
@@ -82,7 +86,7 @@ public partial class TemplateManagerDialog : Window
 
     private void Edit(string title, ConnectionTemplate? seed)
     {
-        var dialog = new TemplateEditorDialog(title, _templates, seed)
+        var dialog = new TemplateEditorDialog(title, _templates, seed, _connections)
         {
             Owner = this,
             Persist = (editor, item) => TrySave(
@@ -160,7 +164,7 @@ public partial class TemplateManagerDialog : Window
         AutomationProperties.SetName(ApplyTemplateButton, Selected is { } template
             ? $"Apply {template.Name} to {_selectedConnections} selected {(_selectedConnections == 1 ? "connection" : "connections")}"
             : "Apply the selected template to the selected connections");
-        ApplyTemplateButton.Content = $"Apply to {_selectedConnections} selected…";
+        ApplyTemplateButton.Content = $"Apply to {_selectedConnections} {(_selectedConnections == 1 ? "connection" : "connections")}";
         TemplateDetails.Visibility = Selected is null ? Visibility.Collapsed : Visibility.Visible;
         TemplateDetailsName.Text = Selected?.Name;
         TemplateDetailsName.ToolTip = Selected?.Name;

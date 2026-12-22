@@ -560,6 +560,24 @@ internal static class ScreenshotTour
         }
     }
 
+    internal static bool SamePixels(Drawing.Bitmap first, Drawing.Bitmap second)
+    {
+        if (first.Size != second.Size) return false;
+        return Bytes(first).AsSpan().SequenceEqual(Bytes(second));
+
+        static byte[] Bytes(Drawing.Bitmap picture)
+        {
+            var data = picture.LockBits(new Drawing.Rectangle(Drawing.Point.Empty, picture.Size), Drawing.Imaging.ImageLockMode.ReadOnly, Drawing.Imaging.PixelFormat.Format32bppArgb);
+            try
+            {
+                var bytes = new byte[data.Stride * data.Height];
+                Marshal.Copy(data.Scan0, bytes, 0, bytes.Length);
+                return bytes;
+            }
+            finally { picture.UnlockBits(data); }
+        }
+    }
+
     internal static Drawing.Bitmap Capture(IntPtr handle)
     {
         var (outer, frame) = Bounds(handle);

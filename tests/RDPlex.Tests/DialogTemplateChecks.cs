@@ -438,8 +438,7 @@ internal static class DialogTemplateChecks
                 ConnectionListMode.All, view.Id, ["Synthetic"], ["web"], [])),
             ("Saved view editor", () => new SavedViewEditorDialog("Edit saved view", view, [view], ["Synthetic"], ["web"])),
             ("Filters", () => new SearchFiltersDialog(["Synthetic"], ["web"])),
-            ("Connection security", () => new SecurityDetailsDialog(
-                new RdpSessionSnapshot(1, RdpSessionState.Connected, RdpEndReason.None, "Synthetic", null, identity, null))),
+            ("Connection security", () => new SecurityDetailsDialog(SecurityChecks.Usual(identity))),
             ("Manage tags", () => new TagManagerDialog([profile], (_, _) => false)),
             ("Template editor", () => new TemplateEditorDialog("New template", [template])),
             ("Templates", () => new TemplateManagerDialog(new TemplateStore(Path.Combine(folder, "templates.json")), [template])),

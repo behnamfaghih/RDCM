@@ -807,27 +807,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (snapshot.ServerAuthentication is { IsWeakened: true } weakened && weakened != previousServerAuthentication)
         {
             StatusText.Text = weakened.Effective == ServerAuthenticationMode.Off
-                ? "Server identity verification is off. Open Security for details."
-                : "Server identity enforcement could not be confirmed. Open Security for details.";
+                ? "The computer's identity isn't checked. Open Security for details."
+                : "RDPlex couldn't confirm that the computer's identity is checked. Open Security for details.";
         }
     }
 
     /// <summary>State, name, environment and close. The name gives way when the strip is short of room (<see cref="SessionTabsPanel"/>).</summary>
-    private Grid CreateTabHeader(WorkspaceTab tab, SessionIdentity identity)
+    private TabHeaderPanel CreateTabHeader(WorkspaceTab tab, SessionIdentity identity)
     {
-        var header = new Grid { VerticalAlignment = VerticalAlignment.Center };
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.ColumnDefinitions.Add(new ColumnDefinition());
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        void Add(UIElement part, int column)
-        {
-            Grid.SetColumn(part, column);
-            header.Children.Add(part);
-        }
-
+        var header = new TabHeaderPanel { VerticalAlignment = VerticalAlignment.Center };
         tab.HeaderMark = new SessionMark { Margin = new Thickness(0, 0, 8, 0) };
-        Add(tab.HeaderMark, 0);
+        header.Children.Add(tab.HeaderMark);
 
         tab.HeaderLabel = new TabName
         {
@@ -836,11 +826,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             MaxWidth = 180,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Left
         };
-        Add(tab.HeaderLabel, 1);
+        header.Children.Add(tab.HeaderLabel);
 
         // A15: the environment as text after the name (collapsed when none).
         tab.HeaderBadge = new EnvironmentBadge { Environment = identity.Environment, ShowsDot = false, Margin = new Thickness(8, 0, 0, 0) };
-        Add(tab.HeaderBadge, 2);
+        header.Children.Add(tab.HeaderBadge);
 
         var closeButton = new Button
         {
@@ -851,7 +841,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         };
         AutomationProperties.SetName(closeButton, $"Close {identity.Name} session tab");
         closeButton.Click += CloseTab_Click;
-        Add(closeButton, 3);
+        header.Children.Add(closeButton);
         return header;
     }
 
@@ -1540,6 +1530,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     "multiple" => count > 1,
                     _ => item.IsEnabled
                 };
+                // What can't be done with this many isn't listed: the commands for several, or the ones for one.
+                if (item.Tag is "single" or "multiple") item.Visibility = count > 1 == item.Tag is "multiple" ? Visibility.Visible : Visibility.Collapsed;
             }
             AutomationProperties.SetName(ListRemoveMenuItem,
                 count > 1 ? $"Remove {count} selected connections" : "Remove selected connection");

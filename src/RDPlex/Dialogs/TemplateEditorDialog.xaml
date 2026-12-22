@@ -43,7 +43,8 @@
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                 <StackPanel>
                                     <Label Content="_Group" Target="{Binding ElementName=TemplateGroupBox}" />
-                                    <TextBox x:Name="TemplateGroupBox" AutomationProperties.Name="Template group" />
+                                    <ComboBox x:Name="TemplateGroupBox" IsEditable="True" AutomationProperties.Name="Template group"
+                                              AutomationProperties.HelpText="Choose an existing group or type a new one." />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <Label Content="_Username" Target="{Binding ElementName=TemplateUsernameBox}" />
@@ -60,21 +61,22 @@
                         </StackPanel>
                     </Border>
                     <StackPanel x:Name="DisplayPage">
-                        <local:SettingRow Icon="&#xE740;" Title="R_esolution" Description="Fit to tab keeps each connection's own">
+                        <local:SettingRow Icon="&#xE799;" Title="R_esolution" Description="Follows the tab, or stays at one size">
                             <ComboBox x:Name="TemplateResolutionBox" MinWidth="180" DisplayMemberPath="Label" AutomationProperties.Name="Template resolution for new tabs" />
                         </local:SettingRow>
-                        <local:SettingRow Icon="&#xE8E9;" Title="_DPI scale" Description="100% keeps each connection's own">
+                        <local:SettingRow Icon="&#xE8E9;" Title="_DPI scale" Description="Size of text and apps on the remote computer">
                             <ComboBox x:Name="TemplateScaleBox" MinWidth="180" DisplayMemberPath="Label" AutomationProperties.Name="Template DPI scale for new tabs" />
                         </local:SettingRow>
-                        <local:SettingRow Icon="&#xE8A9;" Title="Start in _full screen" Description="When a new session first connects">
+                        <local:SettingRow Icon="&#xE740;" Title="Start in _full screen" Description="When a new session first connects">
                             <CheckBox x:Name="TemplateFullScreenBox" Style="{StaticResource Switch}" AutomationProperties.Name="Template start in full screen" />
                         </local:SettingRow>
-                        <local:SettingRow Icon="&#xE7F4;" Title="Fu_ll screen on" Description="The monitors a full-screen session covers">
+                        <local:SettingRow Icon="&#xEBC6;" Title="Fu_ll screen on" Description="The monitors a full-screen session covers">
                             <local:SegmentedList x:Name="TemplateMonitorsBox" DisplayMemberPath="Label" AutomationProperties.Name="Template full screen on" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xE765;" Title="_Windows key combinations" Description="Where Alt+Tab and similar keys go">
                             <local:SegmentedList x:Name="TemplateWindowsKeysBox" DisplayMemberPath="Label" AutomationProperties.Name="Template Windows key combinations" />
                         </local:SettingRow>
+                        <TextBlock Text="With all five at their defaults, connections keep their own display settings. Change one, and all five are copied." Style="{StaticResource FieldHintText}" />
                     </StackPanel>
                     <StackPanel x:Name="DevicesPage">
                         <local:SettingRow Icon="&#xE77F;" Title="Clipboard" Description="Copy and paste between the computers">
@@ -89,7 +91,7 @@
                         <local:SettingRow Icon="&#xE720;" Title="Microphone" Description="Use this PC's microphone in the session">
                             <local:SegmentedList x:Name="TemplateMicrophoneBox" AutomationProperties.Name="Template microphone redirection" />
                         </local:SettingRow>
-                        <TextBlock Text="Default keeps each connection's own preference." Style="{StaticResource FieldHintText}" />
+                        <TextBlock Text="Default leaves the connection's own choice as it is." Style="{StaticResource FieldHintText}" />
                     </StackPanel>
                 </Grid>
             </ScrollViewer>

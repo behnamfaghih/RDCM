@@ -56,6 +56,12 @@
                               AutomationProperties.HelpText="Encrypts the backup. Nobody can open it without the passphrase, and a forgotten passphrase can't be recovered."
                               Checked="PassphraseChanged" Unchecked="PassphraseChanged" />
                 </local:SettingRow>
+                <DockPanel Margin="20,2,20,8">
+                    <local:Glyph x:Name="PlaintextSign" Style="{StaticResource IconGlyph}" Text="&#xE7BA;" FontSize="{DynamicResource FontSizeCaption}"
+                                 Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Top" Margin="0,3,8,0" />
+                    <TextBlock x:Name="PlaintextWarning" TextWrapping="Wrap" Focusable="True" Style="{StaticResource CaptionText}" FocusVisualStyle="{StaticResource FocusRing}"
+                               Text="This backup isn't encrypted. It holds computer addresses, Windows account names, groups, tags, saved views and template names, so keep it private." />
+                </DockPanel>
                 <Border x:Name="PassphraseFields" Visibility="Collapsed" Style="{StaticResource Card}" Padding="20,16">
                     <StackPanel>
                         <Grid>
@@ -79,15 +85,10 @@
         </ScrollViewer>
 
         <Border Grid.Row="2" Style="{StaticResource DialogFooter}">
-            <StackPanel>
-                <TextBlock x:Name="PlaintextWarning" TextWrapping="Wrap" Focusable="True" Margin="0,0,0,12" Style="{StaticResource CaptionText}"
-                           FocusVisualStyle="{StaticResource FocusRing}" Visibility="Collapsed"
-                           Text="This backup isn't encrypted. It holds server addresses, Windows account names, groups, tags, saved views and template names, so keep it private." />
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button x:Name="CancelBackup" Content="_Cancel" Click="Cancel_Click" Style="{StaticResource DialogButton}" />
-                    <Button x:Name="ChooseLocation" Content="Choose _location…" MinWidth="137" IsDefault="True" Margin="8,0,0,0"
-                            Click="ChooseLocation_Click" Visibility="Collapsed" Style="{StaticResource DialogAccentButton}" />
-                </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="CancelBackup" Content="_Cancel" Click="Cancel_Click" Style="{StaticResource DialogButton}" />
+                <Button x:Name="ChooseLocation" Content="Choose _location" MinWidth="137" IsDefault="True" Margin="8,0,0,0"
+                        Click="ChooseLocation_Click" Visibility="Collapsed" Style="{StaticResource DialogAccentButton}" />
             </StackPanel>
         </Border>
     </Grid>

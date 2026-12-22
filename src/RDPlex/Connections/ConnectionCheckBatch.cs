@@ -52,6 +52,8 @@ public sealed class ConnectionCheckRow : INotifyPropertyChanged
     public string AutomationName => $"{Name}, {Address}: {Status}";
 
     public bool Answered => State == RowCheckState.Done && Result?.PortOpen == true;
+    /// <summary>The computer was checked and didn't answer.</summary>
+    public bool IsProblem => State == RowCheckState.Done && !ThroughGateway && !Answered;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -59,7 +61,7 @@ public sealed class ConnectionCheckRow : INotifyPropertyChanged
     {
         State = state;
         Result = result;
-        foreach (var name in new[] { nameof(State), nameof(Result), nameof(Status), nameof(Details), nameof(AutomationName) })
+        foreach (var name in new[] { nameof(State), nameof(Result), nameof(Status), nameof(Details), nameof(AutomationName), nameof(IsProblem) })
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         }

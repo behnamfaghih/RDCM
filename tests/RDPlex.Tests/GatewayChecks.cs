@@ -372,7 +372,7 @@ internal static class GatewayChecks
                 Require(!page.IsInUse && box.Text == "" && bypass.IsChecked == false && share.IsChecked == true,
                     "A direct connection has an empty, unmarked page, with the sign-in shared as mstsc does by default.");
                 Require(AutomationProperties.GetName(page) == "RD Gateway" &&
-                        new TextBoxAutomationPeer(box).GetName() == "RD Gateway host (optional)" &&
+                        new TextBoxAutomationPeer(box).GetName() == "RD Gateway address (optional)" &&
                         AutomationProperties.GetHelpText(box).Contains("443", StringComparison.Ordinal) &&
                         new CheckBoxAutomationPeer(bypass).GetName() == "Bypass the gateway for local addresses" &&
                         new CheckBoxAutomationPeer(share).GetName() == "Use the gateway sign-in for the computer" &&

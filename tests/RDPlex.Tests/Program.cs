@@ -451,6 +451,13 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         HomeChecks.Selection);
     Run("Home tabs: a name that doesn't fit keeps its end, and the tab's tooltip has it whole", HomeChecks.TabNames);
     Run("Home: the title bar keeps dragging, double-click, the system menu and Windows' own buttons, and Windows' title bar returns when it's off", HomeChecks.TitleBar);
+    Run("Capture review session page: a name that isn't found is what the page says and Edit connection its filled button, a low window keeps the buttons in view, and an address is whole or not there",
+        CaptureReviewChecks.SessionPage);
+    Run("Capture review dialogs: titles that stay, no … on a button, examples marked as examples, a plain Close, a sign before a failed check, and one line for an added connection",
+        CaptureReviewChecks.Dialogs);
+    Run("Capture review templates: the editor offers the groups in use and says that Display is copied as a whole", CaptureReviewChecks.Templates);
+    Run("Capture review home: one icon for a command, the bar on a chosen row, counts in one column, and more room for the names of narrow tabs", CaptureReviewChecks.Home);
+    Run("workspace backup: a cancelled backup goes back to its review with everything still chosen", WorkspaceBackupChecks.CancelledGoesBack);
     Run("S14 shortcut reference: the named list takes focus, Page Down and Page Up scroll it and Tab reaches Close",
         DialogTemplateChecks.ShortcutPaging);
     Run("S14 accessibility audit: the auditor reports unnamed focusable controls, type names and buttons outside the Tab order, honours recorded exceptions and passes a clean window",

@@ -78,7 +78,7 @@
                                 <StackPanel>
                                     <Label Content="_Computer" Target="{Binding ElementName=HostBox}" />
                                     <TextBox x:Name="HostBox" AutomationProperties.Name="Computer name or IP address"
-                                             local:UiAssist.Placeholder="server.example.com" />
+                                             local:UiAssist.Placeholder="e.g. server.example.com" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <Label Content="_Port" Target="{Binding ElementName=PortBox}" />
@@ -111,7 +111,7 @@
                                     <Label Content="_Username" Target="{Binding ElementName=UsernameBox}" />
                                     <TextBox x:Name="UsernameBox" AutomationProperties.Name="Username (optional)"
                                              AutomationProperties.HelpText="Optional. RDPlex never stores passwords; Windows asks when connecting and can remember the sign-in."
-                                             local:UiAssist.Placeholder="DOMAIN\user" />
+                                             local:UiAssist.Placeholder="e.g. DOMAIN\user" />
                                     <TextBlock x:Name="UsernameError" Style="{StaticResource FieldErrorText}" />
                                 </StackPanel>
                             </Grid>
@@ -145,8 +145,8 @@
                     <StackPanel x:Name="GatewayPage">
                         <Border Style="{StaticResource Card}" Margin="0,0,0,4">
                             <StackPanel>
-                                <Label Content="Gateway _host" Target="{Binding ElementName=GatewayBox}" />
-                                <TextBox x:Name="GatewayBox" AutomationProperties.Name="RD Gateway host (optional)"
+                                <Label Content="_Gateway address" Target="{Binding ElementName=GatewayBox}" />
+                                <TextBox x:Name="GatewayBox" AutomationProperties.Name="RD Gateway address (optional)"
                                          AutomationProperties.HelpText="Optional. The gateway's computer name or IP address, with :port only if it isn't 443. Leave empty to connect directly."
                                          local:UiAssist.Placeholder="Optional, e.g. gateway.example.com" />
                                 <TextBlock x:Name="GatewayError" Style="{StaticResource FieldErrorText}" />
@@ -164,18 +164,18 @@
                     </StackPanel>
 
                     <StackPanel x:Name="DisplayPage">
-                        <local:SettingRow Icon="&#xE740;" Title="R_esolution" Description="Follows the tab, or stays at one size">
+                        <local:SettingRow Icon="&#xE799;" Title="R_esolution" Description="Follows the tab, or stays at one size">
                             <ComboBox x:Name="DisplayResolution" MinWidth="180" DisplayMemberPath="Label" AutomationProperties.Name="Resolution for new tabs" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xE8E9;" Title="_DPI scale" Description="Size of text and apps on the remote computer">
                             <ComboBox x:Name="DisplayScale" MinWidth="180" DisplayMemberPath="Label" AutomationProperties.Name="DPI scale for new tabs" />
                         </local:SettingRow>
-                        <local:SettingRow Icon="&#xE8A9;" Title="Start in _full screen" Description="Ctrl+Alt+Break returns to the tab">
+                        <local:SettingRow Icon="&#xE740;" Title="Start in _full screen" Description="Ctrl+Alt+Break returns to the tab">
                             <CheckBox x:Name="DisplayStartFullScreen" Style="{StaticResource Switch}" AutomationProperties.Name="Start in full screen"
                                       AutomationProperties.HelpText="When a new tab for this connection first connects while it's the selected tab, the session goes full screen. Press Ctrl+Alt+Break to return to the tab." />
                         </local:SettingRow>
                         <!-- B3: as mstsc's "Use all my monitors for the remote session"; set before each connection in the new tab. -->
-                        <local:SettingRow Icon="&#xE7F4;" Title="Fu_ll screen on" Description="The monitors a full-screen session covers">
+                        <local:SettingRow Icon="&#xEBC6;" Title="Fu_ll screen on" Description="The monitors a full-screen session covers">
                             <local:SegmentedList x:Name="DisplayMonitors" DisplayMemberPath="Label" AutomationProperties.Name="Full screen on"
                                                  ToolTip="With All monitors, the remote desktop spans every monitor of this PC; the remote computer must allow more than one monitor."
                                                  AutomationProperties.HelpText="Which monitors the session covers when it's full screen. With All monitors, the remote desktop spans every monitor of this PC; the remote computer must allow more than one monitor." />
@@ -239,14 +239,14 @@
                             </StackPanel>
                         </Border>
                         <!-- B10: Remote Desktop's automatic reconnection, set before each connection. -->
-                        <local:SettingRow Icon="&#xE895;" Title="Ma_ximum reconnect attempts" Description="After the network drops: 0 to 200, or empty for the default">
+                        <local:SettingRow Icon="&#xE72C;" Title="Ma_ximum reconnect attempts" Description="After the network drops: 0 to 200, or empty for the default">
                             <TextBox x:Name="ReconnectAttemptsBox" Width="120" MaxLength="3" AutomationProperties.Name="Maximum reconnect attempts (optional)"
                                      AutomationProperties.HelpText="If the network drops, Remote Desktop tries to restore the session up to this many times: 0 never, at most 200. Empty keeps Remote Desktop's own setting."
                                      local:UiAssist.Placeholder="Default" />
                         </local:SettingRow>
                         <TextBlock x:Name="ReconnectAttemptsError" Style="{StaticResource FieldErrorText}" Margin="0,2,0,6" />
                         <!-- B7: as mstsc /admin, set before each connection. -->
-                        <local:SettingRow Icon="&#xE7EF;" Title="Connect to the administrative _session" Description="For administering the computer, as mstsc /admin">
+                        <local:SettingRow Icon="&#xE7EF;" Title="Connect to the administrative _session" Description="For administering the computer: the /admin session">
                             <CheckBox x:Name="AdminSessionBox" Style="{StaticResource Switch}" AutomationProperties.Name="Connect to the administrative session"
                                       AutomationProperties.HelpText="As mstsc /admin: a session for administering the remote computer, outside Remote Desktop Services licensing and load balancing. The remote computer decides who may use it." />
                         </local:SettingRow>

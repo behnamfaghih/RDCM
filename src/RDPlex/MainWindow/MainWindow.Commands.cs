@@ -50,13 +50,13 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "connection.templates", Title = "Manage connection templates…", Category = ConnectionsCategory, Icon = "\uF12B",
+            Id = "connection.templates", Title = "Manage connection templates…", Category = ConnectionsCategory, Icon = "\uE8A5",
             Keywords = "defaults reusable port group username tags local resources display", Execute = ShowTemplates
         });
         _commands.Add(new AppCommand
         {
             Id = "connection.applytemplate", Title = "Apply a template to selected connections…", Category = ConnectionsCategory,
-            Icon = "", Keywords = "template copy defaults bulk multiple group username tags local resources display",
+            Icon = "\uE8A5", Keywords = "template copy defaults bulk multiple group username tags local resources display",
             MultiSelection = MultiSelectionBehaviour.AllSelected,
             CanExecute = () => SelectedProfiles.Count > 0, Execute = ShowTemplates
         });
@@ -103,7 +103,7 @@ public partial class MainWindow
         _commands.Add(new AppCommand
         {
             Id = "connection.duplicate", Title = "Duplicate selected connection…", Category = ConnectionsCategory,
-            Icon = "\uE8C8", Keywords = "copy clone", CanExecute = () => SelectedProfile is not null,
+            Icon = "\uF413", Keywords = "copy clone", CanExecute = () => SelectedProfile is not null,
             UnavailableReason = SingleSelectionReason, MultiSelection = MultiSelectionBehaviour.SingleOnly,
             Execute = DuplicateSelected
         });
@@ -161,7 +161,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "connection.restore", Title = "Restore connections…", Category = ConnectionsCategory, Icon = "\uE81C",
+            Id = "connection.restore", Title = "Restore connections…", Category = ConnectionsCategory, Icon = "\uE777",
             Keywords = "backup recover undo import recovery point", Execute = () => RestoreProfiles_Click(this, new RoutedEventArgs())
         });
         _commands.Add(new AppCommand
@@ -333,7 +333,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "view.saved", Title = "Manage saved views…", Category = ViewCategory, Icon = "\uE8FD",
+            Id = "view.saved", Title = "Manage saved views…", Category = ViewCategory, Icon = "\uE728",
             Keywords = "save current search filters", Execute = ShowSavedViews
         });
         _commands.Add(new AppCommand
@@ -343,7 +343,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "view.workspaceCheck", Title = "Check workspace…", Category = ViewCategory, Icon = "",
+            Id = "view.workspaceCheck", Title = "Check workspace…", Category = ViewCategory, Icon = "\uE9D5",
             Keywords = "health duplicates invalid unused tags empty groups saved views stale cleanup tidy",
             Execute = CheckWorkspace
         });
@@ -361,7 +361,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "view.all", Title = "Show all connections", Category = ViewCategory, Icon = "\uE8FD",
+            Id = "view.all", Title = "Show all connections", Category = ViewCategory, Icon = "\uE80A",
             Keywords = "filter list", Execute = () => ShowListMode(ConnectionListMode.All)
         });
         _commands.Add(new AppCommand
@@ -758,7 +758,7 @@ public partial class MainWindow
             var profile = identity.ProfileId is { } id ? Profiles.FirstOrDefault(item => item.Id == id) : null;
             var sessionId = identity.SessionId;
             var session = ReadPaletteSession(tab, index + 1, ReferenceEquals(tab, CurrentTab));
-            items.Add(new PaletteItem(PaletteItemKind.Session, session.Name, $"Tab {session.TabNumber}", "\uE8A7",
+            items.Add(new PaletteItem(PaletteItemKind.Session, session.Name, $"Tab {session.TabNumber}", "\uE737",
                 $"Open session · {session.StateLabel}", null, () => ActivatePaletteSession(sessionId),
                 identity.IsTransient ? [session.StateLabel] : [identity.Address, identity.Username, identity.Group], IsSuggested: true)
             {
@@ -845,7 +845,7 @@ public partial class MainWindow
         }
         foreach (var view in _savedViews)
         {
-            items.Add(new PaletteItem(PaletteItemKind.SavedView, view.Name, view.Summary, "\uE8FD", "Open saved view",
+            items.Add(new PaletteItem(PaletteItemKind.SavedView, view.Name, view.Summary, "\uE728", "Open saved view",
                 null, () => OpenSavedView(view), ["saved view"], IsSuggested: false));
         }
         return items;

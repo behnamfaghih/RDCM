@@ -81,7 +81,7 @@ A connection labelled Production asks before it connects. The question can be tu
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="production-confirmation-dark.png">
-  <img src="production-confirmation-light.png" alt="Connect to a production server? for SQL 01, with Connect and Cancel">
+  <img src="production-confirmation-light.png" alt="Connect to Production? for SQL 01, with Connect and Cancel">
 </picture>
 
 [Dark](production-confirmation-dark.png) · [Light](production-confirmation-light.png)
