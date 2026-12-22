@@ -401,15 +401,23 @@ internal static class ScreenshotTour
                 $"RDPlex's window is on a monitor at {dpi.PixelsPerInchX:0} DPI; screenshots are taken at 100% (96 DPI) only.");
     }
 
-    /// <summary>Sizes the window so its visible frame (without the invisible resize borders) is exactly the tour's frame size.</summary>
+    /// <summary>
+    /// Sizes the window so its visible frame (without the invisible resize borders) is exactly the tour's frame size, in the
+    /// middle of its monitor: WPF doesn't repaint what is off the screen, so a part there would keep the previous theme.
+    /// </summary>
     private static void FitFrame(Window window)
     {
         var handle = new WindowInteropHelper(window).Handle;
         var (outer, frame) = Bounds(handle);
         window.Width = _frameWidth + (outer.Width - frame.Width);
         window.Height = _frameHeight + (outer.Height - frame.Height);
+        var area = MonitorLayout.MonitorNearest(MonitorLayout.GetBounds(handle))!.WorkArea;
+        window.Left = area.Left + (area.Width - window.Width) / 2;
+        window.Top = area.Top + (area.Height - window.Height) / 2;
         Pump(TimeSpan.FromSeconds(1));
         (_, frame) = Bounds(handle);
+        if (frame.Left < area.Left || frame.Top < area.Top || frame.Right > area.Right || frame.Bottom > area.Bottom)
+            throw new InvalidOperationException($"RDPlex's window ({frame}) isn't fully on its monitor's work area ({area}).");
         if (frame.Width != _frameWidth || frame.Height != _frameHeight)
             throw new InvalidOperationException($"RDPlex's window is {frame.Width} × {frame.Height}, not {_frameWidth} × {_frameHeight}.");
     }
