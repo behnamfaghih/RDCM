@@ -315,13 +315,13 @@ public partial class MainWindow
             return;
         }
         var waiting = tab.Recovery.Wait is { IsRunning: true } wait
-            ? ConnectionRecovery.Waiting(SessionLabel(tab), wait.Attempts, wait.Elapsed)
+            ? ConnectionRecovery.Waiting(wait.Attempts, wait.Elapsed)
             : null;
         view.ShowRecovery(tab.Recovery.Results, waiting, tab.Recovery.Check is not null, EditUnavailableReason(tab), announce,
             canWake: RecoveryWake(tab) is not null, tab.Recovery.Checked,
             _settings.RecentConnections.FirstOrDefault(recent => recent.ProfileId == tab.Identity.ProfileId)?.LastConnected);
-        // The status bar follows the page, but never replaces a message about something else.
-        if (WorkspaceTabs.SelectedItem == tab.Container && tab.Snapshot?.State == RdpSessionState.Failed && StatusText.Text == _sessionStatus)
+        // The status bar follows the page, also while Home is open, but never replaces a message about something else.
+        if (_sessionStatusOf == tab.Identity.SessionId && tab.Snapshot?.State == RdpSessionState.Failed && StatusText.Text == _sessionStatus)
         {
             ShowSessionStatus(tab);
         }

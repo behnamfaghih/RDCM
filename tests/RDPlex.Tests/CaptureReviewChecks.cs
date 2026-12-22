@@ -161,8 +161,8 @@ internal static class CaptureReviewChecks
             {
                 var row = (ListBoxItem)((ListBox)dialog.FindName("ChangeRows")).ItemContainerGenerator.ContainerFromIndex(0);
                 var texts = HomeChecks.Descendants<TextBlock>(row).Select(block => block.Text).ToArray();
-                Expect(texts.Contains("web-01.example.test:3390 · Sydney/Production · iis, web"), $"an added connection is named by its address, group and tags ({string.Join(" | ", texts)})");
-                Expect(AutomationProperties.GetName(row) == "Web 01. Add. web-01.example.test:3390 · Sydney/Production · iis, web", $"and is read so ({AutomationProperties.GetName(row)})");
+                Expect(texts.Contains("web-01.example.test:3390 · Sydney / Production · iis, web"), $"an added connection is named by its address, group and tags ({string.Join(" | ", texts)})");
+                Expect(AutomationProperties.GetName(row) == "Web 01. Add. web-01.example.test:3390 · Sydney / Production · iis, web", $"and is read so ({AutomationProperties.GetName(row)})");
             });
         }
         finally { folder.Delete(recursive: true); }
@@ -183,7 +183,7 @@ internal static class CaptureReviewChecks
                 Expect(groups.SequenceEqual(["Melbourne", "Sydney", "Sydney/Production"]), $"the editor offers the groups in use ({string.Join(", ", groups)})");
                 var display = (FrameworkElement)editor.FindName("DisplayPage");
                 var words = LogicalTexts(display).ToArray();
-                Expect(!words.Any(text => text.Contains("keeps each connection's own", StringComparison.Ordinal)) && words.Any(text => text.Contains("A change here sets all five", StringComparison.Ordinal)),
+                Expect(!words.Any(text => text.Contains("keeps each connection's own", StringComparison.Ordinal)) && words.Any(text => text.Contains("All five below", StringComparison.Ordinal)),
                     $"Display says that its values are copied together ({string.Join(" | ", words)})");
                 editor.Close();
             });
@@ -217,7 +217,7 @@ internal static class CaptureReviewChecks
         HomeChecks.Idle(window);
         double Right(FrameworkElement element) => element.TranslatePoint(new Point(element.ActualWidth, 0), window).X;
         Expect(Find<ScrollViewer>("GroupsScroller").ScrollableHeight > 0, "the groups need their scroll bar");
-        var groups = Find<ListBox>("GroupsList");
+        var groups = (ListBoxItem)Find<ListBox>("GroupsList").ItemContainerGenerator.ContainerFromIndex(0);
         var section = Find<FrameworkElement>("HomeSections");
         Expect(Math.Abs(Right(groups) - Right(section)) < 1, $"the groups are as wide as the sections above them ({Right(groups):0} and {Right(section):0})");
 

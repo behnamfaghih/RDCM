@@ -135,7 +135,7 @@ internal static class SurfaceCaptures
             ("Message", () => ChoiceDialog.CreateMessage("Couldn't save connections", "Your change wasn't saved because the connections file couldn't be written. Check that the file isn't open elsewhere and that the disk has space.",
                 ChoiceDialogKind.Warning, "connections.json is open in another program.")),
             ("Confirmation", () => new ChoiceDialog("Save changes to “SQL 01”?", "It has an open session to sql01.syd.example.com. Save keeps that session as it is; Save and reconnect uses the new settings now.",
-                [new("Save", "Save, and keep the open session unchanged", true), new("Save and reconnect", "Save and reconnect with the new settings"), new("Cancel", "Cancel the change")])),
+                [new("Save", "Save, and keep the open session unchanged", true), new("Save and reconnect", "Save and reconnect with the new settings"), new("Cancel", "Cancel the change")], ChoiceDialogKind.Information)),
             ("Keyboard shortcuts", () => Shortcuts(folder)),
             ("Settings", () => new SettingsDialog("System", false, _ => { }, _ => { }, _ => { }, setConfirmProduction: _ => { }, setReopenSessions: _ => { })),
             ("Quick Connect", typical["Quick Connect"]),
@@ -157,7 +157,7 @@ internal static class SurfaceCaptures
             ("Connection security, nothing reported", () => new SecurityDetailsDialog(new RdpSessionSnapshot(1, RdpSessionState.Connected, RdpEndReason.None, "Connected", null, SessionIdentity.Capture(sql), null))),
             ("Manage tags", () => new TagManagerDialog(profiles, (_, _) => false)),
             ("Template editor", () => new TemplateEditorDialog("Edit template", templates, templates[0], profiles)),
-            ("Template editor, Development", () => new TemplateEditorDialog("Edit template", templates, templates.Single(item => item.Environment == "Development"))),
+            ("Template editor, Development", () => new TemplateEditorDialog("Edit template", templates, templates.Single(item => item.Environment == "Development"), profiles)),
             ("Templates", () => new TemplateManagerDialog(new TemplateStore(Path.Combine(folder, "templates.json")), templates, [sql.Name]))
         ];
     }
@@ -195,6 +195,9 @@ internal static class SurfaceCaptures
         ResourceDictionary[] dictionaries = [Application.Current.Resources, ThemeManager.SelectionColors];
         var before = dictionaries.Select(dictionary => dictionary.Keys.Cast<object>().ToDictionary(key => key, key => dictionary[key])).ToArray();
         var main = new MainWindow(new ProfileStore(Path.Combine(data, "connections.json")), settings);
+        // It was never shown, so it can't be closed as a window is: without this it would follow Windows' settings for the rest of the run.
+        SystemParameters.StaticPropertyChanged -= typeof(MainWindow).GetMethod("SystemParameters_StaticPropertyChanged", NonPublicInstance)!
+            .CreateDelegate<System.ComponentModel.PropertyChangedEventHandler>(main);
         for (var index = 0; index < dictionaries.Length; index++)
             foreach (var (key, value) in before[index]) dictionaries[index][key] = value;
         return [.. ((CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(main)!).Commands];
@@ -234,11 +237,11 @@ internal static class SurfaceCaptures
                 // Nothing is written: the picture needs only what the window says afterwards, about an invented place.
                 var dialog = new WorkspaceBackupDialog(window.CaptureWorkspaceBackup, _ => @"D:\Backups\RDPlex workspace.rdcmbackup", (_, _, _, _, _, _, _) => export()) { Owner = window, ShowActivated = false };
                 dialog.Show();
-                var status = (TextBlock)dialog.FindName("BackupStatus");
+                bool Done() => ((TextBlock)dialog.FindName("BackupStatus")).Text.Contains(state, StringComparison.Ordinal) || ((TextBlock)dialog.FindName("BackupHeading")).Text.EndsWith(state, StringComparison.Ordinal);
                 for (var wait = 0; wait < 50 && ((UIElement)dialog.FindName("Review")).Visibility != Visibility.Visible; wait++) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
                 // From the message loop, as a click does, so that the dialog comes back to this thread after its work.
                 dialog.Dispatcher.BeginInvoke(() => Raise((Button)dialog.FindName("ChooseLocation")));
-                for (var wait = 0; wait < 50 && !status.Text.Contains(state, StringComparison.Ordinal); wait++) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
+                for (var wait = 0; wait < 50 && !Done(); wait++) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
                 return dialog;
             });
         }

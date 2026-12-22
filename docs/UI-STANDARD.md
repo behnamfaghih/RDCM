@@ -7,7 +7,7 @@ Every window, dialog and page follows this. It is based on Microsoft's [Windows 
 ## Space and size
 
 - Spacing goes in steps of 4: **4** between an icon and its button's edge, **8** from a label to its field and between buttons, **4** between setting rows and between a card and the rows under it, **12** between other cards, **16** between fields, **20** to **24** inside a card, **24** at the edge of a dialog and between blocks, **32** at the edge of Home.
-- Fields and buttons are **36** high (**32** in a toolbar), and a button in a dialog is at least **96** wide. A settings row is at least **68**, a list row **52** (**40** when compact), the tab strip **44**.
+- Fields and buttons are **36** high (**32** in a toolbar), and a button in a dialog is at least **96** wide. A settings row is at least **68**, a list row **52** (**40** when compact), a row in a side list **36**, the tab strip **44**.
 - Corners: **6** on controls, **8** on cards and popups.
 
 ## Type
@@ -27,10 +27,11 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 
 - The label is above its field, always. Short related fields share a row.
 - Help is one short line under the field. Anything longer is a tooltip.
-- A setting is a row: name, one short line, and the control at the right. On or off is a switch; two or three choices are a segmented control; more are a list.
+- A setting is a row: name, one short line, and the control at the right. On or off is a switch; two or three choices are a segmented control; more are a list. The environments are segments too: they are short words, and their colours help to find them.
 - Tags are chips inside their field.
+- A field that may stay empty says so in the field: "Optional, e.g. DOMAIN\user".
 - An example in an empty field starts with "e.g.", so it doesn't look like a value. A value that's used when the field stays empty stands alone, as "3389" does. When empty means something else, the field says that: "Any group" in a filter, "Keep current" when several connections are edited together.
-- When a choice can also be left out, as in a template, leaving it out is called "Not set", not "Default".
+- When a choice can also be left out, as in a template, leaving it out is called "Not set", not "Default" or "None". Settings that can only be left out together have one check box above them; while it's off, they can't be used.
 - An error is under its field, in words, and says how to put it right. Its page is opened, and every page with a problem is marked.
 
 ## Buttons
@@ -55,7 +56,7 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 
 - A dialog keeps one size on all its pages, and opens wholly inside one monitor's work area, over the window that opened it (`WindowPlacer`).
 - Nothing scrolls at the default size at 100% to 175%, except a list whose length isn't known. On a small screen or with large text only the content scrolls; the title and the footer stay.
-- A dialog about one connection, or about the chosen ones, names them.
+- A dialog about one connection, or about the chosen ones, names them: "4 connections: Web 01, Web 02 and 2 more", with all the names in the tooltip.
 - Esc cancels. Enter runs the main action, except in the connection editor: there it saves, as it always has, and Ctrl+Enter saves and connects. Focus starts on the first thing to fill in, or on the safe choice of a warning.
 - One size per kind: a question 440–480 wide, a short task 480–520, a list or a result 600–780, pages 820–964, the shortcut reference 1060.
 
@@ -69,7 +70,7 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 
 ## Icons
 
-Segoe Fluent Icons (Segoe MDL2 Assets on Windows 10), 16 px, in the colour of the text beside them. An icon has one meaning in the whole app, and a command has the same icon in every menu, in Go to… and on its button. A row of plain items has none. Every window has the RDPlex icon.
+Segoe Fluent Icons (Segoe MDL2 Assets on Windows 10), 16 px, in the colour of the text beside them. An icon has one meaning in the whole app, and a command has the same icon in every menu, in Go to…, on its button and on the welcome page. A row of plain items has none. Every window has the RDPlex icon.
 
 ## Empty states
 
@@ -81,6 +82,8 @@ Say what belongs here in one sentence and offer the one thing that fills it. An 
 - Sentence case. A command that asks for more before it does anything ends in "…" in a menu and in Go to…. A button never does.
 - A button may leave out the word that its page's title already says: **Duplicate** in Templates, **Duplicate selected connection…** in Go to….
 - A window that has nothing left to confirm ends with **Close**, not "Done".
+- A group inside another is written "Sydney / Production" where it's read, and "Sydney/Production" where it's typed.
+- Claim only what is so: no "every", no number and nothing "left out" that RDPlex never has.
 - Say it once: a list of changes names each connection by its address, group and tags, not by the same sentence on every row.
 - The status bar never contradicts the page of a session. When a session fails or waits for its computer, both use the same words.
 - A page with nothing to report says so once, as an empty state, not as a list of "Unknown".

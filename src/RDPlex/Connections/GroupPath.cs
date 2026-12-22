@@ -52,6 +52,9 @@ public static class GroupPath
     /// <summary>The last part, shown as a tree header.</summary>
     public static string Leaf(string? path) => Segments(path)[^1];
 
+    /// <summary>The whole path with room around each "/", wherever it is only read. A field where it's typed has it as it's typed.</summary>
+    public static string Shown(string? path) => string.Join(" / ", Segments(path));
+
     /// <summary>Whether a group is <paramref name="path"/> or one of its children, ignoring case and spaces around "/".</summary>
     public static bool IsWithin(string? group, string path)
     {

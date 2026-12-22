@@ -1248,6 +1248,15 @@
                             <Setter TargetName="Content" Property="TextElement.FontWeight" Value="SemiBold" />
                             <Setter Property="Foreground" Value="{DynamicResource SegmentText}" />
                         </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
+                        </Trigger>
+                        <!-- In High Contrast the choice isn't on the selection's colour then: Windows' colour for disabled text needs the window's. -->
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions><Condition Property="IsEnabled" Value="False" /><Condition Property="IsSelected" Value="True" /></MultiTrigger.Conditions>
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ControlBackground}" />
+                            <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="False" />
+                        </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

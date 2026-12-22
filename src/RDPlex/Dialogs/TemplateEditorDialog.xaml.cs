@@ -11,6 +11,9 @@ namespace RDCM;
 
 public partial class TemplateEditorDialog : Window
 {
+    /// <summary>What a value that the template leaves alone is called, on every page.</summary>
+    private const string NotSet = "Not set";
+
     private readonly IReadOnlyList<ConnectionTemplate> _existing;
     private readonly Guid _id;
     private readonly string _usernameHelp;
@@ -38,21 +41,19 @@ public partial class TemplateEditorDialog : Window
         foreach (var tag in seed?.Tags ?? []) TemplateTagsField.Tags.Add(tag);
         AutomationProperties.SetName(TemplateTagsField.Input, "Template tags");
         AutomationProperties.SetHelpText(TemplateTagsField.Input, "Type a tag and press Enter. They are added to each connection's own tags. Backspace removes the last one.");
-        TemplateEnvironmentBox.ItemsSource = ProfileEnvironment.Choices;
-        TemplateEnvironmentBox.SelectedItem = ProfileEnvironment.ToChoice(seed?.Environment);
+        TemplateEnvironmentBox.ItemsSource = new[] { NotSet }.Concat(ProfileEnvironment.Names).ToArray();
+        TemplateEnvironmentBox.SelectedItem = seed?.Environment ?? NotSet;
         SetResourcePreferences(seed?.LocalResources ?? RdpLocalResources.Defaults);
         SetDisplayPreferences(seed?.Display);
+        TemplateSetsDisplay.IsChecked = seed?.Display is not null;
         TemplateNameBox.TextChanged += (_, _) => UpdateHeading();
         UpdateHeading();
-        foreach (var choice in new Selector[]
-                 {
-                     TemplateResolutionBox, TemplateScaleBox, TemplateMonitorsBox, TemplateWindowsKeysBox,
-                     TemplateClipboardBox, TemplateDrivesBox, TemplatePrintersBox, TemplateMicrophoneBox
-                 })
+        foreach (var choice in new Selector[] { TemplateClipboardBox, TemplateDrivesBox, TemplatePrintersBox, TemplateMicrophoneBox })
         {
             choice.SelectionChanged += (_, _) => UpdatePages();
         }
-        TemplateFullScreenBox.Click += (_, _) => UpdatePages();
+        TemplateSetsDisplay.Checked += (_, _) => UpdatePages();
+        TemplateSetsDisplay.Unchecked += (_, _) => UpdatePages();
         UpdatePages();
         _usernameHelp = AutomationProperties.GetHelpText(TemplateUsernameBox);
         Loaded += (_, _) => { TemplateNameBox.Focus(); TemplateNameBox.SelectAll(); };
@@ -62,14 +63,7 @@ public partial class TemplateEditorDialog : Window
 
     private void UpdatePages()
     {
-        var setsDisplay = ReadDisplay() is not null;
-        _pages.Pages[1].IsInUse = setsDisplay;
-        var note = setsDisplay ? "This template sets all five of these." : "Connections keep their own display settings. A change here sets all five.";
-        if (DisplayNote.Text != note)
-        {
-            DisplayNote.Text = note;
-            UIElementAutomationPeer.FromElement(DisplayNote)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
-        }
+        _pages.Pages[1].IsInUse = TemplateSetsDisplay.IsChecked == true;
         _pages.Pages[2].IsInUse = ReadResources() != RdpLocalResources.Defaults;
     }
 
@@ -81,7 +75,8 @@ public partial class TemplateEditorDialog : Window
         Microphone = ReadPreference(TemplateMicrophoneBox)
     };
 
-    private ProfileDisplay? ReadDisplay() => ProfileDisplay.From(
+    /// <summary>All five display settings, or null when the template leaves them alone or they are all the standard ones.</summary>
+    private ProfileDisplay? ReadDisplay() => TemplateSetsDisplay.IsChecked != true ? null : ProfileDisplay.From(
         TemplateResolutionBox.SelectedItem as RemoteResolution ?? RemoteDisplayOptions.Resolutions[0],
         TemplateScaleBox.SelectedItem as RemoteScale ?? RemoteDisplayOptions.Scales[0],
         TemplateFullScreenBox.IsChecked == true,
@@ -90,7 +85,7 @@ public partial class TemplateEditorDialog : Window
 
     private void SetResourcePreferences(RdpLocalResources preferences)
     {
-        BulkResourceChoice[] choices = [new(RedirectionPreference.Default, "Not set"), new(RedirectionPreference.Allow, "Allow"), new(RedirectionPreference.Block, "Block")];
+        BulkResourceChoice[] choices = [new(RedirectionPreference.Default, NotSet), new(RedirectionPreference.Allow, "Allow"), new(RedirectionPreference.Block, "Block")];
         foreach (var (box, selection) in new[]
         {
             (TemplateClipboardBox, preferences.Clipboard), (TemplateDrivesBox, preferences.Drives),
@@ -159,7 +154,7 @@ public partial class TemplateEditorDialog : Window
             Tags = TemplateTagsField.Tags.ToArray(),
             LocalResources = ReadResources(),
             Display = ReadDisplay(),
-            Environment = ProfileEnvironment.FromChoice(TemplateEnvironmentBox.SelectedItem)
+            Environment = TemplateEnvironmentBox.SelectedItem is string name && name != NotSet ? name : null
         };
         var issue = ConnectionTemplate.Validate(draft);
         draft = draft with { Name = draft.Name.Trim(), Group = draft.Group.Trim() };
@@ -167,6 +162,11 @@ public partial class TemplateEditorDialog : Window
             string.Equals(template.Name, draft.Name, StringComparison.OrdinalIgnoreCase)))
         {
             issue = new("name", "A template with this name already exists.");
+        }
+        // A template can't hold the standard display settings: they would be read as no settings at all.
+        if (issue is null && TemplateSetsDisplay.IsChecked == true && draft.Display is null)
+        {
+            issue = new("display", "Change at least one display setting, or turn off Set display settings.");
         }
         if (issue is not null)
         {

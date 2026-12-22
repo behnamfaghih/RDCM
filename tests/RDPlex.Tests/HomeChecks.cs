@@ -379,7 +379,7 @@ internal static class HomeChecks
             var filters = Find<Button>(window, "ConnectionFiltersButton");
             var count = Find<TextBlock>(window, "SelectionCountText");
             var tabs = Find<TabControl>(window, "WorkspaceTabs");
-            Button[] RowButtons() => [.. list.SelectedItems.Cast<ConnectionProfile>().SelectMany(profile => Descendants<Button>(list.ItemContainerGenerator.ContainerFromItem(profile))).Where(button => button.IsVisible)];
+            Button[] RowButtons() => [.. list.SelectedItems.Cast<ConnectionProfile>().SelectMany(profile => Descendants<Button>(list.ItemContainerGenerator.ContainerFromItem(profile))).Where(button => button is { IsVisible: true, IsHitTestVisible: true })];
             list.SelectedIndex = 0;
             Idle(window);
             Expect(!tools.IsVisible && filters.IsVisible && RowButtons().Length == 3, $"one chosen connection has its own buttons, and the list its tools ({RowButtons().Length})");

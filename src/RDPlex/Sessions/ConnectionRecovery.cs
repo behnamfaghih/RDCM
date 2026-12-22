@@ -440,8 +440,9 @@ public static class ConnectionRecovery
         _ => $"Port {port} couldn't be checked"
     };
 
-    public static string Waiting(string label, int attempts, TimeSpan elapsed) =>
-        $"Waiting for {label} · checked {attempts} {(attempts == 1 ? "time" : "times")} · {(int)elapsed.TotalMinutes}:{elapsed.Seconds:00}";
+    /// <summary>How long a wait has lasted and when it ends. The page's title says what it waits for.</summary>
+    public static string Waiting(int attempts, TimeSpan elapsed) =>
+        $"Checked {attempts} {(attempts == 1 ? "time" : "times")} in {(int)elapsed.TotalMinutes}:{elapsed.Seconds:00}. Stops after 30 minutes.";
 
     public static string Cancelled(int attempts) => $"Stopped waiting after {attempts} {(attempts == 1 ? "check" : "checks")}.";
 

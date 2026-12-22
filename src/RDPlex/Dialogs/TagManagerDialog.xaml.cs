@@ -31,7 +31,7 @@ public partial class TagManagerDialog : Window
         ManagedTags.ItemsSource = tags;
         ManagedTags.SelectedItem = tags.FirstOrDefault(tag => ProfileTags.Comparer.Equals(tag.Name, selected)) ?? tags.FirstOrDefault();
         TagManagerStatus.Text = tags.Length == 0 ? "No tags yet. Add them to a connection in its editor."
-            : "Renaming or removing a tag applies to every connection with that tag.";
+            : "Renaming or deleting a tag applies to every connection with that tag.";
         UIElementAutomationPeer.FromElement(TagManagerStatus)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         UpdateSelection();
     }

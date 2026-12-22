@@ -48,7 +48,7 @@
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <Label Content="_Username" Target="{Binding ElementName=TemplateUsernameBox}" />
-                                    <TextBox x:Name="TemplateUsernameBox" AutomationProperties.Name="Template username" local:UiAssist.Placeholder="Optional"
+                                    <TextBox x:Name="TemplateUsernameBox" AutomationProperties.Name="Template username" local:UiAssist.Placeholder="Optional, e.g. DOMAIN\user" ToolTip="DOMAIN\user or user@example.com. When it's empty, each connection keeps its own."
                                              AutomationProperties.HelpText="The sign-in name copied into connections. Leave empty to keep each connection's own. RDPlex never stores passwords." />
                                 </StackPanel>
                             </Grid>
@@ -57,19 +57,25 @@
                             <Label Content="En_vironment" Target="{Binding ElementName=TemplateEnvironmentBox}" Margin="0,16,0,8" />
                             <local:SegmentedList x:Name="TemplateEnvironmentBox" ItemsPanel="{StaticResource FullWidthSegments}" ItemTemplate="{StaticResource EnvironmentChoice}"
                                                  AutomationProperties.Name="Template environment"
-                                                 AutomationProperties.HelpText="The environment copied into connections. None keeps each connection's own." />
+                                                 AutomationProperties.HelpText="The environment copied into connections. Not set keeps each connection's own." />
+                            <TextBlock Text="Not set keeps each connection's own environment." Style="{StaticResource FieldHintText}" />
                         </StackPanel>
                     </Border>
                     <StackPanel x:Name="DisplayPage">
                         <!-- The five are one setting: a template has none of them or all. -->
-                        <TextBlock x:Name="DisplayNote" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite" />
+                        <DockPanel Margin="0,0,0,8">
+                            <CheckBox x:Name="TemplateSetsDisplay" Content="Set d_isplay settings" Style="{StaticResource FieldCheckBox}" Margin="0,0,12,0" VerticalAlignment="Center"
+                                      AutomationProperties.HelpText="When this is off, connections keep their own display settings. When it's on, the template sets all five below." />
+                            <TextBlock Text="All five below. When off, connections keep their own." Style="{StaticResource CaptionText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <StackPanel IsEnabled="{Binding IsChecked, ElementName=TemplateSetsDisplay}">
                         <local:SettingRow Icon="&#xE799;" Title="R_esolution" Description="Follows the tab, or stays at one size">
                             <ComboBox x:Name="TemplateResolutionBox" MinWidth="180" DisplayMemberPath="Label" AutomationProperties.Name="Template resolution for new tabs" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xE8E9;" Title="_DPI scale" Description="Size of text and apps on the remote computer">
                             <ComboBox x:Name="TemplateScaleBox" MinWidth="180" DisplayMemberPath="Label" AutomationProperties.Name="Template DPI scale for new tabs" />
                         </local:SettingRow>
-                        <local:SettingRow Icon="&#xE740;" Title="Start in _full screen" Description="When a new session first connects">
+                        <local:SettingRow Icon="&#xE740;" Title="Start in _full screen" Description="Ctrl+Alt+Break returns to the tab">
                             <CheckBox x:Name="TemplateFullScreenBox" Style="{StaticResource Switch}" AutomationProperties.Name="Template start in full screen" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xEBC6;" Title="Fu_ll screen on" Description="The monitors a full-screen session covers">
@@ -78,6 +84,7 @@
                         <local:SettingRow Icon="&#xE765;" Title="_Windows key combinations" Description="Where Alt+Tab and similar keys go">
                             <local:SegmentedList x:Name="TemplateWindowsKeysBox" DisplayMemberPath="Label" AutomationProperties.Name="Template Windows key combinations" />
                         </local:SettingRow>
+                        </StackPanel>
                     </StackPanel>
                     <StackPanel x:Name="DevicesPage">
                         <local:SettingRow Icon="&#xE77F;" Title="Clipboard" Description="Copy and paste between the computers">

@@ -1,7 +1,8 @@
 <Window x:Class="RDCM.AddSeveralDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Add several connections" Width="600" Height="580" MinWidth="520" MinHeight="420"
+        xmlns:local="clr-namespace:RDCM"
+        Title="Add several connections" Width="600" Height="580" MinWidth="540" MinHeight="420"
         ShowInTaskbar="False" Style="{StaticResource AppWindowStyle}">
     <!-- A11: a pasted list or numeric range of computers. Nothing is saved here: the new connections are reviewed like
          an .rdp import, and a recovery point is saved before they are added. -->
@@ -37,8 +38,8 @@
                                               AutomationProperties.LabeledBy="{Binding ElementName=GroupLabel}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <Label x:Name="UserLabel" Content="_Username (optional)" Target="{Binding ElementName=UserBox}" />
-                                    <TextBox x:Name="UserBox" AutomationProperties.Name="Username (optional)"
+                                    <Label x:Name="UserLabel" Content="_Username" Target="{Binding ElementName=UserBox}" />
+                                    <TextBox x:Name="UserBox" AutomationProperties.Name="Username (optional)" local:UiAssist.Placeholder="Optional, e.g. DOMAIN\user" ToolTip="DOMAIN\user or user@example.com, for every new connection. When it's empty, Windows asks for it."
                                              AutomationProperties.HelpText="Every new connection uses this user name. Leave it empty to be asked when you connect."
                                              AutomationProperties.LabeledBy="{Binding ElementName=UserLabel}" />
                                 </StackPanel>

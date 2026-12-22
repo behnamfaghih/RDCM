@@ -316,7 +316,7 @@ internal static class RdgImportChecks
         var groups = plan.After.Skip(1).Select(profile => profile.Group).ToArray();
         Check(groups.SequenceEqual(["lab/Sydney", "lab/Perth"]),
             $"Imported groups that differ from saved ones only by case must join them: {string.Join(", ", groups)}.");
-        Check(plan.Rows[0].Reason.Contains(" to lab/Sydney ", StringComparison.Ordinal),
+        Check(plan.Rows[0].Reason.Contains(" to lab / Sydney ", StringComparison.Ordinal),
             $"The review shows the group the connection joins: {plan.Rows[0].Reason}");
         Check(incoming[0].Profile?.Group == "Lab/SYDNEY", "Reviewing an import doesn't change what the file read.");
 

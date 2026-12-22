@@ -247,7 +247,7 @@
                                     <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                                         <TextBlock Text="Reconnect when it's available" TextWrapping="Wrap" />
                                         <Grid Margin="0,2,0,0">
-                                            <TextBlock x:Name="WaitHint" Text="Checks the port every 5 seconds, for up to 30 minutes." Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
+                                            <TextBlock x:Name="WaitHint" Text="Checks every 5 seconds, for up to 30 minutes." Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
                                             <TextBlock x:Name="WaitingText" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                                         </Grid>
                                     </StackPanel>

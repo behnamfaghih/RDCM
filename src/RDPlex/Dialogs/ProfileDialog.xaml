@@ -111,7 +111,7 @@
                                     <Label Content="_Username" Target="{Binding ElementName=UsernameBox}" />
                                     <TextBox x:Name="UsernameBox" AutomationProperties.Name="Username (optional)"
                                              AutomationProperties.HelpText="Optional. RDPlex never stores passwords; Windows asks when connecting and can remember the sign-in."
-                                             local:UiAssist.Placeholder="e.g. DOMAIN\user" />
+                                             local:UiAssist.Placeholder="Optional, e.g. DOMAIN\user" ToolTip="DOMAIN\user or user@example.com. When it's empty, Windows asks for it." />
                                     <TextBlock x:Name="UsernameError" Style="{StaticResource FieldErrorText}" />
                                 </StackPanel>
                             </Grid>

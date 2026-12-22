@@ -100,7 +100,7 @@ internal static class HostListChecks
             Require(command is { Title: "Add several connections…", ShowInPalette: true } && command.CanExecute(),
                 "Add several connections… is a command in Go to….");
             var list = (ListBox)window.FindName("ConnectionsList");
-            Require(list.ContextMenu!.Items.OfType<MenuItem>().Any(item => Equals(item.Header, "Add several…") &&
+            Require(list.ContextMenu!.Items.OfType<MenuItem>().Any(item => Equals(item.Header, "Add several connections…") &&
                     AutomationProperties.GetName(item) == "Add several connections"),
                 "The list's menu offers it next to New connection….");
 

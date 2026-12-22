@@ -22,6 +22,7 @@ public partial class MainWindow
     private readonly CommandRegistry _commands = new();
     private CommandPalette? _palette;
     private string? _sessionStatus;
+    private Guid _sessionStatusOf;
 
     /// <summary>The selected connection when exactly one is selected (A3); null for none or several.</summary>
     private ConnectionProfile? SelectedProfile =>
@@ -318,7 +319,7 @@ public partial class MainWindow
         // View
         _commands.Add(new AppCommand
         {
-            Id = "view.palette", Title = "Go to…", Category = ViewCategory, Icon = "\uE721",
+            Id = "view.palette", Title = "Go to…", ReferenceTitle = "Open Go to…", Category = ViewCategory, Icon = "\uE721",
             Shortcut = new(Key.P, ModifierKeys.Control | ModifierKeys.Shift), ShowInPalette = false,
             Execute = () => ShowCommandPalette()
         });

@@ -1279,7 +1279,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var fullScreen = CreateMenuItem("Full screen", $"Show {SessionLabel(tab)} session full screen",
             "\uE740", null, (_, _) => EnterFullScreen(tab));
         ToolTipService.SetShowOnDisabled(fullScreen, true);
-        var reconnect = CreateMenuItem("Reconnect", $"Reconnect {tab.Identity.Name} session",
+        var reconnect = CreateMenuItem("Reconnect", $"Reconnect: {SessionLabel(tab)} session",
             "\uE72C", null, (_, _) => ReconnectTab(tab));
         var disconnect = CreateMenuItem("Disconnect", $"Disconnect {tab.Identity.Name} session",
             "\uE73B", null, (_, _) => tab.Session.DisconnectSession());
@@ -1325,6 +1325,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             fullScreen.ToolTip = fullScreenReason ?? SessionFullScreen.Help;
             AutomationProperties.SetHelpText(fullScreen, fullScreenReason ?? SessionFullScreen.Help);
             reconnect.IsEnabled = CanReconnect(state) && !tab.PendingClose;
+            // As the page of a session that failed says it.
+            var again = state == RdpSessionState.Failed ? "Try again" : "Reconnect";
+            reconnect.Header = again;
+            AutomationProperties.SetName(reconnect, $"{again}: {SessionLabel(tab)} session");
             disconnect.IsEnabled = CanDisconnect(state);
             if (saveAs is not null) saveAs.IsEnabled = !tab.PendingClose;
             moveLeft.IsEnabled = Tabs.IndexOf(tab) > 0;
@@ -1361,9 +1365,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private static string SessionLabel(WorkspaceTab tab) =>
         tab.Identity.IsTransient ? $"Private Quick Connect {tab.PrivateSessionNumber}" : tab.Identity.Name;
 
-    /// <summary>The selected session's own line in the status bar, remembered so that a later change replaces only this line.</summary>
-    private void ShowSessionStatus(WorkspaceTab tab) =>
+    /// <summary>A session's own line in the status bar, remembered with its session so that a later change replaces only this line.</summary>
+    private void ShowSessionStatus(WorkspaceTab tab)
+    {
+        _sessionStatusOf = tab.Identity.SessionId;
         StatusText.Text = _sessionStatus = $"{SessionLabel(tab)}: {(tab.Snapshot is { } snapshot ? PublicStatus(tab, snapshot) : tab.Status)}";
+    }
 
     /// <summary>What the status bar says about a session: its message, or only its state when the message could name a private address.</summary>
     private static string PublicStatus(WorkspaceTab tab, RdpSessionSnapshot snapshot) =>

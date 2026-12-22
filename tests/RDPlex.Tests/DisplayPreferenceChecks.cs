@@ -515,9 +515,13 @@ internal static class DisplayPreferenceChecks
                         PageNavigator.AccessKeyTarget(dialog, 'L') == monitors,
                     "The template editor shows the saved choice, named and labelled.");
                 monitors.SelectedItem = RemoteDisplayOptions.MonitorChoices[0];
+                // Only standard values: the template would set nothing, so the switch has to say so.
+                Invoke((Button)dialog.FindName("TemplateSaveButton"));
+                Require(dialog.IsVisible && dialog.Result is null, "A template that sets only standard display values isn't saved as if it set them.");
+                ((System.Windows.Controls.CheckBox)dialog.FindName("TemplateSetsDisplay")).IsChecked = false;
                 Invoke((Button)dialog.FindName("TemplateSaveButton"));
             });
-            Require(editor.Result is { Display: null }, "The template saves the default by omitting it.");
+            Require(editor.Result is { Display: null }, "A template that leaves the display settings alone omits them.");
         }
         finally { window.Close(); }
     }

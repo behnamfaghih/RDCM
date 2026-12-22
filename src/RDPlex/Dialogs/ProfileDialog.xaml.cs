@@ -67,7 +67,7 @@ public partial class ProfileDialog : Window
             else
             {
                 Title = "Edit connection";
-                SubheadingText.Text = "Changes apply to new sessions. Open sessions keep their current computer until reconnected.";
+                SubheadingText.Text = "Changes apply to new sessions. Open sessions keep their settings until reconnected.";
             }
             Profile = new ConnectionProfile
             {

@@ -26,9 +26,9 @@
                                                  AutomationProperties.HelpText="System follows the Windows app mode. A Windows contrast theme always takes precedence."
                                                  SelectionChanged="Theme_SelectionChanged" />
                         </local:SettingRow>
-                        <local:SettingRow Icon="&#xE8FD;" Title="Row _density" Description="Compact fits about twice as many connections">
+                        <local:SettingRow Icon="&#xE8FD;" Title="Row _density" Description="Compact fits more connections on the screen">
                             <local:SegmentedList x:Name="DensityBox" DisplayMemberPath="Label" SelectedValuePath="Value" AutomationProperties.Name="Row density"
-                                                 AutomationProperties.HelpText="Compact shows one line per connection, so about twice as many fit."
+                                                 AutomationProperties.HelpText="Compact shows one line per connection, so more of them fit."
                                                  SelectionChanged="Density_SelectionChanged" />
                         </local:SettingRow>
                     </StackPanel>
@@ -46,7 +46,7 @@
                         </local:SettingRow>
                     </StackPanel>
                     <StackPanel x:Name="HelpPage">
-                        <local:SettingRow Icon="&#xE765;" Title="Keyboard" Description="Every shortcut, by task">
+                        <local:SettingRow Icon="&#xE765;" Title="Keyboard" Description="For connections and sessions, by task">
                             <Button x:Name="ShortcutsButton" Content="Show _keyboard shortcuts" Click="Shortcuts_Click" ToolTip="Show keyboard shortcuts (F1)"
                                     AutomationProperties.Name="Show keyboard shortcuts" AutomationProperties.AcceleratorKey="F1" />
                         </local:SettingRow>

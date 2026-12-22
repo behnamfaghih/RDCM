@@ -80,7 +80,7 @@ internal static partial class WorkspaceBackupChecks
             var notesCheck = Find<CheckBox>(dialog, "IncludeNotes");
             var choose = Find<Button>(dialog, "ChooseLocation");
             Require(GetName(counts) == "1 connection · 1 template · 1 saved view · 1 favourite");
-            Require(GetName(settings).Contains("collapsed groups") && GetName(exclusions).Contains("stored credentials") &&
+            Require(GetName(settings).Contains("collapsed groups") && GetName(exclusions).Contains("never stores passwords") &&
                     GetName(warning).Contains("isn't encrypted") && GetName(warning).Contains("Windows account names"));
             Require(warning.IsVisible && warning.ActualWidth < dialog.ActualWidth && warning.TextWrapping == TextWrapping.Wrap);
             if (dialog.IsActive || dialog.Activate())
@@ -113,7 +113,8 @@ internal static partial class WorkspaceBackupChecks
             release.Set();
             WaitUntil(() => !progressBar.IsVisible);
             var result = Find<TextBlock>(dialog, "BackupStatus").Text;
-            Require(result.Contains("created and verified"), $"Unexpected desktop export result: {result}");
+            Require(result == "RDPlex checked the file after writing it." && Find<TextBlock>(dialog, "BackupHeading").Text == "Backup created" &&
+                    GetName(Find<TextBlock>(dialog, "BackupStatus")) == $"Backup created. {result}", $"Unexpected desktop export result: {result}");
             Require(WorkspaceBackupArchive.Verify(output, CancellationToken.None).NotesIncluded);
             Require(System.Text.Encoding.UTF8.GetString(ReadEntries(output)[1].Data).Contains("Fictional workstation"));
             Press(dialog, Key.Escape);
@@ -298,7 +299,7 @@ internal static partial class WorkspaceBackupChecks
             WaitUntil(() => picked == 1);
             WaitUntil(() => Equals(cancel.Content, "_Close") || choose.IsVisible);
             var status = Find<TextBlock>(dialog, "BackupStatus").Text;
-            Require(status == "Encrypted workspace backup created and verified.", $"Unexpected encrypted backup result: {status}");
+            Require(status == "It's encrypted. RDPlex checked the file after writing it.", $"Unexpected encrypted backup result: {status}");
             Require(picked == 1 && error.Text.Length == 0 && first.Password.Length == 0 && second.Password.Length == 0,
                 "The fields weren't cleared after the backup.");
             try

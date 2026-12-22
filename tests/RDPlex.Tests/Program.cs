@@ -461,6 +461,10 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("Second review lists: Go to shows details whole and the environment, and a few pinned views need no scroll bar", SecondReviewChecks.Lists);
     Run("Second review dialogs: each says which connection, what empty means and what will change, in words with one meaning", SecondReviewChecks.Dialogs);
     Run("Second review backup: notes are named as left out while they are, and the result says where the file is", SecondReviewChecks.Backup);
+    Run("Third review lists: a command has one name and one icon, and a favourite is marked in Home's list too", ThirdReviewChecks.MainWindowLists);
+    Run("Third review waiting: the status bar follows a session's line also from Home, and a wait says when it ends", ThirdReviewChecks.Waiting);
+    Run("Third review dialogs: a template says what it sets, a dialog names its connections, and nothing is claimed that isn't so", ThirdReviewChecks.Dialogs);
+    Run("Third review backup: it doesn't list passwords as left out, and says once that it's done", ThirdReviewChecks.Backup);
     Run("workspace backup: a cancelled backup goes back to its review with everything still chosen", WorkspaceBackupChecks.CancelledGoesBack);
     Run("S14 shortcut reference: the named list takes focus, Page Down and Page Up scroll it and Tab reaches Close",
         DialogTemplateChecks.ShortcutPaging);

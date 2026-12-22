@@ -4,6 +4,7 @@
         xmlns:local="clr-namespace:RDCM"
         Title="Connection templates" Width="780" Height="540" MinWidth="660" MinHeight="400"
         ShowInTaskbar="False" Style="{StaticResource AppWindowStyle}">
+    <Window.Resources><local:GroupPathConverter x:Key="GroupPathConverter" /></Window.Resources>
     <!-- Named elements and handlers must match TemplateManagerDialog.xaml.cs; RDPlex.Tests compares them with the compiled class. -->
     <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
@@ -34,7 +35,7 @@
                         <DataTemplate>
                             <StackPanel>
                                 <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" Style="{StaticResource BodyStrongText}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{Binding Group}" ToolTip="{Binding Group}" Style="{StaticResource CaptionText}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Group, Converter={StaticResource GroupPathConverter}}" ToolTip="{Binding Group}" Style="{StaticResource CaptionText}" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
                         </DataTemplate>
                     </ListBox.ItemTemplate>

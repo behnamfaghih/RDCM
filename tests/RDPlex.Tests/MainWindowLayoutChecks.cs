@@ -38,7 +38,7 @@ internal static class MainWindowLayoutChecks
     // The More menu: everything that adds, looks after or moves connections. What acts on one connection is on its row.
     private static readonly (string Header, string Command)[] MoreItems =
     [
-        ("Add several…", "connection.addseveral"),
+        ("Add several connections…", "connection.addseveral"),
         ("Quick Connect…", "connection.quick"),
         ("Manage connection templates…", "connection.templates"),
         ("Manage tags…", "view.tags"),

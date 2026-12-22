@@ -7,7 +7,7 @@
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
         <StackPanel Margin="24,20,24,16">
-            <TextBlock Text="Tags" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
+            <TextBlock Text="Manage tags" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
             <TextBlock x:Name="TagManagerStatus" Style="{StaticResource CaptionText}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
         </StackPanel>
         <Grid Grid.Row="1" Margin="24,0,24,16">
@@ -17,6 +17,7 @@
                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem" BasedOn="{StaticResource NavListItem}">
+                        <Setter Property="MinHeight" Value="36" />
                         <Setter Property="AutomationProperties.Name" Value="{Binding Display}" />
                     </Style>
                 </ListBox.ItemContainerStyle>
@@ -24,7 +25,7 @@
                     <DataTemplate>
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Right" Text="{Binding Count, Mode=OneTime}" Style="{StaticResource CaptionText}" VerticalAlignment="Center" Margin="8,0,0,0" />
-                            <TextBlock Text="{Binding Name, Mode=OneTime}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Display, Mode=OneTime}" />
+                            <TextBlock Text="{Binding Name, Mode=OneTime}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Display, Mode=OneTime}" />
                         </DockPanel>
                     </DataTemplate>
                 </ListBox.ItemTemplate>

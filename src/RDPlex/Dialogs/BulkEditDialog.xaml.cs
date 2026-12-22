@@ -31,7 +31,9 @@ public partial class BulkEditDialog : Window
         WindowPlacer.TrackDialog(this);
         _pages = new PageNavigator(this, PageList, PageScroller, DetailsPage, DevicesPage);
         var shared = SharedProfileValues.From(selected);
-        SelectionSummary.Text = $"{selected.Count} connections selected. Fields you leave unchanged keep each connection's own value. " +
+        string[] names = [.. selected.Select(profile => profile.Name)];
+        SelectionSummary.ToolTip = ChosenConnections.List(names);
+        SelectionSummary.Text = $"{selected.Count} connections: {ChosenConnections.Describe(names)}. Fields you leave unchanged keep each connection's own value. " +
             "You review every change before it's saved.";
 
         GroupBox.ItemsSource = groups.Select(group => group.Trim()).Where(group => group.Length > 0)

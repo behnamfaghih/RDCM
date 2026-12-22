@@ -125,7 +125,10 @@ public partial class WorkspaceBackupDialog : Window
             BackupHeading.Text = "Backup created";
             SavedPlace.Text = $"{System.IO.Path.GetFileName(destination)}{Environment.NewLine}{System.IO.Path.GetDirectoryName(destination)}";
             SavedPlace.Visibility = Visibility.Visible;
-            Finish(passphrase is null ? "Workspace backup created and verified." : "Encrypted workspace backup created and verified.");
+            var result = $"{(passphrase is null ? "" : "It's encrypted. ")}RDPlex checked the file after writing it.";
+            // The title says that it's created; a screen reader hears it here.
+            System.Windows.Automation.AutomationProperties.SetName(BackupStatus, $"Backup created. {result}");
+            Finish(result);
         }
         // Everything chosen is still there, so another try starts from it.
         catch (OperationCanceledException)
@@ -254,7 +257,7 @@ public partial class WorkspaceBackupDialog : Window
 
     private void ShowExcluded()
     {
-        ExcludedData.Text = $"{(IncludeNotes.IsChecked == true ? "Passwords" : "Notes, passwords")} and stored credentials, recent history, open sessions, window placement and recovery history.";
+        ExcludedData.Text = $"{(IncludeNotes.IsChecked == true ? "Recent" : "Notes, recent")} history, open sessions, window placement and recovery history. RDPlex never stores passwords, so a backup has none.";
         System.Windows.Automation.AutomationProperties.SetName(ExcludedData, $"Not included. {ExcludedData.Text}");
     }
 

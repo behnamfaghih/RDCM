@@ -285,7 +285,8 @@
                         </TextBlock.Text>
                     </TextBlock>
                 </StackPanel>
-                <StackPanel x:Name="RowActions" Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Hidden">
+                <!-- The star is one button in one place: at rest it tells which connections are favourites, as in the narrow list. -->
+                <StackPanel Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button x:Name="HomeFavoriteButton" Style="{StaticResource RowFavoriteButton}" Width="{DynamicResource IconButtonSize}" Height="{DynamicResource IconButtonSize}" Margin="0,0,4,0" Click="RowFavorite_Click">
                         <Button.Tag>
                             <MultiBinding Converter="{StaticResource IdInSetConverter}">
@@ -294,10 +295,12 @@
                             </MultiBinding>
                         </Button.Tag>
                     </Button>
+                    <StackPanel x:Name="RowActions" Orientation="Horizontal" Visibility="Hidden">
                     <Button x:Name="RowConnectButton" Style="{StaticResource RowButton}" Content="Connect" Click="RowConnect_Click"
                             AutomationProperties.Name="{Binding Name, StringFormat='Connect to {0}'}" />
                     <Button x:Name="RowMoreButton" Style="{StaticResource IconButton}" Width="{DynamicResource IconButtonSize}" Height="{DynamicResource IconButtonSize}" Focusable="False" Margin="4,0,0,0" local:UiAssist.Icon="&#xE712;" Click="RowMore_Click"
                             ToolTip="More actions (Shift+F10)" AutomationProperties.Name="{Binding Name, StringFormat='More actions for {0}'}" />
+                    </StackPanel>
                 </StackPanel>
             </Grid>
             <DataTemplate.Triggers>
@@ -343,6 +346,16 @@
                         <Condition Binding="{Binding DataContext.HasSeveralSelected, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True" />
                     </MultiDataTrigger.Conditions>
                     <Setter TargetName="RowActions" Property="Visibility" Value="Hidden" /><Setter TargetName="RowStatus" Property="Visibility" Value="Visible" />
+                    <!-- Then the star only tells which are favourites. -->
+                    <Setter TargetName="HomeFavoriteButton" Property="IsHitTestVisible" Value="False" />
+                </MultiDataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+                        <Condition Binding="{Binding DataContext.HasSeveralSelected, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True" />
+                        <Condition Binding="{Binding Tag, ElementName=HomeFavoriteButton}" Value="False" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="HomeFavoriteButton" Property="Visibility" Value="Hidden" />
                 </MultiDataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
@@ -428,6 +441,8 @@
                                                  ScrollViewer.VerticalScrollBarVisibility="Disabled" PreviewMouseWheel="Navigation_PreviewMouseWheel"
                                                  AllowDrop="True" DragOver="GroupsList_DragOver" DragLeave="GroupsList_DragLeave" Drop="GroupsList_Drop"
                                                  AutomationProperties.Name="Groups" AutomationProperties.HelpText="Shows only the connections in the chosen group.">
+                                            <!-- Only its rows: a list box's own template has 1 pixel around them, which the sections above don't have. -->
+                                            <ListBox.Template><ControlTemplate TargetType="ListBox"><ItemsPresenter /></ControlTemplate></ListBox.Template>
                                             <ListBox.ItemContainerStyle>
                                                 <Style TargetType="ListBoxItem" BasedOn="{StaticResource NavListItem}">
                                                     <Setter Property="Margin" Value="0,0,0,2" />
@@ -507,7 +522,7 @@
                                     AutomationProperties.Name="More connection commands" AutomationProperties.HelpText="Opens a menu">
                                 <Button.ContextMenu>
                                     <ContextMenu x:Name="MoreMenu" Opened="CommandMenu_Opened">
-                                        <MenuItem Header="Add several…" Tag="connection.addseveral" Click="CommandMenuItem_Click"
+                                        <MenuItem Header="Add several connections…" Tag="connection.addseveral" Click="CommandMenuItem_Click"
                                                   local:UiAssist.Icon="&#xE710;"
                                                   AutomationProperties.Name="Add several connections" />
                                         <MenuItem Header="Quick Connect…" Tag="connection.quick" Click="CommandMenuItem_Click"
@@ -674,7 +689,7 @@
                                     <MenuItem Header="New connection…" Click="Add_Click"
                                               local:UiAssist.Icon="&#xE710;" InputGestureText="Ctrl+N"
                                               AutomationProperties.Name="Create new connection" />
-                                    <MenuItem Header="Add several…" Click="AddSeveral_Click"
+                                    <MenuItem Header="Add several connections…" Click="AddSeveral_Click"
                                               local:UiAssist.Icon="&#xE710;"
                                               AutomationProperties.Name="Add several connections" />
                                 </ContextMenu>
@@ -793,7 +808,7 @@
                                 </Button>
                                 <Button x:Name="FirstRunQuick" Tag="connection.quick" Style="{StaticResource CardButton}" Margin="0,0,0,12" Click="FirstRunAction_Click">
                                     <DockPanel>
-                                        <Border Style="{StaticResource IconTile}" Margin="0,0,16,0"><local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE768;" Foreground="{DynamicResource ChipText}" HorizontalAlignment="Center" /></Border>
+                                        <Border Style="{StaticResource IconTile}" Margin="0,0,16,0"><local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE945;" Foreground="{DynamicResource ChipText}" HorizontalAlignment="Center" /></Border>
                                         <local:Glyph DockPanel.Dock="Right" Style="{StaticResource IconGlyph}" Text="&#xE76C;" FontSize="12" Foreground="{DynamicResource SecondaryText}" Margin="16,0,0,0" />
                                         <StackPanel VerticalAlignment="Center">
                                             <TextBlock Text="Quick Connect" Style="{StaticResource BodyStrongText}" />

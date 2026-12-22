@@ -2,13 +2,13 @@
 
 In RDPlex, choose **Back up workspace…** in the **…** menu on Home or in **Go to…**. Review the category counts, choose whether to include connection notes, then select a new filename on a local drive. RDPlex verifies the file before publishing it. To keep any previous backup, choose a different filename.
 
-To work by keyboard, press Tab through the review and Space to change the Notes and passphrase checkboxes. With a passphrase, Tab then reaches **Passphrase** (`Alt+A`) and **Confirm passphrase** (`Alt+F`). Activate **Choose location**, then enter a filename and confirm **Save** in the Windows dialog. RDPlex reports **Workspace backup created and verified** after publication, with the file's name and folder.
+To work by keyboard, press Tab through the review and Space to change the Notes and passphrase checkboxes. With a passphrase, Tab then reaches **Passphrase** (`Alt+A`) and **Confirm passphrase** (`Alt+F`). Activate **Choose location**, then enter a filename and confirm **Save** in the Windows dialog. After publication RDPlex says **Backup created**, with the file's name and folder, and that it checked the file.
 
 Without a passphrase, the file is a plaintext ZIP containing sensitive configuration. It can reveal server addresses, Windows account names, groups, Tags, Saved View queries, template names, and any Notes you include. RDPlex exports no RDP passwords, stored credentials, or credential-store data. Free-text fields can still contain information you entered. Keep the backup private.
 
 ## Passphrase
 
-Select **Protect with a passphrase** in the review (off each time), then type the same passphrase in **Passphrase** and **Confirm passphrase**. An empty passphrase or two that differ are refused before the location picker opens. The whole backup is encrypted with AES-256-GCM. The encrypted file is verified with the passphrase before it's published, and the dialog then reports **Encrypted workspace backup created and verified**.
+Select **Protect with a passphrase** in the review (off each time), then type the same passphrase in **Passphrase** and **Confirm passphrase**. An empty passphrase or two that differ are refused before the location picker opens. The whole backup is encrypted with AES-256-GCM. The encrypted file is verified with the passphrase before it's published, and the dialog then says **Backup created** and that the file is encrypted.
 
 - The passphrase is never saved: not in the backup, settings, logs, diagnostics or recent lists, and the fields refuse copying. Both fields are cleared after the backup and when the dialog closes.
 - **A forgotten passphrase can't be recovered, and neither can the backup.** Keep the passphrase somewhere safe, apart from the backup.

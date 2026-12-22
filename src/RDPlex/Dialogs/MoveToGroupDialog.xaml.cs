@@ -18,9 +18,11 @@ public partial class MoveToGroupDialog : Window
         InitializeComponent();
         ThemeManager.TrackWindow(this);
         WindowPlacer.TrackDialog(this);
+        string[] names = [.. selected.Select(profile => profile.Name)];
+        SelectionSummary.ToolTip = ChosenConnections.List(names);
         SelectionSummary.Text = selected.Count == 1
             ? $"Move {Quote(selected[0].Name)} to a group. You review the change before it's saved."
-            : $"{selected.Count} connections selected. Each moves to the group you choose. You review the change before it's saved.";
+            : $"{selected.Count} connections: {ChosenConnections.Describe(names)}. You review the change before it's saved.";
         GroupBox.ItemsSource = groups;
         var current = selected.Select(profile => profile.Group).Distinct(StringComparer.Ordinal).Take(2).ToArray();
         GroupCurrent.Text = (current.Length == 1 ? $"Now in {Quote(current[0])}. " : "They are in different groups now. ") +

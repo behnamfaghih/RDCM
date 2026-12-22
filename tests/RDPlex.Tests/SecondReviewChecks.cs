@@ -41,9 +41,9 @@ internal static class SecondReviewChecks
         ExpectSame("while it waits");
         PaletteSession Listed() => ((IReadOnlyList<PaletteSession>)typeof(MainWindow).GetMethod("ReadPaletteSessions", NonPublicInstance)!.Invoke(window, [])!).Single(session => session.Id == tab.Identity.SessionId);
         Expect(Listed() is { Group: SessionPaletteFilter.Waiting, StateLabel: "Waiting" }, $"Go to… lists it as waiting too ({Listed().StateLabel})");
-        status.Text = "Something else was saved.";
+        status.Text = "Alpha: something else was saved.";
         typeof(MainWindow).GetMethod("ShowRecovery", NonPublicInstance)!.Invoke(window, [tab, false]);
-        Expect(status.Text == "Something else was saved.", $"a wait leaves another message alone ({status.Text})");
+        Expect(status.Text == "Alpha: something else was saved.", $"a wait leaves another message alone ({status.Text})");
         window.Dispatcher.Invoke(() => typeof(MainWindow).GetMethod("ShowSessionStatus", NonPublicInstance)!.Invoke(window, [tab]));
         Expect(summary.Text.Contains("1 waiting", StringComparison.Ordinal) && !summary.Text.Contains("failed", StringComparison.Ordinal), $"and it's counted as waiting ({summary.Text})");
         tab.View.WaitSwitch.IsChecked = false;
@@ -162,17 +162,10 @@ internal static class SecondReviewChecks
         With(new MoveToGroupDialog(two, []), dialog => Expect(Words(dialog).Contains("Choose or type a group", StringComparison.Ordinal), $"Move to group: the empty field says what to do ({Words(dialog)})"));
         With(new BulkEditDialog(two, ["Sydney"]), dialog => Expect(Words(dialog).Contains("Keep current", StringComparison.Ordinal), $"Edit selected connections: the empty group says that it stays ({Words(dialog)})"));
 
-        // What a template does with the Display and Devices pages is said by the page itself, as it is now.
+        // What a template leaves alone is called that. Its display settings are in the third review's check.
         With(new TemplateEditorDialog("New template", []), dialog =>
         {
             var pages = (ListBox)dialog.FindName("PageList");
-            pages.SelectedIndex = 1;
-            LayoutAuditWindows.Idle(dialog);
-            var before = Words(dialog);
-            ((ComboBox)dialog.FindName("TemplateScaleBox")).SelectedIndex = 2;
-            LayoutAuditWindows.Idle(dialog);
-            Expect(before.Contains("Connections keep their own display settings", StringComparison.Ordinal) && !Words(dialog).Contains("Connections keep their own display settings", StringComparison.Ordinal) &&
-                   Words(dialog).Contains("sets all five", StringComparison.Ordinal), $"Template, Display: the page says what it does now ({before} -> {Words(dialog)})");
             pages.SelectedIndex = 2;
             LayoutAuditWindows.Idle(dialog);
             var choices = ((Selector)dialog.FindName("TemplateClipboardBox")).Items.Cast<object>().Select(item => item.ToString()).ToArray();
@@ -224,7 +217,7 @@ internal static class SecondReviewChecks
             Expect($"{dialog.Title}…" == commands.Get("workspace.backup").Title && (window.FindName("WorkspaceBackupMenuItem") as MenuItem)?.Header as string == commands.Get("workspace.backup").Title,
                 $"the backup has one name ({dialog.Title}, {commands.Get("workspace.backup").Title}, {(window.FindName("WorkspaceBackupMenuItem") as MenuItem)?.Header})");
             dialog.Dispatcher.BeginInvoke(() => ((Button)dialog.FindName("ChooseLocation")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)));
-            for (var wait = 0; wait < 100 && !((TextBlock)dialog.FindName("BackupStatus")).Text.Contains("created", StringComparison.Ordinal); wait++) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(50));
+            for (var wait = 0; wait < 100 && ((TextBlock)dialog.FindName("BackupHeading")).Text != "Backup created"; wait++) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(50));
             var words = string.Join(" | ", HomeChecks.Descendants<TextBlock>(dialog).Where(text => text.IsVisible && text.Text.Length > 0).Select(text => text.Text)) + " | " + ((System.Windows.Controls.TextBox)dialog.FindName("SavedPlace")).Text;
             Expect(((UIElement)dialog.FindName("SavedPlace")).IsVisible && words.Contains("Workspace of today.rdcmbackup", StringComparison.Ordinal) && words.Contains(folder, StringComparison.Ordinal), $"a finished backup says its file and folder ({words})");
         }

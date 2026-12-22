@@ -30,13 +30,11 @@ public partial class TemplateManagerDialog : Window
         ThemeManager.TrackWindow(this);
         WindowPlacer.TrackDialog(this);
         ApplyTemplateButton.Visibility = _selectedConnections > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ApplyTarget.Text = selectedConnections switch
+        if (selectedConnections is { Count: > 0 })
         {
-            null or [] => "",
-            [var only] => $"Selected: {only}",
-            [var first, var second] => $"Selected: {first} and {second}",
-            [var first, var second, ..] => $"Selected: {first}, {second} and {selectedConnections.Count - 2} more"
-        };
+            ApplyTarget.Text = $"Selected: {ChosenConnections.Describe(selectedConnections)}";
+            ApplyTarget.ToolTip = ChosenConnections.List(selectedConnections);
+        }
         UpdateList();
         Loaded += (_, _) =>
         {
@@ -181,7 +179,7 @@ public partial class TemplateManagerDialog : Window
     /// <summary>Every value the template copies. What it leaves alone isn't listed, so the list is what will change.</summary>
     private static DetailRow[] Describe(ConnectionTemplate template)
     {
-        var rows = new List<DetailRow> { new("Group", template.Group), new("Port", template.Port.ToString()) };
+        var rows = new List<DetailRow> { new("Group", GroupPath.Shown(template.Group)), new("Port", template.Port.ToString()) };
         void Add(string label, string? value)
         {
             if (!string.IsNullOrEmpty(value)) rows.Add(new(label, value));
