@@ -378,6 +378,7 @@ internal static class HomeChecks
             var tools = Find<FrameworkElement>(window, "SelectionTools");
             var filters = Find<Button>(window, "ConnectionFiltersButton");
             var count = Find<TextBlock>(window, "SelectionCountText");
+            var tabs = Find<TabControl>(window, "WorkspaceTabs");
             Button[] RowButtons() => [.. list.SelectedItems.Cast<ConnectionProfile>().SelectMany(profile => Descendants<Button>(list.ItemContainerGenerator.ContainerFromItem(profile))).Where(button => button.IsVisible)];
             list.SelectedIndex = 0;
             Idle(window);
@@ -434,6 +435,16 @@ internal static class HomeChecks
             var deadline = DateTime.UtcNow.AddSeconds(60);
             while (window.Tabs.Any(tab => tab.Session.HasActiveSession) && DateTime.UtcNow < deadline) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
             foreach (var tab in window.Tabs.ToArray()) Close(window, tab);
+
+            // Removing all that are chosen leaves nothing to put the keyboard on in the list.
+            tabs.SelectedItem = Find<TabItem>(window, "HomeTab");
+            list.SelectAll();
+            Idle(window);
+            more.Focus();
+            GroupTreeChecks.Drive(window, () => ((CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(window)!).Get("connection.remove").Execute(),
+                dialog => GroupTreeChecks.Click(GroupTreeChecks.Expect<ProfileReviewDialog>(dialog), "ApplyButton"));
+            Idle(window);
+            Expect(window.Profiles.Count == 0 && System.Windows.Input.Keyboard.FocusedElement is UIElement { IsVisible: true } and not ListBox, $"after removing all of them the keyboard is where it can be seen ({window.Profiles.Count} left, {Where()})");
             Report(failed);
         }, "127.0.0.1", ((IPEndPoint)reserved.LocalEndPoint!).Port);
     }
@@ -550,7 +561,7 @@ internal static class HomeChecks
                 Frame(window).Update();
                 Idle(window);
                 Check(!Frame(window).IsActive && ClientTop(window) > 0 && Find<FrameworkElement>(window, "StripActions").IsVisible &&
-                      strip.Margin.Right == 0, "in High Contrast Windows' title bar is back, with the tabs below it across the whole width");
+                      strip.Margin.Right == 0 && !Find<FrameworkElement>(window, "StripIcon").IsVisible, "in High Contrast Windows' title bar is back, with the tabs below it across the whole width and the icon only in the title bar");
             }
             finally
             {

@@ -69,8 +69,10 @@ public partial class MainWindow
             _selecting = false;
         }
         UpdateSelectionCommands();
-        // The list itself doesn't show that it has the keyboard; a row does.
-        if (ConnectionsList.IsKeyboardFocused) FocusSelectedConnection();
+        // The list itself doesn't show that it has the keyboard; a row or the search box does.
+        if (!ConnectionsList.IsKeyboardFocused) return;
+        if (ConnectionsList.SelectedItem is null) SearchBox.Focus();
+        else FocusSelectedConnection();
     }
 
     /// <summary>While several connections are selected, what can be done with all of them takes the place of the list's own tools.</summary>

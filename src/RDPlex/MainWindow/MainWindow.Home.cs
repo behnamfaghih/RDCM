@@ -147,7 +147,9 @@ public partial class MainWindow
         // On one line with Windows' own buttons, which keep to the top of the strip.
         StripActions.Height = _titleBar is { ButtonsHeight: > 0 and var height } ? Math.Max(height, StripActions.MinHeight) : double.NaN;
         StripActions.VerticalAlignment = _titleBar?.IsActive == true ? VerticalAlignment.Top : VerticalAlignment.Center;
-        Resources["TabStripInset"] = new Thickness(StripIconWidth, 0, buttons + StripEdge + StripActions.ActualWidth + StripGrip, 0);
+        // Windows' own title bar has the icon already.
+        StripIcon.Visibility = _titleBar?.IsActive == true ? Visibility.Visible : Visibility.Collapsed;
+        Resources["TabStripInset"] = new Thickness(_titleBar?.IsActive == true ? StripIconWidth : StripEdge, 0, buttons + StripEdge + StripActions.ActualWidth + StripGrip, 0);
     }
 
     private void ShowHome()
