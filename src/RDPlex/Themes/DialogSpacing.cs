@@ -14,7 +14,8 @@ internal static class DialogSpacing
     private static readonly (string Token, object Value)[] Short =
     [
         ("DialogHeadMargin", new Thickness(24, 12, 24, 12)), ("FormHeadMargin", new Thickness(24, 12, 24, 8)),
-        ("DialogFooterPadding", new Thickness(24, 12, 24, 12)), ("CardPadding", new Thickness(24, 16, 24, 16)), ("EditorHeadHeight", 48d), ("SettingRowHeight", 60d), ("CategoryMargin", new Thickness(0, 0, 0, 12))
+        ("DialogFooterPadding", new Thickness(24, 12, 24, 12)), ("CardPadding", new Thickness(24, 16, 24, 16)),
+        ("EditorHeadHeight", 48d), ("SettingRowHeight", 60d), ("CategoryMargin", new Thickness(0, 0, 0, 12))
     ];
 
     public static void Fit(Window dialog, double workAreaHeight)

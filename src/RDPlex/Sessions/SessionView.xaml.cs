@@ -524,9 +524,9 @@ public partial class SessionView : System.Windows.Controls.UserControl
         var tight = height < TightPanelHeight * TextScale.WindowFactor;
         if (tight == _tightPanel) return;
         _tightPanel = tight;
-        Resources["PanelMargin"] = new Thickness(24, tight ? 6 : 16, 24, tight ? 6 : 16);
-        Resources["BlockGap"] = new Thickness(0, tight ? 10 : 24, 0, 0);
-        Resources["CheckRowPadding"] = new Thickness(16, tight ? 5 : 12, 16, tight ? 5 : 12);
+        Resources["PanelMargin"] = new Thickness(24, tight ? 4 : 16, 24, tight ? 4 : 16);
+        Resources["BlockGap"] = new Thickness(0, tight ? 8 : 24, 0, 0);
+        Resources["CheckRowPadding"] = new Thickness(16, tight ? 4 : 12, 16, tight ? 4 : 12);
         Resources["CheckFootMargin"] = new Thickness(16, tight ? 4 : 8, 8, tight ? 4 : 8);
         Resources["OptionPadding"] = new Thickness(0, tight ? 6 : 12, 0, tight ? 6 : 12);
         Resources["LastOptionPadding"] = new Thickness(0, tight ? 6 : 12, 0, 0);

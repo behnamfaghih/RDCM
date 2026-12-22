@@ -12,6 +12,7 @@ using RDCM;
 using Button = System.Windows.Controls.Button;
 using ListBox = System.Windows.Controls.ListBox;
 using MenuItem = System.Windows.Controls.MenuItem;
+using Size = System.Windows.Size;
 using TabControl = System.Windows.Controls.TabControl;
 using TextBox = System.Windows.Controls.TextBox;
 
@@ -81,23 +82,38 @@ internal static class SurfaceCaptures
                     {
                         window.Show();
                         Settle(window);
-                        LayoutAuditWindows.SetDpi(window, 96 * scale / 100);
-                        // As high as on a 1920 x 1080 screen at this scale, with its taskbar and title bar.
-                        var dpi = 96 * scale / 100;
-                        var frame = LayoutAuditWindows.MissingFrame(window, dpi);
-                        window.MaxHeight = LayoutAuditChecks.OneScreen(dpi)[0].WorkArea.Height * 96d / dpi - frame;
-                        if (window.SizeToContent == SizeToContent.Manual) window.Height = Math.Min(window.Height, window.MaxHeight + frame) - frame;
-                        Settle(window);
+                        FitOneScreen(window, new Size(window.Width, window.Height), 96 * scale / 100);
                         Pages(window, page => Save(window, page.Length == 0 ? name : $"{name} - {page}", appearance, scale));
                     }
                     finally
                     {
+                        MonitorLayout.Simulated = null;
                         window.Close();
                     }
                 }
             }
         }
         ThemeManager.Apply("System");
+    }
+
+    /// <summary>The size a dialog has on a 1920 x 1080 screen at a scale, with its taskbar and title bar, when it asks for <paramref name="wanted"/>.</summary>
+    private static void FitOneScreen(Window window, Size wanted, int dpi)
+    {
+        MonitorLayout.Simulated = new(LayoutAuditChecks.OneScreen(dpi), _ => { });
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            LayoutAuditWindows.SetDpi(window, dpi);
+            LayoutAuditWindows.WorkAreaChanged(window);
+            var frame = LayoutAuditWindows.MissingFrame(window, dpi);
+            var highest = LayoutAuditChecks.OneScreen(dpi)[0].WorkArea.Height * 96d / dpi - Math.Max(0, frame);
+            window.MaxHeight = highest;
+            if (window.SizeToContent is SizeToContent.Manual or SizeToContent.Height) window.Width = wanted.Width;
+            if (window.SizeToContent == SizeToContent.Manual) window.Height = Math.Min(wanted.Height - frame, highest);
+            Settle(window);
+            // This PC's own monitor under the window may have sent its scale.
+            if ((int)Math.Round(System.Windows.Media.VisualTreeHelper.GetDpi(window).PixelsPerInchX) == dpi) return;
+        }
+        throw new InvalidOperationException($"{window.Title} doesn't keep a scale of {dpi * 100 / 96}%.");
     }
 
     /// <summary>A dialog with pages is taken once for each of them.</summary>
@@ -382,12 +398,14 @@ internal static class SurfaceCaptures
             var arranged = arrange(window);
             var subject = arranged as Window ?? window;
             Settle(subject);
+            var wanted = new Size(subject.Width, subject.Height);
             foreach (var appearance in Appearances)
             {
                 Invoke(window, "SetAppearance", [typeof(string)], appearance);
                 foreach (var scale in _scales)
                 {
-                    LayoutAuditWindows.SetDpi(subject, 96 * scale / 100);
+                    if (subject is WorkspaceBackupDialog) FitOneScreen(subject, wanted, 96 * scale / 100);
+                    else LayoutAuditWindows.SetDpi(subject, 96 * scale / 100);
                     Settle(subject);
                     var shown = arranged switch
                     {
@@ -402,6 +420,7 @@ internal static class SurfaceCaptures
         }
         finally
         {
+            MonitorLayout.Simulated = null;
             foreach (var tab in window.Tabs.ToArray()) Invoke(window, "CloseTab", [typeof(WorkspaceTab), typeof(bool)], tab, false);
             window.Close();
             window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, () => { });

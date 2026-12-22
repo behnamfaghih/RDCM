@@ -175,7 +175,9 @@ public sealed class ShortcutReferenceDialog : Window
             foreach (UIElement child in InternalChildren) child.Measure(new System.Windows.Size(_columnWidth, double.PositiveInfinity));
             var heights = InternalChildren.Cast<UIElement>().Select(child => child.DesiredSize.Height).ToArray();
             _columnOf = Arrangements(heights.Length, columns).MinBy(columnOf => Tallest(heights, columnOf)) ?? [];
-            return new System.Windows.Size(available.Width, Tallest(heights, _columnOf));
+            // The space after a category keeps the next one apart; nothing comes after the last.
+            var after = InternalChildren.OfType<FrameworkElement>().Select(child => child.Margin.Bottom).DefaultIfEmpty().Max();
+            return new System.Windows.Size(available.Width, Math.Max(0, Tallest(heights, _columnOf) - after));
         }
 
         protected override System.Windows.Size ArrangeOverride(System.Windows.Size final)

@@ -440,7 +440,7 @@ internal static class LayoutAuditChecks
                 {
                     Simulate(monitors);
                     var area = monitor.WorkArea;
-                    var session = new SessionWindow(new SessionView(), "Finance database", null) { ShowActivated = false, ShowInTaskbar = false };
+                    var session = new SessionWindow(new SessionView(), "Finance database", null) { Width = 960, Height = 640, ShowActivated = false, ShowInTaskbar = false };
                     WindowPlacer.Track(session, _ => new System.Drawing.Point(area.Right - 200, area.Bottom - 120));
                     LayoutAuditWindows.AllowAnySize(session);
                     try
@@ -643,6 +643,8 @@ internal static class LayoutAuditChecks
                 {
                     MonitorLayout.Simulated = new(OneScreen(96), _ => { });
                     var window = create();
+                    // Before it opens: the screen this PC really has may leave it less.
+                    var opensAt = new Size(window.Width, window.Height);
                     window.ShowActivated = false;
                     window.ShowInTaskbar = false;
                     window.WindowStartupLocation = WindowStartupLocation.Manual;
@@ -653,7 +655,7 @@ internal static class LayoutAuditChecks
                         SurfaceCaptures.Prepare(window);
                         LayoutAuditWindows.Idle(window);
                         var found = new List<string>();
-                        Audit(window, name, amount, scales, found);
+                        Audit(window, name, amount, scales, found, opensAt: opensAt);
                         problems.AddRange(found.Select(problem => appearance + problem));
                     }
                     finally
@@ -676,11 +678,13 @@ internal static class LayoutAuditChecks
     /// </summary>
     internal static MonitorDescription[] OneScreen(int dpi) => [new(new(0, 0, 1920, 1080), new(0, 0, 1920, 1080 - 48 * dpi / 96), new Dpi(dpi), true)];
 
-    internal static void Audit(Window window, string name, Amount amount, int[] scales, List<string> problems, bool formMustFit = true)
+    internal static void Audit(Window window, string name, Amount amount, int[] scales, List<string> problems, bool formMustFit = true, Size? opensAt = null)
     {
         ConfirmAppearance(name);
-        var (width, height, minimum) = (window.Width, window.Height, window.MinHeight);
+        var (width, height, minimum) = (opensAt?.Width ?? window.Width, opensAt?.Height ?? window.Height, window.MinHeight);
         var fixedSize = window.ResizeMode is ResizeMode.NoResize or ResizeMode.CanMinimize;
+        // A window whose size the user can't change has one all the same, unless its content decides.
+        var hasSize = !fixedSize || (window.SizeToContent == SizeToContent.Manual && !double.IsNaN(width) && !double.IsNaN(height));
         var pages = window.FindName("PageList") as System.Windows.Controls.ListBox;
         foreach (var dpi in scales)
         {
@@ -698,7 +702,7 @@ internal static class LayoutAuditChecks
                 void Resize()
                 {
                     (window.MinHeight, window.MaxHeight) = (Math.Clamp(minimum - frame, 0, highest), highest);
-                    if (!fixedSize)
+                    if (hasSize)
                     {
                         (window.Width, window.Height) = size switch
                         {
@@ -722,7 +726,7 @@ internal static class LayoutAuditChecks
                 // Windows' largest text a form may need more than the screen has.
                 var pagesMustFit = formMustFit && size == "default" && dpi <= 168 && amount != Amount.Long && TextScale.Factor == 1;
                 var before = new Size(window.ActualWidth, window.ActualHeight);
-                Check(fixedSize || (Math.Abs(before.Width - window.Width) <= 1 && Math.Abs(before.Height - window.Height) <= 1 &&
+                Check(!hasSize || (Math.Abs(before.Width - window.Width) <= 1 && Math.Abs(before.Height - window.Height) <= 1 &&
                       (size != "largest" || (before.Width >= screenWidth - 1 && before.Height >= highest - 1))),
                     $"{name} is measured at its {size} size at {dpi * 100 / 96}%: {window.Width:0}x{window.Height:0}, not {before.Width:0}x{before.Height:0}");
                 for (var page = 0; page < Math.Max(1, pages?.Items.Count ?? 1); page++)
@@ -753,7 +757,7 @@ internal static class LayoutAuditChecks
         MonitorLayout.Simulated = new(OneScreen(96), _ => { });
         LayoutAuditWindows.SetDpi(window, 96);
         (window.MinHeight, window.MaxHeight) = (minimum, OneScreen(96)[0].WorkArea.Height);
-        if (!fixedSize) (window.Width, window.Height) = (width, height);
+        if (hasSize) (window.Width, window.Height) = (width, height);
         LayoutAuditWindows.Idle(window);
         ConfirmAppearance(name);
     }

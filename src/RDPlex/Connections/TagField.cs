@@ -210,12 +210,14 @@ public sealed class TagField : StackPanel
     private sealed class ChipPanel : Panel
     {
         private const double Gap = 4;
-        private const double SmallestInput = 96;
+        private static double SmallestInput => 96 * TextScale.Factor;
 
         protected override Size MeasureOverride(Size available)
         {
             var width = double.IsInfinity(available.Width) ? 320 : available.Width;
             foreach (UIElement child in InternalChildren) child.Measure(new Size(width, double.PositiveInfinity));
+            // The text scrolls inside the rest of the row. Asking for its whole length would cut off the field's arrow, and asking
+            // for all of the row could round up.
             // It takes the width it's given. Asking for all of it would round up, and the field's right edge would be cut.
             return new Size(Math.Min(SmallestInput, width), Place(width, arrange: false));
         }
@@ -240,7 +242,9 @@ public sealed class TagField : StackPanel
                     x = 0;
                     y += row + Gap;
                 }
-                if (arrange) child.Arrange(new Rect(x, y, last ? Math.Max(0, width - x) : needed, row));
+                var given = last ? Math.Max(0, width - x) : needed;
+                if (arrange) child.Arrange(new Rect(x, y, given, row));
+                else if (last) child.Measure(new Size(Math.Max(0, given - 1), double.PositiveInfinity));
                 x += needed + Gap;
             }
             return y + row;
