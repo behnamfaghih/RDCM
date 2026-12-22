@@ -36,6 +36,7 @@ internal static class LayoutAudit
         Labels(items, found);
         MainButton(items, found);
         FocusBoxes(items, found);
+        if (ThemeManager.SimulateHighContrast) SelectionColours(items, found);
         if (pagesMustFit) Pages(items, found);
         return found.Distinct().ToList();
     }
@@ -104,6 +105,39 @@ internal static class LayoutAudit
             if (node is FrameworkElement { ToolTip: not null }) return true;
         }
         return false;
+    }
+
+    // ----- High Contrast: what is drawn on the selection colour uses the selection's text colour -----
+
+    private static void SelectionColours(List<Item> items, List<string> found)
+    {
+        foreach (var item in items)
+        {
+            var brush = item.Element switch
+            {
+                TextBlock block when !string.IsNullOrWhiteSpace(TextOf(block)) => block.Foreground,
+                System.Windows.Shapes.Shape shape => shape.Fill ?? shape.Stroke,
+                _ => null
+            };
+            if (brush is not SolidColorBrush { Color: { A: > 0 } colour } || BehindIt(item.Element) != System.Windows.SystemColors.HighlightColor) continue;
+            if (colour == System.Windows.SystemColors.HighlightTextColor || colour == System.Windows.SystemColors.GrayTextColor) continue;
+            found.Add($"High Contrast: {Name(item.Element)} is {colour} on the selection colour, not the selection's text colour");
+        }
+    }
+
+    private static System.Windows.Media.Color? BehindIt(DependencyObject element)
+    {
+        for (var node = VisualTreeHelper.GetParent(element); node is not null; node = VisualTreeHelper.GetParent(node))
+        {
+            var brush = node switch
+            {
+                Border border => border.Background,
+                Panel panel => panel.Background,
+                _ => null
+            };
+            if (brush is SolidColorBrush { Color: { A: 255 } colour }) return colour;
+        }
+        return null;
     }
 
     // ----- Controls and text that something else cuts -----

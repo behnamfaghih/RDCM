@@ -35,10 +35,10 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 - **One filled button on a screen:** the thing most people came to do.
 - A dialog has one footer: one row, one height, 8 between buttons, at the right. Cancel comes first and the main action last. The footer never wraps, stretches or scrolls.
 - A button that acts on a list, or on the item chosen in it, is with the list, not in the footer.
-- When actions don't fit, the least used go into a **More** menu. They never go onto a second row.
+- When a toolbar's or a list's actions don't fit, the least used go into a **More** menu. They never go onto a second row.
 - When a row of a list gets narrow, its details go under the name. The name has its line to itself and is the last thing to be cut.
 - A compact row is one line: the name first, then the whole environment, and the address only when all of it fits.
-- Buttons that belong together stand in one row or, when they don't all fit, all below each other at one width. Never some of each. Footers aren't affected: they always fit.
+- The two or three buttons of a message in a page, such as a session that isn't connected, stand in one row or, when they don't all fit, all below each other at one width. Never some of each. A dialog's footer always fits.
 - With Windows' largest text a pane may give up words that its icons and tooltips also say, and put a second line under the first. It never cuts a name to keep a detail.
 - A page about a session keeps every action in view on a small screen: its gaps get smaller before anything scrolls.
 - An icon alone needs a tooltip and an accessible name, and has to be one people know. If in doubt, use the word.
@@ -55,7 +55,7 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 - Blue is for the one main action, selection and focus, and for the dot beside "Development".
 - A red, amber or purple dot names an environment (Production, Staging, Test) and nothing else. Development's dot is blue. **The word is always beside the colour.**
 - A problem has a warning sign as well as its colour. Nothing is told by colour alone.
-- High Contrast uses Windows' own colours, and Windows' own title bar.
+- High Contrast uses Windows' own colours, and Windows' own title bar. Everything in a chosen row uses the selection's pair of colours: a template that paints the selection sets `UiAssist.IsOnSelection` on that part.
 
 ## Icons
 

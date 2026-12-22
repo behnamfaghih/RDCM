@@ -29,6 +29,19 @@ public sealed class SessionTabsPanel : Panel, IScrollInfo
         KeyboardNavigation.DirectionalNavigationProperty.OverrideMetadata(typeof(SessionTabsPanel), new FrameworkPropertyMetadata(KeyboardNavigationMode.Cycle));
     }
 
+    /// <summary>
+    /// Left and Right go to the tab beside, in view or not. WPF would choose by distance, and a tab that has scrolled under
+    /// Home is as near as Home itself.
+    /// </summary>
+    protected override void OnKeyDown(System.Windows.Input.KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || e.Key is not (Key.Left or Key.Right) || e.KeyboardDevice.Modifiers != ModifierKeys.None ||
+            e.OriginalSource is not TabItem tab || InternalChildren.IndexOf(tab) is not (>= 0 and var index)) return;
+        var count = InternalChildren.Count;
+        e.Handled = InternalChildren[(index + (e.Key == Key.Right ? 1 : count - 1)) % count].Focus();
+    }
+
     private double HomeWidth => _widths.Length > 0 ? _widths[0] : 0;
 
     /// <summary>One tab while the strip scrolls, when they all have the same width.</summary>

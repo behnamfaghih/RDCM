@@ -24,8 +24,11 @@
         <Setter Property="Control.Template">
             <Setter.Value>
                 <ControlTemplate>
-                    <Rectangle Margin="0.5" RadiusX="4" RadiusY="4" StrokeThickness="{StaticResource FocusStrokeThickness}"
-                               Stroke="{DynamicResource FocusStrokeBrush}" SnapsToDevicePixels="True" />
+                    <Grid SnapsToDevicePixels="True">
+                        <Rectangle Margin="0.5" RadiusX="4" RadiusY="4" StrokeThickness="{StaticResource FocusStrokeThickness}" Stroke="{DynamicResource FocusStrokeBrush}" />
+                        <!-- In High Contrast the ring can be as dark as the selection it is drawn on. -->
+                        <Rectangle Margin="2.5" RadiusX="2" RadiusY="2" Stroke="{DynamicResource FocusInnerBrush}" />
+                    </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -616,6 +619,7 @@
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SelectedBackground}" />
+                            <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="True" />
                             <Setter Property="Foreground" Value="{DynamicResource SelectedText}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
@@ -982,6 +986,7 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SelectedBackground}" />
+                            <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="True" />
                             <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
                             <Setter Property="Foreground" Value="{DynamicResource SelectedText}" />
                         </Trigger>
@@ -1176,6 +1181,7 @@
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SelectedBackground}" />
+                            <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="True" />
                             <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
                             <Setter Property="Foreground" Value="{DynamicResource SelectedText}" />
                         </Trigger>
@@ -1207,6 +1213,7 @@
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SegmentBackground}" />
+                            <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="True" />
                             <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource BorderBrushColor}" />
                             <Setter TargetName="Content" Property="TextElement.FontWeight" Value="SemiBold" />
                             <Setter Property="Foreground" Value="{DynamicResource SegmentText}" />
@@ -1289,6 +1296,7 @@
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SelectedBackground}" />
+                            <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="True" />
                             <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
                             <Setter TargetName="Content" Property="TextElement.FontWeight" Value="SemiBold" />
                             <Setter Property="Foreground" Value="{DynamicResource SelectedText}" />
@@ -1704,6 +1712,7 @@
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SelectedBackground}" />
+                            <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="True" />
                             <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
                             <Setter TargetName="Content" Property="TextElement.FontWeight" Value="SemiBold" />
                             <Setter Property="Foreground" Value="{DynamicResource SelectedText}" />
@@ -1741,6 +1750,7 @@
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SegmentBackground}" />
+                            <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="True" />
                             <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource BorderBrushColor}" />
                             <Setter TargetName="Content" Property="TextElement.FontWeight" Value="SemiBold" />
                             <Setter Property="Foreground" Value="{DynamicResource SegmentText}" />
@@ -1839,6 +1849,7 @@
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SelectedBackground}" />
+                            <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="True" />
                             <Setter Property="Foreground" Value="{DynamicResource SelectedText}" />
                         </Trigger>
                     </ControlTemplate.Triggers>

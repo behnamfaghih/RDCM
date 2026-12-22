@@ -49,6 +49,18 @@ public static class UiAssist
     public static bool GetHasError(DependencyObject element) => (bool)element.GetValue(HasErrorProperty);
     public static void SetHasError(DependencyObject element, bool value) => element.SetValue(HasErrorProperty, value);
 
+    /// <summary>Set by a template on the part it paints in the selection colour, so what is inside follows in High Contrast.</summary>
+    public static readonly DependencyProperty IsOnSelectionProperty = DependencyProperty.RegisterAttached(
+        "IsOnSelection", typeof(bool), typeof(UiAssist), new PropertyMetadata(false, (part, e) =>
+        {
+            var dictionaries = ((FrameworkElement)part).Resources.MergedDictionaries;
+            if ((bool)e.NewValue) dictionaries.Add(ThemeManager.SelectionColors);
+            else dictionaries.Remove(ThemeManager.SelectionColors);
+        }));
+
+    public static bool GetIsOnSelection(DependencyObject element) => (bool)element.GetValue(IsOnSelectionProperty);
+    public static void SetIsOnSelection(DependencyObject element, bool value) => element.SetValue(IsOnSelectionProperty, value);
+
     /// <summary>A17: true while the connections being dragged can be dropped on this group header.</summary>
     public static readonly DependencyProperty IsDropTargetProperty = DependencyProperty.RegisterAttached(
         "IsDropTarget", typeof(bool), typeof(UiAssist), new FrameworkPropertyMetadata(false));

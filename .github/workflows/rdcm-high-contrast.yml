@@ -63,6 +63,10 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      # The runner's own screen is 1024x768: Windows draws nothing of a window past its edge, and 175% leaves too little room.
+      - name: Use a 1920x1080 screen
+        run: ./.github/scripts/Set-RdcmDisplayScale.ps1 -Percent 100 -Width 1920 -Height 1080
+
       - name: Run genuine High Contrast check
         timeout-minutes: 30
         env:

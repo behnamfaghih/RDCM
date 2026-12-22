@@ -435,7 +435,7 @@ public partial class MainWindow
         if (_commands.FindByShortcut(key, ShortcutModifiers(), inTextInput) is not { } command)
         {
             // With one session Ctrl+Tab has nowhere to go; WPF's own tab control would leave it for Home.
-            if (key == Key.Tab && Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) e.Handled = true;
+            if (key == Key.Tab && ShortcutModifiers().HasFlag(ModifierKeys.Control)) e.Handled = true;
             return;
         }
         command.Execute();

@@ -486,7 +486,7 @@
                                        ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
                             <Decorator x:Name="HomeSearch" Grid.Column="1" Margin="24,0,4,0" VerticalAlignment="Center" />
                             <Button x:Name="ImportButton" Grid.Column="2" Content="Import" Click="Import_Click" MinHeight="{DynamicResource HeaderButtonHeight}" Margin="8,0,0,0" VerticalAlignment="Center"
-                                    ToolTip="Import .rdp files or an RDPlex JSON export (or drop files on the window)" AutomationProperties.Name="Import connections" />
+                                    ToolTip="Import from RDCMan, mRemoteNG or .rdp files, or an RDPlex export (or drop files on the window)" AutomationProperties.Name="Import connections" />
                             <Button x:Name="MoreButton" Grid.Column="3" Click="CommandMenuButton_Click" Margin="8,0,0,0" Width="{DynamicResource HeaderButtonHeight}" Height="{DynamicResource HeaderButtonHeight}" Padding="0"
                                     VerticalAlignment="Center" local:UiAssist.Icon="&#xE712;" local:UiAssist.IconOnly="True" Content="More"
                                     ToolTip="More: add several, Quick Connect, templates, tags, export, restore and back up"
@@ -511,7 +511,7 @@
                                         <Separator />
                                         <MenuItem x:Name="ImportMenuItem" Header="Import connections…" Tag="connection.import"
                                                   Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xE8B5;"
-                                                  ToolTip="Import .rdp files or an RDPlex JSON export (or drop files on the window)"
+                                                  ToolTip="Import from RDCMan, mRemoteNG or .rdp files, or an RDPlex export (or drop files on the window)"
                                                   AutomationProperties.Name="Import connections" />
                                         <MenuItem x:Name="ExportMenuItem" Header="Export connections…" Tag="connection.export"
                                                   Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xEDE1;"

@@ -48,10 +48,14 @@ internal static class LayoutAuditMainWindow
             reserved.Bind(new IPEndPoint(IPAddress.Loopback, 0));
             MonitorLayout.Simulated = new(OneScreen(96), _ => { });
             var window = Create(folder.FullName, amount, ((IPEndPoint)reserved.LocalEndPoint!).Port);
+            // Its own default size, on a runner's small screen too.
+            var (width, height) = (window.Width, window.Height);
             try
             {
                 window.Show();
+                (window.Width, window.Height) = (width, height);
                 LayoutAuditWindows.Idle(window);
+                Check(Math.Abs(window.ActualWidth - width) <= 1 && Math.Abs(window.ActualHeight - height) <= 1, $"the main window has its default size, {width}x{height}, not {window.ActualWidth}x{window.ActualHeight}");
                 States(window, amount, scales, found);
             }
             finally
@@ -81,9 +85,9 @@ internal static class LayoutAuditMainWindow
             Host = text && index > Opened ? LongAddress : "127.0.0.1",
             Port = port,
             Username = text ? "CORPORATE-SERVICES\\administrator.reporting.database" : "LAB\\alex",
-            Group = text ? $"Asia Pacific/Australia/New South Wales/Sydney/Data centre two/Production/Database servers/{index}" : index < 4 ? "Sydney/Production" : "Sydney/Test",
+            Group = text ? $"Asia Pacific/Australia/New South Wales/Sydney/Data centre two/Production/Database servers/{index:00}" : index < 4 ? "Sydney/Production" : "Sydney/Test",
             Environment = text || index < 4 ? "Production" : index == 5 ? "Development" : null,
-            WakeOnLan = index == 1 ? new ProfileWakeOnLan { MacAddress = "00-00-5E-00-53-01" } : null
+            WakeOnLan = text || index == 1 ? new ProfileWakeOnLan { MacAddress = "00-00-5E-00-53-01" } : null
         })];
         var store = new ProfileStore(Path.Combine(folder, "connections.json"));
         store.Save(profiles);
@@ -128,6 +132,7 @@ internal static class LayoutAuditMainWindow
         var tabs = (TabControl)window.FindName("WorkspaceTabs");
         for (var count = 0; count < (amount == Amount.Long ? Opened : 1); count++)
             Invoke(window, "OpenTab", [typeof(ConnectionProfile)], window.Profiles[count]);
+        Check(window.Tabs.All(item => item.Identity.Host == "127.0.0.1"), "only addresses that refuse at once are opened");
         var tab = window.Tabs[^1];
         var deadline = DateTime.UtcNow.AddSeconds(60);
         while (window.Tabs.Any(item => item.Session.HasActiveSession) && DateTime.UtcNow < deadline) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
@@ -154,13 +159,15 @@ internal static class LayoutAuditMainWindow
 
         var commands = (CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(window)!;
         Set(RdpSessionState.Failed, RdpFailureCategory.TimedOut, "Remote Desktop can't connect to the remote computer for one of these reasons.");
-        // The first connection has a MAC address, so this panel has everything it can have.
+        // The connection has a MAC address, so this panel has everything it can have.
+        Check(tab.View!.WakeButton.IsVisible, "the failed session offers Wake and reconnect");
         Look("a failed session with every action", form: true);
         commands.Get("session.newwindow").Execute();
         LayoutAuditWindows.Idle(window);
         Look("a session in its own window", form: true);
         var separate = tab.SeparateWindow!;
         LayoutAuditWindows.AllowAnySize(separate);
+        Check(TextScale.Factor > 1 || (separate.Width >= 760 && separate.Height >= 640), $"a session's window opens large enough for its panel, not {separate.Width}x{separate.Height}");
         Audit(separate, "Session window, failed", amount, scales, found);
         // The fullest toolbar: connected, its identity not verified, and its connection changed since.
         tab.View.Apply(new RdpSessionSnapshot(tab.Snapshot!.Sequence + 1, RdpSessionState.Connected, RdpEndReason.None, "Connected · 2560 x 1440 · 150%", null, identity,
@@ -174,6 +181,7 @@ internal static class LayoutAuditMainWindow
         LayoutAuditWindows.Idle(separate);
         Check(tab.View.DisplayPopup.IsOpen, "the display popup is open while it's measured");
         Audit(separate, "Session window, connected, display popup", amount, scales, found);
+        Check(tab.View.DisplayPopup.IsOpen, "the display popup was open while it was measured");
         tab.View.DisplayButton.IsChecked = false;
         tab.View.DisplayPopup.StaysOpen = false;
         commands.Get("session.backtotabs").Execute();

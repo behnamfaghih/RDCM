@@ -268,8 +268,9 @@ internal static class ScreenshotTour
         Begin("opening the branch tabs", TimeSpan.FromMinutes(1));
         var tabs = new[] { "Brisbane branch server", "Warehouse kiosk 01", "Perth front desk", "Perth branch server" }
             .Select(name => OpenTab(window, name)).ToList();
-        SelectTab(window, tabs[^1]);
-        Select(window, Profile(window, "Perth branch server"));
+        // Home with the four sessions in the title bar shows more of RDPlex than a session that is still connecting.
+        ((TabControl)window.FindName("WorkspaceTabs")).SelectedItem = window.FindName("HomeTab");
+        Pump(TimeSpan.FromSeconds(1));
         Console.WriteLine($"Overview tabs: {Describe(window)}");
         void RequireConnecting()
         {

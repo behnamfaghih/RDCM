@@ -58,6 +58,7 @@
     <SolidColorBrush x:Key="InputStrokeBrush" Color="#7F8898" />
     <!-- Keyboard focus ring -->
     <SolidColorBrush x:Key="FocusStrokeBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="FocusInnerBrush" Color="Transparent" />
     <SolidColorBrush x:Key="ConnectedBrush" Color="#4CC38A" />
     <!-- Environments: a dot, and the text beside it. Colour is never the only cue; the name is always there. -->
     <SolidColorBrush x:Key="EnvironmentNoneBrush" Color="#98A1B1" />

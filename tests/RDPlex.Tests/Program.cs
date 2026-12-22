@@ -132,7 +132,7 @@ var testCount = 0;
 var failedTests = new List<string>();
 string? currentTest = null;
 // RDCM_CHECKS_MATCHING: run only the checks whose name contains this text, for a quicker loop while developing. The
-// verify script and CI never set it.
+// verify script and the required CI check never set it.
 var onlyMatching = Environment.GetEnvironmentVariable("RDCM_CHECKS_MATCHING");
 if (onlyMatching is { Length: > 0 })
 {

@@ -19,6 +19,50 @@ public static class ThemeManager
 
     private static Dictionary<string, Color> _palette = DarkPalette();
     private static bool _isDark = true;
+    private static bool _isHighContrast;
+
+    /// <summary>The roles that a chosen row can show, and that High Contrast draws in the selection's text colour there.</summary>
+    private static readonly string[] TextOnSelection =
+    [
+        "PrimaryText", "SecondaryText", "TertiaryText", "AccentText", "AccentBrush", "ChipText", "SuccessBrush", "WarningBrush", "FavoriteBrush",
+        "ErrorBrush", "ConnectedBrush", "BorderBrushColor", "StrongBorderBrush", "InputStrokeBrush", "CardBorder", "DividerBrush", "SearchMatchBackground",
+        "EnvironmentNoneBrush", "EnvironmentProductionBrush", "EnvironmentStagingBrush", "EnvironmentTestBrush", "EnvironmentDevelopmentBrush",
+        "EnvironmentProductionTextBrush", "EnvironmentStagingTextBrush", "EnvironmentTestTextBrush", "EnvironmentDevelopmentTextBrush"
+    ];
+
+    /// <summary>And those it draws in the selection colour itself: what lies behind a button, a key or a tag in the row.</summary>
+    private static readonly string[] BackgroundOnSelection =
+        ["ControlBackground", "ControlHover", "ControlPressed", "PanelHover", "CardBackground", "ChipBackground", "IconBackground", "SearchMatchText"];
+
+    /// <summary>One for each thread with windows, because the rows that use it belong to that thread.</summary>
+    [ThreadStatic]
+    private static ResourceDictionary? _selectionColors;
+
+    /// <summary>
+    /// High Contrast paints a chosen row in the system's selection colour, where the window's text colour can vanish, so
+    /// everything in the row uses the selection's own pair of colours. Empty in Light and Dark: their chosen rows keep
+    /// the usual colours. See <see cref="UiAssist.IsOnSelectionProperty"/>.
+    /// </summary>
+    internal static ResourceDictionary SelectionColors => _selectionColors ??= FillSelectionColors(new ResourceDictionary());
+
+    private static ResourceDictionary FillSelectionColors(ResourceDictionary colors)
+    {
+        foreach (var key in TextOnSelection) Fill(key, "SelectedText");
+        foreach (var key in BackgroundOnSelection) Fill(key, "SelectedBackground");
+        return colors;
+
+        void Fill(string key, string role)
+        {
+            if (!_isHighContrast)
+            {
+                colors.Remove(key);
+                return;
+            }
+            var brush = new SolidColorBrush(_palette[role]);
+            brush.Freeze();
+            colors[key] = brush;
+        }
+    }
 
     /// <summary>For checks: High Contrast's colours, also in a window that applies its settings when it opens.</summary>
     internal static bool SimulateHighContrast { get; set; }
@@ -27,6 +71,7 @@ public static class ThemeManager
     {
         var app = System.Windows.Application.Current;
         var highContrast = SystemParameters.HighContrast || SimulateHighContrast;
+        _isHighContrast = highContrast;
         _isDark = !highContrast && appearance switch
         {
             "Light" => false,
@@ -43,6 +88,7 @@ public static class ThemeManager
             brush.Freeze();
             app.Resources[key] = brush;
         }
+        FillSelectionColors(SelectionColors);
 
         TextScale.Apply(app.Resources, TextScale.Read());
 
@@ -163,6 +209,7 @@ public static class ThemeManager
         ["IconBackground"] = Rgb(0x263655),
         ["InputStrokeBrush"] = Rgb(0x7F8898),
         ["FocusStrokeBrush"] = Rgb(0xFFFFFF),
+        ["FocusInnerBrush"] = Colors.Transparent,
         ["ConnectedBrush"] = Rgb(0x4CC38A),
         ["EnvironmentNoneBrush"] = Rgb(0x98A1B1),
         ["EnvironmentProductionBrush"] = Rgb(0xF0788A),
@@ -222,6 +269,7 @@ public static class ThemeManager
         ["IconBackground"] = Rgb(0xE6EDFA),
         ["InputStrokeBrush"] = Rgb(0x7A8394),
         ["FocusStrokeBrush"] = Rgb(0x1A1E26),
+        ["FocusInnerBrush"] = Colors.Transparent,
         ["ConnectedBrush"] = Rgb(0x1E8E5A),
         ["EnvironmentNoneBrush"] = Rgb(0x7F8898),
         ["EnvironmentProductionBrush"] = Rgb(0xC4314B),
@@ -284,6 +332,7 @@ public static class ThemeManager
         ["IconBackground"] = SystemColors.ControlColor,
         ["InputStrokeBrush"] = SystemColors.WindowTextColor,
         ["FocusStrokeBrush"] = SystemColors.WindowTextColor,
+        ["FocusInnerBrush"] = SystemColors.HighlightTextColor,
         ["EnvironmentProductionBrush"] = SystemColors.WindowTextColor,
         ["EnvironmentStagingBrush"] = SystemColors.WindowTextColor,
         ["EnvironmentTestBrush"] = SystemColors.WindowTextColor,

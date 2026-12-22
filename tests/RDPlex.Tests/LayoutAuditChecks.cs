@@ -654,10 +654,14 @@ internal static class LayoutAuditChecks
                             problems.Add($"{where} ({dpi * 100 / 96}%, {size} size): the window changed from {before} to {window.ActualWidth}x{window.ActualHeight}");
                     }
                     var content = (FrameworkElement)window.Content;
-                    var popups = HomeChecks.Descendants<System.Windows.Controls.Primitives.Popup>(content).Where(popup => popup.IsOpen).Select(popup => (FrameworkElement)popup.Child);
-                    problems.AddRange(LayoutAudit.Problems(content, pagesMustFit).Concat(popups.SelectMany(popup => LayoutAudit.Problems(popup)))
+                    var popups = HomeChecks.Descendants<System.Windows.Controls.Primitives.Popup>(content).Where(popup => popup.IsOpen).Select(popup => (FrameworkElement)popup.Child).ToArray();
+                    problems.AddRange(LayoutAudit.Problems(content, pagesMustFit)
                         .Where(problem => !IsWaiting(name, problem))
                         .Select(problem => $"{where} ({amount} content, {dpi * 100 / 96}%, {size} size): {problem}"));
+                    // An open popup is a window of its own. It keeps its monitor's real scale and size, so it's measured once.
+                    if (dpi == scales[0] && size == "default")
+                        problems.AddRange(popups.SelectMany(popup => LayoutAudit.Problems(popup)
+                            .Select(problem => $"{where}, its popup ({amount} content, {System.Windows.Media.VisualTreeHelper.GetDpi(popup).PixelsPerInchX * 100 / 96:0}%): {problem}")));
                 }
                 if (pages is not null) pages.SelectedIndex = 0;
             }

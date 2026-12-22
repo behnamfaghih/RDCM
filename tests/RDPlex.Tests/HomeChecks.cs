@@ -153,15 +153,15 @@ internal static class HomeChecks
             Idle(window);
             string Marked(TextBlock block) => string.Concat(block.Inlines.OfType<Run>().Where(run => run.FontWeight == FontWeights.Bold).Select(run => run.Text));
             Expect(Marked(Part<TextBlock>("Alpha", "HomeName")) == "Alph" && Marked(Part<TextBlock>("Alpha", "HomeAddress")) == "" , "a search marks its match in the name");
-            search.Text = "127";
+            search.Text = "127.0";
             Idle(window);
-            Expect(Marked(Part<TextBlock>("Alpha", "HomeAddress")) == "127", "a search marks its match in the address");
+            Expect(Marked(Part<TextBlock>("Alpha", "HomeAddress")) == "127.0", "a search marks its match in the address");
 
             // A narrow window: the address goes under the name, and both are whole and marked.
             window.Width = window.MinWidth;
             Idle(window);
             var below = Part<TextBlock>("Alpha", "HomeAddressBelow");
-            Expect(window.IsNarrowHome && below.IsVisible && !Part<TextBlock>("Alpha", "HomeAddress").IsVisible && Marked(below) == "127", "in a narrow window the address is under the name, still marked");
+            Expect(window.IsNarrowHome && below.IsVisible && !Part<TextBlock>("Alpha", "HomeAddress").IsVisible && Marked(below) == "127.0", "in a narrow window the address is under the name, still marked");
             window.Width = 1200;
             search.Text = "";
             Idle(window);
@@ -263,6 +263,11 @@ internal static class HomeChecks
             Find<TabControl>(window, "WorkspaceTabs").SelectedItem = first.Container;
             Idle(window);
             Expect(Math.Abs(column.ActualWidth - 400) < 1, $"the list beside a session keeps its width after a visit to Home ({column.ActualWidth})");
+            column.Width = new GridLength(440);
+            Idle(window);
+            typeof(MainWindow).GetMethod("SetAppearance", NonPublicInstance)!.Invoke(window, ["Dark"]);
+            Idle(window);
+            Expect(Math.Abs(column.ActualWidth - 440) < 1, $"the list keeps the width it was dragged to when the theme changes ({column.ActualWidth})");
 
             // Many pinned views scroll; they don't push the connections out.
             var pins = Find<FrameworkElement>(window, "PinnedViewsScroller");
@@ -309,8 +314,39 @@ internal static class HomeChecks
             Idle(window);
             Find<Button>(window, "CommandPaletteButton").Focus();
             Shift(Find<Button>(window, "CommandPaletteButton"));
-            for (var step = 0; step < 6 && System.Windows.Input.Keyboard.FocusedElement is UIElement stop and not TabItem; step++) Shift(stop);
-            Expect(ReferenceEquals(tabs.SelectedItem, second.Container), $"Shift+Tab back into the tabs stays on the chosen one ({Where()})");
+            for (var step = 0; step < 60 && System.Windows.Input.Keyboard.FocusedElement is UIElement stop and not TabItem; step++) Shift(stop);
+            Expect(ReferenceEquals(tabs.SelectedItem, second.Container) && ReferenceEquals(System.Windows.Input.Keyboard.FocusedElement, second.Container), $"Shift+Tab back into the tabs stays on the chosen one ({Where()})");
+
+            // In a full strip the arrow keys reach the tabs that have scrolled out of view, one after the other.
+            WorkspaceTab last = second;
+            for (var count = 0; count < 10; count++) last = open("Charlie");
+            void Arrow(Key way)
+            {
+                (System.Windows.Input.Keyboard.FocusedElement as UIElement)?.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, way) { RoutedEvent = UIElement.KeyDownEvent });
+                Idle(window);
+            }
+            last.Container.Focus();
+            for (var back = window.Tabs.Count - 2; back >= 0; back--)
+            {
+                Arrow(Key.Left);
+                Expect(ReferenceEquals(tabs.SelectedItem, window.Tabs[back].Container), $"the left arrow key goes to tab {back + 1} of {window.Tabs.Count} ({Where()})");
+            }
+            Arrow(Key.Left);
+            Expect(ReferenceEquals(tabs.SelectedItem, home), $"and then to Home ({Where()})");
+            for (var next = 0; next < window.Tabs.Count; next++)
+            {
+                Arrow(Key.Right);
+                Expect(ReferenceEquals(tabs.SelectedItem, window.Tabs[next].Container), $"the right arrow key goes to tab {next + 1} of {window.Tabs.Count} ({Where()})");
+            }
+
+            // With one session Ctrl+Tab has nowhere to go, and doesn't leave it for Home as WPF's own tabs would.
+            foreach (var other in window.Tabs.Where(item => item != first).ToArray()) { window.Tabs.Remove(other); tabs.Items.Remove(other.Container); }
+            tabs.SelectedItem = first.Container;
+            Idle(window);
+            window.ShortcutModifiers = () => ModifierKeys.Control;
+            var key = new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, Key.Tab) { RoutedEvent = UIElement.PreviewKeyDownEvent };
+            first.Container.RaiseEvent(key);
+            Expect(key.Handled && ReferenceEquals(tabs.SelectedItem, first.Container), "Ctrl+Tab with one session stays on it");
 
             Report(failed);
 
@@ -439,8 +475,10 @@ internal static class HomeChecks
         var settings = new AppSettingsStore(Path.Combine(folder.FullName, "settings.json"));
         settings.Save(new AppSettings { Appearance = "Light", FavoriteProfileIds = [profiles[0].Id], MainWindow = WindowPlacementSettings.CenteredOn(MonitorLayout.GetMonitors()[0], 1200, 760) });
         var window = new MainWindow(store, settings) { ShowActivated = false, ShowInTaskbar = false };
+        LayoutAuditWindows.AllowAnySize(window);
         var tabs = Find<TabControl>(window, "WorkspaceTabs");
         window.Show();
+        (window.Width, window.Height) = (1200, 760);
         Idle(window);
         try
         {

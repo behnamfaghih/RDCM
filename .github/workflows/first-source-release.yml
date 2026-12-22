@@ -126,4 +126,4 @@ jobs:
         run: |
           dotnet run --project .\tests\RDPlex.Tests\RDPlex.Tests.csproj -c Release --no-restore | Tee-Object -Variable output
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if ($output -match 'TITLE BAR standard') { throw "The tabs weren't in the title bar, so this job checked the wrong layout." }
+          if ($output -match 'TITLE BAR standard' -or -not ($output -match '^PASS Home: the title bar')) { throw "The tabs in the title bar weren't checked." }

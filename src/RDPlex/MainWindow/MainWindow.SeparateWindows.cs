@@ -75,7 +75,7 @@ public partial class MainWindow
             System.Windows.Input.FocusManager.SetFocusedElement(this, tab.Container);
         }
         tab.Container.Content = CreateSeparatePlaceholder(tab);
-        // As large as the page it leaves, without the tabs and the connection list, so the remote desktop keeps its size.
+        // As large as the page it leaves, without the tabs and the connection list, so the remote desktop keeps about the size it had.
         var page = (FrameworkElement)WorkspaceTabs.Template.FindName("PART_SelectedContentHost", WorkspaceTabs);
         var window = new SessionWindow(view, SessionLabel(tab), Icon)
         {

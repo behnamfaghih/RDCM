@@ -91,6 +91,7 @@ public partial class MainWindow
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsLargeText)));
         foreach (var section in ConnectionSections.Children.OfType<RadioButton>()) UiAssist.SetIconOnly(section, !_onHome && IsLargeText);
+        if (!_onHome && !_settings.SidebarCollapsed) KeepSidebarWidth();
         ApplySidebar();
         UpdateHome();
         UpdateStrip();
@@ -162,8 +163,10 @@ public partial class MainWindow
             MovePart(ListTools, home ? HomeTools : PaneTools);
             ConnectionSections.Columns = home ? 1 : 3;
             foreach (var section in ConnectionSections.Children.OfType<RadioButton>())
+            {
                 section.SetResourceReference(StyleProperty, home ? "NavSection" : "PaneSection");
-            foreach (var section in ConnectionSections.Children.OfType<RadioButton>()) UiAssist.SetIconOnly(section, !home && IsLargeText);
+                UiAssist.SetIconOnly(section, !home && IsLargeText);
+            }
             UiAssist.SetIconOnly(ConnectionFiltersButton, !home);
             UiAssist.SetIconOnly(SavedViewsButton, !home);
             HomeNavigation.Visibility = HomeHeader.Visibility = ListHeader.Visibility = home ? Visibility.Visible : Visibility.Collapsed;

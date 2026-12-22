@@ -281,7 +281,7 @@ internal static class EnvironmentLabelChecks
             var dev = window.Profiles.Single(profile => profile.Name == "Synthetic dev");
 
             var prodRow = Row(list, prod);
-            Check(Descendants<EnvironmentBadge>(prodRow).Single().Label.Text == "Production" &&
+            Check(Descendants<EnvironmentBadge>(prodRow).Single(badge => badge.IsVisible).Label.Text == "Production" &&
                   AutomationProperties.GetItemStatus(prodRow).StartsWith("Production environment", StringComparison.Ordinal),
                 "the Production row shows PROD and screen readers hear Production environment");
 
