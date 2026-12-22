@@ -1,6 +1,6 @@
 # Workspace backup
 
-In RDPlex, choose **Back up workspace** in the command bar or open **Go to…** and run **Create workspace backup…**. Review the category counts, choose whether to include profile Notes, then select a new filename on a local drive. RDPlex verifies the file before publishing it. To keep any previous backup, choose a different filename.
+In RDPlex, choose **Back up workspace…** in the **…** menu on Home or open **Go to…** and run **Create workspace backup…**. Review the category counts, choose whether to include profile Notes, then select a new filename on a local drive. RDPlex verifies the file before publishing it. To keep any previous backup, choose a different filename.
 
 To work by keyboard, press Tab through the review and Space to change the Notes and passphrase checkboxes. With a passphrase, Tab then reaches **Passphrase** (`Alt+A`) and **Confirm passphrase** (`Alt+F`). Activate **Choose location**, then enter a filename and confirm **Save** in the Windows dialog. RDPlex reports **Workspace backup created and verified** after publication.
 

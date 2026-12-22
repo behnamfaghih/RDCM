@@ -11,11 +11,11 @@
 
 ## What sets it apart
 
-- **Every session in a tab.** RDPlex hosts the Windows Remote Desktop control itself: no separate mstsc windows, a window of its own for any session when you want one, full screen on one monitor or across all of them, and your last set of sessions back at startup if you ask.
+- **Home and sessions in one row of tabs.** Favourites, groups and every connection are on Home, and each session has its own tab, as in a browser. RDPlex hosts the Windows Remote Desktop control itself: no separate mstsc windows, a window of its own for any session when you want one, full screen on one monitor or across all of them, and your last set of sessions back at startup if you ask.
 - **Bring your connections over.** Import RDCMan `.rdg` and mRemoteNG files with their groups, and `.rdp` files. You review every import before it's saved, and RDPlex never keeps or decrypts the passwords those files may hold.
 - **RD Gateway per connection.** Reach computers behind a Remote Desktop Gateway, with bypass for local addresses and one shared sign-in when you want it.
 - **No passwords in RDPlex.** Windows Security signs you in and can remember the sign-in. RDPlex never stores, shows or logs a password, and its saved files hold none.
-- **Recover in the same tab.** A failed tab says what went wrong, **Check connection** tests the name and port (for many connections at once too), **Reconnect when available** reconnects once the computer answers, and **Wake and reconnect** wakes it first with Wake-on-LAN.
+- **Recover in the same tab.** A failed tab says what went wrong, **Check connection** tests the name and port (for many connections at once too), **Reconnect when it's available** waits until the computer answers, and **Wake and reconnect** wakes it first with Wake-on-LAN.
 - **Changes you can review and undo.** Imports and bulk edits show what will change and save a recovery point first, `Ctrl+Z` undoes the last connection change, and a file written by a newer RDPlex is kept aside, never lost.
 
 RDPlex is keyboard-first (**Go to…**, `Ctrl+Shift+P`, reaches every connection, session and command), labels Production connections and asks before connecting to them, follows Windows High Contrast and draws sharply on every monitor's scale ([accessibility](docs/ACCESSIBILITY.md)). It's free, open source and has no cloud service, telemetry or third-party runtime dependency.
@@ -37,7 +37,7 @@ The installer is **unsigned**, so Windows may show an Unknown Publisher or Smart
 ## Quick start
 
 1. Start **RDPlex** from the Start menu.
-2. Add your computers: **Import connections…** reads RDCMan, mRemoteNG and `.rdp` files (up to 1,000 connections at once) or an RDPlex export; **New connection…** (`Ctrl+N`) adds one; **Add several connections…** takes a list or a range such as `web[01-12].example.com`.
+2. Add your computers: **Import** reads RDCMan, mRemoteNG and `.rdp` files (up to 1,000 connections at once) or an RDPlex export; **New connection** (`Ctrl+N`) adds one; **Add several connections…** takes a list or a range such as `web[01-12].example.com`.
 3. Double-click a connection, or select it and press `Enter`. Windows asks you to sign in, and the desktop opens in a tab.
 4. Press `Ctrl+Shift+P` for **Go to…** and `F1` for every keyboard shortcut.
 
