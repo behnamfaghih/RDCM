@@ -134,7 +134,7 @@
                                 </StackPanel>
                             </Grid>
                             <Label Content="En_vironment" Target="{Binding ElementName=EnvironmentBox}" Margin="0,16,0,8" />
-                            <local:SegmentedList x:Name="EnvironmentBox" ItemsPanel="{StaticResource EqualSegments}" AutomationProperties.Name="Environment" ItemTemplate="{StaticResource EnvironmentChoice}"
+                            <local:SegmentedList x:Name="EnvironmentBox" ItemsPanel="{StaticResource FullWidthSegments}" AutomationProperties.Name="Environment" ItemTemplate="{StaticResource EnvironmentChoice}"
                                                  AutomationProperties.HelpText="Shown on the connection, its tabs and the session toolbar. RDPlex can ask before connecting to Production." />
                             <TextBlock x:Name="EnvironmentHint" Style="{StaticResource FieldHintText}" />
                             <TextBlock x:Name="EnvironmentError" Style="{StaticResource FieldErrorText}" />
@@ -165,10 +165,10 @@
 
                     <StackPanel x:Name="DisplayPage">
                         <local:SettingRow Icon="&#xE740;" Title="R_esolution" Description="Follows the tab, or stays at one size">
-                            <ComboBox x:Name="DisplayResolution" Width="180" DisplayMemberPath="Label" AutomationProperties.Name="Resolution for new tabs" />
+                            <ComboBox x:Name="DisplayResolution" MinWidth="180" DisplayMemberPath="Label" AutomationProperties.Name="Resolution for new tabs" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xE8E9;" Title="_DPI scale" Description="Size of text and apps on the remote computer">
-                            <ComboBox x:Name="DisplayScale" Width="180" DisplayMemberPath="Label" AutomationProperties.Name="DPI scale for new tabs" />
+                            <ComboBox x:Name="DisplayScale" MinWidth="180" DisplayMemberPath="Label" AutomationProperties.Name="DPI scale for new tabs" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xE8A9;" Title="Start in _full screen" Description="Ctrl+Alt+Break returns to the tab">
                             <CheckBox x:Name="DisplayStartFullScreen" Style="{StaticResource Switch}" AutomationProperties.Name="Start in full screen"

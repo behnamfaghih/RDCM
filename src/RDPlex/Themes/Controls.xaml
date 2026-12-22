@@ -1140,6 +1140,9 @@
          Lists
          =================================================================== -->
     <Style TargetType="ListBox">
+        <Setter Property="ItemsPanel">
+            <Setter.Value><ItemsPanelTemplate><local:RowPanel /></ItemsPanelTemplate></Setter.Value>
+        </Setter>
         <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
         <Setter Property="Background" Value="{StaticResource TransparentBrush}" />
         <Setter Property="BorderThickness" Value="0" />
@@ -1214,7 +1217,7 @@
     </Style>
 
     <!-- For segments across the width of a form. -->
-    <ItemsPanelTemplate x:Key="EqualSegments"><UniformGrid Rows="1" /></ItemsPanelTemplate>
+    <ItemsPanelTemplate x:Key="FullWidthSegments"><local:SegmentPanel /></ItemsPanelTemplate>
 
     <Style TargetType="local:SegmentedList">
         <Setter Property="Background" Value="{DynamicResource TrackBackground}" />
