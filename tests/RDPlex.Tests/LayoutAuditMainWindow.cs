@@ -131,10 +131,13 @@ internal static class LayoutAuditMainWindow
         foreach (var role in new[] { "PopupBackground", "PanelHover", "PrimaryText" })
             Check(((System.Windows.Media.SolidColorBrush)menu.FindResource(role)).Color == ((System.Windows.Media.SolidColorBrush)Application.Current.Resources[role]).Color,
                 $"the row's menu keeps the window's {role}");
-        // A menu taller than the screen scrolls to the command the keyboard reaches.
+        // A menu taller than the screen scrolls to the command the keyboard reaches: Up in a menu that has just opened goes to the last one.
         var last = menu.Items.OfType<MenuItem>().Last(item => item is { IsVisible: true, IsEnabled: true });
-        last.Focus();
+        menu.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(menu)!, 0, System.Windows.Input.Key.Up)
+            { RoutedEvent = System.Windows.Input.Keyboard.KeyDownEvent });
         LayoutAuditWindows.Idle(window);
+        Check(last.IsHighlighted, "the Up key goes to the menu's last command");
+        found.AddRange(LayoutAudit.Problems(menu).Where(problem => problem.StartsWith("High Contrast", StringComparison.Ordinal)).Select(problem => $"{where}, the row's menu on its last command: {problem}"));
         var end = last.TranslatePoint(new System.Windows.Point(0, last.ActualHeight), menu).Y;
         Check(end > 0 && end <= menu.ActualHeight, $"the menu's last command comes into view ({end:0} of {menu.ActualHeight:0})");
         menu.IsOpen = false;
@@ -178,6 +181,10 @@ internal static class LayoutAuditMainWindow
         LayoutAuditWindows.Idle(window);
         Check(list.ItemContainerGenerator.ContainerFromItem(list.SelectedItem) is ListBoxItem { IsSelected: true, IsVisible: true }, "the list beside the session shows its chosen row");
         FromChosenRow(window, list, $"Main window, the list beside a session ({amount} content)", found);
+        var chosen = list.SelectedItem;
+        list.SelectAll();
+        Look("a session beside several selected connections");
+        list.SelectedItem = chosen;
         var identity = amount == Amount.Long ? tab.Identity with { Host = LongAddress } : tab.Identity;
 
         void Set(RdpSessionState state, RdpFailureCategory? failure = null, string? detail = null) => Invoke(window, "ApplySnapshot", [typeof(WorkspaceTab), typeof(RdpSessionSnapshot)], tab,

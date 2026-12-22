@@ -29,9 +29,9 @@ public partial class MainWindow
             ? TimeSpan.FromTicks(Math.Max(0, (RecoveryClock.Now - since).Ticks))
             : null;
 
-    /// <summary>The tab's tooltip as it opens: its address, user and group, then how long it has been connected.</summary>
+    /// <summary>The tab's tooltip as it opens: its name when the tab shortens it, its address, user and group, then how long it has been connected.</summary>
     private string SessionToolTip(WorkspaceTab tab) =>
-        WorkspaceTab.Describe(tab.Identity) + (SessionDuration(tab) is { } duration ? $"\nConnected for {FormatDuration(duration)}" : "");
+        (tab.HeaderLabel.IsShortened ? tab.HeaderLabel.FullName + "\n" : "") + WorkspaceTab.Describe(tab.Identity) + (SessionDuration(tab) is { } duration ? $"\nConnected for {FormatDuration(duration)}" : "");
 
     private static string FormatDuration(TimeSpan duration) => duration switch
     {

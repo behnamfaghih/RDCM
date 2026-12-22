@@ -147,7 +147,8 @@ internal static class HomeChecks
                 return Descendants<T>(list.ItemContainerGenerator.ContainerFromItem(profile)).Single(part => part.Name == name);
             }
 
-            // The search marks what matched, in the name and in the address.
+            // The search marks what matched, in the name and in the address (in its own column, which a wide window has).
+            window.Width = 1280;
             var search = Find<TextBox>(window, "SearchBox");
             search.Text = "alph";
             Idle(window);
@@ -155,7 +156,7 @@ internal static class HomeChecks
             Expect(Marked(Part<TextBlock>("Alpha", "HomeName")) == "Alph" && Marked(Part<TextBlock>("Alpha", "HomeAddress")) == "" , "a search marks its match in the name");
             search.Text = "127.0";
             Idle(window);
-            Expect(Marked(Part<TextBlock>("Alpha", "HomeAddress")) == "127.0", "a search marks its match in the address");
+            Expect(Part<TextBlock>("Alpha", "HomeAddress") is { IsVisible: true } address && Marked(address) == "127.0", "a search marks its match in the address");
 
             // A narrow window: the address goes under the name, and both are whole and marked.
             window.Width = window.MinWidth;
@@ -365,6 +366,81 @@ internal static class HomeChecks
     private static void Report(List<string> failed) => Check(failed.Count == 0, string.Join("; ", failed));
 
     /// <summary>What Windows is told about each part of the strip, and that Windows' own title bar comes back when the tabs leave it.</summary>
+    /// <summary>Several connections are chosen together: their number and what can be done with them stand above the list.</summary>
+    public static void Selection()
+    {
+        WithWindow((window, _) =>
+        {
+            var failed = new List<string>();
+            void Expect(bool okay, string scenario) { if (!okay) failed.Add(scenario); }
+            var list = Find<ListBox>(window, "ConnectionsList");
+            var tools = Find<FrameworkElement>(window, "SelectionTools");
+            var filters = Find<Button>(window, "ConnectionFiltersButton");
+            var count = Find<TextBlock>(window, "SelectionCountText");
+            Button[] RowButtons() => [.. list.SelectedItems.Cast<ConnectionProfile>().SelectMany(profile => Descendants<Button>(list.ItemContainerGenerator.ContainerFromItem(profile))).Where(button => button.IsVisible)];
+            list.SelectedIndex = 0;
+            Idle(window);
+            Expect(!tools.IsVisible && filters.IsVisible && RowButtons().Length == 3, $"one chosen connection has its own buttons, and the list its tools ({RowButtons().Length})");
+
+            foreach (var index in new[] { 1, 2 }) list.SelectedItems.Add(list.Items[index]);
+            Idle(window);
+            var (connect, edit, more) = (Find<Button>(window, "ConnectSelectedButton"), Find<Button>(window, "EditSelectedButton"), Find<Button>(window, "MoreSelectedButton"));
+            Expect(count.IsVisible && count.Text == "3 selected" && tools.IsAncestorOf(count) && connect.IsVisible && edit.IsVisible && more.IsVisible && !filters.IsVisible,
+                "with three chosen, Connect, Edit and … stand beside their number");
+            Expect(new[] { connect, edit, more }.Select(AutomationProperties.GetName).SequenceEqual(
+                ["Connect to all 3 selected connections", "Edit 3 selected connections together", "More actions for 3 selected connections"]), "their names say that they act on all three");
+            Expect(RowButtons().Length == 0, $"no chosen row offers something for itself alone ({RowButtons().Length} buttons)");
+            more.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Idle(window);
+            Expect(list.ContextMenu is { IsOpen: true } menu && ReferenceEquals(menu.PlacementTarget, more) && list.SelectedItems.Count == 3, "… opens the list's menu below it, for all three");
+            list.ContextMenu!.IsOpen = false;
+            Idle(window);
+            connect.Focus();
+            connect.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Idle(window);
+            Expect(window.Tabs.Count == 3, $"Connect opens all three ({window.Tabs.Count})");
+
+            // Beside a session the list has no room for words: the number stays in its own line, and the buttons are icons.
+            Expect(!window.IsHomeShown && count.IsVisible && !tools.IsAncestorOf(count) && connect.IsVisible && UiAssist.GetIconOnly(connect) && UiAssist.GetIconOnly(edit) && !filters.IsVisible,
+                "the list beside a session has them too, as icons");
+            connect.Focus();
+            list.SelectedIndex = 1;
+            Idle(window);
+            Expect(!tools.IsVisible && filters.IsVisible && list.IsKeyboardFocusWithin, $"with one left, the list's tools are back and the keyboard is in the list ({System.Windows.Input.Keyboard.FocusedElement})");
+            Check(failed.Count == 0, string.Join("; ", failed));
+        });
+    }
+
+    /// <summary>Tabs whose names start alike can be told apart when they're narrow.</summary>
+    public static void TabNames()
+    {
+        static string Shown(string name, double width)
+        {
+            var label = new TabName { FullName = name };
+            label.Measure(new System.Windows.Size(width, 40));
+            Check(AutomationProperties.GetName(label.Child) == name, "a screen reader always gets the whole name");
+            Check(label.IsShortened == (label.Text != name), "the tab knows whether its name is shortened");
+            Check(label.DesiredSize.Width <= width + 0.5, $"'{label.Text}' fits in {width}");
+            return label.Text;
+        }
+        Check(Shown("Payments application server 9", double.PositiveInfinity) == "Payments application server 9" && Shown("SQL 01", 100) == "SQL 01", "a name that fits is whole");
+        var (nine, ten) = (Shown("Payments application server 9", 110), Shown("Payments application server 10", 110));
+        Check(nine.StartsWith("Payments", StringComparison.Ordinal) && nine.EndsWith("… 9", StringComparison.Ordinal) && ten.EndsWith("… 10", StringComparison.Ordinal), $"a shortened name keeps its last word ({nine}, {ten})");
+        Check(Shown("melbourne-production-gateway-02", 110) is var one && one.StartsWith("melb", StringComparison.Ordinal) && one.EndsWith("ay-02", StringComparison.Ordinal), "a name of one word keeps its last characters");
+        Check(Shown("Payments application server 9", 4) == "Payments application server 9", "with no room at all the name is left to the ordinary ellipsis");
+
+        WithWindow((window, open) =>
+        {
+            var tab = open("Alpha");
+            string Tip() => (string)typeof(MainWindow).GetMethod("SessionToolTip", NonPublicInstance)!.Invoke(window, [tab])!;
+            Check(!Tip().Contains("Alpha", StringComparison.Ordinal), $"a tab that shows its whole name doesn't repeat it in its tooltip ({Tip()})");
+            tab.HeaderLabel.FullName = "Payments application server in the second data centre 9";
+            Idle(window);
+            Check(tab.HeaderLabel.IsShortened && tab.HeaderLabel.Text.EndsWith("… 9", StringComparison.Ordinal) && Tip().StartsWith(tab.HeaderLabel.FullName + "\n", StringComparison.Ordinal),
+                $"a shortened name is whole in the tab's tooltip ({tab.HeaderLabel.Text}; {Tip()})");
+        });
+    }
+
     public static void TitleBar()
     {
         if (Environment.OSVersion.Version.Build < 22000 || SystemParameters.HighContrast)

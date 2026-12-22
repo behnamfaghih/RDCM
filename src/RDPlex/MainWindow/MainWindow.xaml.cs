@@ -13,7 +13,6 @@ using Button = System.Windows.Controls.Button;
 using ComboBox = System.Windows.Controls.ComboBox;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using Orientation = System.Windows.Controls.Orientation;
-using TextTrimming = System.Windows.TextTrimming;
 using VerticalAlignment = System.Windows.VerticalAlignment;
 
 namespace RDCM;
@@ -830,13 +829,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         tab.HeaderMark = new SessionMark { Margin = new Thickness(0, 0, 8, 0) };
         Add(tab.HeaderMark, 0);
 
-        tab.HeaderLabel = new TextBlock
+        tab.HeaderLabel = new TabName
         {
-            Text = identity.Name,
+            FullName = identity.Name,
             VerticalAlignment = VerticalAlignment.Center,
             MaxWidth = 180,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
-            TextTrimming = TextTrimming.CharacterEllipsis
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Left
         };
         Add(tab.HeaderLabel, 1);
 
@@ -1548,6 +1546,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             AutomationProperties.SetName(ConnectSelectedMenuItem,
                 count > 1 ? $"Connect to all {count} selected connections" : "Connect to all selected connections");
         }
+        ShowSelectionTools(count);
         UpdateSelectionAnnouncement(count);
         var isFavorite = selected is not null && _favoriteIds.Contains(selected.Id);
         FavoriteMenuItem.Header = isFavorite ? "Remove from favourites" : "Add to favourites";
@@ -1997,7 +1996,7 @@ public sealed class WorkspaceTab(SessionIdentity identity, EmbeddedRdpControl se
     /// <summary>B18: when the tab's connection started (RDCM's clock), or null when it isn't connected. Never saved.</summary>
     public TimeSpan? ConnectedSince { get; set; }
     public TabItem Container { get; set; } = new();
-    public TextBlock HeaderLabel { get; set; } = new();
+    public TabName HeaderLabel { get; set; } = new();
 
     /// <summary>A15: the environment badge after the tab name.</summary>
     public EnvironmentBadge? HeaderBadge { get; set; }
@@ -2014,7 +2013,7 @@ public sealed class WorkspaceTab(SessionIdentity identity, EmbeddedRdpControl se
         private set
         {
             _identity = value;
-            HeaderLabel.Text = value.Name;
+            HeaderLabel.FullName = value.Name;
             if (HeaderBadge is not null) HeaderBadge.Environment = value.Environment;
             View?.SetEnvironment(value.Environment);
             Container.ToolTip = Describe(value);

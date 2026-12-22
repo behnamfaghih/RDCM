@@ -524,6 +524,8 @@ internal static class ScreenshotTour
 
     private static void Shot(string name, params Window[] windows)
     {
+        // The runner's mouse pointer may rest over a window, and would light up what is under it.
+        foreach (var window in windows) window.IsHitTestVisible = false;
         windows[0].UpdateLayout();
         Pump(TimeSpan.FromSeconds(0.4));
         var captures = windows.Select(window =>

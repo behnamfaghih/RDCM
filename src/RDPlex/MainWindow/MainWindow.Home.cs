@@ -175,14 +175,14 @@ public partial class MainWindow
             PinnedViewsScroller.MaxHeight = home ? double.PositiveInfinity : PinnedPaneHeight * TextScale.WindowFactor;
             MovePart(ListStatus, home ? HomeStatus : PaneStatus);
             MovePart(ListTools, home ? HomeTools : PaneTools);
+            PlaceSelectionCount();
             ConnectionSections.Columns = home ? 1 : 3;
             foreach (var section in ConnectionSections.Children.OfType<RadioButton>())
             {
                 section.SetResourceReference(StyleProperty, home ? "NavSection" : "PaneSection");
                 UiAssist.SetIconOnly(section, !home && IsLargeText);
             }
-            UiAssist.SetIconOnly(ConnectionFiltersButton, !home);
-            UiAssist.SetIconOnly(SavedViewsButton, !home);
+            foreach (var button in ListButtons) UiAssist.SetIconOnly(button, !home);
             HomeNavigation.Visibility = HomeHeader.Visibility = ListHeader.Visibility = home ? Visibility.Visible : Visibility.Collapsed;
             PaneHeader.Visibility = home ? Visibility.Collapsed : Visibility.Visible;
             FavouritesPanel.Visibility = Visibility.Collapsed;
@@ -211,6 +211,17 @@ public partial class MainWindow
         else if (rowFocused) FocusSelectedConnection();
         else if (focused is not { IsVisible: true } || !focused.Focus()) SearchBox.Focus();
     }
+
+    /// <summary>The number of selected connections stands beside what can be done with them; where there is no room, in the line with the list's count.</summary>
+    private void PlaceSelectionCount()
+    {
+        var beside = _onHome && !IsTightHome;
+        MovePart(SelectionCountText, beside ? HomeSelection : PaneSelection);
+        SelectionCountText.SetResourceReference(StyleProperty, beside ? "BodyStrongText" : "CaptionText");
+    }
+
+    /// <summary>The list's buttons with a word, which keep only their icon where there is little room.</summary>
+    private Button[] ListButtons => [ConnectionFiltersButton, SavedViewsButton, ConnectSelectedButton, EditSelectedButton];
 
     private static void MovePart(UIElement part, Decorator host)
     {
@@ -250,12 +261,13 @@ public partial class MainWindow
         Grid.SetColumn(HomeSearch, IsTightHome ? 0 : 1);
         Grid.SetColumnSpan(HomeSearch, IsTightHome ? 5 : 1);
         UiAssist.SetIcon(NewButton, IsTightHome ? "\uE710" : null);
-        foreach (var button in new[] { NewButton, ConnectionFiltersButton, SavedViewsButton }) UiAssist.SetIconOnly(button, IsTightHome);
+        foreach (var button in ListButtons.Append(NewButton)) UiAssist.SetIconOnly(button, IsTightHome);
         ListHeading.MaxWidth = ConnectionsPage.ActualWidth * (IsTightHome ? TightHeadingShare : HeadingShare);
         Grid.SetRow(HomeStatus, IsTightHome ? 1 : 0);
         Grid.SetColumn(HomeStatus, IsTightHome ? 0 : 1);
         Grid.SetColumnSpan(HomeStatus, IsTightHome ? 3 : 1);
         HomeStatus.Margin = IsTightHome ? default : new Thickness(12, 0, 12, 0);
+        PlaceSelectionCount();
         UpdateHomeGroups();
         UpdateFavouriteCards();
         ListHeading.Text = _groupFilter is { } group ? group.Replace("/", " / ", StringComparison.Ordinal)
@@ -376,12 +388,19 @@ public partial class MainWindow
     private void RowMore_Click(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
-        if (sender is not Button { DataContext: ConnectionProfile profile } button || ConnectionsList.ContextMenu is not { } menu) return;
+        if (sender is not Button { DataContext: ConnectionProfile profile } button) return;
         if (!ConnectionsList.SelectedItems.Contains(profile)) SelectOnly(profile);
-        UpdateWakeMenuItem();
         // Placed from the list, not from the button: a menu takes its colours from what it is placed on, and the button is in a chosen row.
-        menu.PlacementTarget = ConnectionsList;
-        menu.PlacementRectangle = new Rect(button.TranslatePoint(default, ConnectionsList), button.RenderSize);
+        OpenListMenu(ConnectionsList, new Rect(button.TranslatePoint(default, ConnectionsList), button.RenderSize));
+    }
+
+    /// <summary>The list's menu below a button. Empty means the target itself.</summary>
+    private void OpenListMenu(UIElement target, Rect button)
+    {
+        if (ConnectionsList.ContextMenu is not { } menu) return;
+        UpdateWakeMenuItem();
+        menu.PlacementTarget = target;
+        menu.PlacementRectangle = button;
         menu.Placement = PlacementMode.Bottom;
         menu.Closed += Reset;
         menu.IsOpen = true;

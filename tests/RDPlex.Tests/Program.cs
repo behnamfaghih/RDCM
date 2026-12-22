@@ -447,6 +447,9 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         HomeChecks.Kept);
     Run("Home keyboard: Tab leaves the tabs for the page, the arrow keys go between them, and Shift+Tab comes back to the chosen one",
         HomeChecks.Keyboard);
+    Run("Home selection: with several connections chosen, their number, Connect, Edit and … stand above the list, and no row offers something for itself alone",
+        HomeChecks.Selection);
+    Run("Home tabs: a name that doesn't fit keeps its end, and the tab's tooltip has it whole", HomeChecks.TabNames);
     Run("Home: the title bar keeps dragging, double-click, the system menu and Windows' own buttons, and Windows' title bar returns when it's off", HomeChecks.TitleBar);
     Run("S14 shortcut reference: the named list takes focus, Page Down and Page Up scroll it and Tab reaches Close",
         DialogTemplateChecks.ShortcutPaging);

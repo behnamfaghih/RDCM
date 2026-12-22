@@ -147,6 +147,14 @@ internal static class LayoutAuditChecks
                 Expect("High Contrast", Chosen(System.Windows.SystemColors.HighlightBrush));
                 Expect("", Chosen("SecondaryText"));
             }
+            // The command or choice that the keyboard is on: the ordinary hover colour is the window's own colour in Windows' contrast themes.
+            foreach (var item in new Control[] { new MenuItem { Header = "Edit", InputGestureText = "F2" }, new ComboBoxItem { Content = "Development" } })
+            {
+                item.GetType().GetProperty("IsHighlighted")!.GetSetMethod(nonPublic: true)!.Invoke(item, [true]);
+                Expect("", new StackPanel { Children = { item } });
+                Check(item.Template.FindName("Chrome", item) is Border { Background: System.Windows.Media.SolidColorBrush { Color: var marked } } && marked == System.Windows.SystemColors.HighlightColor,
+                    $"High Contrast shows which {item.GetType().Name} the keyboard is on");
+            }
         }
         finally
         {

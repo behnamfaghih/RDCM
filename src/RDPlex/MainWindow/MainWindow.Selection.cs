@@ -39,6 +39,41 @@ public partial class MainWindow
     private string? SingleSelectionReason() =>
         ConnectionsList.SelectedItems.Count > 1 ? ProfileSelection.SingleOnlyReason(ConnectionsList.SelectedItems.Count) : null;
 
+    private bool _hasSeveralSelected;
+
+    /// <summary>Several connections are selected, so their rows on Home offer nothing for one of them alone.</summary>
+    public bool HasSeveralSelected
+    {
+        get => _hasSeveralSelected;
+        private set
+        {
+            if (_hasSeveralSelected == value) return;
+            _hasSeveralSelected = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasSeveralSelected)));
+        }
+    }
+
+    /// <summary>While several connections are selected, what can be done with all of them takes the place of the list's own tools.</summary>
+    private void ShowSelectionTools(int count)
+    {
+        HasSeveralSelected = count > 1;
+        if (count > 1)
+        {
+            AutomationProperties.SetName(ConnectSelectedButton, $"Connect to all {count} selected connections");
+            AutomationProperties.SetName(EditSelectedButton, $"Edit {count} selected connections together");
+            AutomationProperties.SetName(MoreSelectedButton, $"More actions for {count} selected connections");
+        }
+        if (SelectionTools.Visibility == Visibility.Visible == count > 1) return;
+        var focused = SelectionTools.IsKeyboardFocusWithin || ViewTools.IsKeyboardFocusWithin;
+        SelectionTools.Visibility = count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        ViewTools.Visibility = count > 1 ? Visibility.Collapsed : Visibility.Visible;
+        if (!focused) return;
+        if (count > 0) FocusSelectedConnection();
+        else ConnectionsList.Focus();
+    }
+
+    private void MoreSelected_Click(object sender, RoutedEventArgs e) => OpenListMenu(MoreSelectedButton, Rect.Empty);
+
     private void UpdateSelectionAnnouncement(int count)
     {
         var text = ProfileSelection.Announcement(count);

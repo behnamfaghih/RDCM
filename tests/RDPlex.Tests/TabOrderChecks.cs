@@ -247,7 +247,7 @@ internal static class TabOrderChecks
             Idle(window);
             Require(bravoView.IsKeyboardFocusWithin && !bravo.Container.IsKeyboardFocused,
                 $"A click released in the session view leaves focus where it was ({Focused()}).");
-            LeftUp(((Panel)bravo.Container.Header).Children.OfType<TextBlock>().First());
+            LeftUp(((Panel)bravo.Container.Header).Children.OfType<TabName>().Single());
             Idle(window);
             Require(bravo.Session.Snapshot.State != RdpSessionState.Connected && bravo.Container.IsKeyboardFocused,
                 $"A click on a tab that isn't connected leaves focus on the tab ({bravo.Session.Snapshot.State}, {Focused()}).");
@@ -257,7 +257,7 @@ internal static class TabOrderChecks
             // (Charlie isn't connected: on its tab).
             bravoView.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
             Idle(window);
-            var charlieHeader = ((Panel)charlie.Container.Header).Children.OfType<TextBlock>().First();
+            var charlieHeader = ((Panel)charlie.Container.Header).Children.OfType<TabName>().Single();
             foreach (var routed in new[] { UIElement.PreviewMouseDownEvent, UIElement.MouseDownEvent })
             {
                 charlieHeader.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = routed });

@@ -337,6 +337,14 @@
                     <Setter TargetName="HomeAddressBelow" Property="Foreground" Value="{DynamicResource SelectedText}" />
                     <Setter TargetName="HomeGroup" Property="Foreground" Value="{DynamicResource SelectedText}" />
                 </DataTrigger>
+                <!-- One of several: the actions for all of them are above the list. -->
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+                        <Condition Binding="{Binding DataContext.HasSeveralSelected, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="RowActions" Property="Visibility" Value="Hidden" /><Setter TargetName="RowStatus" Property="Visibility" Value="Visible" />
+                </MultiDataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
     </Window.Resources>
@@ -453,12 +461,15 @@
                                     </StackPanel>
                                 </StackPanel>
                             </ScrollViewer>
-                            <Button x:Name="SettingsButton" Grid.Row="2" Style="{StaticResource NavButton}" local:UiAssist.Icon="&#xE713;"
-                                    Content="Settings" Click="Settings_Click" Margin="0,8,0,0"
-                                    ToolTip="Appearance, connections, help and diagnostics (Ctrl+,)"
-                                    AutomationProperties.Name="Settings"
-                                    AutomationProperties.AcceleratorKey="Ctrl+,"
-                                    AutomationProperties.HelpText="Opens Settings: appearance, connection list density and keyboard shortcuts" />
+                            <!-- A line, so a long list of groups doesn't run into Settings. -->
+                            <Border Grid.Row="2" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+                                <Button x:Name="SettingsButton" Style="{StaticResource NavButton}" local:UiAssist.Icon="&#xE713;"
+                                        Content="Settings" Click="Settings_Click"
+                                        ToolTip="Appearance, connections, help and diagnostics (Ctrl+,)"
+                                        AutomationProperties.Name="Settings"
+                                        AutomationProperties.AcceleratorKey="Ctrl+,"
+                                        AutomationProperties.HelpText="Opens Settings: appearance, connection list density and keyboard shortcuts" />
+                            </Border>
                         </Grid>
                     </Border>
 
@@ -863,24 +874,38 @@
                             <DockPanel x:Name="ListStatus">
                                 <TextBlock x:Name="ConnectionCountText" Style="{StaticResource CaptionText}" VerticalAlignment="Center" />
                                 <!-- A3: "N selected" while more than one connection is selected; a polite live region announces it. -->
-                                <TextBlock x:Name="SelectionCountText" Style="{StaticResource CaptionText}" FontWeight="SemiBold" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"
-                                           AutomationProperties.LiveSetting="Polite" />
+                                <Decorator x:Name="PaneSelection">
+                                    <TextBlock x:Name="SelectionCountText" Style="{StaticResource CaptionText}" FontWeight="SemiBold" Margin="12,0,4,0" VerticalAlignment="Center" Visibility="Collapsed"
+                                               AutomationProperties.LiveSetting="Polite" />
+                                </Decorator>
                                 <TextBlock x:Name="CurrentSavedViewText" Style="{StaticResource CaptionText}" Margin="12,0,0,0" VerticalAlignment="Center"
                                            Visibility="Collapsed" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
                             </DockPanel>
                         </Decorator>
                         <Decorator>
-                            <StackPanel x:Name="ListTools" Orientation="Horizontal">
-                                <Button x:Name="ConnectionFiltersButton" Style="{StaticResource SubtleButton}" MinHeight="{DynamicResource IconButtonSize}" Content="Filters" local:UiAssist.Icon="&#xE71C;" Click="ConnectionFilters_Click"
-                                        ToolTip="Filter by group, tag, environment and more" AutomationProperties.Name="Add connection search filters" />
-                                <Button x:Name="SavedViewsButton" Style="{StaticResource SubtleButton}" MinHeight="{DynamicResource IconButtonSize}" Content="Saved views" local:UiAssist.Icon="&#xE728;" Click="SavedViews_Click" Margin="4,0,0,0"
-                                        ToolTip="Saved views: open, save, edit and pin" AutomationProperties.Name="Saved views" />
-                                <ToggleButton x:Name="CompactListToggle" Style="{StaticResource IconToggleButton}" Width="{DynamicResource IconButtonSize}" Height="{DynamicResource IconButtonSize}" Margin="4,0,0,0"
-                                              local:UiAssist.Icon="&#xE8FD;" local:UiAssist.IconSize="14"
-                                              Checked="CompactListToggle_Changed" Unchecked="CompactListToggle_Changed"
-                                              ToolTip="Compact list: one short line per connection"
-                                              AutomationProperties.Name="Compact connection list" />
-                            </StackPanel>
+                            <Grid x:Name="ListTools">
+                                <StackPanel x:Name="ViewTools" Orientation="Horizontal">
+                                    <Button x:Name="ConnectionFiltersButton" Style="{StaticResource SubtleButton}" MinHeight="{DynamicResource IconButtonSize}" Content="Filters" local:UiAssist.Icon="&#xE71C;" Click="ConnectionFilters_Click"
+                                            ToolTip="Filter by group, tag, environment and more" AutomationProperties.Name="Add connection search filters" />
+                                    <Button x:Name="SavedViewsButton" Style="{StaticResource SubtleButton}" MinHeight="{DynamicResource IconButtonSize}" Content="Saved views" local:UiAssist.Icon="&#xE728;" Click="SavedViews_Click" Margin="4,0,0,0"
+                                            ToolTip="Saved views: open, save, edit and pin" AutomationProperties.Name="Saved views" />
+                                    <ToggleButton x:Name="CompactListToggle" Style="{StaticResource IconToggleButton}" Width="{DynamicResource IconButtonSize}" Height="{DynamicResource IconButtonSize}" Margin="4,0,0,0"
+                                                  local:UiAssist.Icon="&#xE8FD;" local:UiAssist.IconSize="14"
+                                                  Checked="CompactListToggle_Changed" Unchecked="CompactListToggle_Changed"
+                                                  ToolTip="Compact list: one short line per connection"
+                                                  AutomationProperties.Name="Compact connection list" />
+                                </StackPanel>
+                                <!-- While several connections are selected: what can be done with all of them. -->
+                                <StackPanel x:Name="SelectionTools" Orientation="Horizontal" HorizontalAlignment="Right" Visibility="Collapsed">
+                                    <Decorator x:Name="HomeSelection" />
+                                    <Button x:Name="ConnectSelectedButton" Style="{StaticResource SubtleButton}" MinHeight="{DynamicResource IconButtonSize}" Content="Connect" local:UiAssist.Icon="&#xE768;" Click="ConnectSelected_Click"
+                                            ToolTip="Connect to all selected connections (Ctrl+Shift+Enter)" />
+                                    <Button x:Name="EditSelectedButton" Style="{StaticResource SubtleButton}" MinHeight="{DynamicResource IconButtonSize}" Content="Edit" local:UiAssist.Icon="&#xE70F;" Click="BulkEdit_Click" Margin="4,0,0,0"
+                                            ToolTip="Edit all selected connections together" />
+                                    <Button x:Name="MoreSelectedButton" Style="{StaticResource IconButton}" Width="{DynamicResource IconButtonSize}" Height="{DynamicResource IconButtonSize}" Margin="4,0,0,0" local:UiAssist.Icon="&#xE712;" Click="MoreSelected_Click"
+                                            ToolTip="More actions for the selected connections (Shift+F10)" />
+                                </StackPanel>
+                            </Grid>
                         </Decorator>
                     </StackPanel>
                 </Grid>

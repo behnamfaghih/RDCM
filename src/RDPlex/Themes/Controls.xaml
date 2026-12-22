@@ -971,7 +971,7 @@
         <Setter Property="Padding" Value="10,6" />
         <Setter Property="Margin" Value="0,1" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInset}" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="Template">
             <Setter.Value>
@@ -990,8 +990,11 @@
                             <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
                             <Setter Property="Foreground" Value="{DynamicResource SelectedText}" />
                         </Trigger>
+                        <!-- In High Contrast the hover colour can be the list's own, so this is drawn as the selection there; the ring tells it from the chosen one. -->
                         <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="True" />
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource PanelHover}" />
+                            <Setter TargetName="Chrome" Property="TextElement.Foreground" Value="{DynamicResource PrimaryText}" />
                         </Trigger>
                         <MultiTrigger>
                             <MultiTrigger.Conditions>
@@ -999,9 +1002,11 @@
                                 <Condition Property="IsSelected" Value="True" />
                             </MultiTrigger.Conditions>
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SelectedBackground}" />
+                            <Setter TargetName="Chrome" Property="TextElement.Foreground" Value="{DynamicResource SelectedText}" />
                         </MultiTrigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
+                            <Setter TargetName="Chrome" Property="TextElement.Foreground" Value="{DynamicResource DisabledText}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -1549,11 +1554,15 @@
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <!-- In High Contrast the hover colour can be the menu's own, so this is drawn as the selection there. -->
                         <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="True" />
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource PanelHover}" />
+                            <Setter TargetName="Chrome" Property="TextElement.Foreground" Value="{DynamicResource PrimaryText}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
+                            <Setter TargetName="Chrome" Property="TextElement.Foreground" Value="{DynamicResource DisabledText}" />
                             <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource DisabledText}" />
                             <Setter TargetName="Gesture" Property="Foreground" Value="{DynamicResource DisabledText}" />
                         </Trigger>

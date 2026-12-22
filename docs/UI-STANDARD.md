@@ -41,6 +41,8 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 - The two or three buttons of a message in a page, such as a session that isn't connected, stand in one row or, when they don't all fit, all below each other at one width. Never some of each. A dialog's footer always fits.
 - With Windows' largest text a pane may give up words that its icons and tooltips also say, and put a second line under the first. It never cuts a name to keep a detail.
 - A page about a session keeps every action in view on a small screen: its gaps get smaller before anything scrolls.
+- A tab that is short of room leaves out the middle of its name, not the end: names that belong together often differ only in their last word. The tooltip has it whole.
+- What can be done with several chosen rows stands above the list, beside their number, and those rows offer nothing for one of them alone.
 - An icon alone needs a tooltip and an accessible name, and has to be one people know. If in doubt, use the word.
 
 ## Dialogs
@@ -55,7 +57,7 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 - Blue is for the one main action, selection and focus, and for the dot beside "Development".
 - A red, amber or purple dot names an environment (Production, Staging, Test) and nothing else. Development's dot is blue. **The word is always beside the colour.**
 - A problem has a warning sign as well as its colour. Nothing is told by colour alone.
-- High Contrast uses Windows' own colours, and Windows' own title bar. Everything in a chosen row uses the selection's pair of colours: a template that paints the selection sets `UiAssist.IsOnSelection` on the part that holds the content.
+- High Contrast uses Windows' own colours, and Windows' own title bar. Everything in a chosen row uses the selection's pair of colours: a template that paints the selection sets `UiAssist.IsOnSelection` on the part that holds the content. The command or choice that the keyboard is on, in a menu or a drop-down list, is drawn the same way, because the hover colour can be the window's own.
 
 ## Icons
 
