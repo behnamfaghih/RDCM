@@ -33,7 +33,7 @@
                                 <StackPanel Grid.Column="2">
                                     <CheckBox x:Name="ChangeUsername" Content="Change _username" Style="{StaticResource FieldCheckBox}"
                                               Checked="ChangeUsername_Changed" Unchecked="ChangeUsername_Changed" AutomationProperties.Name="Change username" />
-                                    <TextBox x:Name="UsernameBox" IsEnabled="False" AutomationProperties.Name="Username for the selected connections"
+                                    <TextBox x:Name="UsernameBox" IsEnabled="False" local:UiAssist.Placeholder="Keep current" AutomationProperties.Name="Username for the selected connections"
                                              AutomationProperties.HelpText="Leave empty to clear the username. RDPlex never stores passwords." />
                                     <TextBlock x:Name="UsernameCurrent" Style="{StaticResource FieldHintText}" />
                                 </StackPanel>

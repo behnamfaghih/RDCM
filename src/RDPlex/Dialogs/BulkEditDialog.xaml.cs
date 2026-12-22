@@ -43,7 +43,7 @@ public partial class BulkEditDialog : Window
             : "Groups are mixed.";
         UsernameCurrent.Text = shared.Username switch
         {
-            null => "Usernames are mixed. They stay as they are unless you change them.",
+            null => "Usernames are mixed.",
             "" => "None of them has a username.",
             var name => $"All use {Quote(name)}."
         };
@@ -96,6 +96,7 @@ public partial class BulkEditDialog : Window
     private void ChangeUsername_Changed(object sender, RoutedEventArgs e)
     {
         UsernameBox.IsEnabled = ChangeUsername.IsChecked == true;
+        UiAssist.SetPlaceholder(UsernameBox, UsernameBox.IsEnabled ? "Empty removes the username" : "Keep current");
         if (UsernameBox.IsEnabled && IsLoaded) UsernameBox.Focus();
     }
 

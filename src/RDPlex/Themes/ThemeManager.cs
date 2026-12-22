@@ -133,6 +133,13 @@ public static class ThemeManager
             return;
         }
 
+        // The size of a window that fits its content is rounded, which can leave a line of pixels under its footer that no
+        // element draws: black without this.
+        if (window.SizeToContent != SizeToContent.Manual && window.WindowStyle != WindowStyle.None && HwndSource.FromHwnd(handle)?.CompositionTarget is { } target)
+        {
+            target.BackgroundColor = _palette["HeaderBackground"];
+        }
+
         var dark = _isDark ? 1 : 0;
         // Where attribute 20 can't be read (older builds use 19), nothing is sent, as before.
         var changed = DwmGetWindowAttribute(handle, DwmUseImmersiveDarkMode, out var current, sizeof(int)) == 0 && current != dark;

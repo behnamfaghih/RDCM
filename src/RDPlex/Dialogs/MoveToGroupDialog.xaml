@@ -16,7 +16,7 @@
             <Border Style="{StaticResource Card}" Margin="24,0,24,16">
                 <StackPanel>
                     <Label x:Name="GroupLabel" Content="_Group" Target="{Binding ElementName=GroupBox}" />
-                    <ComboBox x:Name="GroupBox" IsEditable="True" IsTextSearchEnabled="False" TextSearch.TextPath="Path" local:UiAssist.Placeholder="Choose or type a group" AutomationProperties.Name="Group"
+                    <ComboBox x:Name="GroupBox" IsEditable="True" IsTextSearchEnabled="False" TextSearch.TextPath="Path" local:UiAssist.Placeholder="Choose or type a group" ToolTip="Use / for a group inside another, such as Production/Web." AutomationProperties.Name="Group"
                               AutomationProperties.LabeledBy="{Binding ElementName=GroupLabel}" />
                     <TextBlock x:Name="MoveProblem" Style="{StaticResource FieldErrorText}" AutomationProperties.LiveSetting="Assertive" />
                     <TextBlock x:Name="GroupCurrent" Style="{StaticResource FieldHintText}" />

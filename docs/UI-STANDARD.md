@@ -40,7 +40,7 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 - **One filled button on a screen:** the thing most people came to do. On Home that's **New connection**; **Connect** is on the row itself, outlined. A question about something risky fills none, and neither does a window that is only read: its **Close** is an ordinary button. A message with one button may fill it. The connection editor fills **Save and connect** and has a plain **Save** beside it, for a new connection and an existing one: most people open it on their way to that computer.
 - When a check has found the reason, the filled button follows it: a computer name that isn't found makes **Edit connection** the next step, not **Try again**.
 - A dialog has one footer: one row, one height, 8 between buttons, at the right. Cancel comes first and the main action last. The footer never wraps, stretches or scrolls.
-- A button that acts on a list, or on the item chosen in it, is with the list, not in the footer.
+- A button that acts on a list, or on the item chosen in it, is with the list, not in the footer. The one thing the dialog is for, such as opening the chosen view, is the footer's main button.
 - When a toolbar's or a list's actions don't fit, the least used go into a **More** menu. They never go onto a second row.
 - When a row of a list gets narrow, its details go under the name. The name has its line to itself and is the last thing to be cut.
 - A compact row is one line: the name first, then the whole environment, and the address only when all of it fits.

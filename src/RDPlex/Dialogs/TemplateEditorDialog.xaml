@@ -58,7 +58,7 @@
                             <local:SegmentedList x:Name="TemplateEnvironmentBox" ItemsPanel="{StaticResource FullWidthSegments}" ItemTemplate="{StaticResource EnvironmentChoice}"
                                                  AutomationProperties.Name="Template environment"
                                                  AutomationProperties.HelpText="The environment copied into connections. Not set keeps each connection's own." />
-                            <TextBlock Text="Not set keeps each connection's own environment." Style="{StaticResource FieldHintText}" />
+                            <TextBlock Text="An empty username and Not set keep each connection's own. Tags are added to the ones it has." Style="{StaticResource FieldHintText}" />
                         </StackPanel>
                     </Border>
                     <StackPanel x:Name="DisplayPage">
@@ -99,7 +99,7 @@
                         <local:SettingRow Icon="&#xE720;" Title="Microphone" Description="Use this PC's microphone in the session">
                             <local:SegmentedList x:Name="TemplateMicrophoneBox" AutomationProperties.Name="Template microphone redirection" />
                         </local:SettingRow>
-                        <TextBlock Text="Not set leaves the connection's own choice as it is." Style="{StaticResource FieldHintText}" />
+                        <TextBlock Text="Not set keeps each connection's own choice." Style="{StaticResource FieldHintText}" />
                     </StackPanel>
                 </Grid>
             </ScrollViewer>

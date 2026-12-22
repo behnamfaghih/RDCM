@@ -47,6 +47,8 @@ public partial class MainWindow
     private const double NarrowSearchWidth = 196;
     private const double StripIconWidth = 44;
     private const double StripEdge = 8;
+    /// <summary>The tabs stand on the lower edge of the strip, so what is level with them has this above it.</summary>
+    private const double StripTop = 6;
     // Empty strip that is always left between the tabs and the buttons, so the window can be dragged however many tabs are open.
     private const double StripGrip = 40;
 
@@ -143,7 +145,8 @@ public partial class MainWindow
         if (_titleBar?.IsActive == true) Background = System.Windows.Media.Brushes.Transparent;
         else ClearValue(BackgroundProperty);
         StripBackground.Margin = new Thickness(0, 0, buttons, 0);
-        StripActions.Margin = new Thickness(0, 0, buttons + StripEdge, 0);
+        // Below Windows' own title bar they are level with the buttons after the tabs.
+        StripActions.Margin = new Thickness(0, _titleBar?.IsActive == true ? 0 : StripTop, buttons + StripEdge, 0);
         // On one line with Windows' own buttons, which keep to the top of the strip.
         StripActions.Height = _titleBar is { ButtonsHeight: > 0 and var height } ? Math.Max(height, StripActions.MinHeight) : double.NaN;
         StripActions.VerticalAlignment = _titleBar?.IsActive == true ? VerticalAlignment.Top : VerticalAlignment.Center;

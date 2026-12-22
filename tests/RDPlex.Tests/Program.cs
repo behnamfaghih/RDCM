@@ -478,6 +478,8 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("Sixth review session: Release keyboard can be used only while a remote desktop is shown, says when, and hands the keyboard to the session's tab", SixthReviewChecks.Session);
     Run("Sixth review windows: a session that ends leaves the window in use and its keyboard alone, and a tab opened from elsewhere stays selected when its window is used again", SixthReviewChecks.Windows);
     Run("Sixth review controls: a field or button that can't be used is faint with its hint and edge in every theme, and Export's last card keeps its distance from the footer", SixthReviewChecks.Controls);
+    Run("Seventh review words: an empty field that means something says so, closed details point to the right, and a template says what it keeps", SeventhReviewChecks.Words);
+    Run("Seventh review room: the passphrase card has room around its fields, and every dialog's content reaches its bottom edge at 100% to 225%", SeventhReviewChecks.Room);
     Run("Fourth review backup: it names the settings and the parts of templates that it leaves out", FourthReviewChecks.Backup);
     Run("Fourth review contrast: what a fill or a tint shows elsewhere has a line, a word or Windows' own colour in High Contrast", FourthReviewChecks.Contrast);
     Run("workspace backup: a cancelled backup goes back to its review with everything still chosen", WorkspaceBackupChecks.CancelledGoesBack);

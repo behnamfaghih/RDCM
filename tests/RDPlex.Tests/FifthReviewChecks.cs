@@ -138,7 +138,7 @@ internal static class FifthReviewChecks
         With(unset, () =>
         {
             var said = string.Join(" | ", HomeChecks.Descendants<TextBlock>(unset).Select(text => text.Text));
-            Expect(said.Contains("Passing on a sign-in | No Windows policy is set. | Windows' own rules decide it.", StringComparison.Ordinal), $"a policy that isn't set decides nothing ({said})");
+            Expect(said.Contains("Passing your sign-in on | No Windows policy is set. | Windows' own rules decide it.", StringComparison.Ordinal), $"a policy that isn't set decides nothing ({said})");
         });
         Report(failed);
     }

@@ -119,8 +119,8 @@ public static class SecurityDetails
             new("Reported identity method", proof, "It doesn't say whether the computer proved its identity."),
             new("Network Level Authentication", $"{Asked(native?.CredSspSetting)}.", "Whether the connection used it, or the computer requires it, isn't reported."),
             savedPolicy == SecurityPolicyState.NotConfigured && ownPolicy == SecurityPolicyState.NotConfigured
-                ? new("Passing on a sign-in", "No Windows policy is set.", "Windows' own rules decide it.")
-                : new("Passing on a sign-in", saved == own ? $"{saved}." : $"Saved sign-ins: {saved}. This PC's sign-in: {own}.",
+                ? new("Passing your sign-in on", "No Windows policy is set.", "Windows' own rules decide it.")
+                : new("Passing your sign-in on", saved == own ? $"{saved}." : $"Saved sign-ins: {saved}. This PC's sign-in: {own}.",
                     "Windows' policies decide it. Whether they allow the remote computer isn't known."),
             new("Password saving policy", $"{DescribePolicy(native?.Policy.PasswordSaving)}.", (native is null ? "" :
                 EmbeddedRdpControl.CredentialSavingAllowed(native.Policy.PasswordSaving)
@@ -162,7 +162,7 @@ public static class SecurityDetails
 
     private static string DescribePolicy(SecurityPolicyState? value) => value switch
     {
-        SecurityPolicyState.NotConfigured => "Not configured",
+        SecurityPolicyState.NotConfigured => "No Windows policy is set",
         SecurityPolicyState.Managed => "Managed",
         SecurityPolicyState.Denied => "Denied",
         _ => "Unknown"

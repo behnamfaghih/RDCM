@@ -24,10 +24,10 @@
                         </DockPanel>
                         <TextBox x:Name="ComputersBox" Grid.Row="1" AcceptsReturn="True" TextWrapping="NoWrap" VerticalContentAlignment="Top" Padding="10,8"
                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextChanged="ComputersBox_TextChanged"
-                                 AutomationProperties.Name="Computers" AutomationProperties.LabeledBy="{Binding ElementName=ComputersLabel}" />
+                                 AutomationProperties.Name="Computers" ToolTip="One per line, or separated by commas or spaces. Add :port for another port. A range such as web[01-12].example.com adds web01 to web12." AutomationProperties.LabeledBy="{Binding ElementName=ComputersLabel}" />
                         <StackPanel Grid.Row="2">
                             <TextBlock x:Name="ComputersHelp" Style="{StaticResource FieldHintText}"
-                                       Text="One per line, or separated by commas or spaces. Add :port for another port. A range such as web[01-12].example.com adds web01 to web12." />
+                                       Text="One per line. A range such as web[01-12].example.com adds web01 to web12." />
                             <Grid Margin="0,16,0,0">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                 <StackPanel>

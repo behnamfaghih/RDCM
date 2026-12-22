@@ -8,11 +8,9 @@ namespace RDCM;
 
 public partial class WorkspaceBackupDialog : Window
 {
-    private const string EncryptedNotice = "This backup is encrypted. Nobody can open it without the passphrase, which isn't saved anywhere.";
     private readonly Func<CancellationToken, WorkspaceBackupSnapshot> _capture;
     private readonly Func<Window, string?> _chooseDestination;
     private readonly Action<string, WorkspaceBackupSnapshot, bool, BackupPassphrase?, CancellationToken, IProgress<BackupProgress>, Func<bool>> _export;
-    private readonly string _plaintextNotice;
     private BackupOperation? _operation;
     private WorkspaceBackupSnapshot? _snapshot;
     private bool _choosingLocation;
@@ -27,7 +25,6 @@ public partial class WorkspaceBackupDialog : Window
         _export = export ?? ((path, snapshot, notes, passphrase, token, progress, beginPublication) =>
             WorkspaceBackupArchive.Export(path, snapshot, notes, token, progress, beginPublication: beginPublication, passphrase: passphrase));
         InitializeComponent();
-        _plaintextNotice = PlaintextWarning.Text;
         ShowExcluded();
         ThemeManager.TrackWindow(this);
         WindowPlacer.TrackDialog(this);
@@ -257,8 +254,8 @@ public partial class WorkspaceBackupDialog : Window
 
     private void ShowExcluded()
     {
-        ExcludedData.Text = $"{(IncludeNotes.IsChecked == true ? "Recent" : "Notes, recent")} history, open sessions, window positions, recovery points, which views are pinned, and the settings for the Production question, reopening sessions and the diagnostic log. " +
-            "Templates keep only their name, port and group. RDPlex never stores passwords, so a backup has none.";
+        ExcludedData.Text = $"{(IncludeNotes.IsChecked == true ? "Recent" : "Notes, recent")} history, open sessions, window positions, recovery points and which views are pinned. A template's username, tags, environment, display and devices. " +
+            "The settings for connecting to Production, reopening sessions and the diagnostic log. RDPlex never stores passwords, so a backup has none.";
         System.Windows.Automation.AutomationProperties.SetName(ExcludedData, $"Not included. {ExcludedData.Text}");
     }
 
@@ -267,8 +264,8 @@ public partial class WorkspaceBackupDialog : Window
         if (PassphraseFields is null) return;
         var protect = ProtectWithPassphrase.IsChecked == true;
         PassphraseFields.Visibility = protect ? Visibility.Visible : Visibility.Collapsed;
-        PlaintextWarning.Text = protect ? EncryptedNotice : _plaintextNotice;
-        PlaintextSign.Visibility = protect ? Visibility.Collapsed : Visibility.Visible;
+        // The switch says what protection does; the note is only about a file that anyone can read.
+        PlaintextNotice.Visibility = protect ? Visibility.Collapsed : Visibility.Visible;
         if (protect) return;
         Passphrase.Clear();
         PassphraseConfirmation.Clear();

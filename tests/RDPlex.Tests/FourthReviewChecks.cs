@@ -210,7 +210,7 @@ internal static class FourthReviewChecks
             dialog.Show();
             for (var wait = 0; wait < 50 && ((UIElement)dialog.FindName("Review")).Visibility != Visibility.Visible; wait++) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
             var excluded = (TextBlock)dialog.FindName("ExcludedData");
-            foreach (var part in new[] { "Production question", "reopening sessions", "diagnostic log", "which views are pinned", "Templates keep only their name, port and group" })
+            foreach (var part in new[] { "connecting to Production", "reopening sessions", "diagnostic log", "which views are pinned", "A template's username, tags, environment, display and devices" })
                 if (!excluded.Text.Contains(part, StringComparison.Ordinal) || !AutomationProperties.GetName(excluded).Contains(part, StringComparison.Ordinal)) failed.Add($"a backup's page doesn't say \"{part}\" ({excluded.Text})");
             // If a backup ever holds more of a template, this text has to change with it.
             var kept = typeof(BackupTemplate).GetProperties().Select(property => property.Name).Order().ToArray();
