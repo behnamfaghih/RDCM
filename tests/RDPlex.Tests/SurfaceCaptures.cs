@@ -70,6 +70,7 @@ internal static class SurfaceCaptures
                 foreach (var scale in _scales)
                 {
                     var window = create();
+                    ThemeManager.Apply(appearance); // a main window made for a dialog applies its own settings
                     Place(window);
                     try
                     {

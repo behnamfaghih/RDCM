@@ -92,6 +92,20 @@ internal static class EditorSectionChecks
                     Check(!pages.HandleKey(Key.O, ModifierKeys.Alt) && list.SelectedIndex == 1, "a key for something the page hides does nothing");
                     ((PageItem)list.Items[1]).IsSelected = false;
                     Check(list.SelectedIndex == 1, "the list always has its page, also after Ctrl+click");
+
+                    // A click on a setting's name lands on the text itself, which isn't a Visual.
+                    list.SelectedIndex = 2;
+                    Idle(editor);
+                    var fullScreen = Find<CheckBox>(editor, "DisplayStartFullScreen");
+                    var before = fullScreen.IsChecked;
+                    DependencyObject part = fullScreen;
+                    while (part is not SettingRow) part = VisualTreeHelper.GetParent(part);
+                    part = (DependencyObject)((SettingRow)part).Template.FindName("Title", (SettingRow)part);
+                    while (part is not TextBlock) part = VisualTreeHelper.GetChild(part, 0);
+                    ((TextBlock)part).Inlines.FirstInline.RaiseEvent(
+                        new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = Mouse.MouseUpEvent });
+                    Check(fullScreen.IsChecked != before && fullScreen.IsKeyboardFocused, "a click on a setting's name turns its switch");
+                    fullScreen.IsChecked = before;
                     Check(IsUnchanged(editor), "looking at pages is not an unsaved change");
                     editor.Close();
                     Check(!editor.IsVisible, "closing after only looking at pages asks nothing");

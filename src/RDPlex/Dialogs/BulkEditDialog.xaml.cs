@@ -52,6 +52,7 @@ public partial class BulkEditDialog : Window
         AutomationProperties.SetHelpText(GroupBox, GroupCurrent.Text);
         AutomationProperties.SetHelpText(ChangeUsername, UsernameCurrent.Text);
         RemoveTagsField.MaxTags = int.MaxValue;
+        UiAssist.SetPlaceholder(RemoveTagsField.Input, "Tag to remove");
         foreach (var (field, name) in new[] { (AddTagsField, "Add tags"), (RemoveTagsField, "Remove tags") })
         {
             field.Input.ItemsSource = shared.AnyTags;
