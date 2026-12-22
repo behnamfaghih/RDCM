@@ -79,6 +79,7 @@ public static class SecurityDetails
         {
             PolicyReadState.Unreadable => " Whether a Windows policy is set couldn't be read.",
             PolicyReadState.Invalid => " A Windows policy is set to a value RDPlex doesn't know.",
+            PolicyReadState.NotConfigured => " No Windows policy is set.",
             _ => ""
         };
         var decidedBy = identity?.Source switch
@@ -91,8 +92,16 @@ public static class SecurityDetails
             ServerAuthenticationSource.Application => "RDPlex decides this; no Windows policy is set.",
             _ => $"What decides this isn't known.{policyNote}"
         };
-        var settingsDiffer = identity?.ControlSetting is { } control && control != identity.Requested
-            ? $"RDPlex asked Remote Desktop to {Describe(identity.Requested)}, and its setting is to {Describe(control)}." : "";
+        // Said only when it adds something: it isn't what RDPlex asked for, or the outcome isn't known.
+        var setting = identity switch
+        {
+            null => "",
+            { ControlSetting: null } => "Remote Desktop's setting couldn't be read.",
+            { ControlSetting: { } control } when control != identity.Requested =>
+                $"RDPlex asked Remote Desktop to {Describe(identity.Requested)}, and its setting is to {Describe(control)}.",
+            { Effective: null } => $"Remote Desktop's setting is to {Describe(identity.ControlSetting)}.",
+            _ => ""
+        };
         var proof = settings?.AuthenticationType switch
         {
             RdpAuthenticationType.None => "None reported.",
@@ -105,7 +114,7 @@ public static class SecurityDetails
         var own = DescribePolicy(native?.Policy.DefaultDelegation);
         var rows = new List<SecurityDetailRow>
         {
-            new("Computer's identity", checking, string.Join(' ', new[] { meaning, decidedBy, settingsDiffer }.Where(text => text.Length > 0))),
+            new("Computer's identity", checking, string.Join(' ', new[] { meaning, decidedBy, setting }.Where(text => text.Length > 0))),
             new("Reported identity method", proof, "It doesn't say whether the computer proved its identity."),
             new("Network Level Authentication", $"{Asked(native?.CredSspSetting)}.", "Whether the connection used it, or the computer requires it, isn't reported."),
             new("Passing on a sign-in", saved == own ? $"{saved}." : $"Saved sign-ins: {saved}. This PC's sign-in: {own}.",

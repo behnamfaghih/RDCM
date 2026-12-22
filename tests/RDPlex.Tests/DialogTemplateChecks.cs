@@ -402,9 +402,6 @@ internal static class DialogTemplateChecks
         var template = new ConnectionTemplate(Guid.NewGuid(), "Synthetic template", 3390, "Synthetic");
         var view = new SavedView(Guid.NewGuid(), "Synthetic view", "group:Synthetic", ConnectionListMode.All);
         var identity = SessionIdentity.Capture(profile);
-        var registry = new CommandRegistry();
-        registry.Add(new AppCommand { Id = "help", Title = "Keyboard shortcuts", Category = "Help", Shortcut = new(Key.F1) });
-        registry.Add(new AppCommand { Id = "settings", Title = "Settings…", Category = "View", Shortcut = new(Key.OemComma, ModifierKeys.Control) });
         return
         [
             ("Message", () => ChoiceDialog.CreateMessage("Synthetic message", "Synthetic outcome. Synthetic next step.",
@@ -415,8 +412,8 @@ internal static class DialogTemplateChecks
                 new("Save and reconnect", "Save and reconnect with the new settings"),
                 new("Cancel", "Cancel the change")
             ])),
-            ("Keyboard shortcuts", () => new ShortcutReferenceDialog(registry.Commands)),
-            ("Settings", () => new SettingsDialog("System", false, _ => { }, _ => { }, _ => { })),
+            ("Keyboard shortcuts", () => SurfaceCaptures.Shortcuts(folder)),
+            ("Settings", () => new SettingsDialog("System", false, _ => { }, _ => { }, _ => { }, setConfirmProduction: _ => { }, setReopenSessions: _ => { })),
             ("Quick Connect", () => new QuickConnectDialog()),
             ("Connection editor", () => new ProfileDialog(existingProfiles: [profile], templates: [template])),
             ("Edit selected connections", () => new BulkEditDialog(

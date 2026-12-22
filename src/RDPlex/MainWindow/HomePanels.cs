@@ -73,7 +73,7 @@ public sealed class CardPanel : Panel
     private static double CardWidth(double width) => Math.Max(0, (width - (Columns(width) - 1) * Gap) / Columns(width));
 }
 
-/// <summary>One line of details, the most useful first: each shows whole or not at all.</summary>
+/// <summary>One line of details, the most useful first: those that fit whole, up to the first that doesn't.</summary>
 public sealed class WholeDetails : Decorator
 {
     public static readonly DependencyProperty PartsProperty = DependencyProperty.Register(
@@ -100,7 +100,8 @@ public sealed class WholeDetails : Decorator
         {
             _line.Text = shown.Length == 0 ? part : $"{shown} · {part}";
             _line.Measure(new Size(double.PositiveInfinity, available.Height));
-            if (_line.DesiredSize.Width <= available.Width) shown = _line.Text;
+            if (_line.DesiredSize.Width > available.Width) break;
+            shown = _line.Text;
         }
         _line.Text = shown;
         _line.Measure(new Size(double.PositiveInfinity, available.Height));

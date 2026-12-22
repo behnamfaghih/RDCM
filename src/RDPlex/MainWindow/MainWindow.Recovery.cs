@@ -321,10 +321,9 @@ public partial class MainWindow
             canWake: RecoveryWake(tab) is not null, tab.Recovery.Checked,
             _settings.RecentConnections.FirstOrDefault(recent => recent.ProfileId == tab.Identity.ProfileId)?.LastConnected);
         // The status bar follows the page, but never replaces a message about something else.
-        if (WorkspaceTabs.SelectedItem == tab.Container && tab.Snapshot is { State: RdpSessionState.Failed } snapshot &&
-            StatusText.Text.StartsWith($"{SessionLabel(tab)}: ", StringComparison.Ordinal))
+        if (WorkspaceTabs.SelectedItem == tab.Container && tab.Snapshot?.State == RdpSessionState.Failed && StatusText.Text == _sessionStatus)
         {
-            StatusText.Text = $"{SessionLabel(tab)}: {PublicStatus(tab, snapshot)}";
+            ShowSessionStatus(tab);
         }
     }
 
@@ -400,6 +399,7 @@ public partial class MainWindow
     private void UpdateRecoveryTimer()
     {
         UpdateSessionSummary();
+        _palette?.RefreshSessions();
         var waiting = Tabs.Any(tab => tab.Recovery.Wait is not null);
         if (!waiting)
         {

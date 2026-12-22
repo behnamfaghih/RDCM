@@ -249,11 +249,12 @@ public partial class CommandPalette : Window
         ResultsList.Visibility = noMatches ? Visibility.Collapsed : Visibility.Visible;
         NoResultsText.Text = _sessions.Count == 0 ? "No open sessions." : "No matching sessions.";
         var reconnecting = _sessions.Count(s => s.Group == SessionPaletteFilter.Reconnecting);
+        var waiting = _sessions.Count(s => s.Group == SessionPaletteFilter.Waiting);
         var failed = _sessions.Count(s => s.Group == SessionPaletteFilter.Failed);
         var attentionChanged = _attentionCounts != (reconnecting, failed);
         _attentionCounts = (reconnecting, failed);
         SessionCountsText.Text = $"{_sessions.Count} open · {_sessions.Count(s => s.Group == SessionPaletteFilter.Connected)} connected · " +
-            $"{reconnecting} reconnecting · {failed} failed";
+            $"{reconnecting} reconnecting" + (waiting > 0 ? $" · {waiting} waiting" : "") + $" · {failed} failed";
         var filterName = filter == SessionPaletteFilter.All ? "All states" : filter.ToString();
         var count = $"{matching.Count} session{(matching.Count == 1 ? "" : "s")}";
         var matchText = $"{filterName} · {count}";

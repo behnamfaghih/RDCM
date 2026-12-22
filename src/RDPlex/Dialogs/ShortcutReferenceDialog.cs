@@ -16,7 +16,7 @@ public sealed class ShortcutReferenceDialog : Window
         Title = "Keyboard shortcuts";
         Style = (Style)Application.Current.FindResource("AppWindowStyle");
         Width = 1060;
-        Height = 568;
+        Height = 584;
         MinWidth = 420;
         MinHeight = 320;
         ShowInTaskbar = false;

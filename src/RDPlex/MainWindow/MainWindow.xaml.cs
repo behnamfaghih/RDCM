@@ -795,7 +795,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         if (WorkspaceTabs.SelectedItem == tab.Container)
         {
-            StatusText.Text = $"{SessionLabel(tab)}: {PublicStatus(tab, snapshot)}";
+            ShowSessionStatus(tab);
         }
         else if (previousState != snapshot.State &&
                  (snapshot.State is RdpSessionState.Failed or RdpSessionState.AutoReconnecting ||
@@ -1361,13 +1361,18 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private static string SessionLabel(WorkspaceTab tab) =>
         tab.Identity.IsTransient ? $"Private Quick Connect {tab.PrivateSessionNumber}" : tab.Identity.Name;
 
+    /// <summary>The selected session's own line in the status bar, remembered so that a later change replaces only this line.</summary>
+    private void ShowSessionStatus(WorkspaceTab tab) =>
+        StatusText.Text = _sessionStatus = $"{SessionLabel(tab)}: {(tab.Snapshot is { } snapshot ? PublicStatus(tab, snapshot) : tab.Status)}";
+
     /// <summary>What the status bar says about a session: its message, or only its state when the message could name a private address.</summary>
     private static string PublicStatus(WorkspaceTab tab, RdpSessionSnapshot snapshot) =>
-        tab.Identity.IsTransient ? SessionIndicator.Describe(SessionIndicator.For(snapshot.State))
-        // In the words of the session's own panel; what Windows reported can be several lines long.
+        // A failure in the words of the session's own page, which a check or a wait changes. They are fixed and never name an address.
+        snapshot.State == RdpSessionState.Failed && tab.View is { } view ? view.StateTitle.Text
+        : tab.Identity.IsTransient ? SessionIndicator.Describe(SessionIndicator.For(snapshot.State))
+        // What Windows reported can be several lines long.
         : snapshot is { State: RdpSessionState.Failed, Failure: { } failure }
-            // A check or a wait changes the page's title, and the two always say the same.
-            ? tab.View?.StateTitle.Text ?? RdpFailureClassifier.Describe(failure.Category, snapshot.EndReason, snapshot.Identity.Port).Title
+            ? RdpFailureClassifier.Describe(failure.Category, snapshot.EndReason, snapshot.Identity.Port).Title
         : snapshot.Message;
 
     private static System.Windows.Controls.MenuItem CreateMenuItem(
@@ -1452,7 +1457,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         if (sender == WorkspaceTabs && WorkspaceTabs.SelectedItem is TabItem { Tag: WorkspaceTab tab } item)
         {
-            StatusText.Text = $"{SessionLabel(tab)}: {(tab.Snapshot is { } snapshot ? PublicStatus(tab, snapshot) : tab.Status)}";
+            ShowSessionStatus(tab);
             item.BringIntoView();
         }
         if (sender == WorkspaceTabs && ReferenceEquals(e.Source, WorkspaceTabs) && _homeReady)

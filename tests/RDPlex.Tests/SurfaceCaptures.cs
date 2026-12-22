@@ -179,12 +179,20 @@ internal static class SurfaceCaptures
             : new ReachabilityResult(char.IsDigit(host[0]) ? NameCheck.Literal : NameCheck.Resolved, PortCheck.Open));
     }
 
-    private static Window Shortcuts(string folder)
+    private static IReadOnlyList<AppCommand>? _realCommands;
+
+    /// <summary>The shortcut reference with every command that the app really has: only then does its size mean anything.</summary>
+    internal static Window Shortcuts(string folder) => new ShortcutReferenceDialog(_realCommands ??= RealCommands(folder));
+
+    private static IReadOnlyList<AppCommand> RealCommands(string folder)
     {
         var data = Directory.CreateDirectory(Path.Combine(folder, Guid.NewGuid().ToString("N"))).FullName;
-        var main = new MainWindow(new ProfileStore(Path.Combine(data, "connections.json")), new AppSettingsStore(Path.Combine(data, "settings.json")));
-        var commands = (CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(main)!;
-        return new ShortcutReferenceDialog(commands.Commands);
+        var settings = new AppSettingsStore(Path.Combine(data, "settings.json"));
+        // A main window applies its own theme when it's made, so it gets the one that is measured or pictured now.
+        var dark = ((System.Windows.Media.SolidColorBrush)Application.Current.Resources["WindowBackground"]).Color == ThemeManager.GetPalette("Dark")["WindowBackground"];
+        settings.Save(new AppSettings { Appearance = dark ? "Dark" : "Light" });
+        var main = new MainWindow(new ProfileStore(Path.Combine(data, "connections.json")), settings);
+        return [.. ((CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(main)!).Commands];
     }
 
     internal static ConnectionProfile[] DemoProfiles() =>

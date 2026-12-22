@@ -82,7 +82,7 @@ Say what belongs here in one sentence and offer the one thing that fills it. An 
 - A button may leave out the word that its page's title already says: **Duplicate** in Templates, **Duplicate selected connection…** in Go to….
 - A window that has nothing left to confirm ends with **Close**, not "Done".
 - Say it once: a list of changes names each connection by its address, group and tags, not by the same sentence on every row.
-- The status bar and the page of a session say the same thing in the same words.
+- The status bar never contradicts the page of a session. When a session fails or waits for its computer, both use the same words.
 - A page with nothing to report says so once, as an empty state, not as a list of "Unknown".
 - Say what happened, then what to do. No codes in the first sentence, no blame, no "please", no exclamation marks.
 

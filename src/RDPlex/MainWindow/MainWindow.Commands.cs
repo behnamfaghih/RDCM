@@ -21,6 +21,7 @@ public partial class MainWindow
 
     private readonly CommandRegistry _commands = new();
     private CommandPalette? _palette;
+    private string? _sessionStatus;
 
     /// <summary>The selected connection when exactly one is selected (A3); null for none or several.</summary>
     private ConnectionProfile? SelectedProfile =>
@@ -70,7 +71,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "connection.connectselected", Title = "Connect to selected connections", ReferenceTitle = "Connect to all selected", Category = ConnectionsCategory,
+            Id = "connection.connectselected", Title = "Connect to selected connections", ReferenceTitle = "Connect all selected", Category = ConnectionsCategory,
             Icon = "\uE768", Shortcut = new(Key.Enter, ModifierKeys.Control | ModifierKeys.Shift),
             Keywords = "open all several many tabs bulk", CanExecute = () => SelectedProfiles.Count > 0,
             UnavailableReason = () => ProfileSelection.AllSelectedReason(SelectedProfiles.Count),
@@ -198,7 +199,7 @@ public partial class MainWindow
         // B12: move the current tab one place; the session stays as it is.
         _commands.Add(new AppCommand
         {
-            Id = "session.moveleft", Title = "Move session tab left", ReferenceTitle = "Move tab left", Category = SessionsCategory, Icon = "\uE76B",
+            Id = "session.moveleft", Title = "Move tab left", Category = SessionsCategory, Icon = "\uE76B",
             ActsOnCurrentSession = true,
             Shortcut = new(Key.PageUp, ModifierKeys.Control | ModifierKeys.Shift), Keywords = "reorder order position drag",
             CanExecute = () => CurrentTab is { } tab && Tabs.IndexOf(tab) > 0,
@@ -206,7 +207,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "session.moveright", Title = "Move session tab right", ReferenceTitle = "Move tab right", Category = SessionsCategory, Icon = "\uE76C",
+            Id = "session.moveright", Title = "Move tab right", Category = SessionsCategory, Icon = "\uE76C",
             ActsOnCurrentSession = true,
             Shortcut = new(Key.PageDown, ModifierKeys.Control | ModifierKeys.Shift), Keywords = "reorder order position drag",
             CanExecute = () => CurrentTab is { } tab && Tabs.IndexOf(tab) is var index && index >= 0 && index < Tabs.Count - 1,
@@ -875,7 +876,7 @@ public partial class MainWindow
         var name = SessionLabel(tab);
         return new(identity.SessionId, name, snapshot?.State ?? RdpSessionState.Created, snapshot?.Failure?.Category,
             snapshot?.EndReason ?? RdpEndReason.None, tabNumber, current, identity.IsTransient, tab.PendingClose,
-            !tab.PendingClose && snapshot?.NativeDialogOpen != true);
+            !tab.PendingClose && snapshot?.NativeDialogOpen != true, tab.Recovery.Wait is not null, identity.Environment);
     }
 
     private void ActivatePaletteSession(Guid sessionId)

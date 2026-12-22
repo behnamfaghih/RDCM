@@ -28,8 +28,8 @@ public sealed record PaletteItem(
     public bool IsContextAction { get; init; }
     /// <summary>A connection's address, group and user name, the most useful first; the row shows those that fit whole.</summary>
     public IReadOnlyList<string> Details { get; init; } = [];
-    /// <summary>The saved connection's environment, which is said before Enter opens it.</summary>
-    public string? Environment => SearchProfile?.Environment;
+    /// <summary>The environment, said before Enter opens the item: an open session's own, as on its tab, or the saved connection's.</summary>
+    public string? Environment => SearchSession is { } session ? session.Environment : SearchProfile?.Environment;
     public string AutomationName => string.Join(", ", new[]
     {
         Title, string.IsNullOrWhiteSpace(Environment) ? null : $"{Environment} environment", Subtitle, Label

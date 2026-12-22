@@ -39,11 +39,33 @@ internal static class SecondReviewChecks
         tab.View!.WaitSwitch.IsChecked = true;
         LiveLabChecks.Pump(TimeSpan.FromMilliseconds(200));
         ExpectSame("while it waits");
+        PaletteSession Listed() => ((IReadOnlyList<PaletteSession>)typeof(MainWindow).GetMethod("ReadPaletteSessions", NonPublicInstance)!.Invoke(window, [])!).Single(session => session.Id == tab.Identity.SessionId);
+        Expect(Listed() is { Group: SessionPaletteFilter.Waiting, StateLabel: "Waiting" }, $"Go to… lists it as waiting too ({Listed().StateLabel})");
+        status.Text = "Something else was saved.";
+        typeof(MainWindow).GetMethod("ShowRecovery", NonPublicInstance)!.Invoke(window, [tab, false]);
+        Expect(status.Text == "Something else was saved.", $"a wait leaves another message alone ({status.Text})");
+        window.Dispatcher.Invoke(() => typeof(MainWindow).GetMethod("ShowSessionStatus", NonPublicInstance)!.Invoke(window, [tab]));
         Expect(summary.Text.Contains("1 waiting", StringComparison.Ordinal) && !summary.Text.Contains("failed", StringComparison.Ordinal), $"and it's counted as waiting ({summary.Text})");
         tab.View.WaitSwitch.IsChecked = false;
         LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
         ExpectSame("after the wait was stopped");
         Expect(summary.Text.Contains("1 failed", StringComparison.Ordinal), $"and then it's counted as failed again ({summary.Text})");
+        Expect(Listed().Group == SessionPaletteFilter.Failed, "and Go to… lists it as failed again");
+
+        // Also without a reported reason, and for a Quick Connect session, whose address stays out of the status bar.
+        tab = open("Bravo");
+        foreach (var (identity, name) in new[] { (tab.Identity, "Bravo"), (SessionIdentity.ForQuickConnect(new("private.example.test", 3389, "")), "Private Quick Connect") })
+        {
+            foreach (var failure in new[] { null, new RdpFailureInfo(RdpFailureCategory.Unreachable, 516) })
+            {
+                typeof(MainWindow).GetMethod("ApplySnapshot", NonPublicInstance)!.Invoke(window, [tab,
+                    new RdpSessionSnapshot(1, RdpSessionState.Failed, RdpEndReason.ConnectFailed, "Connection not established", null, identity, failure)]);
+                HomeChecks.Idle(window);
+                Expect(status.Text.StartsWith(name, StringComparison.Ordinal) && status.Text.EndsWith($": {tab.View!.StateTitle.Text}", StringComparison.Ordinal) &&
+                       !status.Text.Contains("example.test", StringComparison.Ordinal),
+                    $"{name}, {failure?.Category.ToString() ?? "no reason reported"}: the page says '{tab.View!.StateTitle.Text}' and the status bar '{status.Text}'");
+            }
+        }
         Report(failed);
     });
 
@@ -72,6 +94,8 @@ internal static class SecondReviewChecks
                 Expect(text.RenderSize.Width >= whole.DesiredSize.Width - 1, $"Go to…, {item.Title}: '{text.Text}' is cut ({text.RenderSize.Width:0} of {whole.DesiredSize.Width:0})");
             }
         }
+        Expect(HomeChecks.Descendants<TextBlock>(rows.Single(row => row.Item.Title == "Delta").Row).Any(text => text.IsVisible && text.Text.StartsWith("delta.example.test", StringComparison.Ordinal)),
+            "Go to… shows an address that has room");
         var production = rows.Single(row => row.Item.Title == "Alpha").Row;
         Expect(HomeChecks.Descendants<TextBlock>(production).Any(text => text.IsVisible && text.Text == "Production"), "Go to… says that a connection is Production before Enter opens it");
         Expect(AutomationProperties.GetName(production).Contains("Production environment", StringComparison.Ordinal), $"and it's read out ({AutomationProperties.GetName(production)})");
@@ -120,8 +144,13 @@ internal static class SecondReviewChecks
         {
             var auth = ServerAuthentication.Evaluate(ServerAuthentication.RequestedMode, (int)ServerAuthentication.RequestedMode, policy);
             var row = SecurityDetails.For(SecurityChecks.Usual(identity) with { ServerAuthentication = auth }).First();
+            Expect(row.Explanation.Contains("Remote Desktop's setting is to ask when there's no proof", StringComparison.Ordinal), $"Connection security, policy {policy.State}: Remote Desktop's own setting is said too ({row.Description})");
             Expect(row.Value == "Unknown." && row.Explanation.Contains(said, StringComparison.Ordinal), $"Connection security, policy {policy.State}: it says so ({row.Description})");
         }
+
+        var unread = SecurityDetails.For(SecurityChecks.Usual(identity) with { ServerAuthentication = ServerAuthentication.Evaluate(ServerAuthentication.RequestedMode, null, (int?)null) }).First();
+        Expect(unread.Explanation.Contains("No Windows policy is set.", StringComparison.Ordinal) && unread.Explanation.Contains("Remote Desktop's setting couldn't be read.", StringComparison.Ordinal),
+            $"Connection security, setting not read: it says so ({unread.Description})");
 
         // An empty field says what empty means.
         With(new SearchFiltersDialog(["Sydney"], ["sql"]), dialog =>
