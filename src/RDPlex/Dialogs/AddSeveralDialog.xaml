@@ -38,7 +38,7 @@
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <Label x:Name="UserLabel" Content="_Username (optional)" Target="{Binding ElementName=UserBox}" />
-                                    <TextBox x:Name="UserBox" AutomationProperties.Name="User name"
+                                    <TextBox x:Name="UserBox" AutomationProperties.Name="Username (optional)"
                                              AutomationProperties.HelpText="Every new connection uses this user name. Leave it empty to be asked when you connect."
                                              AutomationProperties.LabeledBy="{Binding ElementName=UserLabel}" />
                                 </StackPanel>

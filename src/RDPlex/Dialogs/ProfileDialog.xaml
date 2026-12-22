@@ -158,7 +158,7 @@
                                       AutomationProperties.HelpText="As mstsc's choice of the same name: Remote Desktop connects directly when it can reach the computer, and through the gateway when it can't." />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xE77B;" Title="Use the gateway sign-_in for the computer" Description="One sign-in for both; turn it off when they need different accounts">
-                            <CheckBox x:Name="GatewayShareBox" Style="{StaticResource Switch}" AutomationProperties.Name="Use the gateway sign-in for the remote computer"
+                            <CheckBox x:Name="GatewayShareBox" Style="{StaticResource Switch}" AutomationProperties.Name="Use the gateway sign-in for the computer"
                                       AutomationProperties.HelpText="As mstsc's &quot;Use my RD Gateway credentials for the remote computer&quot;: one sign-in for both. Clear it when the gateway and the computer need different accounts." />
                         </local:SettingRow>
                     </StackPanel>
@@ -176,7 +176,7 @@
                         </local:SettingRow>
                         <!-- B3: as mstsc's "Use all my monitors for the remote session"; set before each connection in the new tab. -->
                         <local:SettingRow Icon="&#xE7F4;" Title="Fu_ll screen on" Description="The monitors a full-screen session covers">
-                            <local:SegmentedList x:Name="DisplayMonitors" DisplayMemberPath="Label" AutomationProperties.Name="Full screen monitors"
+                            <local:SegmentedList x:Name="DisplayMonitors" DisplayMemberPath="Label" AutomationProperties.Name="Full screen on"
                                                  ToolTip="With All monitors, the remote desktop spans every monitor of this PC; the remote computer must allow more than one monitor."
                                                  AutomationProperties.HelpText="Which monitors the session covers when it's full screen. With All monitors, the remote desktop spans every monitor of this PC; the remote computer must allow more than one monitor." />
                         </local:SettingRow>
@@ -194,10 +194,10 @@
                             <local:SegmentedList x:Name="ClipboardPreference" AutomationProperties.Name="Clipboard redirection" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xEDA2;" Title="Local drives" Description="The session can open files on this PC">
-                            <local:SegmentedList x:Name="DrivePreference" AutomationProperties.Name="All local drive redirection" />
+                            <local:SegmentedList x:Name="DrivePreference" AutomationProperties.Name="Local drives redirection" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xE749;" Title="Printers" Description="Print from the session on this PC's printers">
-                            <local:SegmentedList x:Name="PrinterPreference" AutomationProperties.Name="Printer redirection" />
+                            <local:SegmentedList x:Name="PrinterPreference" AutomationProperties.Name="Printers redirection" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xE720;" Title="Microphone" Description="Use this PC's microphone in the session">
                             <local:SegmentedList x:Name="MicrophonePreference" AutomationProperties.Name="Microphone redirection" />

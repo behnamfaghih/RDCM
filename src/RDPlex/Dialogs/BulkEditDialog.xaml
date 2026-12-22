@@ -58,10 +58,10 @@
                             <ComboBox x:Name="ClipboardChoice" Width="220" AutomationProperties.Name="Clipboard redirection" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xEDA2;" Title="Local _drives" Description="The sessions can open files on this PC">
-                            <ComboBox x:Name="DrivesChoice" Width="220" AutomationProperties.Name="All local drive redirection" />
+                            <ComboBox x:Name="DrivesChoice" Width="220" AutomationProperties.Name="Local drives redirection" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xE749;" Title="_Printers" Description="Print from the sessions on this PC's printers">
-                            <ComboBox x:Name="PrintersChoice" Width="220" AutomationProperties.Name="Printer redirection" />
+                            <ComboBox x:Name="PrintersChoice" Width="220" AutomationProperties.Name="Printers redirection" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xE720;" Title="M_icrophone" Description="Use this PC's microphone in the sessions">
                             <ComboBox x:Name="MicrophoneChoice" Width="220" AutomationProperties.Name="Microphone redirection" />

@@ -470,7 +470,7 @@ internal static class DisplayPreferenceChecks
                 ((ListBox)dialog.FindName("PageList")).SelectedIndex = 2;
                 Idle(dialog);
                 var monitors = (Selector)dialog.FindName("DisplayMonitors");
-                Require(UIElementAutomationPeer.CreatePeerForElement(monitors).GetName() == "Full screen monitors" &&
+                Require(UIElementAutomationPeer.CreatePeerForElement(monitors).GetName() == "Full screen on" &&
                         AutomationProperties.GetHelpText(monitors).Contains("every monitor", StringComparison.Ordinal) &&
                         PageNavigator.AccessKeyTarget(dialog, 'L') == monitors && monitors.Focusable,
                     "The picker is named, explained, labelled with an access key and keyboard reachable.");
@@ -511,7 +511,7 @@ internal static class DisplayPreferenceChecks
             {
                 var monitors = (Selector)dialog.FindName("TemplateMonitorsBox");
                 Require(monitors.SelectedItem is MonitorChoice { Monitors: FullScreenMonitors.All } &&
-                        UIElementAutomationPeer.CreatePeerForElement(monitors).GetName() == "Template full screen monitors" &&
+                        UIElementAutomationPeer.CreatePeerForElement(monitors).GetName() == "Template full screen on" &&
                         PageNavigator.AccessKeyTarget(dialog, 'L') == monitors,
                     "The template editor shows the saved choice, named and labelled.");
                 monitors.SelectedItem = RemoteDisplayOptions.MonitorChoices[0];

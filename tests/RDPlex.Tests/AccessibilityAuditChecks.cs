@@ -297,6 +297,17 @@ internal static class AccessibilityAuditChecks
             if (TabOrderExceptions.ContainsKey(button.Name)) continue;
             problems.Add($"{button.GetType().Name} '{button.Name}' ({button.Content}) is outside the Tab order");
         }
+
+        // What people see is what they say to reach it: a control's name includes its visible label.
+        var labels = VisualDescendants(window).OfType<System.Windows.Controls.Label>().Where(label => label.Target is not null).Select(label => (Text: label.Content as string, Target: (UIElement?)label.Target))
+            .Concat(VisualDescendants(window).OfType<SettingRow>().Select(row => (Text: row.Title, Target: row.Content as UIElement)));
+        foreach (var (text, target) in labels)
+        {
+            if (text is null || target is null || AutomationProperties.GetName(target) is not { Length: > 0 } name) continue;
+            // A page of the template editor says "Template" first, so its fields differ from the connection editor's.
+            var label = text.Replace("_", "", StringComparison.Ordinal);
+            if (!name.Contains(label, StringComparison.OrdinalIgnoreCase)) problems.Add($"the control labelled '{label}' is named '{name}'");
+        }
         return problems.ToArray();
     }
 

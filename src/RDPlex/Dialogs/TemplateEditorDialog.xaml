@@ -70,7 +70,7 @@
                             <CheckBox x:Name="TemplateFullScreenBox" Style="{StaticResource Switch}" AutomationProperties.Name="Template start in full screen" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xE7F4;" Title="Fu_ll screen on" Description="The monitors a full-screen session covers">
-                            <local:SegmentedList x:Name="TemplateMonitorsBox" DisplayMemberPath="Label" AutomationProperties.Name="Template full screen monitors" />
+                            <local:SegmentedList x:Name="TemplateMonitorsBox" DisplayMemberPath="Label" AutomationProperties.Name="Template full screen on" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xE765;" Title="_Windows key combinations" Description="Where Alt+Tab and similar keys go">
                             <local:SegmentedList x:Name="TemplateWindowsKeysBox" DisplayMemberPath="Label" AutomationProperties.Name="Template Windows key combinations" />
@@ -81,10 +81,10 @@
                             <local:SegmentedList x:Name="TemplateClipboardBox" AutomationProperties.Name="Template clipboard redirection" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xEDA2;" Title="Local drives" Description="The session can open files on this PC">
-                            <local:SegmentedList x:Name="TemplateDrivesBox" AutomationProperties.Name="Template local drive redirection" />
+                            <local:SegmentedList x:Name="TemplateDrivesBox" AutomationProperties.Name="Template local drives redirection" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xE749;" Title="Printers" Description="Print from the session on this PC's printers">
-                            <local:SegmentedList x:Name="TemplatePrintersBox" AutomationProperties.Name="Template printer redirection" />
+                            <local:SegmentedList x:Name="TemplatePrintersBox" AutomationProperties.Name="Template printers redirection" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xE720;" Title="Microphone" Description="Use this PC's microphone in the session">
                             <local:SegmentedList x:Name="TemplateMicrophoneBox" AutomationProperties.Name="Template microphone redirection" />

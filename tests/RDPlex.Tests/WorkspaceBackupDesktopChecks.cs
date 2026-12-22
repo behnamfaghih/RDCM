@@ -98,7 +98,7 @@ internal static partial class WorkspaceBackupChecks
                     "The background review has the correct logical keyboard focus targets.");
             }
             var toggle = (IToggleProvider)new CheckBoxAutomationPeer(notesCheck);
-            Require(toggle.ToggleState == ToggleState.Off && GetName(notesCheck) == "Include profile Notes");
+            Require(toggle.ToggleState == ToggleState.Off && GetName(notesCheck) == "Include notes of the connections");
             toggle.Toggle();
             WaitUntil(() => Find<TextBlock>(dialog, "NotesWarning").IsVisible);
             Require(toggle.ToggleState == ToggleState.On);

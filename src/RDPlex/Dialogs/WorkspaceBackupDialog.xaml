@@ -44,7 +44,7 @@
                     </StackPanel>
                 </Border>
                 <local:SettingRow Icon="&#xE70B;" Title="Include _notes" Description="Notes can hold sensitive text">
-                    <CheckBox x:Name="IncludeNotes" Style="{StaticResource Switch}" AutomationProperties.Name="Include profile Notes" IsChecked="False"
+                    <CheckBox x:Name="IncludeNotes" Style="{StaticResource Switch}" AutomationProperties.Name="Include notes of the connections" IsChecked="False"
                               AutomationProperties.HelpText="Profile Notes may contain sensitive free text. Select to include all profile Notes in the backup."
                               Checked="NotesChanged" Unchecked="NotesChanged" />
                 </local:SettingRow>
