@@ -482,10 +482,11 @@ public partial class SessionView : System.Windows.Controls.UserControl
     }
 
     // On a small screen at 175% the panel still fits without scrolling, with every action it can have. In a lower window the
-    // buttons come before the card, for the eye and for the Tab key, so what to do next is always in view.
+    // buttons come before the card, for the eye and for the Tab key, and the title is smaller, so what to do next is always in view.
     private void UpdatePanelGaps(double height)
     {
         var low = height < LowPanelHeight * TextScale.WindowFactor;
+        StateTitle.SetResourceReference(StyleProperty, low ? "SubtitleText" : "TitleText");
         Grid.SetRow(StateActions, low ? 3 : 4);
         Grid.SetRow(CheckCard, low ? 4 : 3);
         System.Windows.Input.KeyboardNavigation.SetTabIndex(StateActions, low ? 1 : 2);

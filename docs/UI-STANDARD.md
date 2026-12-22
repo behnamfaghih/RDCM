@@ -43,7 +43,7 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 - A compact row is one line: the name first, then the whole environment, and the address only when all of it fits.
 - The two or three buttons of a message in a page, such as a session that isn't connected, stand in one row or, when they don't all fit, all below each other at one width. Never some of each. A dialog's footer always fits.
 - With Windows' largest text a pane may give up words that its icons and tooltips also say, and put a second line under the first. It never cuts a name to keep a detail.
-- A page about a session keeps every action in view on a small screen: its gaps get smaller first, and in a very low window the buttons come before the details.
+- A page about a session keeps every action in view on a small screen: its gaps get smaller first, and in a very low window the title is `SubtitleText` and the buttons come before the details.
 - A tab that is short of room leaves out the middle of its name, not the end: names that belong together often differ only in their last word. The tooltip has it whole.
 - What can be done with several chosen rows stands above the list, beside their number, and those rows offer nothing for one of them alone.
 - The close button of a tab that isn't chosen or pointed at gives its place to the name.

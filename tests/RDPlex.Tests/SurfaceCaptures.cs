@@ -223,7 +223,8 @@ internal static class SurfaceCaptures
                 dialog.Show();
                 var status = (TextBlock)dialog.FindName("BackupStatus");
                 for (var wait = 0; wait < 50 && ((UIElement)dialog.FindName("Review")).Visibility != Visibility.Visible; wait++) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
-                Raise((Button)dialog.FindName("ChooseLocation"));
+                // From the message loop, as a click does, so that the dialog comes back to this thread after its work.
+                dialog.Dispatcher.BeginInvoke(() => Raise((Button)dialog.FindName("ChooseLocation")));
                 for (var wait = 0; wait < 50 && !status.Text.Contains(state, StringComparison.Ordinal); wait++) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
                 return dialog;
             });

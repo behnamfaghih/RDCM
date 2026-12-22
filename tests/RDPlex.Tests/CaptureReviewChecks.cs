@@ -23,9 +23,9 @@ internal static class CaptureReviewChecks
         var view = new SessionView();
         // Something after the page to go to, as the tabs' buttons are in the main window; nothing of it shows.
         var after = new Button { Name = "AfterThePage", Width = 1, Height = 1, Opacity = 0, HorizontalAlignment = System.Windows.HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom };
-        var window = new Window { Content = new Grid { Children = { view, after } }, Width = 900, Height = 760, ShowActivated = false, ShowInTaskbar = false };
+        var window = new SessionWindow(new Grid { Children = { view, after } }, "Payments database", null) { Width = 900, Height = 760, ShowActivated = false, ShowInTaskbar = false };
         LayoutAuditWindows.AllowAnySize(window);
-        var identity = new SessionIdentity(Guid.NewGuid(), Guid.NewGuid(), "Payments database", "payments-database-01.example.test", 3389, "", "");
+        var identity = new SessionIdentity(Guid.NewGuid(), Guid.NewGuid(), "Payments database", "payments-database-01.example.test", 3389, "", "") { Environment = "Production" };
         window.Show();
         try
         {
@@ -78,10 +78,10 @@ internal static class CaptureReviewChecks
             ExpectTabOrder("in a normal window", view.MoreButton, view.CheckConnectionButton, view.PanelPrimaryButton);
 
             // The smallest session window (SessionWindow): what to do next is in view without scrolling, and Tab reaches it before the card.
-            (window.Width, window.Height) = (420, 240);
+            (window.Width, window.Height) = (window.MinWidth, window.MinHeight);
             ExpectTabOrder("in a low window", view.MoreButton, view.PanelPrimaryButton);
             var bottom = view.PanelPrimaryButton.TranslatePoint(new Point(0, view.PanelPrimaryButton.ActualHeight), view).Y;
-            Expect(view.PanelPrimaryButton.IsVisible && bottom <= view.ActualHeight, $"in a low window Try again is in view ({bottom:0} of {view.ActualHeight:0})");
+            Expect(view.PanelPrimaryButton.IsVisible && bottom <= view.ActualHeight - 8, $"in a low window Try again is in view ({bottom:0} of {view.ActualHeight:0})");
             var problems = LayoutAudit.Problems(view);
             Expect(problems.Count == 0, $"the low page keeps the layout rules ({string.Join("; ", problems)})");
 
