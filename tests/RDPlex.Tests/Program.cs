@@ -408,17 +408,17 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         MainWindowLayoutChecks.TabOverflow);
     Run("S11 status action: one named action, private labels in the message, tooltip and live region, removed when the message changes",
         MainWindowLayoutChecks.StatusAction);
-    Run("S12 editor sections: level 2 headings, a named section list, Shift+Tab and Enter reach every section, focus follows, and General fits a 100% 720p work area on each monitor scale",
+    Run("S12 editor pages: a named page list, the arrow keys, Enter, Ctrl+Tab and access keys reach every page and act there, and each page fits without scrolling",
         EditorSectionChecks.PagesAndKeyboard);
-    Run("S12 editor validation: errors still focus their field across sections, and unsaved changes still ask before closing",
+    Run("S12 editor validation: every problem is shown and its page marked, a tag included, focus goes to the first, and unsaved changes still ask before closing",
         EditorSectionChecks.ValidationAndUnsavedChanges);
     Run("A14 notes keyboard: Enter adds a line in Notes, Tab leaves it, validation and unsaved changes are unchanged, lines save and reload, and Ctrl+Enter saves and connects once",
         EditorSectionChecks.MultilineNotesKeyboard);
-    Run("S13 dialog template: every dialog has a Title 20 heading 24 DIP in, one DialogFooter band, footer buttons of at least 96 DIP that name their outcome, unique targeted access keys, and fits at its default and minimum size on each monitor scale",
+    Run("S13 dialog template: every dialog has a title heading in line with its content, one DialogFooter band, footer buttons of at least 96 DIP that name their outcome, unique targeted access keys, and fits at its default and minimum size on each monitor scale",
         DialogTemplateChecks.Template);
     Run("S13 Settings: the Settings button, Ctrl+, through the window's key handler and Enter in the real Go to… palette open one dialog whose Theme and Row density apply through the registry and report their selection to UI Automation, open Keyboard shortcuts and save on exit; Appearance has left the command bar",
         DialogTemplateChecks.Settings);
-    Run("S13 editor access keys: the connection editor keeps every existing access key on its control, Alt+A adds a tag, Alt+Y reaches the tag field and Alt+R removes a tag",
+    Run("S13 editor access keys: the connection editor keeps every access key on its control, from every page, and Alt+A reaches the tags",
         DialogTemplateChecks.EditorAccessKeys);
     Run("Button hover: a themed button stays hovered with the pointer resting on an empty part of it, keeps a hit-testable background and doesn't relayout in a loop",
         ButtonHoverChecks.PointerRestsOnButtons);

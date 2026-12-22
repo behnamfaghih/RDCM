@@ -85,6 +85,13 @@ internal static class EditorSectionChecks
                     Check(pages.HandleKey(Key.F, ModifierKeys.Alt) && list.SelectedIndex == 2 && Find<CheckBox>(editor, "DisplayStartFullScreen").IsKeyboardFocused,
                         "Alt+F opens Display and moves to Start in full screen");
                     Check(!pages.HandleKey(Key.F, ModifierKeys.Alt), "an access key on the page shown is left to WPF");
+                    list.SelectedIndex = 0;
+                    Check(Find<CheckBox>(editor, "DisplayStartFullScreen").IsChecked == true && pages.HandleKey(Key.F, ModifierKeys.Alt) &&
+                          Find<CheckBox>(editor, "DisplayStartFullScreen").IsChecked == false, "from another page an access key does what it does on its own page");
+                    list.SelectedIndex = 1;
+                    Check(!pages.HandleKey(Key.O, ModifierKeys.Alt) && list.SelectedIndex == 1, "a key for something the page hides does nothing");
+                    ((PageItem)list.Items[1]).IsSelected = false;
+                    Check(list.SelectedIndex == 1, "the list always has its page, also after Ctrl+click");
                     Check(IsUnchanged(editor), "looking at pages is not an unsaved change");
                     editor.Close();
                     Check(!editor.IsVisible, "closing after only looking at pages asks nothing");
@@ -133,6 +140,19 @@ internal static class EditorSectionChecks
             Invoke(save);
             Check(editor.IsVisible && gateway.IsKeyboardFocused && list.SelectedIndex == 1, "saving again opens the next page with a problem");
             gateway.Text = "";
+
+            // A tag that can't be added is one of the problems: it doesn't hide the others, and its page is marked.
+            var tags = Find<TagField>(editor, "TagsField");
+            tags.Input.Text = new string('x', 200);
+            gateway.Text = "not a gateway";
+            GoTo(editor, NotesIndex);
+            Invoke(save);
+            Check(editor.IsVisible && tags.Input.IsKeyboardFocusWithin && tags.Error == ProfileTags.Limits && Find<TextBlock>(editor, "GatewayError").Text.Length > 0 &&
+                  list.Items.OfType<PageItem>().Where(item => item.HasProblem).Select(item => (string)item.Content).SequenceEqual(["Connection", "RD Gateway"]),
+                "a tag that can't be used is reported with the other problems");
+            tags.Input.Text = "";
+            gateway.Text = "";
+            Check(list.Items.OfType<PageItem>().All(item => !item.HasProblem), "correcting the fields clears every mark");
 
             Modal<ChoiceDialog>(editor, () => Invoke(FindButton(editor, "Cancel")), confirm => Invoke(FindButton(confirm, "Keep editing")));
             Check(editor.IsVisible, "Cancel with unsaved changes still asks, and Keep editing keeps the form");

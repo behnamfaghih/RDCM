@@ -375,7 +375,7 @@
                             <TextBlock x:Name="Icon" Text="{TemplateBinding Icon}" Style="{StaticResource IconGlyph}" FontSize="{DynamicResource FontSizeSubtitle}"
                                        Foreground="{DynamicResource SecondaryText}" Margin="0,0,18,0" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <Label Target="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" FontWeight="Normal" Margin="0">
+                                <Label x:Name="Title" Target="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" FontWeight="Normal" Margin="0">
                                     <AccessText Text="{Binding Title, RelativeSource={RelativeSource TemplatedParent}}" TextWrapping="Wrap" />
                                 </Label>
                                 <TextBlock x:Name="Description" Text="{TemplateBinding Description}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,2,0,0" />
@@ -386,6 +386,9 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="Icon" Value="{x:Null}"><Setter TargetName="Icon" Property="Visibility" Value="Collapsed" /></Trigger>
                         <Trigger Property="Description" Value="{x:Null}"><Setter TargetName="Description" Property="Visibility" Value="Collapsed" /></Trigger>
+                        <DataTrigger Binding="{Binding Content.IsEnabled, RelativeSource={RelativeSource Self}}" Value="False">
+                            <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource DisabledText}" />
+                        </DataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

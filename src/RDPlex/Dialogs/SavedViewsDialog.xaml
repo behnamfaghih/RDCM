@@ -44,7 +44,8 @@
                 <DockPanel x:Name="ViewDetails">
                     <TextBlock x:Name="ViewDetailsName" DockPanel.Dock="Top" Style="{StaticResource SubtitleText}" TextTrimming="CharacterEllipsis"
                                AutomationProperties.HeadingLevel="Level2" />
-                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="-8,8,0,8">
+                    <!-- One row; at a large text size the last ones go to a second. -->
+                    <WrapPanel DockPanel.Dock="Top" Margin="-8,8,0,8">
                         <!-- A16: Pin to sidebar / Unpin from sidebar for the selected view. -->
                         <Button x:Name="PinViewButton" Content="_Pin to sidebar" local:UiAssist.Icon="&#xE718;" Click="Pin_Click"
                                 Style="{StaticResource SubtleButton}" ToolTipService.ShowOnDisabled="True" />
@@ -54,7 +55,7 @@
                                 Style="{StaticResource SubtleButton}" />
                         <Button x:Name="DeleteViewButton" Content="_Delete…" local:UiAssist.Icon="&#xE74D;" Click="Delete_Click" Margin="4,0,0,0"
                                 Style="{StaticResource SubtleButton}" />
-                    </StackPanel>
+                    </WrapPanel>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="True" FocusVisualStyle="{StaticResource FocusRing}"
                                   AutomationProperties.Name="What the view shows">
                         <ItemsControl x:Name="ViewRows" Style="{StaticResource DetailRows}" />

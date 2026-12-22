@@ -19,6 +19,7 @@ namespace RDCM;
 /// </summary>
 public sealed class TagField : StackPanel
 {
+    private const double LargeText = 1.5;
     private readonly ChipPanel _chips = new();
     private readonly TextBlock _error = new();
 
@@ -36,8 +37,9 @@ public sealed class TagField : StackPanel
         var scroller = new ScrollViewer
         {
             Content = _chips, Focusable = false, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            // Two rows of chips; more scroll inside the field, so the page keeps its height.
-            MaxHeight = 64 * TextScale.Factor
+            // Two rows of chips; more scroll inside the field, so the page keeps its height. With large text the page
+            // scrolls anyway, so there the field shows them all.
+            MaxHeight = TextScale.Factor > LargeText ? double.PositiveInfinity : 64 * TextScale.Factor
         };
         var chrome = new ContentControl { Content = scroller, Focusable = false };
         chrome.SetResourceReference(StyleProperty, "TagFieldChrome");
@@ -56,9 +58,14 @@ public sealed class TagField : StackPanel
     /// <summary>Commas and semicolons separate tags, for a list typed or pasted at once.</summary>
     public bool SplitsLists { get; set; }
 
+    /// <summary>The most tags the field takes: what a connection can have, unless it lists tags to take away.</summary>
+    public int MaxTags { get; set; } = ProfileTags.MaxCount;
+
     public event EventHandler? Changed;
 
     internal string Error => _error.Text;
+
+    internal TextBlock ErrorText => _error;
 
     internal IEnumerable<Button> Chips => _chips.Children.OfType<Button>();
 
@@ -77,7 +84,7 @@ public sealed class TagField : StackPanel
             }
             return Refuse();
         }
-        if (Tags.Count + tags.Count > ProfileTags.MaxCount) return Refuse();
+        if (Tags.Count + tags.Count > MaxTags) return Refuse();
         foreach (var tag in tags) Insert(tag);
         Input.SelectedItem = null;
         Input.Text = "";
@@ -88,6 +95,7 @@ public sealed class TagField : StackPanel
         {
             _error.Text = ProfileTags.Limits;
             Input.Focus();
+            UIElementAutomationPeer.CreatePeerForElement(_error)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
             return false;
         }
     }
@@ -95,7 +103,7 @@ public sealed class TagField : StackPanel
     /// <summary>Adds a valid tag in order. False when it's already there or the limit is reached.</summary>
     public bool Insert(string tag)
     {
-        if (Tags.Count >= ProfileTags.MaxCount || Tags.Contains(tag, ProfileTags.Comparer)) return false;
+        if (Tags.Count >= MaxTags || Tags.Contains(tag, ProfileTags.Comparer)) return false;
         var index = 0;
         while (index < Tags.Count && ProfileTags.Comparer.Compare(Tags[index], tag) < 0) index++;
         Tags.Insert(index, tag);
@@ -139,6 +147,8 @@ public sealed class TagField : StackPanel
         var index = _chips.Children.IndexOf(chip);
         switch (e.Key)
         {
+            case Key.Delete or Key.Back when e.IsRepeat:
+                break;
             case Key.Delete or Key.Back:
                 Remove((string)chip.Content, focusChips: true);
                 break;
@@ -156,7 +166,9 @@ public sealed class TagField : StackPanel
         e.Handled = true;
     }
 
-    private void Input_PreviewKeyDown(object sender, KeyEventArgs e) => e.Handled = HandleInputKey(e.Key, Keyboard.Modifiers);
+    /// <summary>A key held down to clear the text stops there; each tag takes a press of its own.</summary>
+    private void Input_PreviewKeyDown(object sender, KeyEventArgs e) =>
+        e.Handled = e.IsRepeat && e.Key == Key.Back && Input.Text.Length == 0 || HandleInputKey(e.Key, Keyboard.Modifiers);
 
     internal bool HandleInputKey(Key key, ModifierKeys modifiers)
     {
@@ -166,7 +178,7 @@ public sealed class TagField : StackPanel
             if (Input.IsDropDownOpen)
             {
                 // The list takes Enter to choose the suggestion; adding it follows.
-                Dispatcher.BeginInvoke(() => Commit(), DispatcherPriority.Input);
+                Dispatcher.BeginInvoke(() => { Commit(); Input.Focus(); }, DispatcherPriority.Input);
                 return false;
             }
             if (string.IsNullOrWhiteSpace(Input.Text)) return false;

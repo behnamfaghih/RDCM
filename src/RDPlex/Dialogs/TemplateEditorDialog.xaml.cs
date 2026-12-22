@@ -137,6 +137,7 @@ public partial class TemplateEditorDialog : Window
         foreach (var page in _pages.Pages) page.HasProblem = false;
         if (!TemplateTagsField.Commit())
         {
+            if (_pages.PageOf(TemplateTagsField) is { } tagsPage) tagsPage.HasProblem = true;
             _pages.GoTo(TemplateTagsField.Input);
             return;
         }

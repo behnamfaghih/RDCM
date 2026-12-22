@@ -1,5 +1,9 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using ButtonBase = System.Windows.Controls.Primitives.ButtonBase;
+using CheckBox = System.Windows.Controls.CheckBox;
 
 namespace RDCM;
 
@@ -16,6 +20,17 @@ public sealed class SettingRow : ContentControl
     public string? Icon { get => (string?)GetValue(IconProperty); set => SetValue(IconProperty, value); }
     public string? Title { get => (string?)GetValue(TitleProperty); set => SetValue(TitleProperty, value); }
     public string? Description { get => (string?)GetValue(DescriptionProperty); set => SetValue(DescriptionProperty, value); }
+
+    /// <summary>A click on the row's name or line switches its switch, as a click on a check box's own text does.</summary>
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+        if (e.Handled || Content is not CheckBox { IsEnabled: true } box || e.OriginalSource is DependencyObject source && (ReferenceEquals(source, box) || box.IsAncestorOf(source))) return;
+        box.Focus();
+        box.IsChecked = box.IsChecked != true;
+        box.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, box));
+        e.Handled = true;
+    }
 
     private static DependencyProperty Register(string name) =>
         DependencyProperty.Register(name, typeof(string), typeof(SettingRow), new PropertyMetadata(null));

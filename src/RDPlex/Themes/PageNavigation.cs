@@ -46,12 +46,13 @@ internal sealed class PageNavigator
 {
     private readonly ListBox _list;
     private readonly ScrollViewer _scroller;
+    private readonly Window _window;
+    private int _shown;
 
     /// <param name="pages">The pages, in the order of the list's items.</param>
     public PageNavigator(Window window, ListBox list, ScrollViewer scroller, params FrameworkElement[] pages)
     {
-        _list = list;
-        _scroller = scroller;
+        (_window, _list, _scroller) = (window, list, scroller);
         Pages = list.Items.OfType<PageItem>().ToArray();
         for (var index = 0; index < pages.Length; index++) Pages[index].Page = pages[index];
         list.SelectionChanged += (_, e) => { if (ReferenceEquals(e.OriginalSource, list)) Show(); };
@@ -79,9 +80,10 @@ internal sealed class PageNavigator
         // A list always has a page: Ctrl+click would otherwise clear the selection.
         if (_list.SelectedIndex < 0)
         {
-            _list.SelectedIndex = 0;
+            _list.SelectedIndex = _shown;
             return;
         }
+        _shown = _list.SelectedIndex;
         foreach (var item in Pages)
             if (item.Page is { } page) page.Visibility = item.IsSelected ? Visibility.Visible : Visibility.Collapsed;
         _scroller.ScrollToTop();
@@ -127,8 +129,10 @@ internal sealed class PageNavigator
         if (Current.Page is { } shown && AccessKeyTarget(shown, letter) is not null) return false;
         foreach (var item in Pages)
         {
-            if (item.Page is null || AccessKeyTarget(item.Page, letter) is not { } target) continue;
+            if (item.Page is null || AccessKeyTarget(item.Page, letter) is not { } target || IsHidden(target, item.Page)) continue;
             GoTo(target);
+            // The key now does what it does on its own page: a switch switches and a button opens.
+            if (PresentationSource.FromVisual(_window) is { } keys) AccessKeyManager.ProcessKey(keys, letter.ToString(), false);
             return true;
         }
         return false;
@@ -155,6 +159,14 @@ internal sealed class PageNavigator
             var at = text?.IndexOf('_') ?? -1;
             return at >= 0 && at + 1 < text!.Length && char.ToUpperInvariant(text[at + 1]) == letter;
         }
+    }
+
+    /// <summary>The page hides it, such as a button for a warning that isn't there.</summary>
+    private static bool IsHidden(DependencyObject element, FrameworkElement page)
+    {
+        for (var current = element; current is not null && !ReferenceEquals(current, page); current = LogicalTreeHelper.GetParent(current))
+            if (current is UIElement { Visibility: not Visibility.Visible }) return true;
+        return false;
     }
 
     private void FocusFirstField()
