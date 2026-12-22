@@ -131,7 +131,7 @@ internal static class ProfileRecoveryChecks
         var plan = store.PreviewImport(store.Load(), path);
         Check(plan.CanApply && plan.Rows.Select(row => row.Action).SequenceEqual(["Add", "Skip", "Skip", "Skip", "Skip", "Skip"]));
         Check(plan.Rows[1].Reason.Contains("name") && plan.Rows[2].Reason.Contains("identifier"));
-        Check(plan.Rows[3].Reason.Contains("does not contain") && plan.Rows[4].Reason.Contains("host"));
+        Check(plan.Rows[3].Reason.Contains("does not contain") && plan.Rows[4].Reason.Contains("computer name"));
         Check(File.ReadAllBytes(store.FilePath).SequenceEqual(before));
         Check(store.GetRecoveryPoints().Count == 0 && !File.Exists(store.BackupPath));
     });
