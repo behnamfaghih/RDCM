@@ -127,7 +127,7 @@ internal static class ContextPaletteChecks
                 Require(all.FirstOrDefault()?.IsContextAction == true && all.Any(item => !item.IsContextAction),
                     "The button switches back to all results, the actions still first.");
                 Require(Equals(palette.Button.Content, "Actions") &&
-                        AutomationProperties.GetName(palette.Query) == "Search connections, open sessions, and commands",
+                        AutomationProperties.GetName(palette.Query) == "Search connections, open sessions and commands",
                     "Leaving the mode restores the button and the search box.");
             }
 

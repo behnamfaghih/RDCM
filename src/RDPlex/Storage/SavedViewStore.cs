@@ -19,12 +19,10 @@ public sealed record SavedView(Guid Id, string Name, string Search, ConnectionLi
         _ => "All connections"
     };
     [JsonIgnore]
-    public string SortLabel => Mode == ConnectionListMode.Recent ? "Most recent first" : "By group";
-    [JsonIgnore]
-    public string Summary => $"{ListLabel} · {SortLabel}";
+    public string SortLabel => Mode == ConnectionListMode.Recent ? "Most recent first" : "By name, or by group beside a session";
     /// <summary>A16: a pinned view's help text: what opening it shows.</summary>
     [JsonIgnore]
-    public string OpenHelp => Search.Length == 0 ? $"Opens this saved view: {Summary}" : $"Opens this saved view: {Search} · {Summary}";
+    public string OpenHelp => Search.Length == 0 ? $"Opens this saved view: {ListLabel}" : $"Opens this saved view: {Search} · {ListLabel}";
 
     /// <summary>The name, which is what a list of views announces for an item (never the record's text).</summary>
     public override string ToString() => Name;

@@ -560,6 +560,24 @@ internal static class ScreenshotTour
         }
     }
 
+    internal static bool SamePixels(Drawing.Bitmap first, Drawing.Bitmap second)
+    {
+        if (first.Size != second.Size) return false;
+        return Bytes(first).AsSpan().SequenceEqual(Bytes(second));
+
+        static byte[] Bytes(Drawing.Bitmap picture)
+        {
+            var data = picture.LockBits(new Drawing.Rectangle(Drawing.Point.Empty, picture.Size), Drawing.Imaging.ImageLockMode.ReadOnly, Drawing.Imaging.PixelFormat.Format32bppArgb);
+            try
+            {
+                var bytes = new byte[data.Stride * data.Height];
+                Marshal.Copy(data.Scan0, bytes, 0, bytes.Length);
+                return bytes;
+            }
+            finally { picture.UnlockBits(data); }
+        }
+    }
+
     internal static Drawing.Bitmap Capture(IntPtr handle)
     {
         var (outer, frame) = Bounds(handle);
@@ -668,7 +686,7 @@ internal static class ScreenshotTour
             var subtitle = Text("Remote Desktop sessions in tabs", 26, FontWeights.SemiBold, Color.FromRgb(0x9C, 0xC8, 0xFF), column);
             context.DrawText(subtitle, new Point(left, 92 + title.Height + 4));
             var pitch = Text("Saved Remote Desktop connections and their sessions in one window, every session in a tab. " +
-                             "Windows signs you in; RDPlex stores no passwords.", 21, FontWeights.Normal, Color.FromRgb(0xDD, 0xE3, 0xEC), column);
+                             "Windows signs you in; RDPlex never stores passwords.", 21, FontWeights.Normal, Color.FromRgb(0xDD, 0xE3, 0xEC), column);
             context.DrawText(pitch, new Point(left, 92 + title.Height + subtitle.Height + 30));
             var footer = Text("Free and open source · Windows 10 and 11", 17, FontWeights.Normal, Color.FromRgb(0x9A, 0xA5, 0xB5), column);
             context.DrawText(footer, new Point(left, height - 64 - footer.Height));

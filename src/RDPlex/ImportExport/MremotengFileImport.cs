@@ -52,7 +52,7 @@ public static class MremotengFileImport
         "mRemoteNG connects to this computer with load-balancing information, which RDPlex can't honour. Connecting directly could reach a different computer.";
     public const string VmConsoleReason =
         "mRemoteNG connects to this virtual machine's console through its Hyper-V host, which RDPlex can't honour. Connecting directly would reach the host instead.";
-    public const string ProgramReason = "mRemoteNG starts a program on this computer instead of the desktop, which RDPlex doesn't run.";
+    public const string ProgramReason = "mRemoteNG starts a program on the remote computer instead of the desktop, which RDPlex doesn't run.";
     public const string TunnelReason =
         "mRemoteNG connects to this computer through an SSH tunnel, which RDPlex doesn't. Connecting directly could bypass the intended route.";
     public const string AddressProviderReason =

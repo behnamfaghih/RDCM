@@ -101,10 +101,16 @@ internal static class BulkConnectChecks
                     menuItem.InputGestureText == "Ctrl+Shift+Enter",
                 $"The list's menu offers it for the selection ({AutomationProperties.GetName(menuItem)}).");
 
+            // The shown session's own line follows, on a busy computer before this one is read.
+            var said = new List<string>();
+            var changes = System.ComponentModel.DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty, typeof(TextBlock));
+            void Hear(object? sender, EventArgs e) => said.Add(status.Text);
+            changes.AddValueChanged(status, Hear);
             command.Execute();
             Idle(window);
+            changes.RemoveValueChanged(status, Hear);
             Require(window.Tabs.Count == 2 && TabOf("Web 1") is { } web1 && ReferenceEquals(tabs.SelectedItem, web1.Container) &&
-                    status.Text == "Opened 2 tabs for 2 selected connections.",
+                    said.Contains("Opened 2 tabs for 2 selected connections."),
                 $"Both open, the first in the list is shown ({window.Tabs.Count} tabs; {status.Text}).");
             Require(TabOf("Web 2") is { Snapshot.State: not RdpSessionState.Created } web2,
                 $"The tab that isn't shown starts its connection too ({TabOf("Web 2")?.Snapshot?.State}).");

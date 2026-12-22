@@ -104,7 +104,7 @@
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                         <Border x:Name="Mark" Width="18" Height="18" CornerRadius="4" VerticalAlignment="Top" Margin="0,1,0,0"
                                 Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
-                            <TextBlock x:Name="Glyph" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="12" Visibility="Collapsed"
+                            <TextBlock x:Name="Glyph" Text="&#xE73E;" TextOptions.TextRenderingMode="Grayscale" FontFamily="{StaticResource IconFont}" FontSize="12" Visibility="Collapsed"
                                        Foreground="{DynamicResource AccentForeground}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ContentPresenter x:Name="Caption" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True" />
@@ -184,8 +184,10 @@
         </Style.Triggers>
     </Style>
 
+    <!-- ClearType puts a coloured edge on an icon's thin lines, which in a contrast theme can look like the colour for "can't be used". -->
     <Style x:Key="IconGlyph" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale" />
         <Setter Property="FontSize" Value="{DynamicResource FontSizeIcon}" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
@@ -252,6 +254,11 @@
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="Margin" Value="0,0,0,8" />
+        <Style.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <Style x:Key="Keycap" TargetType="Border">
@@ -282,7 +289,7 @@
                         VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
                 <TextBlock x:Name="Icon"
                            Text="{TemplateBinding local:UiAssist.Icon}"
-                           FontFamily="{StaticResource IconFont}"
+                           FontFamily="{StaticResource IconFont}" TextOptions.TextRenderingMode="Grayscale"
                            FontSize="{TemplateBinding local:UiAssist.IconSize}"
                            VerticalAlignment="Center"
                            Margin="0,0,8,0" />
@@ -329,7 +336,7 @@
         <Style.Triggers>
             <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource DisabledStrokeBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -346,7 +353,7 @@
             <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
                 <Setter Property="Background" Value="{DynamicResource ControlBackground}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource DisabledStrokeBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
             </Trigger>
         </Style.Triggers>
@@ -412,7 +419,9 @@
                         <Trigger Property="Icon" Value="{x:Null}"><Setter TargetName="Icon" Property="Visibility" Value="Collapsed" /></Trigger>
                         <Trigger Property="Description" Value="{x:Null}"><Setter TargetName="Description" Property="Visibility" Value="Collapsed" /></Trigger>
                         <DataTrigger Binding="{Binding Content.IsEnabled, RelativeSource={RelativeSource Self}}" Value="False">
+                            <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource DisabledText}" />
                             <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource DisabledText}" />
+                            <Setter TargetName="Description" Property="Foreground" Value="{DynamicResource DisabledText}" />
                         </DataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -450,7 +459,7 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Track" Property="Background" Value="{DynamicResource ControlBackground}" />
-                            <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+                            <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource DisabledStrokeBrush}" />
                             <Setter TargetName="Knob" Property="Background" Value="{DynamicResource DisabledText}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -466,6 +475,8 @@
         <Setter Property="TextWrapping" Value="Wrap" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="SelectionTextBrush" Value="{DynamicResource SelectedText}" />
+        <Setter Property="SelectionOpacity" Value="{DynamicResource TextSelectionOpacity}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
@@ -486,10 +497,16 @@
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="132" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                             <TextBlock Text="{Binding Label, Mode=OneTime}" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,0,12,0" />
-                            <TextBox x:Name="ValueText" Grid.Column="1" Text="{Binding Value, Mode=OneTime}" Style="{StaticResource SelectableText}"
-                                     AutomationProperties.Name="{Binding Label, Mode=OneTime}" />
+                            <DockPanel Grid.Column="1">
+                                <local:EnvironmentDot x:Name="Dot" Environment="{Binding Environment, Mode=OneTime}" Margin="0,0,8,0" />
+                                <TextBox x:Name="ValueText" Text="{Binding Value, Mode=OneTime}" Style="{StaticResource SelectableText}"
+                                         AutomationProperties.Name="{Binding Label, Mode=OneTime}" />
+                            </DockPanel>
                         </Grid>
                     </Border>
+                    <DataTemplate.Triggers>
+                        <Trigger SourceName="Dot" Property="Background" Value="{x:Null}"><Setter TargetName="Dot" Property="Visibility" Value="Collapsed" /></Trigger>
+                    </DataTemplate.Triggers>
                 </DataTemplate>
             </Setter.Value>
         </Setter>
@@ -521,16 +538,18 @@
 
     <!-- An action inside a line of supporting text. -->
     <Style x:Key="LinkButton" TargetType="Button" BasedOn="{StaticResource SubtleButton}">
-        <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+        <Setter Property="Foreground" Value="{DynamicResource QuietButtonText}" />
         <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
         <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="BorderBrush" Value="{DynamicResource QuietButtonBorder}" />
         <Setter Property="Padding" Value="4,0" />
         <Setter Property="MinHeight" Value="20" />
     </Style>
 
     <!-- An action in words that waits for the user, at the height of the buttons beside it. -->
     <Style x:Key="QuietButton" TargetType="Button" BasedOn="{StaticResource SubtleButton}">
-        <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+        <Setter Property="Foreground" Value="{DynamicResource QuietButtonText}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource QuietButtonBorder}" />
     </Style>
 
     <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource SubtleButton}">
@@ -548,16 +567,35 @@
         <Setter Property="local:UiAssist.Icon" Value="&#xE711;" />
         <Setter Property="local:UiAssist.IconSize" Value="10" />
         <Setter Property="local:UiAssist.HoverBackground" Value="{DynamicResource ControlHover}" />
+        <!-- Not shown, it lies over the end of a narrow tab's name, so it takes no clicks either. -->
         <Setter Property="Opacity" Value="0" />
+        <Setter Property="IsHitTestVisible" Value="False" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=TabItem}}" Value="True">
                 <Setter Property="Opacity" Value="1" />
+                <Setter Property="IsHitTestVisible" Value="True" />
             </DataTrigger>
             <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=TabItem}}" Value="True">
                 <Setter Property="Opacity" Value="1" />
+                <Setter Property="IsHitTestVisible" Value="True" />
             </DataTrigger>
             <Trigger Property="IsKeyboardFocused" Value="True">
                 <Setter Property="Opacity" Value="1" />
+                <Setter Property="IsHitTestVisible" Value="True" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style TargetType="local:TabHeaderPanel">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=TabItem}}" Value="True">
+                <Setter Property="IsCloseShown" Value="True" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=TabItem}}" Value="True">
+                <Setter Property="IsCloseShown" Value="True" />
+            </DataTrigger>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                <Setter Property="IsCloseShown" Value="True" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -608,11 +646,21 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
                     <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}">
-                        <TextBlock Text="{TemplateBinding local:UiAssist.Icon}" FontFamily="{StaticResource IconFont}"
-                                   FontSize="{TemplateBinding local:UiAssist.IconSize}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock x:Name="Icon" Text="{TemplateBinding local:UiAssist.Icon}" FontFamily="{StaticResource IconFont}" TextOptions.TextRenderingMode="Grayscale"
+                                       FontSize="{TemplateBinding local:UiAssist.IconSize}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <ContentPresenter x:Name="Content" VerticalAlignment="Center" />
+                        </StackPanel>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="Content" Value="{x:Null}">
+                            <Setter TargetName="Icon" Property="Margin" Value="0" />
+                            <Setter TargetName="Content" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="local:UiAssist.IconOnly" Value="True">
+                            <Setter TargetName="Icon" Property="Margin" Value="0" />
+                            <Setter TargetName="Content" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource PanelHover}" />
                             <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
@@ -640,7 +688,8 @@
         <Setter Property="BorderBrush" Value="{DynamicResource InputStrokeBrush}" />
         <Setter Property="CaretBrush" Value="{DynamicResource PrimaryText}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
-        <Setter Property="SelectionOpacity" Value="0.4" />
+        <Setter Property="SelectionTextBrush" Value="{DynamicResource SelectedText}" />
+        <Setter Property="SelectionOpacity" Value="{DynamicResource TextSelectionOpacity}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="8,0" />
         <Setter Property="MinHeight" Value="{StaticResource ControlHeight}" />
@@ -685,9 +734,11 @@
                                               Focusable="False" />
                             </Grid>
                         </Border>
-                        <Border x:Name="FocusLine" Height="2" VerticalAlignment="Bottom"
+                        <Border x:Name="FocusLine" Height="{DynamicResource InputFocusLineHeight}" VerticalAlignment="Bottom"
                                 CornerRadius="0,0,4,4" Background="{DynamicResource AccentBrush}"
                                 Visibility="Collapsed" />
+                        <Border BorderThickness="{DynamicResource InputFocusOutline}" BorderBrush="{Binding Background, ElementName=FocusLine}" CornerRadius="{StaticResource ControlCornerRadius}"
+                                Visibility="{Binding Visibility, ElementName=FocusLine}" IsHitTestVisible="False" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="local:UiAssist.Icon" Value="{x:Null}">
@@ -701,6 +752,7 @@
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource InputFocusBackground}" />
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource InputFocusStroke}" />
                             <Setter TargetName="FocusLine" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="local:UiAssist.HasError" Value="True">
@@ -709,7 +761,8 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
-                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+                            <Setter TargetName="Placeholder" Property="Foreground" Value="{DynamicResource DisabledText}" />
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource DisabledStrokeBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -724,7 +777,8 @@
         <Setter Property="BorderBrush" Value="{DynamicResource InputStrokeBrush}" />
         <Setter Property="CaretBrush" Value="{DynamicResource PrimaryText}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
-        <Setter Property="SelectionOpacity" Value="0.4" />
+        <Setter Property="SelectionTextBrush" Value="{DynamicResource SelectedText}" />
+        <Setter Property="SelectionOpacity" Value="{DynamicResource TextSelectionOpacity}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="8,0" />
         <Setter Property="MinHeight" Value="{StaticResource ControlHeight}" />
@@ -744,9 +798,11 @@
                             <ScrollViewer x:Name="PART_ContentHost"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Focusable="False" />
                         </Border>
-                        <Border x:Name="FocusLine" Height="2" VerticalAlignment="Bottom"
+                        <Border x:Name="FocusLine" Height="{DynamicResource InputFocusLineHeight}" VerticalAlignment="Bottom"
                                 CornerRadius="0,0,4,4" Background="{DynamicResource AccentBrush}"
                                 Visibility="Collapsed" />
+                        <Border BorderThickness="{DynamicResource InputFocusOutline}" BorderBrush="{Binding Background, ElementName=FocusLine}" CornerRadius="{StaticResource ControlCornerRadius}"
+                                Visibility="{Binding Visibility, ElementName=FocusLine}" IsHitTestVisible="False" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -754,6 +810,7 @@
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource InputFocusBackground}" />
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource InputFocusStroke}" />
                             <Setter TargetName="FocusLine" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="local:UiAssist.HasError" Value="True">
@@ -762,7 +819,7 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
-                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource DisabledStrokeBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -777,7 +834,8 @@
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="CaretBrush" Value="{DynamicResource PrimaryText}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
-        <Setter Property="SelectionOpacity" Value="0.4" />
+        <Setter Property="SelectionTextBrush" Value="{DynamicResource SelectedText}" />
+        <Setter Property="SelectionOpacity" Value="{DynamicResource TextSelectionOpacity}" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Template">
@@ -866,7 +924,7 @@
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
-                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource DisabledStrokeBrush}" />
                 <Setter TargetName="Chevron" Property="Foreground" Value="{DynamicResource DisabledText}" />
             </Trigger>
         </ControlTemplate.Triggers>
@@ -884,6 +942,8 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="32" />
                 </Grid.ColumnDefinitions>
+                <TextBlock x:Name="Placeholder" Text="{TemplateBinding local:UiAssist.Placeholder}" Foreground="{DynamicResource TertiaryText}"
+                           Margin="10,0,4,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" Visibility="Collapsed" />
                 <TextBox x:Name="PART_EditableTextBox"
                          Style="{StaticResource ComboBoxEditableTextBox}"
                          Margin="{TemplateBinding Padding}"
@@ -898,8 +958,10 @@
                            FontSize="10" HorizontalAlignment="Center" IsHitTestVisible="False"
                            Foreground="{DynamicResource SecondaryText}" />
             </Grid>
-            <Border x:Name="FocusLine" Height="2" VerticalAlignment="Bottom" CornerRadius="0,0,4,4"
+            <Border x:Name="FocusLine" Height="{DynamicResource InputFocusLineHeight}" VerticalAlignment="Bottom" CornerRadius="0,0,4,4"
                     Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
+            <Border BorderThickness="{DynamicResource InputFocusOutline}" BorderBrush="{Binding Background, ElementName=FocusLine}" CornerRadius="{StaticResource ControlCornerRadius}"
+                    Visibility="{Binding Visibility, ElementName=FocusLine}" IsHitTestVisible="False" />
             <Popup x:Name="PART_Popup" AllowsTransparency="True" Placement="Bottom" HorizontalOffset="-8"
                    Focusable="False" PopupAnimation="{DynamicResource MotionPopupAnimation}"
                    IsOpen="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}}">
@@ -919,17 +981,23 @@
             </Trigger>
             <Trigger Property="IsKeyboardFocusWithin" Value="True">
                 <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource InputFocusBackground}" />
+                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource InputFocusStroke}" />
                 <Setter TargetName="FocusLine" Property="Visibility" Value="Visible" />
             </Trigger>
             <Trigger Property="local:UiAssist.HasError" Value="True">
                 <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource ErrorBrush}" />
                 <Setter TargetName="FocusLine" Property="Background" Value="{DynamicResource ErrorBrush}" />
             </Trigger>
+            <Trigger Property="Text" Value="">
+                <Setter TargetName="Placeholder" Property="Visibility" Value="Visible" />
+            </Trigger>
             <Trigger Property="HasItems" Value="False">
                 <Setter TargetName="Chevron" Property="Visibility" Value="Collapsed" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
+                <Setter TargetName="Placeholder" Property="Foreground" Value="{DynamicResource DisabledText}" />
+                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource DisabledStrokeBrush}" />
             </Trigger>
         </ControlTemplate.Triggers>
     </ControlTemplate>
@@ -979,7 +1047,7 @@
                     <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}">
                         <Grid>
                             <Border x:Name="Pill" Width="3" Height="14" CornerRadius="1.5" HorizontalAlignment="Left"
-                                    Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
+                                    Background="{DynamicResource SelectionBar}" Visibility="Collapsed" />
                             <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
                         </Grid>
                     </Border>
@@ -1176,7 +1244,7 @@
                     <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}">
                         <Grid>
                             <Border x:Name="Pill" Width="3" Height="16" CornerRadius="1.5" HorizontalAlignment="Left"
-                                    Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
+                                    Background="{DynamicResource SelectionBar}" Visibility="Collapsed" />
                             <ContentPresenter Margin="{TemplateBinding Padding}" />
                         </Grid>
                     </Border>
@@ -1223,6 +1291,16 @@
                             <Setter TargetName="Content" Property="TextElement.FontWeight" Value="SemiBold" />
                             <Setter Property="Foreground" Value="{DynamicResource SegmentText}" />
                         </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
+                        </Trigger>
+                        <!-- In High Contrast the choice isn't on the selection's colour then: Windows' colour for disabled text needs the window's. -->
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions><Condition Property="IsEnabled" Value="False" /><Condition Property="IsSelected" Value="True" /></MultiTrigger.Conditions>
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ControlBackground}" />
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource DisabledStrokeBrush}" />
+                            <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="False" />
+                        </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -1245,9 +1323,14 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="local:SegmentedList">
-                    <Border Background="{TemplateBinding Background}" CornerRadius="{StaticResource OverlayCornerRadius}" Padding="3">
+                    <Border x:Name="Track" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource TrackBorder}" BorderThickness="1" CornerRadius="{StaticResource OverlayCornerRadius}" Padding="2">
                         <ItemsPresenter />
                     </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource DisabledTrackBorder}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -1255,15 +1338,20 @@
 
     <DataTemplate x:Key="EnvironmentChoice">
         <StackPanel Orientation="Horizontal">
-            <local:EnvironmentDot Environment="{Binding Mode=OneTime}" Margin="0,0,8,0" />
+            <local:EnvironmentDot x:Name="Dot" Environment="{Binding Mode=OneTime}" Margin="0,0,8,0" />
             <TextBlock Text="{Binding Mode=OneTime}" />
         </StackPanel>
+        <!-- "None" is the absence of one, so it has no dot. -->
+        <DataTemplate.Triggers>
+            <Trigger SourceName="Dot" Property="Background" Value="{x:Null}"><Setter TargetName="Dot" Property="Visibility" Value="Collapsed" /></Trigger>
+        </DataTemplate.Triggers>
     </DataTemplate>
 
     <!-- A dialog's pages (PageNavigator): icon, name, and a dot for settings in use or a warning for a problem. -->
     <Style x:Key="PageNavigation" TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
         <Setter Property="KeyboardNavigation.TabNavigation" Value="Once" />
-        <Setter Property="MinWidth" Value="188" />
+        <!-- One width for every page: the chosen page's name is bold, which would widen the list and move the page. -->
+        <Setter Property="MinWidth" Value="212" />
         <Setter Property="AutomationProperties.HelpText" Value="Use the arrow keys to change page, then press Enter to go to its first field." />
     </Style>
 
@@ -1276,7 +1364,7 @@
                     <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}" MinHeight="40">
                         <Grid>
                             <Border x:Name="Pill" Width="3" Height="16" CornerRadius="1.5" HorizontalAlignment="Left"
-                                    Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
+                                    Background="{DynamicResource SelectionBar}" Visibility="Collapsed" />
                             <Grid Margin="{TemplateBinding Padding}" VerticalAlignment="Center">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
@@ -1286,7 +1374,7 @@
                                 <TextBlock Text="{TemplateBinding Icon}" Style="{StaticResource IconGlyph}" Margin="0,0,12,0" />
                                 <ContentPresenter x:Name="Content" Grid.Column="1" VerticalAlignment="Center" />
                                 <Border x:Name="InUse" Grid.Column="2" Width="6" Height="6" CornerRadius="3" Margin="8,0,0,0" Visibility="Collapsed"
-                                        Background="{DynamicResource AccentBrush}" ToolTip="This page has settings other than the defaults." />
+                                        Background="{DynamicResource SecondaryText}" ToolTip="This page has settings other than the defaults." />
                                 <TextBlock x:Name="Problem" Grid.Column="2" Text="&#xE7BA;" Style="{StaticResource IconGlyph}" Margin="8,0,0,0"
                                            Foreground="{DynamicResource ErrorBrush}" Visibility="Collapsed" ToolTip="Something on this page needs attention." />
                             </Grid>
@@ -1326,8 +1414,10 @@
                                 Background="{DynamicResource ControlBackground}" BorderBrush="{DynamicResource InputStrokeBrush}">
                             <ContentPresenter VerticalAlignment="Center" />
                         </Border>
-                        <Border x:Name="FocusLine" Height="2" VerticalAlignment="Bottom" CornerRadius="0,0,4,4"
+                        <Border x:Name="FocusLine" Height="{DynamicResource InputFocusLineHeight}" VerticalAlignment="Bottom" CornerRadius="0,0,4,4"
                                 Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
+                        <Border BorderThickness="{DynamicResource InputFocusOutline}" BorderBrush="{Binding Background, ElementName=FocusLine}" CornerRadius="{StaticResource ControlCornerRadius}"
+                                Visibility="{Binding Visibility, ElementName=FocusLine}" IsHitTestVisible="False" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -1335,6 +1425,7 @@
                         </Trigger>
                         <Trigger Property="IsKeyboardFocusWithin" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource InputFocusBackground}" />
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource InputFocusStroke}" />
                             <Setter TargetName="FocusLine" Property="Visibility" Value="Visible" />
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -1352,7 +1443,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding Background}" BorderThickness="1" CornerRadius="4">
+                    <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource ChipBorder}" BorderThickness="1" CornerRadius="4">
                         <DockPanel Margin="7,0">
                             <TextBlock DockPanel.Dock="Right" Text="&#xE711;" Style="{StaticResource IconGlyph}" FontSize="9" Margin="7,1,0,0" />
                             <TextBlock Text="{TemplateBinding Content}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -1403,6 +1494,9 @@
             <Trigger Property="HasItems" Value="False">
                 <Setter TargetName="Chevron" Property="Visibility" Value="Collapsed" />
                 <Setter TargetName="Toggle" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Placeholder" Property="Foreground" Value="{DynamicResource DisabledText}" />
             </Trigger>
         </ControlTemplate.Triggers>
     </ControlTemplate>
@@ -1710,7 +1804,7 @@
                     <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}">
                         <Grid>
                             <Border x:Name="Pill" Width="3" Height="16" CornerRadius="1.5" HorizontalAlignment="Left"
-                                    Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
+                                    Background="{DynamicResource SelectionBar}" Visibility="Collapsed" />
                             <DockPanel Margin="12,0" VerticalAlignment="Center">
                                 <TextBlock Text="{TemplateBinding local:UiAssist.Icon}" Style="{StaticResource IconGlyph}" Margin="0,0,12,0" />
                                 <TextBlock DockPanel.Dock="Right" Text="{TemplateBinding local:UiAssist.Detail}" Style="{StaticResource CaptionText}" VerticalAlignment="Center" Margin="8,0,0,0" />
@@ -1837,7 +1931,22 @@
         <Setter Property="Height" Value="36" />
         <Setter Property="CornerRadius" Value="{StaticResource OverlayCornerRadius}" />
         <Setter Property="Background" Value="{DynamicResource ChipBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ChipBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
         <Setter Property="TextElement.Foreground" Value="{DynamicResource ChipText}" />
+    </Style>
+
+    <!-- The tile at the top of an editor. -->
+    <Style x:Key="EditorTile" TargetType="Border">
+        <Setter Property="Width" Value="48" />
+        <Setter Property="Height" Value="48" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Background" Value="{DynamicResource TileBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource QuietButtonBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Margin" Value="0,0,16,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource TileText}" />
     </Style>
 
     <!-- A row of Home's table: a thin line below it, and its background inset so it follows the card's round corners. -->
@@ -1852,6 +1961,8 @@
                 <ControlTemplate TargetType="ListBoxItem">
                     <Grid Background="{StaticResource TransparentBrush}">
                         <Border x:Name="Chrome" Margin="4,2" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}" />
+                        <Border x:Name="Pill" Width="3" Height="16" CornerRadius="1.5" HorizontalAlignment="Left" Margin="4,0,0,0"
+                                Background="{DynamicResource SelectionBar}" Visibility="Collapsed" />
                         <ContentPresenter x:Name="Content" Margin="16,0,12,0" VerticalAlignment="Center" />
                         <Border Height="1" VerticalAlignment="Bottom" Margin="16,0" Background="{DynamicResource DividerBrush}" />
                     </Grid>
@@ -1862,6 +1973,7 @@
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SelectedBackground}" />
                             <Setter TargetName="Content" Property="local:UiAssist.IsOnSelection" Value="True" />
+                            <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
                             <Setter Property="Foreground" Value="{DynamicResource SelectedText}" />
                         </Trigger>
                     </ControlTemplate.Triggers>

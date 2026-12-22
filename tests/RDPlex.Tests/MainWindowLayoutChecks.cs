@@ -27,18 +27,18 @@ internal static class MainWindowLayoutChecks
     private static readonly (string Element, string Name)[] KeptNames =
     [
         ("NewButton", "Create new connection"),
-        ("CommandPaletteButton", "Open command palette"),
+        ("CommandPaletteButton", "Go to…"),
         ("ListRemoveMenuItem", "Remove selected connection"),
         ("ImportMenuItem", "Import connections"),
         ("ExportMenuItem", "Export connections"),
         ("RestoreProfilesMenuItem", "Restore connections"),
-        ("WorkspaceBackupMenuItem", "Create workspace backup")
+        ("WorkspaceBackupMenuItem", "Back up workspace")
     ];
 
     // The More menu: everything that adds, looks after or moves connections. What acts on one connection is on its row.
     private static readonly (string Header, string Command)[] MoreItems =
     [
-        ("Add several…", "connection.addseveral"),
+        ("Add several connections…", "connection.addseveral"),
         ("Quick Connect…", "connection.quick"),
         ("Manage connection templates…", "connection.templates"),
         ("Manage tags…", "view.tags"),
@@ -170,7 +170,7 @@ internal static class MainWindowLayoutChecks
         Idle(owner);
         RequireCounts(owner, 3, 1, 2, "initial");
         var all = Find<RadioButton>(owner, "ShowAllButton");
-        Check(AutomationProperties.GetName(all) == "Show all connections" &&
+        Check(AutomationProperties.GetName(all) == "All connections" &&
               AutomationProperties.GetHelpText(all) == "3 connections" &&
               AutomationProperties.GetHelpText(Find<RadioButton>(owner, "ShowFavoritesButton")) == "1 connection",
             "sections keep their names and announce their counts");
@@ -311,7 +311,7 @@ internal static class MainWindowLayoutChecks
         Invoke(owner, "ShowBackgroundSessionStatus", background, "Synthetic failure");
         Idle(owner);
         Check(action.IsVisible && action.Content as string == "Show tab" &&
-              new ButtonAutomationPeer(action).GetName() == "Show Bravo tab" &&
+              new ButtonAutomationPeer(action).GetName() == "Show tab: Bravo" &&
               status.Text == "Bravo (background tab): Synthetic failure",
             "a background failure carries one named action");
         ((IInvokeProvider)new ButtonAutomationPeer(action).GetPattern(PatternInterface.Invoke)!).Invoke();
@@ -322,7 +322,7 @@ internal static class MainWindowLayoutChecks
         Invoke(owner, "ShowBackgroundSessionStatus", temporary, "Synthetic failure");
         Idle(owner);
         Check(!new ButtonAutomationPeer(action).GetName().Contains(PrivateEndpoint, StringComparison.OrdinalIgnoreCase) &&
-              new ButtonAutomationPeer(action).GetName() == "Show Private Quick Connect 1 tab",
+              new ButtonAutomationPeer(action).GetName() == "Show tab: Private Quick Connect 1",
             "a temporary tab's action uses its private label");
         // The temporary tab's Identity.Name is its endpoint; none of the visible, tooltip or announced text may carry it.
         var statusPeer = UIElementAutomationPeer.CreatePeerForElement(status);

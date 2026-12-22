@@ -68,7 +68,7 @@ internal static class CredentialSavingChecks
             var row = SecurityDetails.For(Snapshot(state)).Single(item => item.Name == "Password saving policy").Description;
             Require(row.Contains(offered ? "Windows may offer to remember the sign-in; remove it in Windows Credential Manager."
                                          : "Windows won't offer to remember the sign-in.", StringComparison.Ordinal) &&
-                    row.EndsWith("RDPlex does not save passwords.", StringComparison.Ordinal),
+                    row.EndsWith("RDPlex never stores passwords.", StringComparison.Ordinal),
                 $"{state}: the Security details row reads \"{row}\".");
         }
     }

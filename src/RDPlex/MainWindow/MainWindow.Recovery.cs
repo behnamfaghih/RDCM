@@ -34,7 +34,7 @@ public partial class MainWindow
         var label = SessionLabel(tab);
         view.CheckConnectionButton.Click += (_, _) => CheckConnection(tab);
         view.CancelCheckButton.Click += (_, _) => CancelCheckByUser(tab);
-        AutomationProperties.SetName(view.CancelCheckButton, $"Cancel connection check for {label}");
+        AutomationProperties.SetName(view.CancelCheckButton, $"Cancel check of the connection to {label}");
         view.WaitRequested += wait =>
         {
             if (wait) StartWaiting(tab);
@@ -46,8 +46,8 @@ public partial class MainWindow
         view.EditProfileButton.Click += (_, _) => EditTabProfile(tab);
         AutomationProperties.SetName(view.CheckConnectionButton, $"Check connection to {label}");
         AutomationProperties.SetName(view.WaitSwitch, $"Reconnect {label} when it's available");
-        AutomationProperties.SetName(view.WakeButton, $"Wake {label} and reconnect when available");
-        AutomationProperties.SetName(view.EditProfileButton, $"Edit {label} connection");
+        AutomationProperties.SetName(view.WakeButton, $"Wake and reconnect {label} when it's available");
+        AutomationProperties.SetName(view.EditProfileButton, $"Edit connection {label}");
     }
 
     /// <summary>Applied with every snapshot: recovery lasts only while the tab stays failed.</summary>
@@ -74,6 +74,7 @@ public partial class MainWindow
         }
         tab.Recovery.Results = null;
         tab.Recovery.Checked = null;
+        tab.Recovery.Endpoint = null;
         UpdateRecoveryTimer();
         ShowRecovery(tab);
     }
@@ -165,6 +166,8 @@ public partial class MainWindow
         var (host, port) = RecoveryEndpoint(tab);
         var check = new CancellationTokenSource();
         tab.Recovery.Check = check;
+        tab.Recovery.Endpoint = (host, port);
+        tab.Recovery.Checked = null;
         tab.Recovery.Results = ConnectionRecovery.Checking(port);
         ShowRecovery(tab, announce: true);
         ReachabilityResult result;
@@ -179,7 +182,7 @@ public partial class MainWindow
         catch (Exception)
         {
             // Not logged: exception text can name the computer.
-            result = new(NameCheck.Failed, PortCheck.Failed);
+            result = new(ConnectionRecovery.IsAddress(host) ? NameCheck.Literal : NameCheck.Failed, PortCheck.Failed);
         }
         if (!ReferenceEquals(tab.Recovery.Check, check))
         {
@@ -233,6 +236,8 @@ public partial class MainWindow
         var endpoint = RecoveryEndpoint(tab);
         var wait = new AvailabilityWait(endpoint.Host, endpoint.Port, ReachabilityProbe, RecoveryClock);
         tab.Recovery.Wait = wait;
+        tab.Recovery.Endpoint = endpoint;
+        tab.Recovery.Checked = null;
         tab.Recovery.Results = results;
         wait.Progress += attemptStarted =>
         {
@@ -315,11 +320,17 @@ public partial class MainWindow
             return;
         }
         var waiting = tab.Recovery.Wait is { IsRunning: true } wait
-            ? ConnectionRecovery.Waiting(SessionLabel(tab), wait.Attempts, wait.Elapsed)
+            ? ConnectionRecovery.Waiting(wait.Attempts, wait.Elapsed)
             : null;
         view.ShowRecovery(tab.Recovery.Results, waiting, tab.Recovery.Check is not null, EditUnavailableReason(tab), announce,
             canWake: RecoveryWake(tab) is not null, tab.Recovery.Checked,
-            _settings.RecentConnections.FirstOrDefault(recent => recent.ProfileId == tab.Identity.ProfileId)?.LastConnected);
+            _settings.RecentConnections.FirstOrDefault(recent => recent.ProfileId == tab.Identity.ProfileId)?.LastConnected,
+            tab.Recovery.Endpoint, RecoveryEndpoint(tab).Host);
+        // The status bar follows the page, also while Home is open, but never replaces a message about something else.
+        if (_sessionStatusOf == tab.Identity.SessionId && tab.Snapshot?.State == RdpSessionState.Failed && StatusText.Text == _sessionStatus)
+        {
+            ShowSessionStatus(tab);
+        }
     }
 
     /// <summary>Cancel check: ends a standalone check at once, says so, and ignores its answer.</summary>
@@ -393,6 +404,8 @@ public partial class MainWindow
     /// <summary>Refreshes the elapsed time once a second while any tab is waiting.</summary>
     private void UpdateRecoveryTimer()
     {
+        UpdateSessionSummary();
+        _palette?.RefreshSessions();
         var waiting = Tabs.Any(tab => tab.Recovery.Wait is not null);
         if (!waiting)
         {

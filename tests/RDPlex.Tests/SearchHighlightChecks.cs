@@ -52,7 +52,7 @@ internal static class SearchHighlightChecks
                     match.Background == window.FindResource("SearchMatchBackground") &&
                     match.Foreground == window.FindResource("SearchMatchText"),
                 $"The name's match is bold on the match colours ({Describe(name)}).");
-            Require(name.Text == "Web prod" && subtitle.Text == "web-prod.example.invalid  ·  ops" &&
+            Require(name.Text == "Web prod" && subtitle.Text == "web-prod.example.invalid" && Row(list, "Web prod", "SubtitleUser").Text == "  ·  ops" &&
                     Matches(subtitle) is [{ Text: "prod" }],
                 $"The texts are unchanged and the address match is highlighted too ({Describe(subtitle)}).");
             Require(new TextBlockAutomationPeer(name).GetName() == "Web prod", "The name's accessible text is unchanged.");
@@ -71,7 +71,7 @@ internal static class SearchHighlightChecks
             search.Text = "JUMP";
             Idle(window);
             var jump = Row(list, "Jump host", "Subtitle");
-            Require(jump.Text == "jump.example.invalid" && Matches(jump) is [{ Text: "jump" }],
+            Require(jump.Text == "jump.example.invalid" && !Row(list, "Jump host", "SubtitleUser").IsVisible && Matches(jump) is [{ Text: "jump" }],
                 $"A connection without a user name shows its address alone, highlighted ({Describe(jump)}).");
 
             search.Text = "\"unclosed";

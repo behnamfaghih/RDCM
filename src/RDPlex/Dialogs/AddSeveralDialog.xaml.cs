@@ -26,7 +26,7 @@ public partial class AddSeveralDialog : Window
         WindowPlacer.TrackDialog(this);
         GroupBox.ItemsSource = groups;
         GroupBox.Text = DefaultGroup;
-        AutomationProperties.SetHelpText(ComputersBox, ComputersHelp.Text);
+        AutomationProperties.SetHelpText(ComputersBox, (string)ComputersBox.ToolTip);
         Loaded += (_, _) => ComputersBox.Focus();
     }
 

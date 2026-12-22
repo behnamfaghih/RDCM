@@ -7,11 +7,11 @@
     <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
         <DockPanel Margin="24,20,24,16">
-            <Button x:Name="SaveCurrentButton" DockPanel.Dock="Right" Content="_Save current view…" Click="New_Click" Style="{StaticResource DialogButton}"
+            <Button x:Name="SaveCurrentButton" DockPanel.Dock="Right" Content="_Save current view" Click="New_Click" Style="{StaticResource DialogButton}"
                     local:UiAssist.Icon="&#xE710;" VerticalAlignment="Center" Margin="16,0,0,0" />
             <StackPanel>
                 <TextBlock Text="Saved views" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
-                <TextBlock Text="A saved view keeps a search, its filters and the list it applies to." Style="{StaticResource CaptionText}"
+                <TextBlock Text="A saved view keeps a search, its filters, and the list and order it shows." Style="{StaticResource CaptionText}"
                            Margin="0,4,0,0" TextWrapping="Wrap" />
             </StackPanel>
         </DockPanel>
@@ -48,11 +48,11 @@
                         <!-- A16: Pin or Unpin for the selected view. -->
                         <Button x:Name="PinViewButton" Content="_Pin" local:UiAssist.Icon="&#xE718;" Click="Pin_Click"
                                 Style="{StaticResource SubtleButton}" ToolTipService.ShowOnDisabled="True" />
-                        <Button x:Name="EditViewButton" Content="_Edit…" local:UiAssist.Icon="&#xE70F;" Click="Edit_Click" Margin="4,0,0,0"
+                        <Button x:Name="EditViewButton" Content="_Edit" local:UiAssist.Icon="&#xE70F;" Click="Edit_Click" Margin="4,0,0,0"
                                 Style="{StaticResource SubtleButton}" AutomationProperties.Name="Edit or rename selected saved view" />
-                        <Button x:Name="DuplicateViewButton" Content="D_uplicate…" local:UiAssist.Icon="&#xE8C8;" Click="Duplicate_Click" Margin="4,0,0,0"
+                        <Button x:Name="DuplicateViewButton" Content="D_uplicate" local:UiAssist.Icon="&#xF413;" Click="Duplicate_Click" Margin="4,0,0,0"
                                 Style="{StaticResource SubtleButton}" />
-                        <Button x:Name="DeleteViewButton" Content="_Delete…" local:UiAssist.Icon="&#xE74D;" Click="Delete_Click" Margin="4,0,0,0"
+                        <Button x:Name="DeleteViewButton" Content="_Delete" local:UiAssist.Icon="&#xE74D;" Click="Delete_Click" Margin="4,0,0,0"
                                 Style="{StaticResource SubtleButton}" />
                     </StackPanel>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="True" FocusVisualStyle="{StaticResource FocusRing}"
@@ -64,7 +64,7 @@
         </Grid>
         <Border Grid.Row="2" Style="{StaticResource DialogFooter}">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="Done" IsCancel="True" Style="{StaticResource DialogButton}" />
+                <Button Content="Close" IsCancel="True" Style="{StaticResource DialogButton}" />
                 <Button x:Name="OpenViewButton" Content="_Open" Click="Open_Click" Style="{StaticResource DialogAccentButton}"
                         Margin="8,0,0,0" AutomationProperties.Name="Open selected saved view" />
             </StackPanel>

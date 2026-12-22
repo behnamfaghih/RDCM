@@ -52,7 +52,7 @@ public sealed class ChoiceDialog : Window
 
         var (glyph, brush) = kind switch
         {
-            ChoiceDialogKind.Information => ("\uE946", "AccentBrush"),
+            ChoiceDialogKind.Information => ("\uE946", "SecondaryText"),
             ChoiceDialogKind.Error => ("\uE783", "ErrorBrush"),
             _ => ("\uE7BA", "WarningBrush")
         };
@@ -186,14 +186,14 @@ public sealed class ChoiceDialog : Window
             HorizontalAlignment = HorizontalAlignment.Left,
             Margin = new Thickness(-8, 0, 0, 0)
         };
-        UiAssist.SetIcon(toggle, "\uE70D");
+        UiAssist.SetIcon(toggle, "\uE76C"); // to the right while closed, as in every list
         UiAssist.SetIconSize(toggle, 10);
         toggle.Click += (_, _) =>
         {
             var show = detailsBox.Visibility != Visibility.Visible;
             detailsBox.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
             toggle.Content = show ? "Hide details" : "Show details";
-            UiAssist.SetIcon(toggle, show ? "\uE70E" : "\uE70D");
+            UiAssist.SetIcon(toggle, show ? "\uE70D" : "\uE76C");
         };
         panel.Children.Add(toggle);
         panel.Children.Add(detailsBox);

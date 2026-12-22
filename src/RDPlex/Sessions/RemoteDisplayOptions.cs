@@ -120,7 +120,7 @@ public static class RemoteDisplayOptions
     [
         new("Full screen only", WindowsKeyTarget.FullScreen),
         new("Remote computer", WindowsKeyTarget.Remote),
-        new("This computer", WindowsKeyTarget.Local)
+        new("This PC", WindowsKeyTarget.Local)
     ];
 
     /// <summary>

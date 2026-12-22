@@ -264,7 +264,7 @@ internal static class DialogTemplateChecks
     [
         ("HostBox", 'C'), ("PortBox", 'P'), ("OpenDuplicateButton", 'O'), ("NameBox", 'N'), ("UsernameBox", 'U'), ("GroupBox", 'G'), ("EnvironmentBox", 'V'),
         ("TemplateButton", 'M'),
-        ("GatewayBox", 'H'), ("GatewayBypassBox", 'B'), ("GatewayShareBox", 'I'),
+        ("GatewayBox", 'Y'), ("GatewayBypassBox", 'B'), ("GatewayShareBox", 'I'),
         ("DisplayResolution", 'E'), ("DisplayScale", 'D'), ("DisplayStartFullScreen", 'F'), ("DisplayWindowsKeys", 'W'), ("DisplayMonitors", 'L'),
         ("WakeMacBox", 'K'), ("ReconnectAttemptsBox", 'X'), ("AdminSessionBox", 'S'), ("NotesBox", 'T')
     ];
@@ -300,6 +300,18 @@ internal static class DialogTemplateChecks
                     "Enter adds the typed tag and doesn't save");
                 Check(!tags.HandleInputKey(Key.Enter, ModifierKeys.None), "Enter in an empty tag field is left to the form");
                 Check(tags.HandleInputKey(Key.Back, ModifierKeys.None) && tags.Tags.Count == 0, "Backspace in an empty tag field removes the last tag");
+
+                // Without a gateway its switches are off, and their keys lead to what turns them on, from every page.
+                var address = Find<TextBox>(dialog, "GatewayBox");
+                foreach (var key in "BI")
+                    foreach (var page in new[] { pages.PageOf(address)!, pages.Pages[0] })
+                    {
+                        list.SelectedItem = page;
+                        list.Focus();
+                        Idle(dialog);
+                        Check(pages.HandleKey(key - 'A' + Key.A, ModifierKeys.Alt) && address.IsKeyboardFocused, $"Alt+{key} leads from {page.Content} to the gateway's address while there is none");
+                    }
+                address.Text = "gateway.example.test";
 
                 // A key for a field on another page opens that page first; from its own page WPF handles it.
                 foreach (var (target, key) in EditorKeys.Where(item => item.Target is not ("OpenDuplicateButton" or "TemplateButton")))
@@ -402,9 +414,6 @@ internal static class DialogTemplateChecks
         var template = new ConnectionTemplate(Guid.NewGuid(), "Synthetic template", 3390, "Synthetic");
         var view = new SavedView(Guid.NewGuid(), "Synthetic view", "group:Synthetic", ConnectionListMode.All);
         var identity = SessionIdentity.Capture(profile);
-        var registry = new CommandRegistry();
-        registry.Add(new AppCommand { Id = "help", Title = "Keyboard shortcuts", Category = "Help", Shortcut = new(Key.F1) });
-        registry.Add(new AppCommand { Id = "settings", Title = "Settings…", Category = "View", Shortcut = new(Key.OemComma, ModifierKeys.Control) });
         return
         [
             ("Message", () => ChoiceDialog.CreateMessage("Synthetic message", "Synthetic outcome. Synthetic next step.",
@@ -415,8 +424,8 @@ internal static class DialogTemplateChecks
                 new("Save and reconnect", "Save and reconnect with the new settings"),
                 new("Cancel", "Cancel the change")
             ])),
-            ("Keyboard shortcuts", () => new ShortcutReferenceDialog(registry.Commands)),
-            ("Settings", () => new SettingsDialog("System", false, _ => { }, _ => { }, _ => { })),
+            ("Keyboard shortcuts", () => SurfaceCaptures.Shortcuts(folder)),
+            ("Settings", () => new SettingsDialog("System", false, _ => { }, _ => { }, _ => { }, setConfirmProduction: _ => { }, setReopenSessions: _ => { })),
             ("Quick Connect", () => new QuickConnectDialog()),
             ("Connection editor", () => new ProfileDialog(existingProfiles: [profile], templates: [template])),
             ("Edit selected connections", () => new BulkEditDialog(
@@ -438,8 +447,7 @@ internal static class DialogTemplateChecks
                 ConnectionListMode.All, view.Id, ["Synthetic"], ["web"], [])),
             ("Saved view editor", () => new SavedViewEditorDialog("Edit saved view", view, [view], ["Synthetic"], ["web"])),
             ("Filters", () => new SearchFiltersDialog(["Synthetic"], ["web"])),
-            ("Connection security", () => new SecurityDetailsDialog(
-                new RdpSessionSnapshot(1, RdpSessionState.Connected, RdpEndReason.None, "Synthetic", null, identity, null))),
+            ("Connection security", () => new SecurityDetailsDialog(SecurityChecks.Usual(identity))),
             ("Manage tags", () => new TagManagerDialog([profile], (_, _) => false)),
             ("Template editor", () => new TemplateEditorDialog("New template", [template])),
             ("Templates", () => new TemplateManagerDialog(new TemplateStore(Path.Combine(folder, "templates.json")), [template])),

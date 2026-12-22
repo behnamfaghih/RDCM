@@ -119,9 +119,41 @@ internal static class LayoutAuditChecks
         Expect("label out of line", Field(new Thickness(12, 0, 0, 0), beside: false));
         Expect("", Field(default, beside: false));
 
+        // A picture for review is refused when nothing was drawn below the title bar.
+        using (var picture = new System.Drawing.Bitmap(400, 300))
+        using (var pen = System.Drawing.Graphics.FromImage(picture))
+        {
+            pen.Clear(System.Drawing.Color.Black);
+            pen.FillRectangle(System.Drawing.Brushes.White, 0, 0, 230, 170);
+            pen.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+            using var font = new System.Drawing.Font("Segoe UI", 12);
+            pen.DrawString("Export connections", font, System.Drawing.Brushes.Black, 8, 8);
+            Check(!SurfaceCaptures.IsDrawn(picture, 100), "a window with only its title is an empty picture");
+            pen.DrawString("RDPlex never stores passwords", font, System.Drawing.Brushes.Black, 8, 90);
+            Check(SurfaceCaptures.IsDrawn(picture, 100), "a window with text is not");
+        }
+
+        Button Spoken(string words, string name)
+        {
+            var button = new Button { Content = words, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, FocusVisualStyle = (Style)Application.Current.FindResource("FocusRing") };
+            System.Windows.Automation.AutomationProperties.SetName(button, name);
+            return button;
+        }
+        Expect("button named differently", Spoken("_Release keyboard", "Return focus to RDPlex"));
+        Expect("", Spoken("_Connect…", "Connect to Web 1"));
+        Expect("", Spoken("Recent · 12", "Recent"));
+        Expect("button named differently", Spoken("Filter · Production", "Filter"));
+
         var main = new Button { Content = "Save", IsDefault = true, Margin = new Thickness(0, 600, 0, 0) };
         Expect("the main button can't be seen", new ScrollViewer { Content = main, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         Expect("the page scrolls", new ScrollViewer { Content = new Border { Height = 900 }, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, page: true);
+        // Its place is a fraction of a pixel to the right of what is shown, as a tab's was, and below it.
+        foreach (var (left, top) in new[] { (0.6, 0d), (0d, 0.6) })
+        {
+            Border Edge() => new() { Width = 80, Height = 30, BorderThickness = new Thickness(1), BorderBrush = System.Windows.Media.Brushes.Gray, RenderTransform = new System.Windows.Media.TranslateTransform(left, top) };
+            Expect("border cut", new Grid { ClipToBounds = true, Width = 80, Height = 30, HorizontalAlignment = HorizontalAlignment.Left, Children = { Edge() } });
+            Expect("border cut", new ScrollViewer { Width = 80, Height = 30, HorizontalAlignment = HorizontalAlignment.Left, Content = Edge(), VerticalScrollBarVisibility = ScrollBarVisibility.Hidden });
+        }
         Expect("dotted focus box", new Button { Content = "Plain", Style = new Style(typeof(Button)), HorizontalAlignment = HorizontalAlignment.Left });
 
         // A chosen row in High Contrast, in both ways a template paints it: around its content, and beside it.
@@ -618,6 +650,7 @@ internal static class LayoutAuditChecks
                     try
                     {
                         window.Show();
+                        SurfaceCaptures.Prepare(window);
                         LayoutAuditWindows.Idle(window);
                         var found = new List<string>();
                         Audit(window, name, amount, scales, found);
@@ -675,7 +708,7 @@ internal static class LayoutAuditChecks
                 }
                 // A form fits without scrolling at its default size up to 175%; a list of unknown length may scroll. With
                 // Windows' largest text a form may need more than the screen has.
-                var pagesMustFit = formMustFit && size == "default" && dpi <= 168 && amount != Amount.Long && !LongResults.Contains(name) && TextScale.Factor == 1;
+                var pagesMustFit = formMustFit && size == "default" && dpi <= 168 && amount != Amount.Long && TextScale.Factor == 1;
                 var before = new Size(window.ActualWidth, window.ActualHeight);
                 Check(fixedSize || (Math.Abs(before.Width - window.Width) <= 1 && Math.Abs(before.Height - window.Height) <= 1 &&
                       (size != "largest" || (before.Width >= screenWidth - 1 && before.Height >= screenHeight - 1))),
@@ -731,12 +764,14 @@ internal static class LayoutAuditChecks
         return true;
     }
 
-    /// <summary>Long results: their length is unknown, so they scroll while their summary and buttons stay in view.</summary>
-    private static readonly string[] LongResults = ["Keyboard shortcuts", "Connection security"];
-
     internal static (string Name, Func<Window> Create)[] Surfaces(string folder, Amount amount)
     {
-        if (amount == Amount.Typical) return DialogTemplateChecks.Dialogs(folder);
+        if (amount == Amount.Typical)
+        {
+            // The windows in the pictures, and the states that only the template check has, such as a check that is still running.
+            var pictured = SurfaceCaptures.AllDialogs(folder);
+            return [.. pictured, .. DialogTemplateChecks.Dialogs(folder).Select(item => (pictured.Any(other => other.Name == item.Name) ? $"{item.Name}, plain" : item.Name, item.Create))];
+        }
 
         var text = amount == Amount.Long;
         var longName = "Melbourne disaster recovery reporting database server, second instance (read only)";
@@ -779,7 +814,7 @@ internal static class LayoutAuditChecks
             ("Filters", () => new SearchFiltersDialog(groups, [])),
             ("Manage tags", () => new TagManagerDialog(some, (_, _) => false)),
             ("Template editor", () => new TemplateEditorDialog("New template", templates)),
-            ("Templates", () => new TemplateManagerDialog(new TemplateStore(Path.Combine(folder, $"templates-{amount}.json")), templates, text ? 12 : 0))
+            ("Templates", () => new TemplateManagerDialog(new TemplateStore(Path.Combine(folder, $"templates-{amount}.json")), templates, text ? [.. some.Select(profile => profile.Name)] : null))
         ];
     }
 

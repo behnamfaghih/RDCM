@@ -1165,7 +1165,7 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         if (!allowed && read() is not false)
         {
             throw new RdpClientException(
-                "Remote Desktop didn't confirm that it won't offer to remember the sign-in, which must stay off under this computer's Windows policy. The connection was stopped.");
+                "Remote Desktop didn't confirm that it won't offer to remember the sign-in, which must stay off under this PC's Windows policy. The connection was stopped.");
         }
     }
 

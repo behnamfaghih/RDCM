@@ -117,7 +117,7 @@ public static class RdpFailureClassifier
             RdpFailureCategory.Licensing => new("Remote Desktop licensing problem",
                 "The remote computer couldn't provide a Remote Desktop license. Contact the computer's administrator."),
             RdpFailureCategory.AccessDenied => new("Access denied",
-                "Your account isn't allowed to connect to this computer, or the server refused the connection. Contact the computer's administrator."),
+                "Your account isn't allowed to connect to the remote computer, or it refused the connection. Contact its administrator."),
             RdpFailureCategory.ClientError => new("Remote Desktop problem",
                 "If this keeps happening, restart RDPlex."),
             _ => new(lost ? "Connection lost" : "Couldn't connect", null)

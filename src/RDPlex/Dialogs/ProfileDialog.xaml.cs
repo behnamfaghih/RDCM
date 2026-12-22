@@ -53,12 +53,7 @@ public partial class ProfileDialog : Window
         (_gatewayItem, _displayItem, _devicesItem, _advancedItem, _notesItem) = (_pages.Pages[1], _pages.Pages[2], _pages.Pages[3], _pages.Pages[4], _pages.Pages[5]);
         _templates = templates ?? [];
 
-        GroupBox.ItemsSource = _existingProfiles
-            .Select(existing => existing.Group?.Trim())
-            .Where(group => !string.IsNullOrEmpty(group))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Order(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        GroupBox.ItemsSource = GroupsOf(_existingProfiles);
         GroupBox.Text = "General";
         TagsField.Input.ItemsSource = ProfileTags.Catalog(_existingProfiles);
 
@@ -72,7 +67,7 @@ public partial class ProfileDialog : Window
             else
             {
                 Title = "Edit connection";
-                SubheadingText.Text = "Changes apply to new sessions. Open sessions keep their current computer until reconnected.";
+                SubheadingText.Text = "Changes apply to new sessions. Open sessions keep their settings until reconnected.";
             }
             Profile = new ConnectionProfile
             {
@@ -133,6 +128,7 @@ public partial class ProfileDialog : Window
             box.TextChanged += (_, _) => UpdateDuplicateWarning();
         }
         UpdateDuplicateWarning(announce: false);
+        WakeBroadcastBox.LostFocus += (_, _) => UpdatePages();
         NameBox.TextChanged += (_, _) => UpdateHeader();
         HostBox.TextChanged += (_, _) => UpdateHeader();
         PortBox.TextChanged += (_, _) => UpdateHeader();
@@ -213,10 +209,22 @@ public partial class ProfileDialog : Window
             : environment is null ? "An optional label for the connection and its tabs." : "The label shows on the connection and its tabs.";
     }
 
+    /// <summary>The groups in use, each once, for a field that offers them.</summary>
+    internal static List<string> GroupsOf(IEnumerable<ConnectionProfile> connections) => connections
+        .Select(connection => connection.Group?.Trim())
+        .OfType<string>()
+        .Where(group => group.Length > 0)
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .Order(StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
     /// <summary>A page is marked when it has settings other than the defaults, or a field to correct.</summary>
     private void UpdatePages()
     {
-        _gatewayItem.IsInUse = !string.IsNullOrWhiteSpace(GatewayBox.Text);
+        // Without a gateway or a MAC address the rest of these has nothing to act on. It keeps what was set.
+        GatewayBypassRow.IsEnabled = GatewayShareRow.IsEnabled = _gatewayItem.IsInUse = !string.IsNullOrWhiteSpace(GatewayBox.Text);
+        // The box that is being emptied stays on until the user leaves it.
+        WakeBroadcastField.IsEnabled = WakeBroadcastBox.IsFocused || new[] { WakeMacBox, WakeBroadcastBox }.Any(box => !string.IsNullOrWhiteSpace(box.Text));
         _displayItem.IsInUse = ReadDisplayPreferences() is not null;
         _devicesItem.IsInUse = ReadResourcePreferences() != RdpLocalResources.Defaults;
         _advancedItem.IsInUse = AdminSessionBox.IsChecked == true ||

@@ -278,7 +278,7 @@ internal static class BulkEditChecks
             Drive(owner, registry.Get("connection.bulkedit").Execute, window =>
             {
                 var dialog = Expect<BulkEditDialog>(window);
-                Check(Find<TextBlock>(dialog, "SelectionSummary").Text.StartsWith("2 connections selected.", StringComparison.Ordinal) &&
+                Check(Find<TextBlock>(dialog, "SelectionSummary").Text.StartsWith("2 connections: ", StringComparison.Ordinal) &&
                       Find<TextBlock>(dialog, "GroupCurrent").Text.Contains("mixed", StringComparison.Ordinal) &&
                       Find<TextBlock>(dialog, "UsernameCurrent").Text.Contains("mixed", StringComparison.Ordinal) &&
                       Find<TextBlock>(dialog, "TagsCurrent").Text.Contains("On some", StringComparison.Ordinal) &&

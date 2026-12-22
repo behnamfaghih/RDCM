@@ -36,6 +36,8 @@ internal static class SurfaceCaptures
     {
         (_output, _only, _scales) = (Path.GetFullPath(folder), only, [.. scales.Split(',').Select(int.Parse)]);
         Directory.CreateDirectory(_output);
+        // Without the graphics card, which stops drawing while the screen is off.
+        System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
         var workspace = Directory.CreateTempSubdirectory("rdplex-surfaces-");
         try
         {
@@ -110,18 +112,58 @@ internal static class SurfaceCaptures
         }
     }
 
+    internal static readonly string[] BackupStates = ["", "with a passphrase", "cancelled", "created"];
+
+    private static string BackupName(string state) => state.Length == 0 ? "Workspace backup" : $"Workspace backup - {state}";
+
+    /// <summary>The backup window for one of its states, which <see cref="Prepare"/> brings it to once it's shown. Nothing is written.</summary>
+    private static WorkspaceBackupDialog Backup(Func<CancellationToken, WorkspaceBackupSnapshot> capture, string state) => new(capture,
+        _ => @"D:\Backups\RDPlex workspace.rdcmbackup",
+        (_, _, _, _, _, _, _) => { if (state == "cancelled") throw new OperationCanceledException(); }) { Tag = state };
+
+    /// <summary>The same windows for the audit, about the demo connections and without a main window.</summary>
+    private static (string Name, Func<Window> Create)[] Backups(string folder)
+    {
+        var seeded = Directory.CreateDirectory(Path.Combine(folder, "backup")).FullName;
+        ScreenshotTour.Seed(seeded, Path.Combine(ScreenshotTour.RepositoryRoot(), "docs", "screenshots", "demo-profiles.json"));
+        var store = new ProfileStore(Path.Combine(seeded, "connections.json"));
+        var views = new SavedViewStore(Path.Combine(seeded, "savedviews.json"));
+        var settings = new AppSettingsStore(Path.Combine(seeded, "settings.json"));
+        // A backup is refused when a file isn't the one that was read.
+        settings.Load();
+        WorkspaceBackupSnapshot Capture(CancellationToken cancellation) => WorkspaceBackupCapture.Take(store, settings,
+            new TemplateStore(Path.Combine(seeded, "templates.json")), views, [.. store.Load()], [.. views.Load()], "Dark", false, false, [], [], cancellation);
+        return [.. BackupStates.Select(state => (BackupName(state), (Func<Window>)(() => Backup(Capture, state))))];
+    }
+
+    /// <summary>Brings a window that was just shown to the state it's made for: a backup window reads the workspace first.</summary>
+    internal static void Prepare(Window window)
+    {
+        if (window is not WorkspaceBackupDialog { Tag: string state } dialog) return;
+        void Until(string what, Func<bool> reached)
+        {
+            for (var wait = 0; wait < 100 && !reached(); wait++) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(50));
+            if (!reached()) throw new InvalidOperationException($"The backup window never showed {what}: {((TextBlock)dialog.FindName("BackupStatus")).Text}");
+        }
+        Until("its review", () => ((UIElement)dialog.FindName("Review")).Visibility == Visibility.Visible);
+        if (state == "with a passphrase") ((CheckBox)dialog.FindName("ProtectWithPassphrase")).IsChecked = true;
+        if (state is not ("cancelled" or "created")) return;
+        // From the message loop, as a click does, so that the dialog comes back to this thread after its work.
+        dialog.Dispatcher.BeginInvoke(() => Raise((Button)dialog.FindName("ChooseLocation")));
+        Until($"that it's {state}", () => ((TextBlock)dialog.FindName("BackupStatus")).Text.Contains(state, StringComparison.Ordinal) ||
+            ((TextBlock)dialog.FindName("BackupHeading")).Text.EndsWith(state, StringComparison.Ordinal));
+    }
+
+    /// <summary>Every window that has a picture. The audit measures the same ones, in the same state.</summary>
+    internal static (string Name, Func<Window> Create)[] AllDialogs(string folder) => [.. Surfaces(folder), .. Backups(folder)];
+
     private static (string Name, Func<Window> Create)[] Surfaces(string folder)
     {
         var profiles = DemoProfiles();
         var groups = profiles.Select(profile => profile.Group).Distinct().ToArray();
         var tags = ProfileTags.Catalog(profiles).ToArray();
         var sql = profiles.Single(profile => profile.Name == "SQL 01");
-        ConnectionTemplate[] templates =
-        [
-            new(Guid.NewGuid(), "Production server", 3389, "Sydney/Production") { Username = @"CORP\ops.amelia", Environment = "Production", Tags = ["production"] },
-            new(Guid.NewGuid(), "Branch kiosk", 3389, "Branch offices") { Username = @"CORP\ops.sam" },
-            new(Guid.NewGuid(), "Lab machine", 3390, "Lab") { Environment = "Development" }
-        ];
+        var templates = DemoTemplates();
         SavedView[] views =
         [
             new(Guid.NewGuid(), "Payments", "tag:payments", ConnectionListMode.All),
@@ -132,10 +174,10 @@ internal static class SurfaceCaptures
         var typical = DialogTemplateChecks.Dialogs(folder).ToDictionary(item => item.Name, item => item.Create);
         return
         [
-            ("Message", () => ChoiceDialog.CreateMessage("Couldn't save connections", "Another program is using the connections file. Close it and try again. Nothing was lost.",
+            ("Message", () => ChoiceDialog.CreateMessage("Couldn't save connections", "Your change wasn't saved because the connections file couldn't be written. Check that the file isn't open elsewhere and that the disk has space.",
                 ChoiceDialogKind.Warning, "connections.json is open in another program.")),
             ("Confirmation", () => new ChoiceDialog("Save changes to “SQL 01”?", "It has an open session to sql01.syd.example.com. Save keeps that session as it is; Save and reconnect uses the new settings now.",
-                [new("Save", "Save, and keep the open session unchanged", true), new("Save and reconnect", "Save and reconnect with the new settings"), new("Cancel", "Cancel the change")])),
+                [new("Save", "Save, and keep the open session unchanged", true), new("Save and reconnect", "Save and reconnect with the new settings"), new("Cancel", "Cancel the change")], ChoiceDialogKind.Information)),
             ("Keyboard shortcuts", () => Shortcuts(folder)),
             ("Settings", () => new SettingsDialog("System", false, _ => { }, _ => { }, _ => { }, setConfirmProduction: _ => { }, setReopenSessions: _ => { })),
             ("Quick Connect", typical["Quick Connect"]),
@@ -153,12 +195,12 @@ internal static class SurfaceCaptures
             ("Saved views", () => new SavedViewsDialog(new SavedViewStore(Path.Combine(folder, "views.json")), views, "", ConnectionListMode.All, views[0].Id, groups, tags, [])),
             ("Saved view editor", () => new SavedViewEditorDialog("Edit saved view", views[1], views, groups, tags)),
             ("Filters", () => new SearchFiltersDialog(groups, tags)),
-            ("Connection security", () => new SecurityDetailsDialog(new RdpSessionSnapshot(1, RdpSessionState.Connected, RdpEndReason.None, "Connected", null, SessionIdentity.Capture(sql), null))),
+            ("Connection security", () => new SecurityDetailsDialog(SecurityChecks.Usual(SessionIdentity.Capture(sql)))),
+            ("Connection security, nothing reported", () => new SecurityDetailsDialog(new RdpSessionSnapshot(1, RdpSessionState.Connected, RdpEndReason.None, "Connected", null, SessionIdentity.Capture(sql), null))),
             ("Manage tags", () => new TagManagerDialog(profiles, (_, _) => false)),
-            ("Template editor", () => new TemplateEditorDialog("Edit template", templates, templates[0])),
-            ("Template editor, Development", () => new TemplateEditorDialog("Edit template", templates, templates.Single(item => item.Environment == "Development"))),
-            ("Templates", () => new TemplateManagerDialog(new TemplateStore(Path.Combine(folder, "templates.json")), templates, 1)),
-            ("Workspace backup - cancelled", typical["Workspace backup"])
+            ("Template editor", () => new TemplateEditorDialog("Edit template", templates, templates[0], profiles)),
+            ("Template editor, Development", () => new TemplateEditorDialog("Edit template", templates, templates.Single(item => item.Environment == "Development"), profiles)),
+            ("Templates", () => new TemplateManagerDialog(new TemplateStore(Path.Combine(folder, "templates.json")), templates, [sql.Name]))
         ];
     }
 
@@ -179,13 +221,36 @@ internal static class SurfaceCaptures
             : new ReachabilityResult(char.IsDigit(host[0]) ? NameCheck.Literal : NameCheck.Resolved, PortCheck.Open));
     }
 
-    private static Window Shortcuts(string folder)
+    private static IReadOnlyList<AppCommand>? _realCommands;
+
+    /// <summary>The shortcut reference with every command that the app really has: only then does its size mean anything.</summary>
+    internal static Window Shortcuts(string folder) => new ShortcutReferenceDialog(_realCommands ??= RealCommands(folder));
+
+    private static IReadOnlyList<AppCommand> RealCommands(string folder)
     {
         var data = Directory.CreateDirectory(Path.Combine(folder, Guid.NewGuid().ToString("N"))).FullName;
-        var main = new MainWindow(new ProfileStore(Path.Combine(data, "connections.json")), new AppSettingsStore(Path.Combine(data, "settings.json")));
-        var commands = (CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(main)!;
-        return new ShortcutReferenceDialog(commands.Commands);
+        var settings = new AppSettingsStore(Path.Combine(data, "settings.json"));
+        // A main window applies its own theme when it's made. It gets the one in use now, and then every colour is put back,
+        // because a check may have set the application's colours itself.
+        var dark = ((System.Windows.Media.SolidColorBrush)Application.Current.Resources["WindowBackground"]).Color == ThemeManager.GetPalette("Dark")["WindowBackground"];
+        settings.Save(new AppSettings { Appearance = dark ? "Dark" : "Light" });
+        ResourceDictionary[] dictionaries = [Application.Current.Resources, ThemeManager.SelectionColors];
+        var before = dictionaries.Select(dictionary => dictionary.Keys.Cast<object>().ToDictionary(key => key, key => dictionary[key])).ToArray();
+        var main = new MainWindow(new ProfileStore(Path.Combine(data, "connections.json")), settings);
+        // It was never shown, so it can't be closed as a window is: without this it would follow Windows' settings for the rest of the run.
+        SystemParameters.StaticPropertyChanged -= typeof(MainWindow).GetMethod("SystemParameters_StaticPropertyChanged", NonPublicInstance)!
+            .CreateDelegate<System.ComponentModel.PropertyChangedEventHandler>(main);
+        for (var index = 0; index < dictionaries.Length; index++)
+            foreach (var (key, value) in before[index]) dictionaries[index][key] = value;
+        return [.. ((CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(main)!).Commands];
     }
+
+    private static ConnectionTemplate[] DemoTemplates() =>
+    [
+        new(Guid.NewGuid(), "Production server", 3389, "Sydney/Production") { Username = @"CORP\ops.amelia", Environment = "Production", Tags = ["production"] },
+        new(Guid.NewGuid(), "Branch kiosk", 3389, "Branch offices") { Username = @"CORP\ops.sam" },
+        new(Guid.NewGuid(), "Lab machine", 3390, "Lab") { Environment = "Development", Display = new() { Width = 1920, Height = 1080, Scale = 125 } }
+    ];
 
     internal static ConnectionProfile[] DemoProfiles() =>
         [.. ProfileStore.Deserialize(File.ReadAllText(Path.Combine(ScreenshotTour.RepositoryRoot(), "docs", "screenshots", "demo-profiles.json")))];
@@ -200,20 +265,26 @@ internal static class SurfaceCaptures
 
         var seeded = Directory.CreateDirectory(Path.Combine(folder, "seeded")).FullName;
         ScreenshotTour.Seed(seeded, Path.Combine(ScreenshotTour.RepositoryRoot(), "docs", "screenshots", "demo-profiles.json"));
-        Shoot(seeded, "Main window - connections", 1280, 800, window => { Select(window, "SQL 01"); return null; });
-        Shoot(seeded, "Main window - largest", 1920, 1040, window => { Select(window, "SQL 01"); return null; });
+        new TemplateStore(Path.Combine(seeded, "templates.json")).Save(DemoTemplates());
+        Shoot(seeded, "Main window - connections", 1280, 800, window => { Select(window, "Build agent 01"); return null; });
+        Shoot(seeded, "Main window - largest", 1920, 1040, window => { Select(window, "Build agent 01"); return null; });
         Shoot(seeded, "Main window - smallest", 1, 1, window => { Select(window, "SQL 01"); return null; });
         Shoot(seeded, "Main window - several selected", 1280, 800, window => { Select(window, "Build agent 01", "Build agent 02", "Domain controller 01"); return null; });
         // A 1920 x 1080 laptop at 175%.
         Shoot(seeded, "Main window - laptop", 1097, 617, window => { Select(window, "Build agent 01"); return null; });
         Shoot(seeded, "Main window - search", 1280, 800, window => { ((TextBox)window.FindName("SearchBox")).Text = "tag:web syd"; return null; });
-        Shoot(seeded, "Workspace backup", 1280, 800, window =>
+        foreach (var state in BackupStates)
         {
-            var dialog = new WorkspaceBackupDialog(window.CaptureWorkspaceBackup) { Owner = window, ShowActivated = false };
-            dialog.Show();
-            for (var wait = 0; wait < 50 && ((UIElement)dialog.FindName("Review")).Visibility != Visibility.Visible; wait++) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
-            return dialog;
-        });
+            Shoot(seeded, BackupName(state), 1280, 800, window =>
+            {
+                var dialog = Backup(window.CaptureWorkspaceBackup, state);
+                dialog.Owner = window;
+                dialog.ShowActivated = false;
+                dialog.Show();
+                Prepare(dialog);
+                return dialog;
+            });
+        }
         Shoot(seeded, "Go to", 1280, 800, window =>
         {
             Invoke(window, "ShowCommandPalette", [typeof(string), typeof(bool)], "", false);
@@ -275,6 +346,8 @@ internal static class SurfaceCaptures
                 ((CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(window)!).Get("session.newwindow").Execute();
                 Settle(window);
                 var separate = window.Tabs[^1].SeparateWindow!;
+                // A part outside the screen isn't always drawn, so the largest starts in the corner.
+                if (width > separate.MinWidth) ToCorner(separate);
                 if (width > 0) (separate.Width, separate.Height) = (Math.Max(width, separate.MinWidth), Math.Max(height, separate.MinHeight));
                 return separate;
             });
@@ -299,6 +372,7 @@ internal static class SurfaceCaptures
             window.Show();
             Settle(window);
             Invoke(window, "SetAppearance", [typeof(string)], "Light");
+            if (width >= 1900) ToCorner(window);
             (window.Width, window.Height) = (Math.Max(width, window.MinWidth), Math.Max(height, window.MinHeight));
             Settle(window);
             var arranged = arrange(window);
@@ -351,9 +425,15 @@ internal static class SurfaceCaptures
         // Nothing listens on a port that is bound but not listening, so the failure is immediate and honest.
         using var reserved = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
         reserved.Bind(new IPEndPoint(IPAddress.Loopback, 0));
-        var tab = Open(window, "Print server", "127.0.0.1", ((IPEndPoint)reserved.LocalEndPoint!).Port);
+        var saved = window.Profiles.Single(profile => profile.Name == "Print server");
+        var (host, port) = (saved.Host, saved.Port);
+        var tab = Open(window, saved.Name, "127.0.0.1", ((IPEndPoint)reserved.LocalEndPoint!).Port);
         var deadline = DateTime.UtcNow.AddSeconds(60);
         while (tab.Session.HasActiveSession && DateTime.UtcNow < deadline) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(200));
+        // The failure is real; the page then shows it for the computer in the demo data, which has a name.
+        (saved.Host, saved.Port) = (host, port);
+        Invoke(window, "ApplySnapshot", [typeof(WorkspaceTab), typeof(RdpSessionSnapshot)], tab,
+            tab.Snapshot! with { Sequence = tab.Snapshot!.Sequence + 1, Identity = tab.Identity with { Host = host, Port = port } });
     }
 
     /// <summary>A saved connection from the demo data, at another address, so what a session offers for it is all there.</summary>
@@ -384,6 +464,13 @@ internal static class SurfaceCaptures
         };
     }
 
+    /// <summary>The corner of the monitor that <see cref="Place"/> uses, for a window as large as the screen.</summary>
+    private static void ToCorner(Window window)
+    {
+        var area = MonitorLayout.GetMonitors().OrderBy(item => item.Dpi.Value).First().WorkArea;
+        LayoutAuditWindows.SetBounds(window, LayoutAuditWindows.Bounds(window) with { X = area.X, Y = area.Y });
+    }
+
     private static void Settle(Window window)
     {
         LayoutAuditWindows.Idle(window);
@@ -397,10 +484,35 @@ internal static class SurfaceCaptures
     private static void Save(IntPtr window, string name, string appearance, int scale)
     {
         LiveLabChecks.Pump(TimeSpan.FromMilliseconds(120));
-        using var picture = ScreenshotTour.Capture(window);
+        // Windows can draw a window that has just changed size a moment later than WPF lays it out: taken when two in a row are the same.
+        var picture = ScreenshotTour.Capture(window);
+        for (var attempt = 0; attempt < 20; attempt++)
+        {
+            LiveLabChecks.Pump(TimeSpan.FromMilliseconds(120));
+            var next = ScreenshotTour.Capture(window);
+            var same = ScreenshotTour.SamePixels(picture, next);
+            picture.Dispose();
+            picture = next;
+            if (same) break;
+        }
+        using var final = picture;
+        if (!IsDrawn(picture, scale)) throw new InvalidOperationException($"The picture of {name} ({appearance}, {scale}%) has nothing in it: Windows didn't draw the window.");
         picture.Save(Path.Combine(_output, $"{name} - {appearance} {scale}.png"), System.Drawing.Imaging.ImageFormat.Png);
         _count++;
         Console.WriteLine($"SURFACE {name} - {appearance} {scale}: {picture.Width} x {picture.Height}");
+    }
+
+    /// <summary>
+    /// Whether anything shows below the title bar. With the screen off, WPF can leave a window empty while Windows still draws
+    /// its frame. Any text has dozens of shades at its edges; an empty window has two or three colours.
+    /// </summary>
+    internal static bool IsDrawn(System.Drawing.Bitmap picture, int scale)
+    {
+        var colours = new HashSet<int>();
+        for (var y = Math.Min(48 * scale / 100, picture.Height / 3); y < picture.Height; y += 2)
+            for (var x = 2; x < picture.Width - 2; x++)
+                if (colours.Add(picture.GetPixel(x, y).ToArgb()) && colours.Count >= 16) return true;
+        return false;
     }
 
     private static void Invoke(MainWindow window, string method, Type[] types, params object?[] arguments) =>

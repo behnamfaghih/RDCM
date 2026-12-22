@@ -90,7 +90,8 @@ internal static class HomeChecks
             Check(panel.ExtentWidth > panel.ViewportWidth && Place(home).Left == 0 && home.Clip is null, "Home stays at the start of a full strip");
             Check(Place(last.Container).Right <= panel.ViewportWidth + 1 && Place(last.Container).Left >= Place(home).Right - 1, "the last tab is in view once it's chosen");
             // Half a tab beside Home would leave its environment's word next to Home's name.
-            bool OnlyWhole() => window.Tabs.Select(tab => Place(tab.Container)).All(place => place.Right <= Place(home).Right + 1 || place.Left >= panel.ViewportWidth - 1 ||
+            bool Gone(TabItem item) => item.Clip is System.Windows.Media.RectangleGeometry { Rect.Width: 0 };
+            bool OnlyWhole() => window.Tabs.Where(tab => !Gone(tab.Container)).Select(tab => Place(tab.Container)).All(place => place.Right <= Place(home).Right + 1 || place.Left >= panel.ViewportWidth - 1 ||
                 (place.Left >= Place(home).Right - 1 && place.Right <= panel.ViewportWidth + 1));
             Check(OnlyWhole(), "a full strip shows only whole tabs, scrolled to its end");
             var usual = window.Width;
@@ -101,10 +102,25 @@ internal static class HomeChecks
                 Check(OnlyWhole() && Place(last.Container).Left >= Place(home).Right - 1 && Place(last.Container).Right <= panel.ViewportWidth + 1,
                     $"the chosen tab stays in view when the window becomes {width} wide ({Place(last.Container)} of {panel.ViewportWidth})");
             }
+            // Every tab starts and ends on a whole pixel, at any scale: the outline of one that ended between two lost its last line.
+            foreach (var dpi in new[] { 120, 168 })
+            {
+                LayoutAuditWindows.SetDpi(window, dpi);
+                for (var width = 900; width <= 1200; width += 13)
+                {
+                    window.Width = width;
+                    Idle(window);
+                    var cut = LayoutAudit.Problems(panel).Where(problem => problem.StartsWith("border cut", StringComparison.Ordinal)).ToArray();
+                    Check(cut.Length == 0 && OnlyWhole(), $"the tabs are whole at {dpi * 100 / 96}% in a window {width} wide ({string.Join(" | ", cut)})");
+                }
+            }
+            LayoutAuditWindows.SetDpi(window, 96);
+            window.Width = usual;
+            Idle(window);
             Check(last.View!.StateMessage.FontWeight == FontWeights.Normal, "the chosen tab's name is semibold, and its page isn't");
             panel.MouseWheelUp();
             Idle(window);
-            Check(OnlyWhole() && Place(last.Container).Left >= panel.ViewportWidth - 1, "the wheel scrolls by one whole tab");
+            Check(OnlyWhole() && (Gone(last.Container) || Place(last.Container).Left >= panel.ViewportWidth - 1) && !Gone(window.Tabs[^2].Container), "the wheel scrolls by one whole tab");
             tabs.SelectedItem = first.Container;
             Idle(window);
             Check(Place(first.Container).Left >= Place(home).Right - 1 && first.Container.Clip is null, $"the first session is beside Home, not under it ({Place(first.Container).Left} of {Place(home).Right})");
@@ -379,7 +395,7 @@ internal static class HomeChecks
             var filters = Find<Button>(window, "ConnectionFiltersButton");
             var count = Find<TextBlock>(window, "SelectionCountText");
             var tabs = Find<TabControl>(window, "WorkspaceTabs");
-            Button[] RowButtons() => [.. list.SelectedItems.Cast<ConnectionProfile>().SelectMany(profile => Descendants<Button>(list.ItemContainerGenerator.ContainerFromItem(profile))).Where(button => button.IsVisible)];
+            Button[] RowButtons() => [.. list.SelectedItems.Cast<ConnectionProfile>().SelectMany(profile => Descendants<Button>(list.ItemContainerGenerator.ContainerFromItem(profile))).Where(button => button is { IsVisible: true, IsHitTestVisible: true })];
             list.SelectedIndex = 0;
             Idle(window);
             Expect(!tools.IsVisible && filters.IsVisible && RowButtons().Length == 3, $"one chosen connection has its own buttons, and the list its tools ({RowButtons().Length})");
@@ -589,7 +605,7 @@ internal static class HomeChecks
     private static int ClientTop(Window window) =>
         (int)Math.Round(((FrameworkElement)window.Content).PointToScreen(new Point(0, 0)).Y) - MonitorLayout.GetBounds(new WindowInteropHelper(window).Handle).Top;
 
-    private static void WithWindow(Action<MainWindow, Func<string, WorkspaceTab>> act, string? host = null, int port = 3389)
+    internal static void WithWindow(Action<MainWindow, Func<string, WorkspaceTab>> act, string? host = null, int port = 3389)
     {
         var folder = Directory.CreateTempSubdirectory("rdplex-home-");
         var store = new ProfileStore(Path.Combine(folder.FullName, "connections.json"));
@@ -655,7 +671,7 @@ internal static class HomeChecks
         }
     }
 
-    private static void Idle(Window window) => window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, window.UpdateLayout);
+    internal static void Idle(Window window) => window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, window.UpdateLayout);
 
     private static void Check(bool okay, string scenario)
     {

@@ -2,19 +2,19 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:RDCM"
-        Width="940" Height="600" ResizeMode="NoResize"
+        Width="964" Height="600" ResizeMode="NoResize"
         ShowInTaskbar="False" Style="{StaticResource AppWindowStyle}">
     <!-- Named elements and handlers must match TemplateEditorDialog.xaml.cs; RDPlex.Tests compares them with the compiled class. -->
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <DockPanel Margin="24,18,24,16">
-            <Border Width="48" Height="48" CornerRadius="10" Background="{DynamicResource AccentButtonBackground}" Margin="0,0,16,0">
-                <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE8A5;" FontSize="22" Foreground="{DynamicResource AccentForeground}" HorizontalAlignment="Center" />
+        <DockPanel Margin="24,20,24,16">
+            <Border Style="{StaticResource EditorTile}">
+                <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE8A5;" FontSize="22" Foreground="{DynamicResource TileText}" HorizontalAlignment="Center" />
             </Border>
             <StackPanel VerticalAlignment="Center">
                 <TextBlock x:Name="TemplateHeading" Style="{StaticResource TitleText}" TextTrimming="CharacterEllipsis"
                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.HeadingLevel="Level1" />
-                <TextBlock Text="Fills in new connections, or adds its values to the ones you select." Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                <TextBlock Text="Fills in new connections, or changes the ones you select." Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,4,0,0" />
             </StackPanel>
         </DockPanel>
         <Grid Grid.Row="1" Margin="12,0,0,0">
@@ -25,7 +25,7 @@
                 <local:PageItem Content="Devices" Icon="&#xE772;" />
             </ListBox>
             <ScrollViewer x:Name="PageScroller" Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False">
-                <Grid Margin="0,0,24,16">
+                <Grid Margin="0,0,24,8">
                     <Border x:Name="TemplatePage" Style="{StaticResource Card}" VerticalAlignment="Top">
                         <StackPanel>
                             <Grid>
@@ -43,11 +43,12 @@
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                 <StackPanel>
                                     <Label Content="_Group" Target="{Binding ElementName=TemplateGroupBox}" />
-                                    <TextBox x:Name="TemplateGroupBox" AutomationProperties.Name="Template group" />
+                                    <ComboBox x:Name="TemplateGroupBox" IsEditable="True" IsTextSearchEnabled="False" AutomationProperties.Name="Template group"
+                                              AutomationProperties.HelpText="Choose an existing group or type a new one." />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <Label Content="_Username" Target="{Binding ElementName=TemplateUsernameBox}" />
-                                    <TextBox x:Name="TemplateUsernameBox" AutomationProperties.Name="Template username" local:UiAssist.Placeholder="Optional"
+                                    <TextBox x:Name="TemplateUsernameBox" AutomationProperties.Name="Template username" local:UiAssist.Placeholder="Optional, e.g. DOMAIN\user" ToolTip="DOMAIN\user or user@example.com. When it's empty, each connection keeps its own."
                                              AutomationProperties.HelpText="The sign-in name copied into connections. Leave empty to keep each connection's own. RDPlex never stores passwords." />
                                 </StackPanel>
                             </Grid>
@@ -56,25 +57,34 @@
                             <Label Content="En_vironment" Target="{Binding ElementName=TemplateEnvironmentBox}" Margin="0,16,0,8" />
                             <local:SegmentedList x:Name="TemplateEnvironmentBox" ItemsPanel="{StaticResource FullWidthSegments}" ItemTemplate="{StaticResource EnvironmentChoice}"
                                                  AutomationProperties.Name="Template environment"
-                                                 AutomationProperties.HelpText="The environment copied into connections. None keeps each connection's own." />
+                                                 AutomationProperties.HelpText="The environment copied into connections. Not set keeps each connection's own." />
+                            <TextBlock Text="An empty username and Not set keep each connection's own. Tags are added to the ones it has." Style="{StaticResource FieldHintText}" />
                         </StackPanel>
                     </Border>
                     <StackPanel x:Name="DisplayPage">
-                        <local:SettingRow Icon="&#xE740;" Title="R_esolution" Description="Fit to tab keeps each connection's own">
+                        <!-- The five are one setting: a template has none of them or all. -->
+                        <DockPanel Margin="0,0,0,8">
+                            <CheckBox x:Name="TemplateSetsDisplay" Content="Set d_isplay settings" Style="{StaticResource FieldCheckBox}" Margin="0,0,12,0" VerticalAlignment="Center"
+                                      AutomationProperties.HelpText="When this is off, connections keep their own display settings. When it's on, the template sets all five below." />
+                            <TextBlock Text="All five below. When off, connections keep their own." Style="{StaticResource CaptionText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <StackPanel IsEnabled="{Binding IsChecked, ElementName=TemplateSetsDisplay}">
+                        <local:SettingRow Icon="&#xE799;" Title="R_esolution" Description="Follows the tab, or stays at one size">
                             <ComboBox x:Name="TemplateResolutionBox" MinWidth="180" DisplayMemberPath="Label" AutomationProperties.Name="Template resolution for new tabs" />
                         </local:SettingRow>
-                        <local:SettingRow Icon="&#xE8E9;" Title="_DPI scale" Description="100% keeps each connection's own">
+                        <local:SettingRow Icon="&#xE8E9;" Title="_DPI scale" Description="Size of text and apps on the remote computer">
                             <ComboBox x:Name="TemplateScaleBox" MinWidth="180" DisplayMemberPath="Label" AutomationProperties.Name="Template DPI scale for new tabs" />
                         </local:SettingRow>
-                        <local:SettingRow Icon="&#xE8A9;" Title="Start in _full screen" Description="When a new session first connects">
+                        <local:SettingRow Icon="&#xE740;" Title="Start in _full screen" Description="Ctrl+Alt+Break returns to the tab">
                             <CheckBox x:Name="TemplateFullScreenBox" Style="{StaticResource Switch}" AutomationProperties.Name="Template start in full screen" />
                         </local:SettingRow>
-                        <local:SettingRow Icon="&#xE7F4;" Title="Fu_ll screen on" Description="The monitors a full-screen session covers">
+                        <local:SettingRow Icon="&#xEBC6;" Title="Fu_ll screen on" Description="The monitors a full-screen session covers">
                             <local:SegmentedList x:Name="TemplateMonitorsBox" DisplayMemberPath="Label" AutomationProperties.Name="Template full screen on" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xE765;" Title="_Windows key combinations" Description="Where Alt+Tab and similar keys go">
                             <local:SegmentedList x:Name="TemplateWindowsKeysBox" DisplayMemberPath="Label" AutomationProperties.Name="Template Windows key combinations" />
                         </local:SettingRow>
+                        </StackPanel>
                     </StackPanel>
                     <StackPanel x:Name="DevicesPage">
                         <local:SettingRow Icon="&#xE77F;" Title="Clipboard" Description="Copy and paste between the computers">
@@ -89,7 +99,7 @@
                         <local:SettingRow Icon="&#xE720;" Title="Microphone" Description="Use this PC's microphone in the session">
                             <local:SegmentedList x:Name="TemplateMicrophoneBox" AutomationProperties.Name="Template microphone redirection" />
                         </local:SettingRow>
-                        <TextBlock Text="Default keeps each connection's own preference." Style="{StaticResource FieldHintText}" />
+                        <TextBlock Text="Not set keeps each connection's own choice." Style="{StaticResource FieldHintText}" />
                     </StackPanel>
                 </Grid>
             </ScrollViewer>

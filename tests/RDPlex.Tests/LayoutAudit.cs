@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
@@ -31,7 +32,9 @@ internal static class LayoutAudit
         Collect(root, root, new Rect(root.RenderSize), null, false, items);
         Text(items, found);
         Clipping(items, found);
+        Edges(items, found);
         Buttons(items, found);
+        SpokenNames(items, found);
         Overlaps(items, found);
         Labels(items, found);
         MainButton(items, found);
@@ -200,6 +203,19 @@ internal static class LayoutAudit
         }
     }
 
+    /// <summary>Voice control finds a button by the words on it, so its accessible name has to contain them.</summary>
+    private static void SpokenNames(List<Item> items, List<string> found)
+    {
+        foreach (var item in items)
+        {
+            if (item.Element is not ButtonBase { Content: string content } button || !content.Any(char.IsLetter)) continue;
+            // The access key's mark, a number after the words and the dots of a command that asks for more aren't spoken.
+            var words = System.Text.RegularExpressions.Regex.Replace(content.Replace("_", ""), @" · \d+$", "").TrimEnd('…', '.').Trim();
+            var name = UIElementAutomationPeer.CreatePeerForElement(button)?.GetName() ?? "";
+            if (!name.Contains(words, StringComparison.CurrentCultureIgnoreCase)) found.Add($"button named differently from its words: \"{words}\" is called \"{name}\"");
+        }
+    }
+
     private static void ButtonRow(List<Item> row, string where, List<Item> items, List<string> found)
     {
         if (row.Count < 2) return;
@@ -249,6 +265,26 @@ internal static class LayoutAudit
         }
     }
 
+    // ----- Borders that lose a pixel -----
+
+    /// <summary>A border that something cuts by less than the tolerance above: one side of the box is then thinner than the others.</summary>
+    private static void Edges(List<Item> items, List<string> found)
+    {
+        const double least = 0.3;
+        foreach (var item in items)
+        {
+            if (item.Element is not Border { BorderBrush: SolidColorBrush { Color.A: > 0 }, BorderThickness: var edge } border || item.Shown.IsEmpty) continue;
+            var left = edge.Left > 0 ? item.Shown.Left - item.Bounds.Left : 0;
+            var right = edge.Right > 0 ? item.Bounds.Right - item.Shown.Right : 0;
+            // While something scrolls, its first and last row may be cut.
+            var whole = item.Scroller is not { ScrollableHeight: > 0 };
+            var top = edge.Top > 0 && whole ? item.Shown.Top - item.Bounds.Top : 0;
+            var bottom = edge.Bottom > 0 && whole ? item.Bounds.Bottom - item.Shown.Bottom : 0;
+            var most = new[] { left, right, top, bottom }.Max();
+            if (most > least && most <= Tolerance) found.Add($"border cut by {most:0.00}: {Name(border)} in {Name((FrameworkElement?)border.TemplatedParent ?? border)}");
+        }
+    }
+
     private static bool Between(Item item, Item before, Item after, Func<Item, double> start, Func<Item, double> end, bool vertical) =>
         start(item) >= end(before) - 0.5 && end(item) <= start(after) + 0.5 && end(item) > start(item) &&
         (vertical
@@ -266,6 +302,25 @@ internal static class LayoutAudit
         // A list with nothing in it paints nothing; its empty state is shown in its place.
         var parts = items.Where(item => !item.InsideControl && !item.Shown.IsEmpty && item.Element is not System.Windows.Controls.ListBox { HasItems: false } &&
             (IsControl(item.Element) || item.Element is TextBlock text && !IsIcon(text) && !string.IsNullOrWhiteSpace(TextOf(text)))).ToList();
+        Compare(parts, found);
+        // A row of a list counts as one control above, but its own texts, icons and buttons mustn't meet either.
+        foreach (var row in items.Where(item => item.InsideControl && !item.Shown.IsEmpty && (item.Element is SessionMark or EnvironmentBadge ||
+                         item.Element is ButtonBase && !IsTemplatePart(item.Element) ||
+                         item.Element is TextBlock text && !string.IsNullOrWhiteSpace(TextOf(text)) && !IsIn<ButtonBase>(text) && !IsIn<SessionMark>(text) && !IsIn<EnvironmentBadge>(text)))
+                     .GroupBy(item => RowOf(item.Element)).Where(row => row.Key is not null))
+        {
+            Compare([.. row], found);
+        }
+    }
+
+    private static ListBoxItem? RowOf(DependencyObject? element)
+    {
+        while (element is not null and not ListBoxItem) element = VisualTreeHelper.GetParent(element);
+        return element as ListBoxItem;
+    }
+
+    private static void Compare(List<Item> parts, List<string> found)
+    {
         for (var first = 0; first < parts.Count; first++)
         {
             for (var second = first + 1; second < parts.Count; second++)

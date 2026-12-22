@@ -321,20 +321,21 @@ internal static class TemplateChecks
                 {
                     Check(AutomationProperties.GetName(Find<FrameworkElement>(editor, name)).Length > 0, $"{name} is named for UI Automation");
                 }
-                Check(Find<Selector>(editor, "TemplateClipboardBox").SelectedItem is RedirectionPreference.Default &&
+                Check(Find<Selector>(editor, "TemplateClipboardBox").SelectedItem is BulkResourceChoice { Value: RedirectionPreference.Default } &&
                       Equals(Find<ComboBox>(editor, "TemplateResolutionBox").SelectedItem, RemoteDisplayOptions.Resolutions[0]) &&
-                      Equals(Find<Selector>(editor, "TemplateEnvironmentBox").SelectedItem, "None"),
+                      Equals(Find<Selector>(editor, "TemplateEnvironmentBox").SelectedItem, "Not set"),
                     "a new template starts with the defaults");
                 Check(Find<Selector>(editor, "TemplateEnvironmentBox").Items.Cast<string>()
-                        .SequenceEqual(["None", "Production", "Staging", "Test", "Development"]),
-                    "the environment choices are None and the four listed environments");
+                        .SequenceEqual(["Not set", "Production", "Staging", "Test", "Development"]),
+                    "the environment choices are Not set and the four listed environments");
                 Find<Selector>(editor, "TemplateEnvironmentBox").SelectedItem = "Production";
                 Find<TextBox>(editor, "TemplateNameBox").Text = "Synthetic rich";
                 Find<TextBox>(editor, "TemplateUsernameBox").Text = "ops";
                 var tags = Find<TagField>(editor, "TemplateTagsField");
                 Check(AutomationProperties.GetName(tags.Input) == "Template tags", "the tag field is named for UI Automation");
                 tags.Input.Text = "web; db";
-                Find<Selector>(editor, "TemplateClipboardBox").SelectedItem = RedirectionPreference.Block;
+                Find<Selector>(editor, "TemplateClipboardBox").SelectedIndex = 2; // Block
+                Find<System.Windows.Controls.CheckBox>(editor, "TemplateSetsDisplay").IsChecked = true;
                 Find<ComboBox>(editor, "TemplateResolutionBox").SelectedItem = RemoteDisplayOptions.Resolutions.Single(item => item.Width == 1280);
                 Find<CheckBox>(editor, "TemplateFullScreenBox").IsChecked = true;
                 Click(editor, "TemplateSaveButton");
@@ -446,7 +447,7 @@ internal static class TemplateChecks
                     var dialog = Expect<TemplateManagerDialog>(window);
                     Find<ListBox>(dialog, "TemplatesList").SelectedIndex = 0;
                     var button = Find<Button>(dialog, "ApplyTemplateButton");
-                    Check(button.IsVisible && button.IsEnabled && AutomationProperties.GetName(button) == "Apply Synthetic rich to 2 selected connections",
+                    Check(button.IsVisible && button.IsEnabled && AutomationProperties.GetName(button) == "Apply to 2 connections: Synthetic rich",
                         $"Apply names the template and the selection: {AutomationProperties.GetName(button)}");
                     Click(dialog, "ApplyTemplateButton");
                 },

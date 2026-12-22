@@ -53,7 +53,7 @@ Text inputs and combo boxes therefore rely on a background difference of about 1
 | **Confirmations** (`ChoiceDialog`) | Icon by kind, message, optional **Show details**, primary first, default focus | Heading uses Subtitle 16 while other dialogs use Title 20; button widths vary (72–137 px across dialogs) | C9 |
 | **Management dialogs** (saved views, tags, templates) | Lists with names and summaries; live status text | Up to five actions plus Done crowd the footer of the Saved views dialog | C9 |
 | **Context menus** | Separate HWNDs, so they appear above sessions; the tab menu shows icons and shortcuts | Order differs from the palette's categories | C9 |
-| **Status bar** | Session summary; the persistent "RDPlex saves no passwords" promise; background session failures announced | Messages vanish with no action attached; the session summary isn't clickable | C7, A20 |
+| **Status bar** | Session summary; the persistent "RDPlex never stores passwords" promise; background session failures announced | Messages vanish with no action attached; the session summary isn't clickable | C7, A20 |
 
 ## Cross-cutting evaluation
 
@@ -330,7 +330,7 @@ Implemented in `Themes/Colors.xaml`, `Themes/Controls.xaml` and `ThemeManager.cs
 ### W3 — Full screen and back (B1, B4)
 
 1. **⛶ Full screen** in the session toolbar, the tab menu or Go to… (only while connected; otherwise disabled with the reason in its tooltip).
-2. The session fills the monitor RDPlex is on, or every monitor when the connection's **Full screen on** preference is **All monitors**. All monitors moves the session into RDPlex's own borderless window across the monitors, with no Minimize button on the connection bar. If the remote computer gives fewer monitors, the window covers the one it gave, or RDPlex's. The control's connection bar shows the profile name. Windows key combinations go to the remote computer unless the connection's **Windows key combinations** preference is **This computer**.
+2. The session fills the monitor RDPlex is on, or every monitor when the connection's **Full screen on** preference is **All monitors**. All monitors moves the session into RDPlex's own borderless window across the monitors, with no Minimize button on the connection bar. If the remote computer gives fewer monitors, the window covers the one it gave, or RDPlex's. The control's connection bar shows the profile name. Windows key combinations go to the remote computer unless the connection's **Windows key combinations** preference is **This PC**.
 3. Ctrl+Alt+Break, or **Restore** on the connection bar, returns to the same tab without reconnecting. The session fits the tab after one display update.
 4. In windowed mode, Ctrl+Alt+Left moves focus to the connection list and Ctrl+Alt+Right to the tab strip; Narrator announces the target.
 
@@ -344,7 +344,7 @@ Implemented in `Themes/Colors.xaml`, `Themes/Controls.xaml` and `ThemeManager.cs
 ### W5 — Production safeguard (A15)
 
 ```
-┌ Connect to a production server? ─────────────────────────────┐
+┌ Connect to Production? ──────────────────────────────────────┐
 │ ⚠  Web Server 01 (web-01.example.com) is labelled PROD.      │
 │    You can turn this confirmation off in Settings.           │
 │                                         [ Connect ] [Cancel] │

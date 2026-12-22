@@ -8,11 +8,9 @@ namespace RDCM;
 
 public partial class WorkspaceBackupDialog : Window
 {
-    private const string EncryptedNotice = "This backup is encrypted with your passphrase. Keep the passphrase safe: nobody can open the backup without it, and it can't be recovered.";
     private readonly Func<CancellationToken, WorkspaceBackupSnapshot> _capture;
     private readonly Func<Window, string?> _chooseDestination;
     private readonly Action<string, WorkspaceBackupSnapshot, bool, BackupPassphrase?, CancellationToken, IProgress<BackupProgress>, Func<bool>> _export;
-    private readonly string _plaintextNotice;
     private BackupOperation? _operation;
     private WorkspaceBackupSnapshot? _snapshot;
     private bool _choosingLocation;
@@ -27,7 +25,7 @@ public partial class WorkspaceBackupDialog : Window
         _export = export ?? ((path, snapshot, notes, passphrase, token, progress, beginPublication) =>
             WorkspaceBackupArchive.Export(path, snapshot, notes, token, progress, beginPublication: beginPublication, passphrase: passphrase));
         InitializeComponent();
-        _plaintextNotice = PlaintextWarning.Text;
+        ShowExcluded();
         ThemeManager.TrackWindow(this);
         WindowPlacer.TrackDialog(this);
         Loaded += Prepare;
@@ -49,7 +47,7 @@ public partial class WorkspaceBackupDialog : Window
             _snapshot = snapshot;
             BackupCounts.Text = string.Join(" · ", Count(snapshot.Profiles.Length, "connection"), Count(snapshot.Templates.Templates.Length, "template"),
                 Count(snapshot.SavedViews.Views.Length, "saved view"), Count(snapshot.Preferences.FavoriteProfileIds.Length, "favourite"));
-            ShowReview("Everything as it was when this window opened.");
+            ShowReview("Your workspace as it was when this window opened.");
             FocusManager.SetFocusedElement(this, BackupCounts);
             BackupCounts.Focus();
         }
@@ -121,9 +119,20 @@ public partial class WorkspaceBackupDialog : Window
         try
         {
             await Task.Run(() => _export(destination, snapshot, notes, passphrase, operation.Token, progress, operation.TryBeginPublication));
-            Finish(passphrase is null ? "Workspace backup created and verified." : "Encrypted workspace backup created and verified.");
+            BackupHeading.Text = "Backup created";
+            SavedPlace.Text = $"{System.IO.Path.GetFileName(destination)}{Environment.NewLine}{System.IO.Path.GetDirectoryName(destination)}";
+            SavedPlace.Visibility = Visibility.Visible;
+            var result = $"{(passphrase is null ? "" : "It's encrypted. ")}RDPlex checked the file after writing it.";
+            // The title says that it's created; a screen reader hears it here.
+            System.Windows.Automation.AutomationProperties.SetName(BackupStatus, $"Backup created. {result}");
+            Finish(result);
         }
-        catch (OperationCanceledException) { Finish("Backup cancelled. No file was saved."); }
+        // Everything chosen is still there, so another try starts from it.
+        catch (OperationCanceledException)
+        {
+            ShowReview("Backup cancelled. No file was saved.");
+            ChooseLocation.Focus();
+        }
         catch (WorkspaceBackupException exception)
         {
             if (exception.Problem is BackupProblem.DestinationExists or BackupProblem.LocalPath or BackupProblem.Limit or
@@ -204,10 +213,11 @@ public partial class WorkspaceBackupDialog : Window
     private void ShowReviewing(bool reviewing)
     {
         var show = reviewing ? Visibility.Visible : Visibility.Collapsed;
-        (Review.Visibility, PlaintextWarning.Visibility, ChooseLocation.Visibility) = (show, show, show);
+        (Review.Visibility, ChooseLocation.Visibility) = (show, show);
         WorkingState.Visibility = reviewing ? Visibility.Collapsed : Visibility.Visible;
         (reviewing ? WorkingStatus : ReviewStatus).Child = null;
         (reviewing ? ReviewStatus : WorkingStatus).Child = BackupStatus;
+        BackupStatus.SetResourceReference(System.Windows.Controls.TextBlock.FontSizeProperty, reviewing ? "FontSizeCaption" : "FontSizeBody");
         BackupStatus.TextAlignment = reviewing ? TextAlignment.Left : TextAlignment.Center;
         BackupStatus.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, reviewing ? "SecondaryText" : "PrimaryText");
     }
@@ -236,9 +246,17 @@ public partial class WorkspaceBackupDialog : Window
     private void NotesChanged(object sender, RoutedEventArgs e)
     {
         if (NotesWarning is null) return;
+        ShowExcluded();
         NotesWarning.Visibility = IncludeNotes.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         if (NotesWarning.IsVisible)
             UIElementAutomationPeer.CreatePeerForElement(NotesWarning)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
+    private void ShowExcluded()
+    {
+        ExcludedData.Text = $"{(IncludeNotes.IsChecked == true ? "Recent" : "Notes, recent")} history, open sessions, window positions, recovery points and which views are pinned. A template's username, tags, environment, display and devices. " +
+            "The settings for connecting to Production, reopening sessions and the diagnostic log. RDPlex never stores passwords, so a backup has none.";
+        System.Windows.Automation.AutomationProperties.SetName(ExcludedData, $"Not included. {ExcludedData.Text}");
     }
 
     private void PassphraseChanged(object sender, RoutedEventArgs e)
@@ -246,7 +264,8 @@ public partial class WorkspaceBackupDialog : Window
         if (PassphraseFields is null) return;
         var protect = ProtectWithPassphrase.IsChecked == true;
         PassphraseFields.Visibility = protect ? Visibility.Visible : Visibility.Collapsed;
-        PlaintextWarning.Text = protect ? EncryptedNotice : _plaintextNotice;
+        // The switch says what protection does; the note is only about a file that anyone can read.
+        PlaintextNotice.Visibility = protect ? Visibility.Collapsed : Visibility.Visible;
         if (protect) return;
         Passphrase.Clear();
         PassphraseConfirmation.Clear();

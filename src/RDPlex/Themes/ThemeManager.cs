@@ -24,9 +24,9 @@ public static class ThemeManager
     /// <summary>The roles that a chosen row can show, and that High Contrast draws in the selection's text colour there.</summary>
     private static readonly string[] TextOnSelection =
     [
-        "PrimaryText", "SecondaryText", "TertiaryText", "AccentText", "AccentBrush", "ChipText", "SuccessBrush", "WarningBrush", "FavoriteBrush",
+        "PrimaryText", "SecondaryText", "TertiaryText", "AccentText", "AccentBrush", "ChipText", "ChipBorder", "QuietButtonBorder", "QuietButtonText", "SuccessBrush", "WarningBrush", "FavoriteBrush",
         "ErrorBrush", "ConnectedBrush", "BorderBrushColor", "StrongBorderBrush", "InputStrokeBrush", "CardBorder", "DividerBrush", "PopupBorder", "SearchMatchBackground",
-        "EnvironmentNoneBrush", "EnvironmentProductionBrush", "EnvironmentStagingBrush", "EnvironmentTestBrush", "EnvironmentDevelopmentBrush",
+        "EnvironmentProductionBrush", "EnvironmentStagingBrush", "EnvironmentTestBrush", "EnvironmentDevelopmentBrush",
         "EnvironmentProductionTextBrush", "EnvironmentStagingTextBrush", "EnvironmentTestTextBrush", "EnvironmentDevelopmentTextBrush"
     ];
 
@@ -64,6 +64,9 @@ public static class ThemeManager
         }
     }
 
+    /// <summary>True while a Windows contrast theme decides every colour.</summary>
+    internal static bool IsHighContrast => _isHighContrast;
+
     /// <summary>For checks: High Contrast's colours, also in a window that applies its settings when it opens.</summary>
     internal static bool SimulateHighContrast { get; set; }
 
@@ -89,6 +92,14 @@ public static class ThemeManager
             app.Resources[key] = brush;
         }
         FillSelectionColors(SelectionColors);
+
+        // Selected text shows through a tint of the accent colour. High Contrast needs Windows' own pair of colours instead.
+        app.Resources["TextSelectionOpacity"] = highContrast ? 1d : 0.4;
+        // The field with the cursor: there a change of colour alone can be too faint, such as dark purple beside black.
+        app.Resources["InputFocusOutline"] = new Thickness(highContrast ? 2 : 0);
+        app.Resources["InputFocusLineHeight"] = highContrast ? 0d : 2d;
+        // Without its colour the line above a Production session would only look like an edge; the word is in the toolbar.
+        app.Resources["ProductionLineHeight"] = highContrast ? 0d : 2d;
 
         TextScale.Apply(app.Resources, TextScale.Read());
 
@@ -120,6 +131,13 @@ public static class ThemeManager
         if (handle == IntPtr.Zero)
         {
             return;
+        }
+
+        // The size of a window that fits its content is rounded, which can leave a line of pixels under its footer that no
+        // element draws: black without this.
+        if (window.SizeToContent != SizeToContent.Manual && window.WindowStyle != WindowStyle.None && HwndSource.FromHwnd(handle)?.CompositionTarget is { } target)
+        {
+            target.BackgroundColor = _palette["HeaderBackground"];
         }
 
         var dark = _isDark ? 1 : 0;
@@ -179,10 +197,15 @@ public static class ThemeManager
         ["PanelHover"] = Rgb(0x262B34),
         ["SelectedBackground"] = Rgb(0x2C3340),
         ["SelectedText"] = Rgb(0xEDF0F5),
+        ["SelectionBar"] = Rgb(0x8AB4FF),
         ["TrackBackground"] = Rgb(0x14171C),
+        ["TrackBorder"] = Rgb(0x14171C),
+        ["DisabledTrackBorder"] = Rgb(0x14171C),
         ["SegmentBackground"] = Rgb(0x363E4B),
         ["SegmentText"] = Rgb(0xEDF0F5),
         ["ChipBackground"] = Rgb(0x263655),
+        ["ChipBorder"] = Rgb(0x263655),
+        ["QuietButtonBorder"] = Colors.Transparent,
         ["ChipText"] = Rgb(0xB9D1FF),
         ["SearchMatchBackground"] = Rgb(0x6B5512),
         ["SearchMatchText"] = Rgb(0xF6F8FB),
@@ -208,10 +231,14 @@ public static class ThemeManager
         ["ScrollThumbHover"] = Rgb(0x7A8394),
         ["IconBackground"] = Rgb(0x263655),
         ["InputStrokeBrush"] = Rgb(0x7F8898),
+        ["InputFocusStroke"] = Rgb(0x7F8898),
+        ["QuietButtonText"] = Rgb(0xA5C5FF),
+        ["TileBackground"] = Rgb(0x8AB4FF),
+        ["TileText"] = Rgb(0x0F1F3D),
+        ["DisabledStrokeBrush"] = Rgb(0x2D323C),
         ["FocusStrokeBrush"] = Rgb(0xFFFFFF),
         ["FocusInnerBrush"] = Colors.Transparent,
         ["ConnectedBrush"] = Rgb(0x4CC38A),
-        ["EnvironmentNoneBrush"] = Rgb(0x98A1B1),
         ["EnvironmentProductionBrush"] = Rgb(0xF0788A),
         ["EnvironmentStagingBrush"] = Rgb(0xFFC266),
         ["EnvironmentTestBrush"] = Rgb(0xC3A1F2),
@@ -239,10 +266,15 @@ public static class ThemeManager
         ["PanelHover"] = Rgb(0xE9EDF3),
         ["SelectedBackground"] = Rgb(0xE3E8F0),
         ["SelectedText"] = Rgb(0x1A1E26),
+        ["SelectionBar"] = Rgb(0x2B62C9),
         ["TrackBackground"] = Rgb(0xE9EDF3),
+        ["TrackBorder"] = Rgb(0xE9EDF3),
+        ["DisabledTrackBorder"] = Rgb(0xE9EDF3),
         ["SegmentBackground"] = Rgb(0xFFFFFF),
         ["SegmentText"] = Rgb(0x1A1E26),
         ["ChipBackground"] = Rgb(0xE6EDFA),
+        ["ChipBorder"] = Rgb(0xE6EDFA),
+        ["QuietButtonBorder"] = Colors.Transparent,
         ["ChipText"] = Rgb(0x1E4A9C),
         ["SearchMatchBackground"] = Rgb(0xFCE8A6),
         ["SearchMatchText"] = Rgb(0x1A1E26),
@@ -268,10 +300,14 @@ public static class ThemeManager
         ["ScrollThumbHover"] = Rgb(0x7F8898),
         ["IconBackground"] = Rgb(0xE6EDFA),
         ["InputStrokeBrush"] = Rgb(0x7A8394),
+        ["InputFocusStroke"] = Rgb(0x7A8394),
+        ["QuietButtonText"] = Rgb(0x2458B8),
+        ["TileBackground"] = Rgb(0x2B62C9),
+        ["TileText"] = Rgb(0xFFFFFF),
+        ["DisabledStrokeBrush"] = Rgb(0xE0E5EC),
         ["FocusStrokeBrush"] = Rgb(0x1A1E26),
         ["FocusInnerBrush"] = Colors.Transparent,
         ["ConnectedBrush"] = Rgb(0x1E8E5A),
-        ["EnvironmentNoneBrush"] = Rgb(0x7F8898),
         ["EnvironmentProductionBrush"] = Rgb(0xC4314B),
         ["EnvironmentStagingBrush"] = Rgb(0xB86E00),
         ["EnvironmentTestBrush"] = Rgb(0x7A52B3),
@@ -290,13 +326,19 @@ public static class ThemeManager
         ["SurfaceBackground"] = SystemColors.WindowColor,
         ["CardBackground"] = SystemColors.WindowColor,
         ["CardBorder"] = SystemColors.WindowTextColor,
+        // The whole row is in the selection's colour, so a bar in another one would look like a piece cut out of it.
+        ["SelectionBar"] = SystemColors.HighlightColor,
         ["TrackBackground"] = SystemColors.WindowColor,
+        ["TrackBorder"] = SystemColors.WindowTextColor,
+        ["DisabledTrackBorder"] = SystemColors.GrayTextColor,
         ["SegmentBackground"] = SystemColors.HighlightColor,
         ["SegmentText"] = SystemColors.HighlightTextColor,
         ["ChipBackground"] = SystemColors.WindowColor,
+        // Fills and tints are gone here, so a tag and an action in words have an outline that they don't need elsewhere.
+        ["ChipBorder"] = SystemColors.WindowTextColor,
+        ["QuietButtonBorder"] = SystemColors.WindowTextColor,
         ["ChipText"] = SystemColors.WindowTextColor,
         ["ConnectedBrush"] = SystemColors.WindowTextColor,
-        ["EnvironmentNoneBrush"] = SystemColors.WindowTextColor,
         ["ControlBackground"] = SystemColors.ControlColor,
         ["ControlHover"] = SystemColors.ControlColor,
         ["ControlPressed"] = SystemColors.ControlColor,
@@ -331,6 +373,13 @@ public static class ThemeManager
         ["ScrollThumbHover"] = SystemColors.HighlightColor,
         ["IconBackground"] = SystemColors.ControlColor,
         ["InputStrokeBrush"] = SystemColors.WindowTextColor,
+        ["InputFocusStroke"] = SystemColors.HighlightColor,
+        // With an outline of its own an action in words is a button, not a link.
+        ["QuietButtonText"] = SystemColors.WindowTextColor,
+        // The accent colour means "chosen" here, so an icon's tile has an outline instead.
+        ["TileBackground"] = SystemColors.WindowColor,
+        ["TileText"] = SystemColors.WindowTextColor,
+        ["DisabledStrokeBrush"] = SystemColors.GrayTextColor,
         ["FocusStrokeBrush"] = SystemColors.WindowTextColor,
         ["FocusInnerBrush"] = SystemColors.HighlightTextColor,
         ["EnvironmentProductionBrush"] = SystemColors.WindowTextColor,

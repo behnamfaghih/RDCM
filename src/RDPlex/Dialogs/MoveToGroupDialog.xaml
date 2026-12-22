@@ -1,6 +1,7 @@
 <Window x:Class="RDCM.MoveToGroupDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:RDCM"
         Title="Move to group" Width="500" SizeToContent="Height" ResizeMode="NoResize"
         ShowInTaskbar="False" Style="{StaticResource AppWindowStyle}">
     <!-- A17: picks one group for the selected connections. Nothing is saved here; the move is reviewed first and a
@@ -15,7 +16,7 @@
             <Border Style="{StaticResource Card}" Margin="24,0,24,16">
                 <StackPanel>
                     <Label x:Name="GroupLabel" Content="_Group" Target="{Binding ElementName=GroupBox}" />
-                    <ComboBox x:Name="GroupBox" IsEditable="True" IsTextSearchEnabled="False" TextSearch.TextPath="Path" AutomationProperties.Name="Group"
+                    <ComboBox x:Name="GroupBox" IsEditable="True" IsTextSearchEnabled="False" TextSearch.TextPath="Path" local:UiAssist.Placeholder="Choose or type a group" ToolTip="Use / for a group inside another, such as Production/Web." AutomationProperties.Name="Group"
                               AutomationProperties.LabeledBy="{Binding ElementName=GroupLabel}" />
                     <TextBlock x:Name="MoveProblem" Style="{StaticResource FieldErrorText}" AutomationProperties.LiveSetting="Assertive" />
                     <TextBlock x:Name="GroupCurrent" Style="{StaticResource FieldHintText}" />

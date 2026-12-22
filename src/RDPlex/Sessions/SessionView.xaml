@@ -38,7 +38,11 @@
                 </Grid.ColumnDefinitions>
 
                 <local:SessionMark x:Name="StateMark" Margin="0,0,10,0" />
-                <TextBlock x:Name="SessionTitle" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,16,0"><Run x:Name="SessionName" FontWeight="SemiBold" /><Run x:Name="SessionAddress" Foreground="{DynamicResource SecondaryText}" /></TextBlock>
+                <!-- The address is whole or not there; the tooltip always has it. -->
+                <local:NameLinePanel x:Name="SessionTitle" Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0" Background="{StaticResource TransparentBrush}">
+                    <TextBlock x:Name="SessionName" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="SessionAddress" Foreground="{DynamicResource SecondaryText}" Margin="12,0,0,0" />
+                </local:NameLinePanel>
                 <!-- The panel below says the same while there is no picture, so this shows only beside one. -->
                 <TextBlock x:Name="StatusTextBlock" Grid.Column="2" Style="{StaticResource CaptionText}" VerticalAlignment="Center" MaxWidth="240"
                            TextTrimming="CharacterEllipsis" Margin="0,0,16,0" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
@@ -47,8 +51,7 @@
                 <Border x:Name="ProfileChangedPlace" Grid.Column="4">
                     <Button x:Name="ProfileChangedChip" Style="{StaticResource SubtleButton}" Visibility="Collapsed" Margin="0,0,8,0"
                             Foreground="{DynamicResource WarningBrush}" local:UiAssist.Icon="&#xE7BA;" Content="Reconnect to apply changes"
-                            ToolTip="The saved connection was edited. Reconnect to use its new settings."
-                            AutomationProperties.Name="Connection changed. Reconnect to apply" />
+                            ToolTip="The saved connection was edited. Reconnect to use its new settings." />
                 </Border>
 
                 <StackPanel x:Name="ToolbarButtons" Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center">
@@ -57,16 +60,18 @@
                                 local:UiAssist.Icon="&#xE73F;" Content="Move back to tabs" MinHeight="{DynamicResource IconButtonSize}" Margin="0,0,4,0"
                                 ToolTip="Move this session back to a tab in the main window" />
                     </Border>
-                    <ToggleButton x:Name="DisplayButton" Style="{StaticResource IconToggleButton}" Width="{DynamicResource IconButtonSize}" Height="{DynamicResource IconButtonSize}" local:UiAssist.Icon="&#xE7F4;"
+                    <!-- These two icons aren't ones everyone knows, so their words show wherever there's room (UpdateDensity). -->
+                    <ToggleButton x:Name="DisplayButton" Style="{StaticResource IconToggleButton}" Width="Auto" MinWidth="{DynamicResource IconButtonSize}" Height="{DynamicResource IconButtonSize}" Padding="8,0"
+                                  local:UiAssist.Icon="&#xE799;" Content="Display"
                                   ToolTip="Remote display: resolution and scale" AutomationProperties.Name="Remote display"
                                   AutomationProperties.HelpText="Opens the resolution and scale of this remote session" />
                     <Button x:Name="SecurityButton" Style="{StaticResource SubtleButton}" MinWidth="{DynamicResource IconButtonSize}" MinHeight="{DynamicResource IconButtonSize}" Margin="4,0,0,0"
                             local:UiAssist.IconOnly="True" Content="Security" Click="Security_Click" local:UiAssist.Icon="&#xEA18;"
                             AutomationProperties.Name="Open connection security details"
                             ToolTip="Connection security and local resources" />
-                    <Button x:Name="AppControlsButton" Width="{DynamicResource IconButtonSize}" Height="{DynamicResource IconButtonSize}" Margin="4,0,0,0">
+                    <Button x:Name="AppControlsButton" Content="Release keyboard" ToolTipService.ShowOnDisabled="True" MinWidth="{DynamicResource IconButtonSize}" MinHeight="{DynamicResource IconButtonSize}" Margin="4,0,0,0">
                         <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                            <Style TargetType="Button" BasedOn="{StaticResource SubtleButton}">
                                 <Setter Property="local:UiAssist.Icon" Value="&#xE765;" />
                                 <Setter Property="ToolTip" Value="Release keyboard: move keyboard focus from the remote desktop back to RDPlex" />
                                 <!-- Mouse focus may not show a keyboard focus ring. Reflect actual focus, not just a click. -->
@@ -80,6 +85,10 @@
                                         <Setter Property="local:UiAssist.PressedBackground" Value="{DynamicResource AccentButtonPressed}" />
                                         <Setter Property="ToolTip" Value="RDPlex has keyboard focus. Press F1 for shortcuts." />
                                         <Setter Property="AutomationProperties.HelpText" Value="RDPlex has keyboard focus. Press F1 for shortcuts." />
+                                    </Trigger>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter Property="ToolTip" Value="Release keyboard is available once the session is connected." />
+                                        <Setter Property="AutomationProperties.HelpText" Value="Release keyboard is available once the session is connected." />
                                     </Trigger>
                                 </Style.Triggers>
                             </Style>
@@ -105,27 +114,48 @@
                     <Border Background="{DynamicResource PopupBackground}" BorderBrush="{DynamicResource PopupBorder}" BorderThickness="1"
                             CornerRadius="{StaticResource OverlayCornerRadius}" Padding="16" KeyboardNavigation.TabNavigation="Cycle">
                         <StackPanel Width="248">
-                            <TextBlock x:Name="ResolutionLabel" Text="Resolution" Margin="0,0,0,8" />
+                            <StackPanel.Resources>
+                                <!-- Faint while its list can't be used. -->
+                                <Style x:Key="PickerLabel" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+                                    <Style.Triggers>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Resources>
+                            <TextBlock x:Name="ResolutionLabel" Style="{StaticResource PickerLabel}" Text="Resolution" Margin="0,0,0,8" IsEnabled="{Binding IsEnabled, ElementName=ResolutionPicker}" />
                             <ComboBox x:Name="ResolutionPicker"
                                       AutomationProperties.Name="Resolution"
                                       AutomationProperties.LabeledBy="{Binding ElementName=ResolutionLabel}"
                                       AutomationProperties.HelpText="Changes resolution in the remote desktop session."
                                       ToolTip="Remote desktop resolution (changes the remote session, not RDPlex)" />
-                            <TextBlock x:Name="ScaleLabel" Text="Scale" Margin="0,16,0,8" />
+                            <TextBlock x:Name="ScaleLabel" Style="{StaticResource PickerLabel}" Text="DPI scale" Margin="0,16,0,8" IsEnabled="{Binding IsEnabled, ElementName=ScalePicker}" />
                             <ComboBox x:Name="ScalePicker"
                                       AutomationProperties.Name="DPI scale"
                                       AutomationProperties.LabeledBy="{Binding ElementName=ScaleLabel}"
                                       AutomationProperties.HelpText="Changes scale in the remote desktop session."
                                       ToolTip="DPI scale applies to the remote session" />
-                            <TextBlock Text="These change the remote desktop, not RDPlex." Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,12,0,0" />
+                            <TextBlock x:Name="DisplayNote" TextWrapping="Wrap" Margin="0,12,0,0">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                                        <Setter Property="Text" Value="These change the remote desktop, not RDPlex." />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsEnabled, ElementName=ResolutionPicker}" Value="False">
+                                                <Setter Property="Text" Value="You can change these once the session is connected." />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                         </StackPanel>
                     </Border>
                 </Popup>
             </Grid>
         </Border>
 
-        <!-- A15: Production adds a 2 px top line in its environment colour (Window in High Contrast, so text only there). -->
-        <Rectangle x:Name="ProductionStripe" Height="2" VerticalAlignment="Top" IsHitTestVisible="False"
+        <!-- A15: Production adds a 2 px top line in its environment colour. High Contrast has only the word. -->
+        <Rectangle x:Name="ProductionStripe" Height="{DynamicResource ProductionLineHeight}" VerticalAlignment="Top" IsHitTestVisible="False"
                    Fill="{DynamicResource EnvironmentProductionBrush}" Visibility="Collapsed" />
 
         <ProgressBar x:Name="ActivityBar" Style="{StaticResource ActivityBar}"
@@ -143,13 +173,19 @@
         <Grid x:Name="StatePanel" Grid.Row="1" Background="{DynamicResource SurfaceBackground}">
             <ScrollViewer x:Name="StateScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
                 <Grid Width="{Binding ViewportWidth, ElementName=StateScroll}" MinHeight="{Binding ViewportHeight, ElementName=StateScroll}">
-                    <StackPanel VerticalAlignment="Center" MaxWidth="{DynamicResource PanelMaxWidth}" Margin="{DynamicResource PanelMargin}">
+                    <!-- In a very low window the buttons go above the card (UpdatePanelGaps), so the next step is in view without scrolling.
+                         The groups' order for the Tab key counts among themselves only, not beside the tabs and the toolbar. -->
+                    <Grid KeyboardNavigation.TabNavigation="Local" VerticalAlignment="Center" MaxWidth="{DynamicResource PanelMaxWidth}" Margin="{DynamicResource PanelMargin}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
                         <TextBlock x:Name="StateTitle" Style="{StaticResource TitleText}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
-                        <TextBlock x:Name="StateMessage" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,8,0,0" />
-                        <TextBlock x:Name="StateHint" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" />
+                        <TextBlock x:Name="StateMessage" Grid.Row="1" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                        <TextBlock x:Name="StateHint" Grid.Row="2" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" />
 
                         <!-- B6: what is known about reaching the computer; the check runs only when it's asked for. -->
-                        <Border x:Name="CheckCard" Visibility="Collapsed" Margin="{DynamicResource BlockGap}" BorderThickness="1" CornerRadius="{StaticResource OverlayCornerRadius}"
+                        <Border x:Name="CheckCard" Grid.Row="3" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1" Visibility="Collapsed" Margin="{DynamicResource BlockGap}" BorderThickness="1" CornerRadius="{StaticResource OverlayCornerRadius}"
                                 BorderBrush="{DynamicResource CardBorder}" Background="{DynamicResource CardBackground}">
                             <StackPanel>
                                 <ItemsControl x:Name="CheckRows" Focusable="False" AutomationProperties.Name="Connection checks">
@@ -175,20 +211,20 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="CheckHint" Style="{StaticResource CaptionText}" Text="Looks up the name and tries the port once."
+                                    <TextBlock x:Name="CheckHint" Style="{StaticResource CaptionText}"
                                                TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,12,4" />
-                                    <TextBlock x:Name="RecoveryResults" Style="{StaticResource CaptionText}" Foreground="{DynamicResource PrimaryText}"
+                                    <TextBlock x:Name="RecoveryResults" Style="{StaticResource CaptionText}"
                                                TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,12,4" Visibility="Collapsed"
                                                AutomationProperties.LiveSetting="Polite" />
                                     <Button x:Name="CheckConnectionButton" Grid.Column="1" Style="{StaticResource QuietButton}" MinHeight="32" Content="Check connection"
-                                            ToolTip="Check once whether the computer name is found and the port answers. Takes up to 5 seconds." />
+                                            ToolTip="Check once whether the computer can be reached. Takes up to 5 seconds." />
                                     <Button x:Name="CancelCheckButton" Grid.Column="1" Style="{StaticResource QuietButton}" MinHeight="32" Content="Cancel check" Visibility="Collapsed"
                                             ToolTip="Stop the connection check" />
                                 </Grid>
                             </StackPanel>
                         </Border>
 
-                        <local:ActionsPanel x:Name="StateActions" Margin="{DynamicResource BlockGap}">
+                        <local:ActionsPanel x:Name="StateActions" Grid.Row="4" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2" Margin="{DynamicResource BlockGap}">
                             <Button x:Name="PanelPrimaryButton" Style="{StaticResource DialogAccentButton}" Content="Reconnect" />
                             <Button x:Name="PanelCancelButton" Style="{StaticResource DialogButton}" Content="Cancel" />
                             <Button x:Name="EditProfileButton" Style="{StaticResource DialogButton}" Content="Edit connection"
@@ -196,12 +232,11 @@
                             <Button x:Name="PanelCloseButton" Style="{StaticResource DialogButton}" Content="Close tab" />
                             <Button x:Name="PanelCopyButton" Style="{StaticResource QuietButton}" Content="Copy details"
                                     Click="PanelCopyButton_Click" Visibility="Collapsed"
-                                    ToolTip="Copy error codes and versions for a support request. Connection, computer, and user names are left out."
-                                    AutomationProperties.Name="Copy diagnostic details" />
+                                    ToolTip="Copy error codes and versions for a support request. Connection, computer, and user names are left out." />
                         </local:ActionsPanel>
 
                         <!-- B5, A13: other ways back, each with what it does; nothing runs until one is chosen. -->
-                        <StackPanel x:Name="WaitOptions" Visibility="Collapsed" Margin="0,16,0,0">
+                        <StackPanel x:Name="WaitOptions" Grid.Row="5" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="3" Visibility="Collapsed" Margin="0,16,0,0">
                             <!-- A13: only when the computer didn't answer and its saved connection has a MAC address. -->
                             <Border x:Name="WakeRow" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="{DynamicResource OptionPadding}" Visibility="Collapsed">
                                 <Grid>
@@ -226,7 +261,7 @@
                                     <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                                         <TextBlock Text="Reconnect when it's available" TextWrapping="Wrap" />
                                         <Grid Margin="0,2,0,0">
-                                            <TextBlock x:Name="WaitHint" Text="Checks the port every 5 seconds, for up to 30 minutes." Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
+                                            <TextBlock x:Name="WaitHint" Text="Checks every 5 seconds, for up to 30 minutes." Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
                                             <TextBlock x:Name="WaitingText" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                                         </Grid>
                                     </StackPanel>
@@ -238,7 +273,7 @@
                                 <TextBlock x:Name="ReportedText" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="20,4,0,0" />
                             </Expander>
                         </StackPanel>
-                    </StackPanel>
+                    </Grid>
                 </Grid>
             </ScrollViewer>
         </Grid>

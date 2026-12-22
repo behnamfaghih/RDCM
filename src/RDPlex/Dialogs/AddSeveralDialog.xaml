@@ -1,7 +1,8 @@
 <Window x:Class="RDCM.AddSeveralDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Add several connections" Width="600" Height="580" MinWidth="520" MinHeight="420"
+        xmlns:local="clr-namespace:RDCM"
+        Title="Add several connections" Width="600" Height="580" MinWidth="540" MinHeight="420"
         ShowInTaskbar="False" Style="{StaticResource AppWindowStyle}">
     <!-- A11: a pasted list or numeric range of computers. Nothing is saved here: the new connections are reviewed like
          an .rdp import, and a recovery point is saved before they are added. -->
@@ -9,7 +10,7 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
         <StackPanel Margin="24,20,24,16">
             <TextBlock Text="Add several connections" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
-            <TextBlock Text="You review the new connections before anything is saved. Windows handles sign-in." Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,4,0,0" />
+            <TextBlock Text="You review the new connections before anything is saved. Windows handles the sign-in." Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,4,0,0" />
         </StackPanel>
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <!-- The list of computers takes the room there is; on a short screen the page scrolls instead. -->
@@ -23,10 +24,10 @@
                         </DockPanel>
                         <TextBox x:Name="ComputersBox" Grid.Row="1" AcceptsReturn="True" TextWrapping="NoWrap" VerticalContentAlignment="Top" Padding="10,8"
                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextChanged="ComputersBox_TextChanged"
-                                 AutomationProperties.Name="Computers" AutomationProperties.LabeledBy="{Binding ElementName=ComputersLabel}" />
+                                 AutomationProperties.Name="Computers" ToolTip="One per line, or separated by commas or spaces. Add :port for another port. A range such as web[01-12].example.com adds web01 to web12." AutomationProperties.LabeledBy="{Binding ElementName=ComputersLabel}" />
                         <StackPanel Grid.Row="2">
                             <TextBlock x:Name="ComputersHelp" Style="{StaticResource FieldHintText}"
-                                       Text="One per line, or separated by commas or spaces. Add :port for another port. A range such as web[01-12].example.com adds web01 to web12." />
+                                       Text="One per line. A range such as web[01-12].example.com adds web01 to web12." />
                             <Grid Margin="0,16,0,0">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                 <StackPanel>
@@ -37,8 +38,8 @@
                                               AutomationProperties.LabeledBy="{Binding ElementName=GroupLabel}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <Label x:Name="UserLabel" Content="_Username (optional)" Target="{Binding ElementName=UserBox}" />
-                                    <TextBox x:Name="UserBox" AutomationProperties.Name="Username (optional)"
+                                    <Label x:Name="UserLabel" Content="_Username" Target="{Binding ElementName=UserBox}" />
+                                    <TextBox x:Name="UserBox" AutomationProperties.Name="Username (optional)" local:UiAssist.Placeholder="Optional, e.g. DOMAIN\user" ToolTip="DOMAIN\user or user@example.com, for every new connection. When it's empty, Windows asks for it."
                                              AutomationProperties.HelpText="Every new connection uses this user name. Leave it empty to be asked when you connect."
                                              AutomationProperties.LabeledBy="{Binding ElementName=UserLabel}" />
                                 </StackPanel>

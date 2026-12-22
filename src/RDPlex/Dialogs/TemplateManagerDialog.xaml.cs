@@ -12,20 +12,29 @@ public partial class TemplateManagerDialog : Window
     private IReadOnlyList<ConnectionTemplate> _templates;
     private ConnectionTemplate? Selected => TemplatesList.SelectedItem as ConnectionTemplate;
     private readonly int _selectedConnections;
+    private readonly IReadOnlyList<ConnectionProfile> _connections;
 
     /// <summary>A8: the template chosen with Apply to selected; the owner reviews it before anything changes.</summary>
     public ConnectionTemplate? ApplyRequested { get; private set; }
 
-    /// <param name="selectedConnections">Connections selected in the main window; with any, Apply to selected is offered.</param>
-    public TemplateManagerDialog(TemplateStore store, IReadOnlyList<ConnectionTemplate> templates, int selectedConnections = 0)
+    /// <param name="selectedConnections">The names of the connections selected in the main window; with any, Apply to selected is offered.</param>
+    /// <param name="connections">The saved connections, whose groups and tags the editor offers.</param>
+    public TemplateManagerDialog(TemplateStore store, IReadOnlyList<ConnectionTemplate> templates, IReadOnlyList<string>? selectedConnections = null,
+        IReadOnlyList<ConnectionProfile>? connections = null)
     {
+        _connections = connections ?? [];
         _store = store;
         _templates = templates;
-        _selectedConnections = selectedConnections;
+        _selectedConnections = selectedConnections?.Count ?? 0;
         InitializeComponent();
         ThemeManager.TrackWindow(this);
         WindowPlacer.TrackDialog(this);
-        ApplyTemplateButton.Visibility = selectedConnections > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ApplyTemplateButton.Visibility = _selectedConnections > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (selectedConnections is { Count: > 0 })
+        {
+            ApplyTarget.Text = $"Selected: {ChosenConnections.Describe(selectedConnections)}";
+            ApplyTarget.ToolTip = ChosenConnections.List(selectedConnections);
+        }
         UpdateList();
         Loaded += (_, _) =>
         {
@@ -82,7 +91,7 @@ public partial class TemplateManagerDialog : Window
 
     private void Edit(string title, ConnectionTemplate? seed)
     {
-        var dialog = new TemplateEditorDialog(title, _templates, seed)
+        var dialog = new TemplateEditorDialog(title, _templates, seed, _connections)
         {
             Owner = this,
             Persist = (editor, item) => TrySave(
@@ -157,10 +166,9 @@ public partial class TemplateManagerDialog : Window
         EditTemplateButton.IsEnabled = DeleteTemplateButton.IsEnabled = Selected is not null;
         DuplicateTemplateButton.IsEnabled = Selected is not null && _templates.Count < TemplateStore.MaxTemplates;
         ApplyTemplateButton.IsEnabled = _selectedConnections > 0 && Selected is not null;
-        AutomationProperties.SetName(ApplyTemplateButton, Selected is { } template
-            ? $"Apply {template.Name} to {_selectedConnections} selected {(_selectedConnections == 1 ? "connection" : "connections")}"
-            : "Apply the selected template to the selected connections");
-        ApplyTemplateButton.Content = $"Apply to {_selectedConnections} selected…";
+        var apply = $"Apply to {_selectedConnections} {(_selectedConnections == 1 ? "connection" : "connections")}";
+        ApplyTemplateButton.Content = apply;
+        AutomationProperties.SetName(ApplyTemplateButton, Selected is { } template ? $"{apply}: {template.Name}" : apply);
         TemplateDetails.Visibility = Selected is null ? Visibility.Collapsed : Visibility.Visible;
         TemplateDetailsName.Text = Selected?.Name;
         TemplateDetailsName.ToolTip = Selected?.Name;
@@ -170,12 +178,12 @@ public partial class TemplateManagerDialog : Window
     /// <summary>Every value the template copies. What it leaves alone isn't listed, so the list is what will change.</summary>
     private static DetailRow[] Describe(ConnectionTemplate template)
     {
-        var rows = new List<DetailRow> { new("Group", template.Group), new("Port", template.Port.ToString()) };
+        var rows = new List<DetailRow> { new("Group", GroupPath.Shown(template.Group)), new("Port", template.Port.ToString()) };
         void Add(string label, string? value)
         {
             if (!string.IsNullOrEmpty(value)) rows.Add(new(label, value));
         }
-        Add("Environment", template.Environment);
+        if (!string.IsNullOrEmpty(template.Environment)) rows.Add(new("Environment", template.Environment, template.Environment));
         Add("Username", template.Username);
         Add("Tags", string.Join(", ", template.Tags ?? []));
         if (template.Display is { } display)

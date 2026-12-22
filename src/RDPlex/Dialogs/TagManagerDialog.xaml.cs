@@ -31,7 +31,7 @@ public partial class TagManagerDialog : Window
         ManagedTags.ItemsSource = tags;
         ManagedTags.SelectedItem = tags.FirstOrDefault(tag => ProfileTags.Comparer.Equals(tag.Name, selected)) ?? tags.FirstOrDefault();
         TagManagerStatus.Text = tags.Length == 0 ? "No tags yet. Add them to a connection in its editor."
-            : "Renaming or removing a tag applies to every connection with that tag.";
+            : "Renaming or deleting a tag applies to every connection with that tag.";
         UIElementAutomationPeer.FromElement(TagManagerStatus)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         UpdateSelection();
     }
@@ -46,9 +46,15 @@ public partial class TagManagerDialog : Window
         TagHeading.Text = current?.Name ?? "";
         TagUse.Text = current is null ? "" : current.Count == 1 ? "On 1 connection" : $"On {current.Count} connections";
         RenameTagBox.Text = current?.Name ?? "";
-        RenameTagBox.IsEnabled = RenameTagButton.IsEnabled = DeleteTagButton.IsEnabled = current is not null;
+        RenameTagBox.IsEnabled = DeleteTagButton.IsEnabled = current is not null;
+        UpdateRename();
         TagManagerError.Text = "";
     }
+
+    private void NewName_Changed(object sender, TextChangedEventArgs e) => UpdateRename();
+
+    /// <summary>There's nothing to rename until the name is another one, which a change of case is.</summary>
+    private void UpdateRename() => RenameTagButton.IsEnabled = ManagedTags.SelectedItem is TagUsage current && RenameTagBox.Text.Trim() != current.Name;
 
     private void Rename_Click(object sender, RoutedEventArgs e)
     {
@@ -83,7 +89,7 @@ public partial class TagManagerDialog : Window
     {
         if (ManagedTags.SelectedItem is not { } selected)
         {
-            DoneTagsButton.Focus();
+            CloseTagsButton.Focus();
             return;
         }
         ManagedTags.ScrollIntoView(selected);

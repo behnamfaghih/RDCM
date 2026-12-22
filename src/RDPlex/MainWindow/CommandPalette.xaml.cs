@@ -58,6 +58,11 @@ public partial class CommandPalette : Window
         StateFilter.ItemsSource = Enum.GetValues<SessionPaletteFilter>();
         StateFilter.SelectedItem = SessionPaletteFilter.All;
         StateFilter.SelectionChanged += (_, _) => UpdateSessions(announce: true);
+        if (IsLargeText)
+        {
+            ShowPrompt("");
+            KeyboardHint.Visibility = Visibility.Collapsed;
+        }
         QueryBox.Text = initialText;
         QueryBox.CaretIndex = initialText.Length;
         QueryBox.TextChanged += (_, _) =>
@@ -74,6 +79,9 @@ public partial class CommandPalette : Window
         UpdateResults();
     }
 
+    /// <summary>With very large text a row leaves out its kind, which its icon tells too, so that its name has the room.</summary>
+    public bool IsLargeText { get; } = TextScale.IsLarge;
+
     /// <summary>The item to run, available after the palette closes.</summary>
     public PaletteItem? ChosenItem { get; private set; }
     internal Guid? ChosenSessionId { get; private set; }
@@ -88,7 +96,7 @@ public partial class CommandPalette : Window
             return;
         }
 
-        Width = Math.Min(Width, Math.Max(360, anchor.ActualWidth - 48));
+        Width = Math.Min(Width * TextScale.WindowFactor, Math.Max(360, anchor.ActualWidth - 48));
         MaxWidth = monitor.Dpi.ToLogical(monitor.WorkArea.Width);
         MaxHeight = monitor.Dpi.ToLogical(monitor.WorkArea.Height);
         var topCenter = anchor.PointToScreen(new Point(anchor.ActualWidth / 2, 8));
@@ -150,6 +158,9 @@ public partial class CommandPalette : Window
         QueryBox.Focus();
     }
 
+    /// <summary>What the empty field says. Its accessible name always has all of it.</summary>
+    private void ShowPrompt(string words) => UiAssist.SetPlaceholder(QueryBox, IsLargeText ? "Search" : words);
+
     private void SetActionsMode(bool on)
     {
         _actionsMode = on;
@@ -160,8 +171,8 @@ public partial class CommandPalette : Window
             ActionsModeButton.ToolTip = on ? "Show all results again" : $"Show only the actions for {_actionsFor}";
         }
         KeyboardHint.Text = on ? "↑↓ Select  ·  Enter Run  ·  Esc Close" : "↑↓ Select  ·  Enter Run  ·  Esc Close  ·  > Commands only";
-        UiAssist.SetPlaceholder(QueryBox, on ? $"Search actions for {_actionsFor}" : "Search connections, sessions, and commands");
-        AutomationProperties.SetName(QueryBox, on ? $"Search actions for {_actionsFor}" : "Search connections, open sessions, and commands");
+        ShowPrompt(on ? $"Search actions for {_actionsFor}" : "Search connections, sessions and commands");
+        AutomationProperties.SetName(QueryBox, on ? $"Search actions for {_actionsFor}" : "Search connections, open sessions and commands");
         AutomationProperties.SetHelpText(QueryBox, on
             ? "Type to filter these actions. Use the arrow keys to choose one and Enter to run it."
             : "Type to filter. Start with > to show commands only. Use the arrow keys to choose a result and Enter to run it.");
@@ -186,7 +197,7 @@ public partial class CommandPalette : Window
         {
             _normalQuery = QueryBox.Text;
             QueryBox.Clear();
-            UiAssist.SetPlaceholder(QueryBox, "Search open sessions");
+            ShowPrompt("Search open sessions");
             AutomationProperties.SetName(QueryBox, "Search open sessions");
             AutomationProperties.SetHelpText(QueryBox, "Type to filter. Use the arrow keys to focus a result and Enter to open its tab.");
             StateFilter.SelectedItem = SessionPaletteFilter.All;
@@ -249,11 +260,12 @@ public partial class CommandPalette : Window
         ResultsList.Visibility = noMatches ? Visibility.Collapsed : Visibility.Visible;
         NoResultsText.Text = _sessions.Count == 0 ? "No open sessions." : "No matching sessions.";
         var reconnecting = _sessions.Count(s => s.Group == SessionPaletteFilter.Reconnecting);
+        var waiting = _sessions.Count(s => s.Group == SessionPaletteFilter.Waiting);
         var failed = _sessions.Count(s => s.Group == SessionPaletteFilter.Failed);
         var attentionChanged = _attentionCounts != (reconnecting, failed);
         _attentionCounts = (reconnecting, failed);
         SessionCountsText.Text = $"{_sessions.Count} open · {_sessions.Count(s => s.Group == SessionPaletteFilter.Connected)} connected · " +
-            $"{reconnecting} reconnecting · {failed} failed";
+            $"{reconnecting} reconnecting" + (waiting > 0 ? $" · {waiting} waiting" : "") + $" · {failed} failed";
         var filterName = filter == SessionPaletteFilter.All ? "All states" : filter.ToString();
         var count = $"{matching.Count} session{(matching.Count == 1 ? "" : "s")}";
         var matchText = $"{filterName} · {count}";

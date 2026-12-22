@@ -18,12 +18,12 @@ internal static class LayoutAuditMainWindow
 {
     private const BindingFlags NonPublicInstance = BindingFlags.Instance | BindingFlags.NonPublic;
 
-    public static void Verify()
+    public static void Sizes() => Report(problems => With("Light", 1, () => Everything("", Enum.GetValues<Amount>(), Scales, problems)));
+
+    public static void Appearances() => Report(problems =>
     {
-        var problems = new List<string>();
         try
         {
-            With("Light", 1, () => Everything("", Enum.GetValues<Amount>(), Scales, problems));
             With("Dark", 1, () => Everything("Dark, ", [Amount.Typical], [96, 168], problems));
             TitleBarFrame.Disabled = true;
             With("HighContrast", 1, () => Everything("High Contrast and Windows' own title bar, ", [Amount.Typical], [96, 168], problems));
@@ -33,9 +33,21 @@ internal static class LayoutAuditMainWindow
         finally
         {
             TitleBarFrame.Disabled = false;
+        }
+    });
+
+    private static void Report(Action<List<string>> audit)
+    {
+        var problems = new List<string>();
+        try
+        {
+            audit(problems);
+        }
+        finally
+        {
             MonitorLayout.Simulated = null;
         }
-        Report("layout problems in the main window and a session's own window", problems);
+        LayoutAuditChecks.Report("layout problems in the main window and a session's own window", problems);
     }
 
     private static void Everything(string appearance, Amount[] amounts, int[] scales, List<string> problems)
@@ -107,6 +119,17 @@ internal static class LayoutAuditMainWindow
         return window;
     }
 
+    /// <summary>What hides an element, for a check that fails on a computer nobody can look at.</summary>
+    private static string Hidden(FrameworkElement element)
+    {
+        for (DependencyObject? node = element; node is not null; node = System.Windows.Media.VisualTreeHelper.GetParent(node) ?? LogicalTreeHelper.GetParent(node))
+        {
+            if (node is UIElement { Visibility: not Visibility.Visible } hidden) return $"{hidden.GetType().Name} '{(hidden as FrameworkElement)?.Name}' is {hidden.Visibility}";
+            if (node is Window) return "nothing up to its window is hidden";
+        }
+        return "it isn't in a window";
+    }
+
     /// <summary>What opens from a chosen row, each a window of its own: every tooltip, and the menu of its … button.</summary>
     private static void FromChosenRow(MainWindow window, ListBox list, string where, List<string> found)
     {
@@ -136,7 +159,16 @@ internal static class LayoutAuditMainWindow
         // On a busy computer the menu can open a moment before it gets the keyboard; until then no command is highlighted.
         for (var attempt = 0; attempt < 10 && menu.IsOpen && !menu.Items.OfType<MenuItem>().Any(item => item.IsHighlighted); attempt++)
         {
-            if (attempt > 0) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(200));
+            if (attempt > 0)
+            {
+                LiveLabChecks.Pump(TimeSpan.FromMilliseconds(200));
+                // Another program can take the foreground while the menu opens, and then no key reaches it. Opened again, it does.
+                menu.IsOpen = false;
+                window.Activate();
+                LayoutAuditWindows.Idle(window);
+                more.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                LayoutAuditWindows.Idle(window);
+            }
             menu.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(menu)!, 0, System.Windows.Input.Key.Up)
                 { RoutedEvent = System.Windows.Input.Keyboard.KeyDownEvent });
             LayoutAuditWindows.Idle(window);
@@ -170,6 +202,22 @@ internal static class LayoutAuditMainWindow
         var second = (ConnectionProfile)list.Items[1]!;
         Choose(second);
         Look("Home");
+        // Go to… is as wide as its text needs, or as this window leaves it.
+        var usual = window.Width;
+        foreach (var width in new[] { usual, window.MinWidth })
+        {
+            window.Width = width;
+            LayoutAuditWindows.Idle(window);
+            foreach (var query in new[] { "", "e" })
+            {
+                Invoke(window, "ShowCommandPalette", [typeof(string), typeof(bool)], query, false);
+                var palette = window.OwnedWindows.OfType<CommandPalette>().Single();
+                try { Audit(palette, $"Go to, \"{query}\", over a window {width:0} wide", amount, scales, found); }
+                finally { palette.Close(); }
+            }
+        }
+        window.Width = usual;
+        LayoutAuditWindows.Idle(window);
         FromChosenRow(window, list, $"Main window, Home ({amount} content)", found);
         list.SelectAll();
         Look("Home with several selected");
@@ -191,11 +239,44 @@ internal static class LayoutAuditMainWindow
         var deadline = DateTime.UtcNow.AddSeconds(60);
         while (window.Tabs.Any(item => item.Session.HasActiveSession) && DateTime.UtcNow < deadline) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
         Check(window.Tabs.All(item => !item.Session.HasActiveSession), "the synthetic sessions have ended");
+        // Home again: a favourite whose session failed has its star, its mark and its longest status in one row.
+        var session = tabs.SelectedItem;
+        tabs.SelectedIndex = 0;
+        Choose(window.Profiles[^1]);
+        list.ScrollIntoView(window.Profiles[0]);
+        LayoutAuditWindows.Idle(window);
+        var failed = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(list.Items.IndexOf(window.Profiles[0]));
+        // A pointer that rests on the row, as a hosted runner's can, would put the row's buttons in its status's place.
+        var pointed = failed.IsMouseOver;
+        list.IsHitTestVisible = false;
+        LayoutAuditWindows.Idle(window);
+        var mark = HomeChecks.Descendants<SessionMark>(failed).FirstOrDefault(item => item.IsVisible);
+        var star = HomeChecks.Descendants<System.Windows.Controls.Button>(failed).Single(button => button.Name == "HomeFavoriteButton");
+        Check(mark is not null && star.Tag is true && (star.IsVisible || TextScale.IsLarge),
+            "a favourite's row has its star (with large text only once the window is wide enough) and the mark of its failed session " +
+            $"(mark: {mark?.State ?? "none"}, star: {star.Tag} {star.Visibility}, pointer on it: {pointed}, then {failed.IsMouseOver}, keyboard in it: {failed.IsKeyboardFocusWithin})");
+        Look("Home with a failed session");
+        // Go to… with the open sessions only: a longer name than its row has room for is in its tooltip.
+        Invoke(window, "ShowCommandPalette", [typeof(string), typeof(bool)], "", false);
+        var sessions = window.OwnedWindows.OfType<CommandPalette>().Single();
+        try
+        {
+            sessions.ShowSessions();
+            Audit(sessions, "Go to, open sessions", amount, scales, found);
+            var titles = HomeChecks.Descendants<ListBoxItem>(sessions).Where(row => row is { IsVisible: true, DataContext: SessionPaletteRow }).ToArray();
+            Check(titles.Length > 0 && titles.All(row => HomeChecks.Descendants<TextBlock>(row).Any(text => text.ToolTip is string tip && tip.StartsWith(((SessionPaletteRow)row.DataContext).Title, StringComparison.Ordinal))),
+                "every open session in Go to… has its whole name in a tooltip");
+        }
+        finally { sessions.Close(); }
+        list.IsHitTestVisible = true;
+        tabs.SelectedItem = session;
+        LayoutAuditWindows.Idle(window);
         // The list beside the session has a chosen row with an environment, as after connecting from it.
         var chosen = window.Profiles.First(profile => profile.Environment is not null);
         Choose(chosen);
         Check(list.ItemContainerGenerator.ContainerFromItem(list.SelectedItem) is ListBoxItem { IsSelected: true, IsVisible: true }, "the list beside the session shows its chosen row");
         FromChosenRow(window, list, $"Main window, the list beside a session ({amount} content)", found);
+        Check(ReferenceEquals(tabs.SelectedItem, session), "the session is still the chosen tab");
         list.SelectAll();
         Look("a session beside several selected connections");
         Choose(chosen);
@@ -222,7 +303,10 @@ internal static class LayoutAuditMainWindow
         var commands = (CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(window)!;
         Set(RdpSessionState.Failed, RdpFailureCategory.TimedOut, "Remote Desktop can't connect to the remote computer for one of these reasons.");
         // The connection has a MAC address, so this panel has everything it can have.
-        Check(tab.View!.WakeButton.IsVisible, "the failed session offers Wake and reconnect");
+        Check(tab.View!.WakeButton.IsVisible, $"the failed session offers Wake and reconnect ({Hidden(tab.View.WakeButton)}; the {tab.Snapshot?.State} tab {(ReferenceEquals(tabs.SelectedItem, tab.Container) ? "is" : "isn't")} selected, " +
+            $"waiting: {tab.Recovery.Wait is not null}, saved: {window.Profiles.FirstOrDefault(profile => profile.Id == tab.Identity.ProfileId)?.WakeOnLan is not null}, own window: {tab.SeparateWindow is not null})");
+        Check(System.Windows.Automation.AutomationProperties.GetName(tab.View.AppControlsButton).StartsWith((string)tab.View.AppControlsButton.Content, StringComparison.Ordinal),
+            "the name of Release keyboard starts with the words on it, for voice control");
         Look("a failed session with every action", form: true);
         commands.Get("session.newwindow").Execute();
         LayoutAuditWindows.Idle(window);

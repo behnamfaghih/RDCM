@@ -39,7 +39,7 @@ internal static partial class WorkspaceBackupChecks
             if (monitor.Dpi.Value == 168) ApplyBackupHighContrast();
             // C2: Back up workspace is in the More menu, which keeps the old accessible name.
             var menuItem = Find<MenuItem>(owner, "WorkspaceBackupMenuItem");
-            Require(new MenuItemAutomationPeer(menuItem).GetName() == "Create workspace backup");
+            Require(new MenuItemAutomationPeer(menuItem).GetName() == "Back up workspace");
             var more = Find<Button>(owner, "MoreButton");
             var create = Find<Button>(owner, "NewButton");
             Require(more.TranslatePoint(new System.Windows.Point(more.ActualWidth, 0), owner).X <=
@@ -80,8 +80,8 @@ internal static partial class WorkspaceBackupChecks
             var notesCheck = Find<CheckBox>(dialog, "IncludeNotes");
             var choose = Find<Button>(dialog, "ChooseLocation");
             Require(GetName(counts) == "1 connection · 1 template · 1 saved view · 1 favourite");
-            Require(GetName(settings).Contains("collapsed groups") && GetName(exclusions).Contains("stored credentials") &&
-                    GetName(warning).Contains("isn't encrypted") && GetName(warning).Contains("Windows account names"));
+            Require(GetName(settings).Contains("collapsed groups") && GetName(exclusions).Contains("never stores passwords") &&
+                    GetName(warning).Contains("won't be encrypted") && GetName(warning).Contains("addresses and usernames"));
             Require(warning.IsVisible && warning.ActualWidth < dialog.ActualWidth && warning.TextWrapping == TextWrapping.Wrap);
             if (dialog.IsActive || dialog.Activate())
             {
@@ -113,7 +113,8 @@ internal static partial class WorkspaceBackupChecks
             release.Set();
             WaitUntil(() => !progressBar.IsVisible);
             var result = Find<TextBlock>(dialog, "BackupStatus").Text;
-            Require(result.Contains("created and verified"), $"Unexpected desktop export result: {result}");
+            Require(result == "RDPlex checked the file after writing it." && Find<TextBlock>(dialog, "BackupHeading").Text == "Backup created" &&
+                    GetName(Find<TextBlock>(dialog, "BackupStatus")) == $"Backup created. {result}", $"Unexpected desktop export result: {result}");
             Require(WorkspaceBackupArchive.Verify(output, CancellationToken.None).NotesIncluded);
             Require(System.Text.Encoding.UTF8.GetString(ReadEntries(output)[1].Data).Contains("Fictional workstation"));
             Press(dialog, Key.Escape);
@@ -153,6 +154,39 @@ internal static partial class WorkspaceBackupChecks
             ThemeManager.Apply("System");
         }
     }
+
+    public static void CancelledGoesBack() => WithFolder(folder =>
+    {
+        var fixture = new WorkspaceFixture(folder);
+        var owner = new MainWindow(fixture.ProfileStore, fixture.SettingsStore) { ShowActivated = false, ShowInTaskbar = false };
+        using var writing = new ManualResetEventSlim();
+        var output = Path.Combine(folder, "cancelled.rdcmbackup");
+        owner.Show();
+        try
+        {
+            owner.ShowWorkspaceBackup(capture => new(capture, _ => output, (_, _, _, _, cancellation, _, _) =>
+            {
+                writing.Set();
+                cancellation.WaitHandle.WaitOne(TimeSpan.FromSeconds(8));
+                cancellation.ThrowIfCancellationRequested();
+            }));
+            var dialog = owner.OwnedWindows.OfType<WorkspaceBackupDialog>().Single();
+            var choose = Find<Button>(dialog, "ChooseLocation");
+            WaitUntil(() => choose.IsVisible);
+            Find<CheckBox>(dialog, "IncludeNotes").IsChecked = Find<CheckBox>(dialog, "ProtectWithPassphrase").IsChecked = true;
+            var fields = new[] { Find<PasswordBox>(dialog, "Passphrase"), Find<PasswordBox>(dialog, "PassphraseConfirmation") };
+            foreach (var field in fields) field.Password = "a passphrase for this check";
+            ((IInvokeProvider)new ButtonAutomationPeer(choose)).Invoke();
+            WaitUntil(() => writing.IsSet);
+            Press(dialog, Key.Escape);
+            WaitUntil(() => !Find<ProgressBar>(dialog, "BackupProgressBar").IsVisible);
+            Require(dialog.IsVisible && choose.IsVisible && Find<CheckBox>(dialog, "IncludeNotes").IsChecked == true &&
+                    Find<CheckBox>(dialog, "ProtectWithPassphrase").IsChecked == true && fields.All(field => field.IsVisible && field.Password == "a passphrase for this check"), "The review is back, with everything still chosen.");
+            Require(Find<TextBlock>(dialog, "BackupStatus").Text == "Backup cancelled. No file was saved." && !File.Exists(output), "It says that nothing was saved.");
+            dialog.Close();
+        }
+        finally { owner.Close(); }
+    });
 
     public static void Narrator(int dpi, string stateFile) => WithFolder(folder =>
     {
@@ -224,14 +258,14 @@ internal static partial class WorkspaceBackupChecks
             var second = Find<PasswordBox>(dialog, "PassphraseConfirmation");
             var error = Find<TextBlock>(dialog, "PassphraseError");
             var warning = Find<TextBlock>(dialog, "PlaintextWarning");
-            Require(protect.IsChecked == false && !fields.IsVisible && GetName(warning).Contains("isn't encrypted"), "Protection starts off.");
+            Require(protect.IsChecked == false && !fields.IsVisible && GetName(warning).Contains("won't be encrypted"), "Protection starts off.");
             Require(GetName(protect) == "Protect with a passphrase" && GetName(first) == "Passphrase" && GetName(second) == "Confirm passphrase" &&
                     AutomationProperties.GetHelpText(protect).Contains("can't be recovered") &&
                     first.MaxLength == BackupPassphrase.MaxLength && second.MaxLength == BackupPassphrase.MaxLength,
                 "The passphrase controls are named, explained and limited to what the recovery prompt accepts.");
             ((IToggleProvider)new CheckBoxAutomationPeer(protect)).Toggle();
             WaitUntil(() => fields.IsVisible);
-            Require(GetName(warning).Contains("is encrypted") && !GetName(warning).Contains("isn't encrypted"), "The footer says the backup is encrypted.");
+            Require(!warning.IsVisible, "The note that anyone can read the file goes when the backup is encrypted.");
             ApplyBackupHighContrast();
             foreach (var field in new[] { first, second })
                 Require(SameColour(field.Foreground, dialog.FindResource("PrimaryText")) &&
@@ -265,7 +299,7 @@ internal static partial class WorkspaceBackupChecks
             WaitUntil(() => picked == 1);
             WaitUntil(() => Equals(cancel.Content, "_Close") || choose.IsVisible);
             var status = Find<TextBlock>(dialog, "BackupStatus").Text;
-            Require(status == "Encrypted workspace backup created and verified.", $"Unexpected encrypted backup result: {status}");
+            Require(status == "It's encrypted. RDPlex checked the file after writing it.", $"Unexpected encrypted backup result: {status}");
             Require(picked == 1 && error.Text.Length == 0 && first.Password.Length == 0 && second.Password.Length == 0,
                 "The fields weren't cleared after the backup.");
             try

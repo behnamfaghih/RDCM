@@ -105,7 +105,7 @@ internal static class GroupTreeChecks
         Check(one.Kind == ProfileChangeKind.MoveToGroup && one.CanApply && one.ChangedIds.SequenceEqual([alpha.Id]) &&
               one.After[0].Group == "Prod/Web" && one.After[0].Username == "alice" && one.After[0].Tags!.SequenceEqual(["web"]),
             "moving one profile changes only its group, using the existing group's spelling");
-        Check(one.Rows.Single().Reason.Contains("Alpha", StringComparison.Ordinal) && one.Rows.Single().Reason.Contains("Prod/Web", StringComparison.Ordinal),
+        Check(one.Rows.Single().Reason.Contains("Alpha", StringComparison.Ordinal) && one.Rows.Single().Reason.Contains("Prod / Web", StringComparison.Ordinal),
             "the review row names the old and new group");
 
         var many = store.PreviewMoveToGroup(store.Load(), [alpha.Id, beta.Id, gamma.Id], "Prod/Web");
@@ -256,7 +256,7 @@ internal static class GroupTreeChecks
             Drive(owner, move.Execute, window =>
             {
                 var dialog = Expect<MoveToGroupDialog>(window);
-                Check(Find<TextBlock>(dialog, "SelectionSummary").Text.StartsWith("2 connections selected.", StringComparison.Ordinal),
+                Check(Find<TextBlock>(dialog, "SelectionSummary").Text.StartsWith("2 connections: ", StringComparison.Ordinal),
                     "the picker names the selection size");
                 dialog.GroupBox.Text = "PROD / Api";
                 Click(dialog, "MoveButton");

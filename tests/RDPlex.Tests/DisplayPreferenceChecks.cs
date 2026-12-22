@@ -313,7 +313,7 @@ internal static class DisplayPreferenceChecks
                 RemoteDisplayOptions.KeyboardHookMode(WindowsKeyTarget.Local) == 0 && RemoteDisplayOptions.KeyboardHookMode((WindowsKeyTarget)7) == 2,
             "Each choice is the control's keyboard mode; one this version doesn't offer uses the default.");
         var format = typeof(ProfileChangePlan).GetMethod("FormatDisplay", NonPublicStatic)!;
-        Require((string)format.Invoke(null, [localOnly.Display])! == "Windows key combinations on this computer" &&
+        Require((string)format.Invoke(null, [localOnly.Display])! == "Windows key combinations on this PC" &&
                 (string)format.Invoke(null, [new ProfileDisplay { WindowsKeys = (WindowsKeyTarget)7 }])! == "Windows key combinations set by a later version",
             "A restore preview names the choice.");
 
@@ -359,10 +359,10 @@ internal static class DisplayPreferenceChecks
                         AutomationProperties.GetHelpText(keys).Contains("Alt+Tab", StringComparison.Ordinal) &&
                         PageNavigator.AccessKeyTarget(dialog, 'W') == keys && keys.Focusable,
                     "The picker is named, explained, labelled with an access key and keyboard reachable.");
-                Require(DialogTemplateChecks.SelectedName(keys) == "This computer", $"Screen readers hear the choice ({DialogTemplateChecks.SelectedName(keys)}).");
+                Require(DialogTemplateChecks.SelectedName(keys) == "This PC", $"Screen readers hear the choice ({DialogTemplateChecks.SelectedName(keys)}).");
                 Require(AutomationProperties.GetHelpText(keys).Contains("Release keyboard", StringComparison.Ordinal), "The help names the way back to RDPlex.");
-                Require(keys.SelectedItem is WindowsKeyChoice { Target: WindowsKeyTarget.Local, Label: "This computer" } &&
-                        keys.Items.Cast<WindowsKeyChoice>().Select(item => item.Label).SequenceEqual(["Full screen only", "Remote computer", "This computer"]),
+                Require(keys.SelectedItem is WindowsKeyChoice { Target: WindowsKeyTarget.Local, Label: "This PC" } &&
+                        keys.Items.Cast<WindowsKeyChoice>().Select(item => item.Label).SequenceEqual(["Full screen only", "Remote computer", "This PC"]),
                     "The saved choice is selected from mstsc's three.");
                 keys.SelectedItem = RemoteDisplayOptions.WindowsKeyChoices.Single(item => item.Target == WindowsKeyTarget.Remote);
                 Invoke((Button)dialog.FindName("SaveProfileButton"));
@@ -515,9 +515,13 @@ internal static class DisplayPreferenceChecks
                         PageNavigator.AccessKeyTarget(dialog, 'L') == monitors,
                     "The template editor shows the saved choice, named and labelled.");
                 monitors.SelectedItem = RemoteDisplayOptions.MonitorChoices[0];
+                // Only standard values: the template would set nothing, so the switch has to say so.
+                Invoke((Button)dialog.FindName("TemplateSaveButton"));
+                Require(dialog.IsVisible && dialog.Result is null, "A template that sets only standard display values isn't saved as if it set them.");
+                ((System.Windows.Controls.CheckBox)dialog.FindName("TemplateSetsDisplay")).IsChecked = false;
                 Invoke((Button)dialog.FindName("TemplateSaveButton"));
             });
-            Require(editor.Result is { Display: null }, "The template saves the default by omitting it.");
+            Require(editor.Result is { Display: null }, "A template that leaves the display settings alone omits them.");
         }
         finally { window.Close(); }
     }

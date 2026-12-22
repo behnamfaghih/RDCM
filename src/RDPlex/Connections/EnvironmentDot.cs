@@ -18,14 +18,18 @@ public sealed class EnvironmentDot : Border
         Update();
     }
 
-    /// <summary>Production, Staging, Test or Development; anything else is the neutral dot.</summary>
+    /// <summary>Production, Staging, Test or Development; anything else has no colour.</summary>
     public string? Environment
     {
         get => (string?)GetValue(EnvironmentProperty);
         set => SetValue(EnvironmentProperty, value);
     }
 
-    private void Update() => SetResourceReference(BackgroundProperty,
-        ProfileEnvironment.TryNormalize(Environment, out var environment) && environment is not null
-            ? ProfileEnvironment.BrushKey(environment) : "EnvironmentNoneBrush");
+    private void Update()
+    {
+        if (ProfileEnvironment.TryNormalize(Environment, out var environment) && environment is not null)
+            SetResourceReference(BackgroundProperty, ProfileEnvironment.BrushKey(environment));
+        else
+            ClearValue(BackgroundProperty);
+    }
 }

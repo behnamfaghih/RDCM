@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:RDCM"
         Title="New connection"
-        Width="940"
+        Width="964"
         Height="664"
         ResizeMode="NoResize"
         ShowInTaskbar="False"
@@ -16,20 +16,20 @@
         </Grid.RowDefinitions>
 
         <!-- The connection being edited: its name, address and environment follow the fields as they change. -->
-        <Grid x:Name="EditorHeader" Margin="24,20,24,16" MinHeight="56">
+        <Grid x:Name="EditorHeader" Margin="24,20,24,12" MinHeight="56">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Border Width="48" Height="48" CornerRadius="10" Background="{DynamicResource AccentButtonBackground}" Margin="0,0,16,0" VerticalAlignment="Center">
-                <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE7F4;" FontSize="24" Foreground="{DynamicResource AccentForeground}" HorizontalAlignment="Center" />
+            <Border Style="{StaticResource EditorTile}">
+                <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE7F4;" FontSize="24" Foreground="{DynamicResource TileText}" HorizontalAlignment="Center" />
             </Border>
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <TextBlock x:Name="HeadingText" Text="New connection" Style="{StaticResource TitleText}" TextTrimming="CharacterEllipsis"
                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.HeadingLevel="Level1" />
-                <DockPanel Margin="0,2,0,0" LastChildFill="False">
-                    <TextBlock x:Name="AddressText" Foreground="{DynamicResource SecondaryText}" TextTrimming="CharacterEllipsis" MaxWidth="420"
+                <DockPanel Margin="0,4,0,0" LastChildFill="False">
+                    <TextBlock x:Name="AddressText" Style="{StaticResource CaptionText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="420"
                                ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Margin="0,0,12,0" />
                     <local:EnvironmentBadge x:Name="HeaderEnvironment" />
                 </DockPanel>
@@ -54,7 +54,7 @@
             <ListBox x:Name="PageList" Style="{StaticResource PageNavigation}" VerticalAlignment="Top" Margin="0,0,20,0"
                      AutomationProperties.Name="Connection editor pages">
                 <local:PageItem Content="Connection" Icon="&#xE7F4;" />
-                <local:PageItem Content="RD Gateway" Icon="&#xEA18;" />
+                <local:PageItem Content="RD Gateway" Icon="&#xE774;" />
                 <local:PageItem Content="Display" Icon="&#xE70A;" />
                 <local:PageItem Content="Devices" Icon="&#xE772;" />
                 <local:PageItem Content="Advanced" Icon="&#xE9E9;" />
@@ -78,7 +78,7 @@
                                 <StackPanel>
                                     <Label Content="_Computer" Target="{Binding ElementName=HostBox}" />
                                     <TextBox x:Name="HostBox" AutomationProperties.Name="Computer name or IP address"
-                                             local:UiAssist.Placeholder="server.example.com" />
+                                             local:UiAssist.Placeholder="e.g. server.example.com" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <Label Content="_Port" Target="{Binding ElementName=PortBox}" />
@@ -111,7 +111,7 @@
                                     <Label Content="_Username" Target="{Binding ElementName=UsernameBox}" />
                                     <TextBox x:Name="UsernameBox" AutomationProperties.Name="Username (optional)"
                                              AutomationProperties.HelpText="Optional. RDPlex never stores passwords; Windows asks when connecting and can remember the sign-in."
-                                             local:UiAssist.Placeholder="DOMAIN\user" />
+                                             local:UiAssist.Placeholder="Optional, e.g. DOMAIN\user" ToolTip="DOMAIN\user or user@example.com. When it's empty, Windows asks for it." />
                                     <TextBlock x:Name="UsernameError" Style="{StaticResource FieldErrorText}" />
                                 </StackPanel>
                             </Grid>
@@ -145,37 +145,37 @@
                     <StackPanel x:Name="GatewayPage">
                         <Border Style="{StaticResource Card}" Margin="0,0,0,4">
                             <StackPanel>
-                                <Label Content="Gateway _host" Target="{Binding ElementName=GatewayBox}" />
-                                <TextBox x:Name="GatewayBox" AutomationProperties.Name="RD Gateway host (optional)"
+                                <Label Content="Gatewa_y address" Target="{Binding ElementName=GatewayBox}" />
+                                <TextBox x:Name="GatewayBox" AutomationProperties.Name="RD Gateway address (optional)"
                                          AutomationProperties.HelpText="Optional. The gateway's computer name or IP address, with :port only if it isn't 443. Leave empty to connect directly."
                                          local:UiAssist.Placeholder="Optional, e.g. gateway.example.com" />
                                 <TextBlock x:Name="GatewayError" Style="{StaticResource FieldErrorText}" />
                                 <TextBlock Text="Leave empty to connect directly. Add :port only if it isn't 443." Style="{StaticResource FieldHintText}" />
                             </StackPanel>
                         </Border>
-                        <local:SettingRow Icon="&#xE968;" Title="_Bypass the gateway for local addresses" Description="Connects directly when the computer can be reached">
+                        <local:SettingRow x:Name="GatewayBypassRow" Icon="&#xE968;" Title="_Bypass the gateway for local addresses" Description="Connects directly when the computer can be reached">
                             <CheckBox x:Name="GatewayBypassBox" Style="{StaticResource Switch}" AutomationProperties.Name="Bypass the gateway for local addresses"
                                       AutomationProperties.HelpText="As mstsc's choice of the same name: Remote Desktop connects directly when it can reach the computer, and through the gateway when it can't." />
                         </local:SettingRow>
-                        <local:SettingRow Icon="&#xE77B;" Title="Use the gateway sign-_in for the computer" Description="One sign-in for both; turn it off when they need different accounts">
+                        <local:SettingRow x:Name="GatewayShareRow" Icon="&#xE77B;" Title="Use the gateway sign-_in for the computer" Description="One sign-in for both; turn it off when they need different accounts">
                             <CheckBox x:Name="GatewayShareBox" Style="{StaticResource Switch}" AutomationProperties.Name="Use the gateway sign-in for the computer"
                                       AutomationProperties.HelpText="As mstsc's &quot;Use my RD Gateway credentials for the remote computer&quot;: one sign-in for both. Clear it when the gateway and the computer need different accounts." />
                         </local:SettingRow>
                     </StackPanel>
 
                     <StackPanel x:Name="DisplayPage">
-                        <local:SettingRow Icon="&#xE740;" Title="R_esolution" Description="Follows the tab, or stays at one size">
+                        <local:SettingRow Icon="&#xE799;" Title="R_esolution" Description="Follows the tab, or stays at one size">
                             <ComboBox x:Name="DisplayResolution" MinWidth="180" DisplayMemberPath="Label" AutomationProperties.Name="Resolution for new tabs" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xE8E9;" Title="_DPI scale" Description="Size of text and apps on the remote computer">
                             <ComboBox x:Name="DisplayScale" MinWidth="180" DisplayMemberPath="Label" AutomationProperties.Name="DPI scale for new tabs" />
                         </local:SettingRow>
-                        <local:SettingRow Icon="&#xE8A9;" Title="Start in _full screen" Description="Ctrl+Alt+Break returns to the tab">
+                        <local:SettingRow Icon="&#xE740;" Title="Start in _full screen" Description="Ctrl+Alt+Break returns to the tab">
                             <CheckBox x:Name="DisplayStartFullScreen" Style="{StaticResource Switch}" AutomationProperties.Name="Start in full screen"
                                       AutomationProperties.HelpText="When a new tab for this connection first connects while it's the selected tab, the session goes full screen. Press Ctrl+Alt+Break to return to the tab." />
                         </local:SettingRow>
                         <!-- B3: as mstsc's "Use all my monitors for the remote session"; set before each connection in the new tab. -->
-                        <local:SettingRow Icon="&#xE7F4;" Title="Fu_ll screen on" Description="The monitors a full-screen session covers">
+                        <local:SettingRow Icon="&#xEBC6;" Title="Fu_ll screen on" Description="The monitors a full-screen session covers">
                             <local:SegmentedList x:Name="DisplayMonitors" DisplayMemberPath="Label" AutomationProperties.Name="Full screen on"
                                                  ToolTip="With All monitors, the remote desktop spans every monitor of this PC; the remote computer must allow more than one monitor."
                                                  AutomationProperties.HelpText="Which monitors the session covers when it's full screen. With All monitors, the remote desktop spans every monitor of this PC; the remote computer must allow more than one monitor." />
@@ -211,7 +211,7 @@
                         <Border Style="{StaticResource Card}" Margin="0,0,0,4">
                             <StackPanel>
                                 <TextBlock Text="Wake-on-LAN" Style="{StaticResource BodyStrongText}" AutomationProperties.HeadingLevel="Level2" />
-                                <TextBlock Text="Wake starts a sleeping computer, when Wake-on-LAN is turned on in its network card and firmware."
+                                <TextBlock Text="Lets RDPlex wake the remote computer, when Wake-on-LAN is turned on in its network card and firmware."
                                            Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,4,0,16" />
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -227,26 +227,26 @@
                                                  local:UiAssist.Placeholder="Optional, e.g. 00-00-5E-00-53-01" />
                                         <TextBlock x:Name="WakeMacError" Style="{StaticResource FieldErrorText}" />
                                     </StackPanel>
-                                    <StackPanel Grid.Column="2">
+                                    <StackPanel x:Name="WakeBroadcastField" Grid.Column="2">
                                         <Label Content="Broadcast address" Target="{Binding ElementName=WakeBroadcastBox}" />
                                         <TextBox x:Name="WakeBroadcastBox" AutomationProperties.Name="Broadcast address (optional)"
                                                  ToolTip="Needed only for another subnet, or when this PC has several network adapters: the computer's network broadcast address, such as 192.0.2.255."
                                                  AutomationProperties.HelpText="Optional. Where the wake-up packet goes: an IPv4 address, with :port only if it isn't 9. Empty sends to 255.255.255.255, which reaches only the network this PC is on; for another subnet, or a PC with several network adapters, enter the computer's network broadcast address, such as 192.0.2.255."
-                                                 local:UiAssist.Placeholder="Optional, 255.255.255.255 when empty" />
+                                                 local:UiAssist.Placeholder="255.255.255.255" />
                                         <TextBlock x:Name="WakeBroadcastError" Style="{StaticResource FieldErrorText}" />
                                     </StackPanel>
                                 </Grid>
                             </StackPanel>
                         </Border>
                         <!-- B10: Remote Desktop's automatic reconnection, set before each connection. -->
-                        <local:SettingRow Icon="&#xE895;" Title="Ma_ximum reconnect attempts" Description="After the network drops: 0 to 200, or empty for the default">
+                        <local:SettingRow Icon="&#xE72C;" Title="Ma_ximum reconnect attempts" Description="After the network drops: 0 to 200, or empty for the default">
                             <TextBox x:Name="ReconnectAttemptsBox" Width="120" MaxLength="3" AutomationProperties.Name="Maximum reconnect attempts (optional)"
                                      AutomationProperties.HelpText="If the network drops, Remote Desktop tries to restore the session up to this many times: 0 never, at most 200. Empty keeps Remote Desktop's own setting."
                                      local:UiAssist.Placeholder="Default" />
                         </local:SettingRow>
                         <TextBlock x:Name="ReconnectAttemptsError" Style="{StaticResource FieldErrorText}" Margin="0,2,0,6" />
                         <!-- B7: as mstsc /admin, set before each connection. -->
-                        <local:SettingRow Icon="&#xE7EF;" Title="Connect to the administrative _session" Description="For administering the computer, as mstsc /admin">
+                        <local:SettingRow Icon="&#xE7EF;" Title="Connect to the administrative _session" Description="For administering the computer, as mstsc /admin does">
                             <CheckBox x:Name="AdminSessionBox" Style="{StaticResource Switch}" AutomationProperties.Name="Connect to the administrative session"
                                       AutomationProperties.HelpText="As mstsc /admin: a session for administering the remote computer, outside Remote Desktop Services licensing and load balancing. The remote computer decides who may use it." />
                         </local:SettingRow>
@@ -260,7 +260,7 @@
                                      VerticalContentAlignment="Top" Padding="10,8" VerticalScrollBarVisibility="Auto"
                                      AutomationProperties.Name="Notes (optional)"
                                      AutomationProperties.HelpText="Optional. Enter starts a new line. Ctrl+Enter saves and connects."
-                                     local:UiAssist.Placeholder="Anything worth knowing" />
+                                     local:UiAssist.Placeholder="Optional, e.g. who to call first" />
                             <TextBlock x:Name="NotesError" Style="{StaticResource FieldErrorText}" />
                             <TextBlock x:Name="NotesKeysHint" Text="Enter starts a new line. Ctrl+Enter saves and connects." Style="{StaticResource FieldHintText}" />
                         </StackPanel>
@@ -279,7 +279,7 @@
                             ToolTip="Save and open a session (Ctrl+Enter)" AutomationProperties.Name="Save and connect" />
                 </StackPanel>
                 <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE72E;" FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource SecondaryText}" Margin="0,0,8,0" />
-                <TextBlock Text="Windows handles the sign-in. RDPlex stores no passwords." Style="{StaticResource CaptionText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" />
+                <TextBlock Text="Windows handles the sign-in. RDPlex never stores passwords." Style="{StaticResource CaptionText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" />
             </DockPanel>
         </Border>
     </Grid>

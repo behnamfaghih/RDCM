@@ -437,8 +437,10 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         LayoutAuditChecks.Dialogs);
     Run("Layout audit appearances: every dialog and page in Dark, in High Contrast's colours and at Windows' largest text size keeps the same rules",
         LayoutAuditChecks.Appearances);
-    Run("Layout audit main window: Home, its narrow list, the tabs, a session's toolbar and panel and its own window, empty, typical and very long, at 100 to 200%, smallest, default and largest, in Light, Dark, High Contrast and Windows' largest text",
-        LayoutAuditMainWindow.Verify);
+    Run("Layout audit main window: Home, its narrow list, the tabs, a session's toolbar and panel and its own window, empty, typical and very long, at 100 to 200%, smallest, default and largest, in Light",
+        LayoutAuditMainWindow.Sizes);
+    Run("Layout audit main window appearances: the same surfaces in Dark, High Contrast and Windows' largest text",
+        LayoutAuditMainWindow.Appearances);
     Run("Home: the tab comes first and stays in view, a group narrows only Home, favourites are cards, Ctrl+0 goes back and closing the last tab returns to it",
         HomeChecks.Verify);
     Run("Home rows: Connect opens the row's own connection, a search marks its matches, a narrow window puts the address under the name, a group accepts dropped rows, and a middle click closes a tab only on the tab itself",
@@ -451,6 +453,36 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         HomeChecks.Selection);
     Run("Home tabs: a name that doesn't fit keeps its end, and the tab's tooltip has it whole", HomeChecks.TabNames);
     Run("Home: the title bar keeps dragging, double-click, the system menu and Windows' own buttons, and Windows' title bar returns when it's off", HomeChecks.TitleBar);
+    Run("Capture review session page: a name that isn't found is what the page says and Edit connection its filled button, a low window keeps the buttons in view, and an address is whole or not there",
+        CaptureReviewChecks.SessionPage);
+    Run("Capture review dialogs: titles that stay, no … on a button, examples marked as examples, a plain Close, a sign before a failed check, and one line for an added connection",
+        CaptureReviewChecks.Dialogs);
+    Run("Capture review templates: the editor offers the groups in use and says that Display is copied as a whole", CaptureReviewChecks.Templates);
+    Run("Capture review home: one icon for a command, the bar on a chosen row, counts in one column, and more room for the names of narrow tabs", CaptureReviewChecks.Home);
+    Run("Second review status bar: it says what the session's page says, and a session that waits isn't counted as failed", SecondReviewChecks.StatusBar);
+    Run("Second review lists: Go to shows details whole and the environment, and a few pinned views need no scroll bar", SecondReviewChecks.Lists);
+    Run("Second review dialogs: each says which connection, what empty means and what will change, in words with one meaning", SecondReviewChecks.Dialogs);
+    Run("Second review backup: notes are named as left out while they are, and the result says where the file is", SecondReviewChecks.Backup);
+    Run("Third review lists: a command has one name and one icon, and a favourite is marked in Home's list too", ThirdReviewChecks.MainWindowLists);
+    Run("Third review star: it has its own room beside the longest status, also with Windows' largest text", ThirdReviewChecks.StarHasRoom);
+    Run("Third review waiting: the status bar follows a session's line also from Home, and a wait says when it ends", ThirdReviewChecks.Waiting);
+    Run("Third review dialogs: a template says what it sets, a dialog names its connections, and nothing is claimed that isn't so", ThirdReviewChecks.Dialogs);
+    Run("Third review backup: it doesn't list passwords as left out, and says once that it's done", ThirdReviewChecks.Backup);
+    Run("Fourth review facts: a failed session's list says only what is known, and an IP address has no name to look up", FourthReviewChecks.Facts);
+    Run("Fourth review favourites: Go to marks each one with a star, also one used recently, with the environments in one column", FourthReviewChecks.Favourites);
+    Run("Fourth review words: this PC and the remote computer, one meaning for the shield, and a setting that is off looks off", FourthReviewChecks.Words);
+    Run("Fourth review columns: Keyboard shortcuts keeps its three columns beside a scroll bar", FourthReviewChecks.Columns);
+    Run("Fifth review session: the toolbar's words show where there's room, labels are faint with what they name, and icons are drawn without colour fringes", FifthReviewChecks.Session);
+    Run("Fifth review dialogs: gateway and wake settings wait for an address, a tag needs a new name, and an export and a policy that isn't set say what they are", FifthReviewChecks.Dialogs);
+    Run("Fifth review contrast: the field with the cursor, an editor's tile and an action in words are clear in High Contrast", FifthReviewChecks.Contrast);
+    Run("Sixth review session: Release keyboard can be used only while a remote desktop is shown, says when, and hands the keyboard to the session's tab", SixthReviewChecks.Session);
+    Run("Sixth review windows: a session that ends leaves the window in use and its keyboard alone, a live one gets the keyboard back when its window is used again, and a tab opened from elsewhere stays selected", SixthReviewChecks.Windows);
+    Run("Sixth review controls: a field or button that can't be used is faint with its hint and edge in every theme, and Export's last card keeps its distance from the footer", SixthReviewChecks.Controls);
+    Run("Seventh review words: an empty field that means something says so, closed details point to the right, and a template says what it keeps", SeventhReviewChecks.Words);
+    Run("Seventh review room: the passphrase card has room around its fields, and every dialog's content reaches its bottom edge at 100% to 225%", SeventhReviewChecks.Room);
+    Run("Fourth review backup: it names the settings and the parts of templates that it leaves out", FourthReviewChecks.Backup);
+    Run("Fourth review contrast: what a fill or a tint shows elsewhere has a line, a word or Windows' own colour in High Contrast", FourthReviewChecks.Contrast);
+    Run("workspace backup: a cancelled backup goes back to its review with everything still chosen", WorkspaceBackupChecks.CancelledGoesBack);
     Run("S14 shortcut reference: the named list takes focus, Page Down and Page Up scroll it and Tab reaches Close",
         DialogTemplateChecks.ShortcutPaging);
     Run("S14 accessibility audit: the auditor reports unnamed focusable controls, type names and buttons outside the Tab order, honours recorded exceptions and passes a clean window",
@@ -1806,12 +1838,12 @@ void RunLifecycleTests()
                 view2.Apply(disconnecting);
                 Assert(ReferenceEquals(System.Windows.Input.FocusManager.GetFocusedElement(window2), search));
 
-                // Outside a tab the release-keyboard button is the target.
+                // Outside a tab the button for more commands is the target: it can always be used.
                 var (view3, session3, host3) = Create();
                 var window3 = new System.Windows.Window { Content = view3 };
                 view3.Apply(connected);
                 view3.Apply(disconnecting);
-                Assert(ReferenceEquals(System.Windows.Input.FocusManager.GetFocusedElement(window3), view3.FindName("AppControlsButton")));
+                Assert(ReferenceEquals(System.Windows.Input.FocusManager.GetFocusedElement(window3), view3.FindName("MoreButton")));
 
                 foreach (var item in new System.IDisposable[] { session, host, session2, host2, session3, host3 })
                 {

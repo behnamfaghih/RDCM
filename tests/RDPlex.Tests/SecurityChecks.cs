@@ -223,7 +223,7 @@ internal static class SecurityChecks
         {
             owner.Show();
             var button = (Button)view.FindName("SecurityButton");
-            Check(button.Content as string == "Identity off" && new ButtonAutomationPeer(button).GetName().Contains("not enforced"));
+            Check(button.Content as string == "Identity off" && new ButtonAutomationPeer(button).GetName().Contains("isn't checked"));
             var opened = false;
             Exception? failure = null;
             var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -234,7 +234,7 @@ internal static class SecurityChecks
                 {
                     if (dialog is null) return;
                     var rows = ((ItemsControl)dialog.FindName("DetailsRows")).Items.OfType<SecurityDetailRow>().ToArray();
-                    Check(rows.First().Description.Contains("Not enforced") && rows[1].Description.Contains("Whether the server requires it isn't reported"));
+                    Check(rows.First().Description.Contains("Not enforced") && rows.Any(row => row.Name == "Network Level Authentication" && row.Description.Contains("Whether the connection used it, or the computer requires it, isn't reported")));
                     Check(AutomationProperties.GetName((ScrollViewer)dialog.FindName("DetailsScroll")) == "Connection security observations");
                     // The scroll viewer takes focus for scrolling; the list itself isn't a second, unnamed Tab stop.
                     var detailsList = (ItemsControl)dialog.FindName("DetailsRows");
@@ -251,6 +251,20 @@ internal static class SecurityChecks
             Check(opened);
         }
         finally { owner.Close(); }
+    }
+
+    /// <summary>A usual connected session, for the audit and the pictures: nothing in it is out of the ordinary.</summary>
+    internal static RdpSessionSnapshot Usual(SessionIdentity identity)
+    {
+        var auth = ServerAuthentication.Evaluate(ServerAuthentication.RequestedMode, (int)ServerAuthentication.RequestedMode, (int?)null);
+        var native = new NativeSecurityObservation(1, true, new(new(PolicyReadState.NotConfigured, null),
+            SecurityPolicyState.NotConfigured, SecurityPolicyState.NotConfigured, SecurityPolicyState.NotConfigured),
+            [
+                new(RdpResource.Clipboard, RedirectionPreference.Default, 1, true), new(RdpResource.Drives, RedirectionPreference.Block, 0, true),
+                new(RdpResource.Printers, RedirectionPreference.Default, 1, true), new(RdpResource.Microphone, RedirectionPreference.Default, 0, true)
+            ], auth);
+        return new(1, RdpSessionState.Connected, RdpEndReason.None, "Connected", null, identity, ServerAuthentication: auth,
+            Security: new(Guid.NewGuid(), native, RdpAuthenticationType.Certificate));
     }
 
     public static void NativeResources()

@@ -89,7 +89,7 @@ public partial class MainWindow
         window.Show();
         window.Activate();
         FocusAfterMove(tab, view);
-        StatusText.Text = $"{SessionLabel(tab)} is in its own window.";
+        StatusText.Text = $"{SessionLabel(tab)} is in its own window";
         AppLog.Information($"Session {tab.Identity.SessionId}: moved to its own window.");
     }
 
@@ -185,11 +185,11 @@ public partial class MainWindow
         about.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryText");
         var show = new Button { Content = "Show window" };
         show.SetResourceReference(StyleProperty, "DialogAccentButton");
-        AutomationProperties.SetName(show, $"Show {label} window");
+        AutomationProperties.SetName(show, $"Show window: {label}");
         show.Click += (_, _) => ShowSeparateWindow(tab);
         var back = new Button { Content = "Move back to tabs" };
         back.SetResourceReference(StyleProperty, "DialogButton");
-        AutomationProperties.SetName(back, $"Move {label} back to tabs");
+        AutomationProperties.SetName(back, $"Move back to tabs: {label}");
         back.Click += (_, _) => MoveBackToTabs(tab);
         var actions = new ActionsPanel { Margin = new Thickness(0, 24, 0, 0) };
         actions.Children.Add(show);

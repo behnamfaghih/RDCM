@@ -80,11 +80,16 @@ internal static class ConnectionRecoveryChecks
             new ReachabilityResult(NameCheck.Missing, PortCheck.NotChecked), new(NameCheck.NotFound, PortCheck.NotChecked),
             new(NameCheck.TimedOut, PortCheck.NotChecked), new(NameCheck.Resolved, PortCheck.Refused),
             new(NameCheck.Resolved, PortCheck.TimedOut), new(NameCheck.Resolved, PortCheck.Unreachable),
-            new(NameCheck.Resolved, PortCheck.Open), new(NameCheck.Literal, PortCheck.Open), new(NameCheck.Failed, PortCheck.Failed)
+            new(NameCheck.Resolved, PortCheck.Open), new(NameCheck.Failed, PortCheck.Failed)
         }.Select(result => ConnectionRecovery.Describe(result, 3390)).ToList();
         Require(texts.Distinct().Count() == texts.Count && texts.Skip(3).All(text => text.Contains("3390", StringComparison.Ordinal)) &&
                 texts.All(text => !text.Contains("example", StringComparison.OrdinalIgnoreCase) && !text.Contains("192.0.2", StringComparison.Ordinal)),
             "Each outcome has its own plain text, names the port and never the host or address.");
+        // The failed tab's list has a row for the name, so there the text starts with what isn't in a row.
+        ReachabilityResult found = new(NameCheck.Resolved, PortCheck.Open), address = new(NameCheck.Literal, PortCheck.Open);
+        Require(ConnectionRecovery.Describe(found, 3390) == ConnectionRecovery.Describe(address, 3390) &&
+                ConnectionRecovery.Describe(found, 3390, onFailedTab: false) != ConnectionRecovery.Describe(address, 3390, onFailedTab: false),
+            "Only Check connection, which has no list, says in words whether a name was looked up.");
     }
 
     private static void Waiting()
@@ -221,7 +226,7 @@ internal static class ConnectionRecoveryChecks
         Require(view.WaitOptions.Visibility == Visibility.Visible && view.CheckCard.IsVisible && view.CheckConnectionButton.IsEnabled &&
                 view.WaitSwitch.IsEnabled && view.EditProfileButton.IsEnabled, "The failure panel offers the recovery actions.");
         Require(Name(view.CheckConnectionButton) == "Check connection to Recovery saved" &&
-                Name(view.WaitSwitch) == "Reconnect Recovery saved when it's available" && Name(view.EditProfileButton) == "Edit Recovery saved connection",
+                Name(view.WaitSwitch) == "Reconnect Recovery saved when it's available" && Name(view.EditProfileButton) == "Edit connection Recovery saved",
             "Each action has a specific accessible name.");
         Require(new Control[] { view.CheckConnectionButton, view.CancelCheckButton, view.WaitSwitch, view.EditProfileButton }
                 .All(button => button.Focusable && KeyboardNavigation.GetIsTabStop(button)), "Each action is keyboard reachable.");
@@ -231,7 +236,7 @@ internal static class ConnectionRecoveryChecks
         foreach (var palette in new[] { "Light", "Dark" })
         {
             LayoutAuditChecks.With(palette, 1, () => Require(
-                ReferenceEquals(view.RecoveryResults.Foreground, view.FindResource("PrimaryText")) && ReferenceEquals(view.WaitingText.Foreground, view.FindResource("SecondaryText")),
+                ReferenceEquals(view.RecoveryResults.Foreground, view.FindResource("SecondaryText")) && ReferenceEquals(view.WaitingText.Foreground, view.FindResource("SecondaryText")),
                 $"New text follows the theme ({palette})."));
         }
 
@@ -262,12 +267,12 @@ internal static class ConnectionRecoveryChecks
         Click(view.WaitSwitch);
         Idle(owner);
         Require(view.IsWaiting && view.WaitingText.IsVisible && view.CheckConnectionButton.Visibility != Visibility.Visible && view.WaitSwitch.IsKeyboardFocused &&
-                view.WaitingText.Text == "Waiting for Recovery saved · checked 1 time · 0:00", "The switch stays on and focused while waiting, with the attempts and elapsed time.");
+                view.WaitingText.Text == "Checked once so far. Stops after 30 minutes.", "The switch stays on and focused while waiting, with the number of checks.");
         probe.Complete(probe.Calls.Count - 1, refused);
         Idle(owner);
         clock.Advance(TimeSpan.FromSeconds(5));
         Idle(owner);
-        Require(view.WaitingText.Text == "Waiting for Recovery saved · checked 2 times · 0:05" &&
+        Require(view.WaitingText.Text == "Checked 2 times in 5 seconds. Stops after 30 minutes." &&
                 view.RecoveryResults.Text == ConnectionRecovery.Describe(refused, 3390), "The second attempt and the last result are shown.");
         probe.Complete(probe.Calls.Count - 1, open);
         Idle(owner);
@@ -345,7 +350,7 @@ internal static class ConnectionRecoveryChecks
         Require(!quickView.EditProfileButton.IsEnabled &&
                 AutomationProperties.GetHelpText(quickView.EditProfileButton).Contains("Quick Connect", StringComparison.Ordinal) &&
                 visible.All(text => !text.Contains(PrivateHost, StringComparison.OrdinalIgnoreCase) && !text.Contains(PrivateUser, StringComparison.OrdinalIgnoreCase)) &&
-                quickView.WaitingText.Text.StartsWith("Waiting for Private Quick Connect 4", StringComparison.Ordinal),
+                quickView.WaitingText.Text.StartsWith("Checked once so far. ", StringComparison.Ordinal),
             "Quick Connect can't be edited, says why, and stays private.");
         Click(quickView.WaitSwitch);
 
@@ -430,7 +435,7 @@ internal static class ConnectionRecoveryChecks
         var other = fixture.Add(SessionIdentity.Capture(awake), new FakeReconnect());
         fixture.Select(tab);
         Require(probe.Calls.Count == 0 && sender.Sent.Count == 0, "Failing and selecting a tab sends and probes nothing.");
-        Require(view.WakeButton.IsVisible && view.WakeButton.IsEnabled && Name(view.WakeButton) == "Wake Recovery sleeper and reconnect when available" &&
+        Require(view.WakeButton.IsVisible && view.WakeButton.IsEnabled && Name(view.WakeButton) == "Wake and reconnect Recovery sleeper when it's available" &&
                 view.WakeButton.Focusable && KeyboardNavigation.GetIsTabStop(view.WakeButton) &&
                 (view.WakeButton.ToolTip as string)?.Contains("Wake-on-LAN", StringComparison.Ordinal) == true &&
                 other.View!.WakeButton.Visibility == Visibility.Collapsed,
@@ -441,7 +446,7 @@ internal static class ConnectionRecoveryChecks
         Idle(owner);
         Require(sender.Sent.SequenceEqual([wake]) && probe.Calls.Count == 1 && probe.Calls[0].Host == SavedHost && probe.Calls[0].Port == 3390 &&
                 view.IsWaiting && view.WaitSwitch.IsKeyboardFocused && view.RecoveryResults.Text == ConnectionRecovery.WakeSent &&
-                view.WaitingText.Text == "Waiting for Recovery sleeper · checked 1 time · 0:00" &&
+                view.WaitingText.Text == "Checked once so far. Stops after 30 minutes." &&
                 owner.StatusText.Text == "Wake-up packet sent for Recovery sleeper.",
             "One action sends the packet, then waits on this tab's endpoint, with Cancel focused; the status bar says it was sent.");
         probe.Complete(0, refused);
@@ -449,7 +454,7 @@ internal static class ConnectionRecoveryChecks
         clock.Advance(TimeSpan.FromSeconds(5));
         Idle(owner);
         Require(probe.Calls.Count == 2 && sender.Sent.Count == 1 && view.RecoveryResults.Text == ConnectionRecovery.Describe(refused, 3390) &&
-                view.WaitingText.Text == "Waiting for Recovery sleeper · checked 2 times · 0:05",
+                view.WaitingText.Text == "Checked 2 times in 5 seconds. Stops after 30 minutes.",
             "The wait checks again 5 seconds later, shows the last result, and doesn't send again.");
         probe.Complete(1, open);
         Idle(owner);
@@ -556,7 +561,7 @@ internal static class ConnectionRecoveryChecks
         // A standalone check can be cancelled from the panel at once; its late answer is ignored.
         Command("session.checkconnection").Execute();
         Require(probe.Calls.Count == 1 && view.CancelCheckButton.Visibility == Visibility.Visible &&
-                Name(view.CancelCheckButton) == "Cancel connection check for Recovery list" && Titles().Contains(Stop) &&
+                Name(view.CancelCheckButton) == "Cancel check of the connection to Recovery list" && Titles().Contains(Stop) &&
                 !Command("session.checkconnection").CanExecute(), "A palette check runs once and can be stopped.");
         view.CancelCheckButton.Focus();
         Click(view.CancelCheckButton);

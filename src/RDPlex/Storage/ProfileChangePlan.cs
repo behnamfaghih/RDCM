@@ -22,9 +22,13 @@ public sealed record ProfileChangeRow(string Profile, string Action, string Reas
     public IReadOnlyList<string> Comparison { get; init; } = [];
     public bool HasChoices => Options.Count > 1;
     public bool HasComparison => Comparison.Count > 0;
+    /// <summary>For a connection that is simply added or removed: which one it is, instead of the same sentence on every row.</summary>
+    public string? Line { get; init; }
+    /// <summary>The text under the name.</summary>
+    public string Shown => Line ?? Reason;
 
-    public string AccessibleName => Comparison.Count == 0 ? $"{Profile}. {Action}. {Reason}"
-        : $"{Profile}. {Action}. {Reason} {string.Join(". ", Comparison)}.";
+    public string AccessibleName => Comparison.Count == 0 ? $"{Profile}. {Action}. {Shown}"
+        : $"{Profile}. {Action}. {Shown} {string.Join(". ", Comparison)}.";
 }
 
 /// <summary>What a reviewed plan does; the review dialog names its title and Apply button after it.</summary>
@@ -140,7 +144,7 @@ public sealed class ProfileChangePlan
                 byName.TryAdd(copy.Name.Trim(), copy);
                 result.Add(copy);
                 rows.Add(new(title, "Add as copy",
-                    $"Add this connection to {PreviewLabel(DisplayGroup(copy.Group))} as {Quoted(copy.Name)}, because {Quoted(named.Name)} is already {where} with a different configuration.{details}{RdcmOnlyNote(named, saved)}")
+                    $"Add this connection to {PreviewLabel(ShownGroup(copy.Group))} as {Quoted(copy.Name)}, because {Quoted(named.Name)} is already {where} with a different configuration.{details}{RdcmOnlyNote(named, saved)}")
                     { Options = options, Choice = choice, Comparison = comparison });
                 continue;
             }
@@ -153,7 +157,8 @@ public sealed class ProfileChangePlan
             ids.Add(profile.Id);
             byName.TryAdd(profile.Name.Trim(), profile);
             result.Add(profile);
-            rows.Add(new(title, "Add", $"Add this connection to {PreviewLabel(DisplayGroup(profile.Group))}.{details}"));
+            rows.Add(new(title, "Add", $"Add this connection to {PreviewLabel(ShownGroup(profile.Group))}.{details}")
+                { Line = Identify(profile) + AddedSettings(profile) });
         }
 
         var added = result.Count - current.Length;
@@ -234,7 +239,7 @@ public sealed class ProfileChangePlan
                 }, null)
                 : new RdpFileResult(entry.Text, null, entry.Problem)).ToArray(),
             new Dictionary<int, ImportChoice>(),
-            $"Each new connection is in {Quoted(DisplayGroup(group))}" +
+            $"Each new connection is in {Quoted(ShownGroup(group))}" +
             (username.Length > 0 ? $" with the user name {Quoted(username)}." : ".") + " Nothing is resolved or contacted.");
 
     private static ProfileChangePlan ImportRdp(ConnectionProfile[] current, RdpFileResult[] files,
@@ -415,7 +420,7 @@ public sealed class ProfileChangePlan
     private static string DescribeRdp(RdpFileResult file, ConnectionProfile profile)
     {
         var text = new System.Text.StringBuilder(
-            $"Add {PreviewLabel(profile.Address)} to {PreviewLabel(DisplayGroup(profile.Group))} from “{PreviewLabel(file.FileName)}”.");
+            $"Add {PreviewLabel(profile.Address)} to {PreviewLabel(ShownGroup(profile.Group))} from “{PreviewLabel(file.FileName)}”.");
         if (profile.Username.Length > 0) text.Append($" Username: {PreviewLabel(profile.Username)}.");
         if (file.RenamedFrom is { } original) text.Append($" Named “{PreviewLabel(profile.Name)}” because “{PreviewLabel(original)}” is already in use.");
         if (file.PasswordDiscarded) text.Append(" A saved password was discarded unread.");
@@ -436,6 +441,7 @@ public sealed class ProfileChangePlan
         var rows = new List<ProfileChangeRow>();
         var added = 0;
         var replaced = 0;
+        var kept = 0;
         var invalid = 0;
         for (var index = 0; index < saved.Count; index++)
         {
@@ -457,7 +463,8 @@ public sealed class ProfileChangePlan
             if (!previous.TryGetValue(profile!.Id, out var old))
             {
                 added++;
-                rows.Add(new(title, "Add", $"Bring back this connection in {PreviewLabel(DisplayGroup(profile.Group))}.{DescribeResources(profile.LocalResources)}{DescribeTags(profile.Tags)}{DescribeAddedGateway(profile.Gateway)}{DescribeAddedWake(profile.WakeOnLan)}"));
+                rows.Add(new(title, "Add", $"Bring back this connection in {PreviewLabel(ShownGroup(profile.Group))}.{DescribeResources(profile.LocalResources)}{DescribeTags(profile.Tags)}{DescribeAddedGateway(profile.Gateway)}{DescribeAddedWake(profile.WakeOnLan)}")
+                    { Line = Identify(profile) + AddedSettings(profile) });
             }
             else if (DescribeReplacement(old, profile) is { } changes)
             {
@@ -466,7 +473,8 @@ public sealed class ProfileChangePlan
             }
             else
             {
-                rows.Add(new(title, "Keep", "This connection already matches the recovery point."));
+                kept++;
+                rows.Add(new(title, "Keep", "This connection already matches the recovery point.") { Line = Identify(profile) });
             }
         }
 
@@ -479,10 +487,11 @@ public sealed class ProfileChangePlan
         foreach (var profile in current.Where(profile => !ids.Contains(profile.Id)))
         {
             removed++;
-            rows.Add(new(PreviewLabel(profile.Name), "Remove", $"This connection is absent from the recovery point.{DescribeTags(profile.Tags)}"));
+            rows.Add(new(PreviewLabel(profile.Name), "Remove", $"This connection is absent from the recovery point.{DescribeTags(profile.Tags)}")
+                { Line = Identify(profile) });
         }
         var hasChanges = added + replaced + removed > 0;
-        var summary = hasChanges ? $"{added} to add · {replaced} to replace · {removed} to remove"
+        var summary = hasChanges ? $"{added} to add · {replaced} to replace · {removed} to remove · {kept} to keep"
             : "Your connections already match this recovery point.";
         // What changes is read first; the connections that stay as they are follow.
         return new(current, result, [.. rows.OrderBy(row => row.Action == "Keep")], summary, hasChanges, isRestore: true);
@@ -503,6 +512,20 @@ public sealed class ProfileChangePlan
         string.IsNullOrWhiteSpace(profile?.Name) ? $"Entry {index + 1}" : PreviewLabel(profile.Name);
 
     private static string PreviewLabel(string value) => value.Length <= 160 ? value : $"{value[..159]}…";
+
+    /// <summary>Address, group and tags in one line, as the connection list has them.</summary>
+    private static string Identify(ConnectionProfile profile) => string.Join(" · ", new[]
+    {
+        PreviewLabel(profile.Address), PreviewLabel(ShownGroup(profile.Group)),
+        profile.Tags is { Count: > 0 } tags ? string.Join(", ", tags) : null
+    }.OfType<string>());
+
+    /// <summary>What else comes with an added connection, so nothing is added unseen.</summary>
+    private static string AddedSettings(ConnectionProfile profile) =>
+        $"{DescribeResources(profile.LocalResources)}{DescribeAddedGateway(profile.Gateway)}{DescribeAddedWake(profile.WakeOnLan)}" is { Length: > 0 } settings
+            ? $" ·{settings}" : "";
+
+    private static string ShownGroup(string group) => string.IsNullOrWhiteSpace(group) ? "Ungrouped" : GroupPath.Shown(group);
 
     private static string DisplayGroup(string group) => string.IsNullOrWhiteSpace(group) ? "Ungrouped" : group;
 
@@ -692,7 +715,8 @@ public sealed class ProfileChangePlan
             }
             removed.Add(profile.Id);
             rows.Add(new(PreviewLabel(profile.Name), "Remove",
-                $"Remove this saved connection from {PreviewLabel(DisplayGroup(profile.Group))}. It leaves Favourites and Recent; an open session stays connected.{DescribeTags(profile.Tags)}"));
+                $"Remove this saved connection from {PreviewLabel(ShownGroup(profile.Group))}. It leaves Favourites and Recent; an open session stays connected.{DescribeTags(profile.Tags)}")
+                { Line = Identify(profile) });
         }
         foreach (var _ in wanted)
         {
@@ -807,7 +831,11 @@ public sealed class ProfileChangePlan
     {
         var text = new System.Text.StringBuilder();
         if (!string.Equals(before.Group, after.Group, StringComparison.Ordinal))
-            text.Append($" Group: {PreviewLabel(DisplayGroup(before.Group))} → {PreviewLabel(after.Group)}.");
+        {
+            // Two spellings of one path read the same with room around the "/"; then they are shown as they are.
+            var (from, to) = (ShownGroup(before.Group), ShownGroup(after.Group));
+            text.Append(from == to ? $" Group: {PreviewLabel(before.Group)} → {PreviewLabel(after.Group)}." : $" Group: {PreviewLabel(from)} → {PreviewLabel(to)}.");
+        }
         if (!string.Equals(before.Username, after.Username, StringComparison.Ordinal))
             text.Append($" Username: {UsernameLabel(before.Username)} → {UsernameLabel(after.Username)}.");
         text.Append(DescribeTags(after.Tags, before.Tags, compare: true));
@@ -872,15 +900,15 @@ public sealed class ProfileChangePlan
             DescribeWakeOnLan(previous.WakeOnLan, saved.WakeOnLan);
         var fields = new[]
         {
-            previous.Name != saved.Name ? $"name (was {PreviewLabel(previous.Name)})" : null,
-            previous.Host != saved.Host || previous.Port != saved.Port ? $"address ({previous.Address} → {saved.Address})" : null,
+            previous.Name != saved.Name ? $"name from “{PreviewLabel(previous.Name)}” to “{PreviewLabel(saved.Name)}”" : null,
+            previous.Host != saved.Host || previous.Port != saved.Port ? $"address from {previous.Address} to {saved.Address}" : null,
             previous.Username != saved.Username ? "username" : null,
             DisplayGroup(previous.Group) != DisplayGroup(saved.Group) ? "group" : null,
             previous.Notes != saved.Notes ? "notes" : null
         }.OfType<string>().ToArray();
         return fields.Length == 0
             ? (metadataChanges.Length == 0 ? null : metadataChanges.TrimStart())
-            : $"Restore {string.Join(", ", fields)} from the recovery point.{metadataChanges}";
+            : $"Change {string.Join(", ", fields)}.{metadataChanges}";
     }
 
     private static string DescribeTags(IReadOnlyList<string>? tags, IReadOnlyList<string>? previous = null, bool compare = false)
@@ -912,7 +940,7 @@ public sealed class ProfileChangePlan
             parts.Add("Windows key combinations " + display.WindowsKeys switch
             {
                 WindowsKeyTarget.Remote => "on the remote computer",
-                WindowsKeyTarget.Local => "on this computer",
+                WindowsKeyTarget.Local => "on this PC",
                 _ => "set by a later version"
             });
         }

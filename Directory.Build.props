@@ -9,4 +9,8 @@
     <Company>Ben Faghih</Company>
     <Copyright>© 2026 Ben Faghih</Copyright>
   </PropertyGroup>
+  <!-- WPF draws selected text in the colours it's given, not under a tint: High Contrast needs Windows' own pair. -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="Switch.System.Windows.Controls.Text.UseAdornerForTextboxSelectionRendering" Value="false" />
+  </ItemGroup>
 </Project>

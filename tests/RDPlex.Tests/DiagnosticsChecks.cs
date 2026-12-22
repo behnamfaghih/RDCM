@@ -232,8 +232,8 @@ internal static class DiagnosticsChecks
                 Check(box.IsChecked == false && new CheckBoxAutomationPeer(box).GetName() == "Keep a diagnostic log" &&
                       AutomationProperties.GetHelpText(box).Length > 0 && box.IsTabStop && box.Focusable,
                     "the opt-in is unchecked, named, explained and keyboard reachable");
-                Check(new ButtonAutomationPeer(open).GetName() == "Open diagnostics folder" && open.IsTabStop,
-                    "Open diagnostics folder is named and keyboard reachable");
+                Check(new ButtonAutomationPeer(open).GetName() == "Open folder: Diagnostics folder" && open.IsTabStop,
+                    "Open folder is named after what it opens, and keyboard reachable");
 
                 box.IsChecked = true;
                 Idle(dialog);

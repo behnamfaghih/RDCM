@@ -15,7 +15,7 @@
         <Grid Grid.Row="1" Margin="12,0,0,0">
             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <ListBox x:Name="PageList" Style="{StaticResource PageNavigation}" VerticalAlignment="Top" Margin="0,0,20,0" AutomationProperties.Name="Pages of changes">
-                <local:PageItem Content="Details" Icon="&#xE70F;" />
+                <local:PageItem Content="Details" Icon="&#xE7F4;" />
                 <local:PageItem Content="Devices" Icon="&#xE772;" />
             </ListBox>
             <ScrollViewer x:Name="PageScroller" Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False">
@@ -26,14 +26,14 @@
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                 <StackPanel>
                                     <Label x:Name="GroupLabel" Content="_Group" Target="{Binding ElementName=GroupBox}" />
-                                    <ComboBox x:Name="GroupBox" IsEditable="True" IsTextSearchEnabled="False" AutomationProperties.Name="Group"
+                                    <ComboBox x:Name="GroupBox" IsEditable="True" IsTextSearchEnabled="False" local:UiAssist.Placeholder="Keep current" AutomationProperties.Name="Group"
                                               AutomationProperties.LabeledBy="{Binding ElementName=GroupLabel}" />
                                     <TextBlock x:Name="GroupCurrent" Style="{StaticResource FieldHintText}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <CheckBox x:Name="ChangeUsername" Content="Change _username" Style="{StaticResource FieldCheckBox}"
                                               Checked="ChangeUsername_Changed" Unchecked="ChangeUsername_Changed" AutomationProperties.Name="Change username" />
-                                    <TextBox x:Name="UsernameBox" IsEnabled="False" AutomationProperties.Name="Username for the selected connections"
+                                    <TextBox x:Name="UsernameBox" IsEnabled="False" local:UiAssist.Placeholder="Keep current" AutomationProperties.Name="Username for the selected connections"
                                              AutomationProperties.HelpText="Leave empty to clear the username. RDPlex never stores passwords." />
                                     <TextBlock x:Name="UsernameCurrent" Style="{StaticResource FieldHintText}" />
                                 </StackPanel>
@@ -66,7 +66,7 @@
                         <local:SettingRow Icon="&#xE720;" Title="M_icrophone" Description="Use this PC's microphone in the sessions">
                             <ComboBox x:Name="MicrophoneChoice" MinWidth="220" AutomationProperties.Name="Microphone redirection" />
                         </local:SettingRow>
-                        <TextBlock Text="Keep current leaves each connection's preference as it is." Style="{StaticResource FieldHintText}" />
+                        <TextBlock Text="Default uses Remote Desktop's own setting. A remote computer's policy can limit access." Style="{StaticResource FieldHintText}" />
                     </StackPanel>
                 </Grid>
             </ScrollViewer>

@@ -42,12 +42,12 @@ public sealed record ServerAuthenticationStatus(
 
     public string Describe() => Effective switch
     {
-        null => "Unknown: the effective server authentication level could not be confirmed",
+        null => "Unknown: whether the computer's identity is checked could not be confirmed",
         ServerAuthenticationMode.Off when Source == ServerAuthenticationSource.MachinePolicy =>
-            "Off: a policy on this PC connects even if the server's identity can't be verified",
-        ServerAuthenticationMode.Off => "Off: server identity verification is not enforced",
-        ServerAuthenticationMode.Required => "Required: the control requires successful server authentication",
-        _ => "Warn: asks before connecting to a server whose identity can't be verified"
+            "Off: a policy on this PC connects even if the computer's identity can't be verified",
+        ServerAuthenticationMode.Off => "Off: checking the computer's identity is not enforced",
+        ServerAuthenticationMode.Required => "Required: connects only when the computer's identity is verified",
+        _ => "Warn: asks before connecting to a computer whose identity can't be verified"
     };
 
     private static int Strength(ServerAuthenticationMode mode) => mode switch

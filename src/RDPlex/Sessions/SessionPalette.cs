@@ -8,6 +8,7 @@ internal enum SessionPaletteFilter
     Connected,
     Connecting,
     Reconnecting,
+    Waiting,
     Failed,
     Disconnected
 }
@@ -23,13 +24,17 @@ internal sealed record PaletteSession(
     bool IsCurrent,
     bool IsTemporary,
     bool IsClosing,
-    bool CanActivate)
+    bool CanActivate,
+    bool IsWaiting = false,
+    string? Environment = null)
 {
     internal SessionPaletteFilter Group => IsClosing ? SessionPaletteFilter.All : State switch
     {
         RdpSessionState.Connected => SessionPaletteFilter.Connected,
         RdpSessionState.Created or RdpSessionState.Connecting => SessionPaletteFilter.Connecting,
         RdpSessionState.AutoReconnecting or RdpSessionState.Reconnecting => SessionPaletteFilter.Reconnecting,
+        // It connects by itself as soon as its computer answers.
+        RdpSessionState.Failed when IsWaiting => SessionPaletteFilter.Waiting,
         RdpSessionState.Failed => SessionPaletteFilter.Failed,
         RdpSessionState.Disconnected => SessionPaletteFilter.Disconnected,
         _ => SessionPaletteFilter.All
@@ -41,7 +46,7 @@ internal sealed record PaletteSession(
         RdpSessionState.Reconnecting => "Reconnecting",
         RdpSessionState.Disconnecting => "Disconnecting",
         RdpSessionState.Disconnected when EndReason == RdpEndReason.RemoteEnded => "Remote session ended",
-        RdpSessionState.Failed when Failure is { } failure => $"Failed · {FailureLabel(failure)}",
+        RdpSessionState.Failed when !IsWaiting && Failure is { } failure => $"Failed · {FailureLabel(failure)}",
         _ => Group.ToString()
     };
 
@@ -68,12 +73,16 @@ internal sealed class SessionPaletteRow(PaletteSession session) : INotifyPropert
     public string Title => Session.Name;
     public string Subtitle => Session.StateLabel + (Session.IsCurrent ? " · Current" : "") +
         (Session.IsTemporary ? " · Temporary" : "");
+    public string Tip => $"{Title}\n{Subtitle}";
     public string Icon => "\uE8A7";
     public string Label => $"Tab {Session.TabNumber}";
     public string? Shortcut => null;
     public IReadOnlyList<string> ShortcutKeys => [];
     public bool CanActivate => Session.CanActivate;
-    public string AutomationName => $"{Title}, {Session.StateLabel.Replace(" · ", ", ")}" +
+    public PaletteItemKind Kind => PaletteItemKind.Session;
+    public IReadOnlyList<string> Details => [];
+    public string? Environment => Session.Environment;
+    public string AutomationName => $"{Title}, {(Environment is { Length: > 0 } ? $"{Environment} environment, " : "")}{Session.StateLabel.Replace(" · ", ", ")}" +
         (Session.IsCurrent ? ", current session" : "") + (Session.IsTemporary ? ", temporary session" : "") +
         $", tab {Session.TabNumber}";
 

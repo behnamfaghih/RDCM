@@ -43,6 +43,9 @@ public sealed class AppCommand
 {
     public required string Id { get; init; }
     public required string Title { get; init; }
+
+    /// <summary>The title in the shortcut reference, where the heading above it already says what it acts on; null uses <see cref="Title"/>.</summary>
+    public string? ReferenceTitle { get; init; }
     public required string Category { get; init; }
     public string Icon { get; init; } = "\uE756";
     public Shortcut? Shortcut { get; init; }

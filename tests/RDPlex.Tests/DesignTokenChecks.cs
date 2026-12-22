@@ -420,7 +420,8 @@ internal static class DesignTokenChecks
             {
                 ThemeManager.Apply(theme);
                 var palette = ActivePalette(theme);
-                var editor = Place(new ProfileDialog());
+                // With a gateway: without one its settings are off, and faint.
+                var editor = Place(new ProfileDialog(new ConnectionProfile { Name = "Synthetic", Host = "server.example.test", Gateway = new() { Host = "gateway.example.test" } }));
                 try
                 {
                     editor.Show();

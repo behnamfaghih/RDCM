@@ -53,13 +53,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _templateStore = new TemplateStore(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(store.FilePath))!, "templates.json"));
         _savedViewStore = new SavedViewStore(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(store.FilePath))!, "savedviews.json"));
         InitializeComponent();
-        StorageNote.ToolTip = $"Connections are stored locally in {DataLocation.DisplayFolder}. RDPlex never saves passwords: " +
+        StorageNote.ToolTip = $"Connections are stored locally in {DataLocation.DisplayFolder}. RDPlex never stores passwords: " +
             "Windows signs you in, and Windows may remember the sign-in in Credential Manager.";
         ThemeManager.TrackWindow(this);
         LoadSettings();
         InitializeDiagnosticLog();
         RestoreWindowPlacement();
         WindowPlacer.Track(this);
+        WindowFocus.Track(this, () => (WorkspaceTabs.SelectedItem as TabItem)?.Content as SessionView, () => WorkspaceTabs.SelectedItem as TabItem);
         ApplySidebar();
         InitializeStrip();
         ThemeManager.Apply(_settings.Appearance);
@@ -644,7 +645,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         AllowTabDrag(tab);
 
         view.StatusTextBlock.SetBinding(TextBlock.TextProperty, new Binding(nameof(WorkspaceTab.Status)) { Source = tab });
-        AutomationProperties.SetHelpText(view.StatusTextBlock, $"{identity.Name} session status");
+        AutomationProperties.SetHelpText(view.StatusTextBlock, $"{SessionLabel(tab)} session status");
 
         view.SetIdentity(SessionLabel(tab), identity);
         view.MoreButton.Click += (_, _) => ShowSessionMenu(tab, view.MoreButton);
@@ -654,12 +655,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         view.AppControlsButton.Tag = tab;
         view.AppControlsButton.Click += FocusApplication_Click;
         AutomationProperties.SetName(view.AppControlsButton,
-            $"Return focus to RDPlex controls from {identity.Name} remote desktop");
+            $"Release keyboard from {SessionLabel(tab)} remote desktop");
         tab.AppControlsButton = view.AppControlsButton;
 
         // B16: shown only while the session is in a window of its own.
         view.MoveBackButton.Click += (_, _) => MoveBackToTabs(tab);
-        AutomationProperties.SetName(view.MoveBackButton, $"Move {SessionLabel(tab)} back to tabs");
+        AutomationProperties.SetName(view.MoveBackButton, $"Move back to tabs: {SessionLabel(tab)}");
 
         WireFullScreenButton(tab, view.FullScreenButton);
         session.FullScreenChanged += _ => Dispatcher.BeginInvoke(new Action(() => OnFullScreenChanged(tab)));
@@ -667,13 +668,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         view.PanelPrimaryButton.Tag = tab;
         view.PanelPrimaryButton.Click += ReconnectTab_Click;
-        AutomationProperties.SetName(view.PanelPrimaryButton, $"Reconnect {identity.Name} session");
         view.PanelCancelButton.Tag = tab;
         view.PanelCancelButton.Click += DisconnectTab_Click;
-        AutomationProperties.SetName(view.PanelCancelButton, $"Cancel connecting to {identity.Name}");
+        AutomationProperties.SetName(view.PanelCancelButton, $"Cancel connecting to {SessionLabel(tab)}");
         view.PanelCloseButton.Tag = tab;
         view.PanelCloseButton.Click += CloseTab_Click;
-        AutomationProperties.SetName(view.PanelCloseButton, $"Close {identity.Name} session tab");
+        AutomationProperties.SetName(view.PanelCloseButton, $"Close tab: {SessionLabel(tab)}");
         view.StatusMessage += message => StatusText.Text = message;
         WireRecovery(tab);
 
@@ -682,7 +682,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         resolutionPicker.DisplayMemberPath = nameof(RemoteResolution.Label);
         resolutionPicker.SelectedItem = startResolution;
         resolutionPicker.Tag = tab;
-        AutomationProperties.SetName(resolutionPicker, $"Resolution for {identity.Name} remote session");
+        AutomationProperties.SetName(resolutionPicker, $"Resolution for {SessionLabel(tab)} remote session");
         resolutionPicker.SelectionChanged += ResolutionPicker_SelectionChanged;
         tab.ResolutionPicker = resolutionPicker;
 
@@ -691,7 +691,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         scalePicker.DisplayMemberPath = nameof(RemoteScale.Label);
         scalePicker.SelectedItem = startScale;
         scalePicker.Tag = tab;
-        AutomationProperties.SetName(scalePicker, $"DPI scale for {identity.Name} remote session");
+        AutomationProperties.SetName(scalePicker, $"DPI scale for {SessionLabel(tab)} remote session");
         scalePicker.SelectionChanged += ScalePicker_SelectionChanged;
         tab.ScalePicker = scalePicker;
 
@@ -795,7 +795,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         if (WorkspaceTabs.SelectedItem == tab.Container)
         {
-            StatusText.Text = $"{SessionLabel(tab)}: {PublicStatus(tab, snapshot)}";
+            ShowSessionStatus(tab);
         }
         else if (previousState != snapshot.State &&
                  (snapshot.State is RdpSessionState.Failed or RdpSessionState.AutoReconnecting ||
@@ -807,40 +807,29 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (snapshot.ServerAuthentication is { IsWeakened: true } weakened && weakened != previousServerAuthentication)
         {
             StatusText.Text = weakened.Effective == ServerAuthenticationMode.Off
-                ? "Server identity verification is off. Open Security for details."
-                : "Server identity enforcement could not be confirmed. Open Security for details.";
+                ? "The computer's identity isn't checked. Open Security for details."
+                : "RDPlex couldn't confirm that the computer's identity is checked. Open Security for details.";
         }
     }
 
     /// <summary>State, name, environment and close. The name gives way when the strip is short of room (<see cref="SessionTabsPanel"/>).</summary>
-    private Grid CreateTabHeader(WorkspaceTab tab, SessionIdentity identity)
+    private TabHeaderPanel CreateTabHeader(WorkspaceTab tab, SessionIdentity identity)
     {
-        var header = new Grid { VerticalAlignment = VerticalAlignment.Center };
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.ColumnDefinitions.Add(new ColumnDefinition());
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        void Add(UIElement part, int column)
-        {
-            Grid.SetColumn(part, column);
-            header.Children.Add(part);
-        }
-
+        var header = new TabHeaderPanel { VerticalAlignment = VerticalAlignment.Center };
         tab.HeaderMark = new SessionMark { Margin = new Thickness(0, 0, 8, 0) };
-        Add(tab.HeaderMark, 0);
+        header.Children.Add(tab.HeaderMark);
 
         tab.HeaderLabel = new TabName
         {
             FullName = identity.Name,
             VerticalAlignment = VerticalAlignment.Center,
-            MaxWidth = 180,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Left
         };
-        Add(tab.HeaderLabel, 1);
+        header.Children.Add(tab.HeaderLabel);
 
         // A15: the environment as text after the name (collapsed when none).
         tab.HeaderBadge = new EnvironmentBadge { Environment = identity.Environment, ShowsDot = false, Margin = new Thickness(8, 0, 0, 0) };
-        Add(tab.HeaderBadge, 2);
+        header.Children.Add(tab.HeaderBadge);
 
         var closeButton = new Button
         {
@@ -849,9 +838,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             Tag = tab,
             ToolTip = "Close tab (Ctrl+W)"
         };
-        AutomationProperties.SetName(closeButton, $"Close {identity.Name} session tab");
+        AutomationProperties.SetName(closeButton, $"Close {SessionLabel(tab)} session tab");
         closeButton.Click += CloseTab_Click;
-        Add(closeButton, 3);
+        header.Children.Add(closeButton);
         return header;
     }
 
@@ -1284,14 +1273,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private System.Windows.Controls.ContextMenu CreateSessionContextMenu(WorkspaceTab tab)
     {
         var menu = new System.Windows.Controls.ContextMenu();
-        var focus = CreateMenuItem("Focus remote desktop", $"Focus {tab.Identity.Name} remote desktop",
-            "\uE7F4", null, (_, _) => tab.Session.FocusRemoteDesktop());
+        var focus = CreateMenuItem("Focus remote desktop", $"Focus {SessionLabel(tab)} remote desktop",
+            "\uE8B0", null, (_, _) => tab.Session.FocusRemoteDesktop());
         var fullScreen = CreateMenuItem("Full screen", $"Show {SessionLabel(tab)} session full screen",
             "\uE740", null, (_, _) => EnterFullScreen(tab));
         ToolTipService.SetShowOnDisabled(fullScreen, true);
-        var reconnect = CreateMenuItem("Reconnect", $"Reconnect {tab.Identity.Name} session",
+        var reconnect = CreateMenuItem("Reconnect", $"Reconnect: {SessionLabel(tab)} session",
             "\uE72C", null, (_, _) => ReconnectTab(tab));
-        var disconnect = CreateMenuItem("Disconnect", $"Disconnect {tab.Identity.Name} session",
+        var disconnect = CreateMenuItem("Disconnect", $"Disconnect {SessionLabel(tab)} session",
             "\uE73B", null, (_, _) => tab.Session.DisconnectSession());
         menu.Items.Add(focus);
         menu.Items.Add(fullScreen);
@@ -1307,9 +1296,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             menu.Items.Add(saveAs);
         }
         // B12: move the tab within the strip.
-        var moveLeft = CreateMenuItem("Move left", $"Move {SessionLabel(tab)} tab left", "\uE76B", _commands.Get("session.moveleft").DisplayShortcut,
+        var moveLeft = CreateMenuItem("Move tab left", $"Move {SessionLabel(tab)} tab left", "\uE76B", _commands.Get("session.moveleft").DisplayShortcut,
             (_, _) => MoveTab(tab, Tabs.IndexOf(tab) - 1));
-        var moveRight = CreateMenuItem("Move right", $"Move {SessionLabel(tab)} tab right", "\uE76C", _commands.Get("session.moveright").DisplayShortcut,
+        var moveRight = CreateMenuItem("Move tab right", $"Move {SessionLabel(tab)} tab right", "\uE76C", _commands.Get("session.moveright").DisplayShortcut,
             (_, _) => MoveTab(tab, Tabs.IndexOf(tab) + 1));
         // B16: the session in a window of its own, and back.
         var newWindow = CreateMenuItem("Move to new window", $"Move {SessionLabel(tab)} to a new window", "\uE8A7", null,
@@ -1324,7 +1313,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         menu.Items.Add(newWindow);
         menu.Items.Add(backToTabs);
         menu.Items.Add(new Separator());
-        menu.Items.Add(CreateMenuItem("Close", $"Close {tab.Identity.Name} session tab",
+        menu.Items.Add(CreateMenuItem("Close", $"Close {SessionLabel(tab)} session tab",
             "\uE711", "Ctrl+W", (_, _) => CloseTab(tab, confirm: true)));
         menu.Opened += (_, _) =>
         {
@@ -1335,6 +1324,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             fullScreen.ToolTip = fullScreenReason ?? SessionFullScreen.Help;
             AutomationProperties.SetHelpText(fullScreen, fullScreenReason ?? SessionFullScreen.Help);
             reconnect.IsEnabled = CanReconnect(state) && !tab.PendingClose;
+            // As the page of a session that failed says it.
+            var again = state == RdpSessionState.Failed ? "Try again" : "Reconnect";
+            reconnect.Header = again;
+            AutomationProperties.SetName(reconnect, $"{again}: {SessionLabel(tab)} session");
             disconnect.IsEnabled = CanDisconnect(state);
             if (saveAs is not null) saveAs.IsEnabled = !tab.PendingClose;
             moveLeft.IsEnabled = Tabs.IndexOf(tab) > 0;
@@ -1371,10 +1364,19 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private static string SessionLabel(WorkspaceTab tab) =>
         tab.Identity.IsTransient ? $"Private Quick Connect {tab.PrivateSessionNumber}" : tab.Identity.Name;
 
+    /// <summary>A session's own line in the status bar, remembered with its session so that a later change replaces only this line.</summary>
+    private void ShowSessionStatus(WorkspaceTab tab)
+    {
+        _sessionStatusOf = tab.Identity.SessionId;
+        StatusText.Text = _sessionStatus = $"{SessionLabel(tab)}: {(tab.Snapshot is { } snapshot ? PublicStatus(tab, snapshot) : tab.Status)}";
+    }
+
     /// <summary>What the status bar says about a session: its message, or only its state when the message could name a private address.</summary>
     private static string PublicStatus(WorkspaceTab tab, RdpSessionSnapshot snapshot) =>
-        tab.Identity.IsTransient ? SessionIndicator.Describe(SessionIndicator.For(snapshot.State))
-        // In the words of the session's own panel; what Windows reported can be several lines long.
+        // A failure in the words of the session's own page, which a check or a wait changes. They are fixed and never name an address.
+        snapshot.State == RdpSessionState.Failed && tab.View is { } view ? view.StateTitle.Text
+        : tab.Identity.IsTransient ? SessionIndicator.Describe(SessionIndicator.For(snapshot.State))
+        // What Windows reported can be several lines long.
         : snapshot is { State: RdpSessionState.Failed, Failure: { } failure }
             ? RdpFailureClassifier.Describe(failure.Category, snapshot.EndReason, snapshot.Identity.Port).Title
         : snapshot.Message;
@@ -1461,7 +1463,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         if (sender == WorkspaceTabs && WorkspaceTabs.SelectedItem is TabItem { Tag: WorkspaceTab tab } item)
         {
-            StatusText.Text = $"{SessionLabel(tab)}: {(tab.Snapshot is { } snapshot ? PublicStatus(tab, snapshot) : tab.Status)}";
+            ShowSessionStatus(tab);
             item.BringIntoView();
         }
         if (sender == WorkspaceTabs && ReferenceEquals(e.Source, WorkspaceTabs) && _homeReady)
@@ -1540,6 +1542,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     "multiple" => count > 1,
                     _ => item.IsEnabled
                 };
+                // What can't be done with this many isn't listed: the commands for several, or the ones for one.
+                if (item.Tag is "single" or "multiple") item.Visibility = count > 1 == item.Tag is "multiple" ? Visibility.Visible : Visibility.Collapsed;
             }
             AutomationProperties.SetName(ListRemoveMenuItem,
                 count > 1 ? $"Remove {count} selected connections" : "Remove selected connection");

@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:RDCM"
-        Title="Create workspace backup" Width="600" Height="640" MinWidth="480" MinHeight="360" ShowInTaskbar="False"
+        Title="Back up workspace" Width="680" Height="640" MinWidth="480" MinHeight="360" ShowInTaskbar="False"
         Style="{StaticResource AppWindowStyle}">
     <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions>
@@ -10,37 +10,38 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <StackPanel Margin="24,20,24,16">
-            <TextBlock Text="Create workspace backup" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
+        <StackPanel Margin="24,20,24,12">
+            <TextBlock x:Name="BackupHeading" Text="Back up workspace" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
             <Border x:Name="ReviewStatus" Margin="0,4,0,0" />
         </StackPanel>
 
         <!-- Before and after the review: what is happening, in the middle. The status moves to the header for the review. -->
-        <StackPanel x:Name="WorkingState" Grid.Row="1" Width="320" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,32">
-            <local:Glyph x:Name="WorkingGlyph" Text="&#xE7B8;" Style="{StaticResource IconGlyph}" FontSize="36" Foreground="{DynamicResource SecondaryText}"
+        <StackPanel x:Name="WorkingState" Grid.Row="1" Width="440" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,32">
+            <local:Glyph x:Name="WorkingGlyph" Text="&#xE74E;" Style="{StaticResource IconGlyph}" FontSize="36" Foreground="{DynamicResource SecondaryText}"
                          HorizontalAlignment="Center" Margin="0,0,0,16" />
             <Border x:Name="WorkingStatus">
                 <TextBlock x:Name="BackupStatus" Text="Preparing workspace…" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.LiveSetting="Polite" />
             </Border>
-            <ProgressBar x:Name="BackupProgressBar" Height="4" Margin="0,16,0,0" IsIndeterminate="True"
+            <!-- The finished file and its folder, which can be copied. -->
+            <TextBox x:Name="SavedPlace" Style="{StaticResource SelectableText}" IsTabStop="True" TextAlignment="Center" Foreground="{DynamicResource SecondaryText}"
+                     Margin="0,8,0,0" Visibility="Collapsed" AutomationProperties.Name="Backup file" />
+            <ProgressBar x:Name="BackupProgressBar" Height="4" Width="320" Margin="0,16,0,0" IsIndeterminate="True"
                          AutomationProperties.Name="Workspace backup progress" Visibility="Collapsed" />
         </StackPanel>
 
         <ScrollViewer x:Name="Review" Grid.Row="1" Visibility="Collapsed" Focusable="False"
                       HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="24,0,24,16">
-                <Border Style="{StaticResource Card}" Margin="0,0,0,4" Padding="20,16">
+            <StackPanel Margin="24,0,24,12">
+                <Border Style="{StaticResource Card}" Margin="0,0,0,4" Padding="20,12">
                     <StackPanel>
                         <TextBlock x:Name="BackupCounts" Style="{StaticResource BodyStrongText}" TextWrapping="Wrap"
                                    Focusable="True" FocusVisualStyle="{StaticResource FocusRing}" />
-                        <TextBlock Text="Preferences included" Style="{StaticResource BodyStrongText}" Margin="0,12,0,2" AutomationProperties.HeadingLevel="Level2" />
-                        <TextBlock x:Name="PortablePreferences" Text="Theme, row density, whether the connection list is shown, and collapsed groups."
-                                   Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Focusable="True" FocusVisualStyle="{StaticResource FocusRing}"
-                                   AutomationProperties.Name="Preferences included. Theme, row density, whether the connection list is shown, and collapsed groups." />
-                        <TextBlock Text="Not included" Style="{StaticResource BodyStrongText}" Margin="0,12,0,2" AutomationProperties.HeadingLevel="Level2" />
-                        <TextBlock x:Name="ExcludedData" Text="Passwords and stored credentials, recent history, open sessions, window placement and recovery history."
-                                   Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Focusable="True" FocusVisualStyle="{StaticResource FocusRing}"
-                                   AutomationProperties.Name="Not included. Passwords and stored credentials, recent history, open sessions, window placement and recovery history." />
+                        <TextBlock x:Name="PortablePreferences" Margin="0,2,0,0" Text="And your preferences: theme, row density, whether the list is shown and collapsed groups."
+                                   Style="{StaticResource CaptionText}" TextWrapping="Wrap" Focusable="True" FocusVisualStyle="{StaticResource FocusRing}"
+                                   AutomationProperties.Name="Preferences included. Theme, row density, whether the list is shown and collapsed groups." />
+                        <TextBlock Text="Not included" Style="{StaticResource BodyStrongText}" Margin="0,8,0,2" AutomationProperties.HeadingLevel="Level2" />
+                        <TextBlock x:Name="ExcludedData"
+                                   Style="{StaticResource CaptionText}" TextWrapping="Wrap" Focusable="True" FocusVisualStyle="{StaticResource FocusRing}" />
                     </StackPanel>
                 </Border>
                 <local:SettingRow Icon="&#xE70B;" Title="Include _notes" Description="Notes can hold sensitive text">
@@ -48,7 +49,7 @@
                               AutomationProperties.HelpText="Connection Notes may contain sensitive free text. Select to include all connection Notes in the backup."
                               Checked="NotesChanged" Unchecked="NotesChanged" />
                 </local:SettingRow>
-                <TextBlock x:Name="NotesWarning" Visibility="Collapsed" Style="{StaticResource CaptionText}" Foreground="{DynamicResource WarningBrush}" Margin="20,2,0,8"
+                <TextBlock x:Name="NotesWarning" Visibility="Collapsed" Style="{StaticResource CaptionText}" Foreground="{DynamicResource WarningBrush}" Margin="0,4,0,8"
                            Text="Connection Notes may contain sensitive free text and will be included in this backup."
                            TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                 <local:SettingRow Icon="&#xE72E;" Title="_Protect with a passphrase" Description="Encrypts the backup. A forgotten passphrase can't be recovered.">
@@ -72,22 +73,22 @@
                             </StackPanel>
                         </Grid>
                         <TextBlock x:Name="PassphraseError" Style="{StaticResource FieldErrorText}" />
-                        <TextBlock Style="{StaticResource FieldHintText}" Text="The passphrase isn't saved anywhere." />
                     </StackPanel>
                 </Border>
+                <DockPanel x:Name="PlaintextNotice" Margin="0,8,0,0">
+                    <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE7BA;" FontSize="{DynamicResource FontSizeCaption}"
+                                 Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Top" Margin="0,3,8,0" />
+                    <TextBlock x:Name="PlaintextWarning" TextWrapping="Wrap" Focusable="True" Style="{StaticResource CaptionText}" FocusVisualStyle="{StaticResource FocusRing}"
+                               Text="This backup won't be encrypted. Anyone who has the file can read what's in it, such as addresses and usernames." />
+                </DockPanel>
             </StackPanel>
         </ScrollViewer>
 
         <Border Grid.Row="2" Style="{StaticResource DialogFooter}">
-            <StackPanel>
-                <TextBlock x:Name="PlaintextWarning" TextWrapping="Wrap" Focusable="True" Margin="0,0,0,12" Style="{StaticResource CaptionText}"
-                           FocusVisualStyle="{StaticResource FocusRing}" Visibility="Collapsed"
-                           Text="This backup isn't encrypted. It holds server addresses, Windows account names, groups, tags, saved views and template names, so keep it private." />
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button x:Name="CancelBackup" Content="_Cancel" Click="Cancel_Click" Style="{StaticResource DialogButton}" />
-                    <Button x:Name="ChooseLocation" Content="Choose _location…" MinWidth="137" IsDefault="True" Margin="8,0,0,0"
-                            Click="ChooseLocation_Click" Visibility="Collapsed" Style="{StaticResource DialogAccentButton}" />
-                </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="CancelBackup" Content="_Cancel" Click="Cancel_Click" Style="{StaticResource DialogButton}" />
+                <Button x:Name="ChooseLocation" Content="Choose _location" MinWidth="137" IsDefault="True" Margin="8,0,0,0"
+                        Click="ChooseLocation_Click" Visibility="Collapsed" Style="{StaticResource DialogAccentButton}" />
             </StackPanel>
         </Border>
     </Grid>

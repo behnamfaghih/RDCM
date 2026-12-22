@@ -103,8 +103,8 @@ internal static class TabOrderChecks
             menu.PlacementTarget = alpha.Container;
             menu.IsOpen = true;
             Idle(window);
-            var moveLeft = menu.Items.OfType<MenuItem>().Single(item => AccessText(item) == "Move left");
-            var moveRight = menu.Items.OfType<MenuItem>().Single(item => AccessText(item) == "Move right");
+            var moveLeft = menu.Items.OfType<MenuItem>().Single(item => AccessText(item) == "Move tab left");
+            var moveRight = menu.Items.OfType<MenuItem>().Single(item => AccessText(item) == "Move tab right");
             Require(moveLeft.IsEnabled && moveRight.IsEnabled && Equals(moveLeft.InputGestureText, "Ctrl+Shift+Page Up") &&
                     Equals(moveRight.InputGestureText, "Ctrl+Shift+Page Down"),
                 "The tab menu has Move left and Move right with their shortcuts.");
@@ -161,7 +161,7 @@ internal static class TabOrderChecks
             left.Execute();
             var quickStatus = status.Text;
             var quickNames = quick.Container.ContextMenu.Items.OfType<MenuItem>()
-                .Where(item => AccessText(item) is "Move left" or "Move right")
+                .Where(item => AccessText(item) is "Move tab left" or "Move tab right")
                 .Select(item => System.Windows.Automation.AutomationProperties.GetName(item)).ToArray();
             Require(quickStatus == "Moved Private Quick Connect 1 to position 3 of 4." &&
                     quickNames.SequenceEqual(["Move Private Quick Connect 1 tab left", "Move Private Quick Connect 1 tab right"]),
@@ -449,6 +449,12 @@ internal static class TabOrderChecks
             Require(quickWindow is { Title: "Private Quick Connect 1 - RDPlex" } && !AutomationProperties.GetName(quickWindow).Contains("127.0.0.1") &&
                     shown.Any(text => text.Contains("Private Quick Connect 1")) && !shown.Any(text => text.Contains("127.0.0.1")),
                 $"A Quick Connect session's window and placeholder use its private label ({quickWindow?.Title}; {string.Join(" | ", shown)}).");
+            // Nor do the names of what is on its page and in its toolbar; the three on the page say whose they are.
+            var quickView = quick.View!;
+            var names = HomeChecks.Descendants<System.Windows.Controls.Control>(quickView).Select(AutomationProperties.GetName).ToList();
+            var page = new[] { quickView.PanelPrimaryButton, quickView.PanelCloseButton, quickView.PanelCancelButton }.Select(AutomationProperties.GetName).ToList();
+            Require(page.All(name => name.Contains("Private Quick Connect 1")) && !names.Concat(page).Any(name => name.Contains("127.0.0.1")),
+                $"The controls of a Quick Connect session use its private label ({string.Join(" | ", page.Concat(names.Where(name => name.Contains("127.0.0.1"))))}).");
             deadline = DateTime.UtcNow.AddSeconds(20);
             while (window.Tabs.Any(tab => tab.Session.HasActiveSession) && DateTime.UtcNow < deadline) Idle(window);
             window.Close();

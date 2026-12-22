@@ -31,17 +31,19 @@ public partial class BulkEditDialog : Window
         WindowPlacer.TrackDialog(this);
         _pages = new PageNavigator(this, PageList, PageScroller, DetailsPage, DevicesPage);
         var shared = SharedProfileValues.From(selected);
-        SelectionSummary.Text = $"{selected.Count} connections selected. Fields you leave unchanged keep each connection's own value. " +
+        string[] names = [.. selected.Select(profile => profile.Name)];
+        SelectionSummary.ToolTip = ChosenConnections.List(names);
+        SelectionSummary.Text = $"{selected.Count} connections: {ChosenConnections.Describe(names)}. Fields you leave unchanged keep each connection's own value. " +
             "You review every change before it's saved.";
 
         GroupBox.ItemsSource = groups.Select(group => group.Trim()).Where(group => group.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).ToArray();
         GroupCurrent.Text = shared.Group is { } group
-            ? $"All are in {Quote(group)}. Leave blank to keep it."
-            : "Groups are mixed. Leave blank to keep each connection's group.";
+            ? $"All are in {Quote(string.Join(" / ", GroupPath.Segments(group)))}."
+            : "Groups are mixed.";
         UsernameCurrent.Text = shared.Username switch
         {
-            null => "Usernames are mixed. They stay as they are unless you change them.",
+            null => "Usernames are mixed.",
             "" => "None of them has a username.",
             var name => $"All use {Quote(name)}."
         };
@@ -49,10 +51,10 @@ public partial class BulkEditDialog : Window
             (shared.AnyTags.Count > shared.CommonTags.Count
                 ? $" On some: {Join(shared.AnyTags.Where(tag => !ProfileTags.Contains(shared.CommonTags, tag)))}."
                 : "");
-        AutomationProperties.SetHelpText(GroupBox, GroupCurrent.Text);
+        AutomationProperties.SetHelpText(GroupBox, $"{GroupCurrent.Text} Leave empty to keep each connection's group.");
         AutomationProperties.SetHelpText(ChangeUsername, UsernameCurrent.Text);
         RemoveTagsField.MaxTags = int.MaxValue;
-        UiAssist.SetPlaceholder(RemoveTagsField.Input, "Tag to remove");
+        UiAssist.SetPlaceholder(RemoveTagsField.Input, "Remove a tag");
         foreach (var (field, name) in new[] { (AddTagsField, "Add tags"), (RemoveTagsField, "Remove tags") })
         {
             field.Input.ItemsSource = shared.AnyTags;
@@ -94,6 +96,7 @@ public partial class BulkEditDialog : Window
     private void ChangeUsername_Changed(object sender, RoutedEventArgs e)
     {
         UsernameBox.IsEnabled = ChangeUsername.IsChecked == true;
+        UiAssist.SetPlaceholder(UsernameBox, UsernameBox.IsEnabled ? "Empty removes the username" : "Keep current");
         if (UsernameBox.IsEnabled && IsLoaded) UsernameBox.Focus();
     }
 

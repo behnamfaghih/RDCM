@@ -30,6 +30,14 @@ public partial class ExportDialog : Window
         AllOption.Content = $"_All connections ({all.Count})";
         SelectedOption.Content = $"_Selected connections ({selected.Count})";
         SelectedOption.IsEnabled = selected.Count > 0;
+        if (selected.Count > 0)
+        {
+            string[] names = [.. selected.Select(profile => profile.Name)];
+            SelectedNames.Text = ChosenConnections.Describe(names);
+            SelectedOption.ToolTip = SelectedNames.ToolTip = ChosenConnections.List(names);
+            SelectedNames.Visibility = Visibility.Visible;
+            System.Windows.Automation.AutomationProperties.SetHelpText(SelectedOption, SelectedNames.Text);
+        }
         // One pass counts each group with the groups inside it, matched as InGroup matches them (case ignored), so a
         // group written in two cases is offered once with the count that is exported.
         var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);

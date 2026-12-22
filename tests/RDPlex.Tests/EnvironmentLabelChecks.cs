@@ -92,7 +92,7 @@ internal static class EnvironmentLabelChecks
                 {
                     Find<Button>(manager, name);
                 }
-                var done = Descendants<Button>(manager).Single(button => button.Content as string == "Done");
+                var done = Descendants<Button>(manager).Single(button => button.Content as string == "Close");
                 Check(done.IsVisible && done.IsCancel, "Done stays available with no selection");
                 var apply = Find<Button>(manager, "ApplyTemplateButton");
                 Check(apply.Visibility == Visibility.Collapsed && manager.ApplyRequested is null,

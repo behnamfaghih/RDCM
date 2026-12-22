@@ -47,10 +47,12 @@ public partial class SettingsDialog : Window
         _setConfirmProduction = setConfirmProduction;
         _setReopenSessions = setReopenSessions;
         InitializeComponent();
+        VersionText.Text = typeof(SettingsDialog).Assembly.GetName().Version?.ToString(3) ?? "";
         ThemeManager.TrackWindow(this);
         WindowPlacer.TrackDialog(this);
         _pages = new PageNavigator(this, PageList, PageScroller, AppearancePage, ConnectionsPage, HelpPage);
         ThemeBox.ItemsSource = Themes;
+        if (ThemeManager.IsHighContrast) ThemeRow.Description = "Used once Windows' contrast theme is off";
         DensityBox.ItemsSource = Densities;
         // An unrecognised saved value shows as System but isn't changed until the user picks a theme.
         ThemeBox.SelectedValue = Themes.Any(choice => choice.Value == appearance) ? appearance : "System";

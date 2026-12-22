@@ -67,6 +67,7 @@ internal static partial class LiveScenarioChecks
             {
                 problems.Add($"round {round} out: {outState}");
             }
+            if (round == 1) LeaveAndReturn(separate, tab, "its own window", result, problems);
 
             LiveLabChecks.Enter($"b16: round {round} back", TimeSpan.FromSeconds(60));
             commands.Get("session.backtotabs").Execute();
@@ -83,6 +84,7 @@ internal static partial class LiveScenarioChecks
             {
                 problems.Add($"round {round} back: {backState}");
             }
+            if (round == 1) LeaveAndReturn(window, tab, "the main window", result, problems);
         }
 
         var (handles1, gdi1, user1) = SpikeResources();
@@ -94,13 +96,45 @@ internal static partial class LiveScenarioChecks
         if (problems.Count == 0)
         {
             result.Pass($"{SpikeRounds} moves to a new window and back to tabs: still connected, same control, no new OnConnected, " +
-                        $"keyboard in the session after each move and after a click, {display.UpdatesSent - updates0} display updates, " +
+                        $"keyboard in the session after each move, after a click and after another window was used, {display.UpdatesSent - updates0} display updates, " +
                         $"handles {handles1 - handles0:+0;-0}, GDI {gdi1 - gdi0:+0;-0}, USER {user1 - user0:+0;-0} (synthetic clicks)");
         }
         else
         {
             result.Fail(string.Join("; ", problems));
         }
+    }
+
+    /// <summary>
+    /// Another window is used for a moment, then the session's again: the session gets the keyboard back, also when the last
+    /// element its window remembers is a button that is hidden by now, as Reconnect is once it has connected.
+    /// </summary>
+    private static void LeaveAndReturn(Window used, WorkspaceTab tab, string where, ScenarioResult result, List<string> problems)
+    {
+        System.Windows.Input.FocusManager.SetFocusedElement(used, tab.View!.PanelPrimaryButton);
+        SyntheticInput.ClickCenterOf(tab.Session.Handle);
+        var before = LiveLabChecks.PumpUntil(() => SessionHasKeyboard(tab.Session), TimeSpan.FromSeconds(3));
+        var remembered = System.Windows.Input.FocusManager.GetFocusedElement(used)?.GetType().Name ?? "nothing";
+        var text = new System.Windows.Controls.TextBox();
+        var note = new Window { Content = text, Width = 240, Height = 120, Left = used.Left, Top = used.Top, ShowInTaskbar = false };
+        bool left, back;
+        try
+        {
+            note.Show();
+            note.Activate();
+            text.Focus();
+            left = LiveLabChecks.PumpUntil(() => note.IsActive && !SessionHasKeyboard(tab.Session), TimeSpan.FromSeconds(3));
+            used.Activate();
+            back = LiveLabChecks.PumpUntil(() => SessionHasKeyboard(tab.Session), TimeSpan.FromSeconds(3));
+            LiveLabChecks.Pump(TimeSpan.FromMilliseconds(500));
+            back &= SessionHasKeyboard(tab.Session);
+        }
+        finally { note.Close(); }
+        var state = $"keyboard in the session {before}, gone while another window was used {left}, back afterwards {back}, the window remembered {remembered}, still {tab.Session.Snapshot.State}";
+        result.Note($"left and used again, {where}", state);
+        // In its own window nothing else could have taken the hidden button's place, so the step tests what it says.
+        if (used is SessionWindow && remembered != "Button") problems.Add($"left and used again, {where}: the window remembered {remembered}, not the hidden button");
+        if (!before || !left || !back || tab.Session.Snapshot.State != RdpSessionState.Connected) problems.Add($"left and used again, {where}: {state}");
     }
 
     private static double Distance(MonitorDescription monitor, Window window)

@@ -16,8 +16,8 @@
                     <Label Content="_Search and filters" Target="{Binding ElementName=ViewSearchBox}" Margin="0,16,0,8" />
                     <TextBox x:Name="ViewSearchBox" TextWrapping="Wrap" MinHeight="60" MaxHeight="110" VerticalContentAlignment="Top" Padding="8,7"
                              VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Saved view search and filters" />
-                    <Button Content="Add filters…" Click="Filters_Click" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE71C;" HorizontalAlignment="Left" Margin="-8,4,0,0" />
-                    <Label Content="Connection _list" Target="{Binding ElementName=ViewModeBox}" Margin="0,12,0,8" />
+                    <Button Content="Add filters" Click="Filters_Click" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE71C;" HorizontalAlignment="Left" Margin="-8,4,0,0" />
+                    <Label Content="_List" Target="{Binding ElementName=ViewModeBox}" Margin="0,12,0,8" />
                     <ComboBox x:Name="ViewModeBox" DisplayMemberPath="Label" SelectedValuePath="Mode" SelectionChanged="Mode_Changed"
                               AutomationProperties.Name="Saved view connection list" />
                     <TextBlock x:Name="ViewSortText" Style="{StaticResource FieldHintText}" />
