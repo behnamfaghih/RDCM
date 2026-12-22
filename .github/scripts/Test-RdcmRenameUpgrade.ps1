@@ -1,15 +1,16 @@
 #Requires -Version 7.2
 <#
-  Rename upgrade (TD-14) on a disposable GitHub-hosted windows-2022 runner. The published 2.4.0 MSI installs RDCM.exe and
-  the "RDCM - Remote Connection Manager" shortcut; the candidate built from this source installs RDPlex.exe and the
-  "RDPlex" shortcut as new components, and its major upgrade must take the old ones away. Synthetic data only, silent
-  installs, no remote connection:
-    1. Download the published 2.4.0 MSI (SHA-256 pinned; stops on a mismatch before the MSI is opened).
+  Upgrade from a published release on a disposable GitHub-hosted windows-2022 runner. -From 2.4.0 is the rename upgrade
+  (TD-14): the published 2.4.0 MSI installs RDCM.exe and the "RDCM - Remote Connection Manager" shortcut; the candidate
+  built from this source installs RDPlex.exe and the "RDPlex" shortcut as new components, and its major upgrade must take
+  the old ones away. -From 2.5.0 is the upgrade from the first RDPlex release, which has the candidate's file and shortcut
+  names, so the candidate must be a later version. Synthetic data only, silent installs, no remote connection:
+    1. Download the published MSI (SHA-256 pinned; stops on a mismatch before the MSI is opened).
     2. Seed synthetic data in %LOCALAPPDATA%\RDCM and record each file's SHA-256.
-    3. Install 2.4.0: RDCM.exe 2.4.0.0, the old shortcut, the old installer key, one Apps & features entry.
-    4. Install the candidate: the RDPlex files with its version and no RDCM file, the old shortcut gone, RDPlex.lnk
-       pointing at RDPlex.exe, one Apps & features entry "RDPlex", Software\RDPlex\Installer instead of
-       Software\RDCM\Installer, and every data file byte-identical.
+    3. Install the published release: its files and version, its shortcut, its installer key, one Apps & features entry.
+    4. Install the candidate: the RDPlex files with its version and no RDCM file, any old shortcut gone, RDPlex.lnk
+       pointing at RDPlex.exe, one Apps & features entry "RDPlex", Software\RDPlex\Installer (instead of
+       Software\RDCM\Installer from 2.4.0), and every data file byte-identical.
     5. Start RDPlex.exe: a top-level window titled "RDPlex" within 60 s, closed normally within 30 s.
     6. Uninstall the candidate: install folder, Apps & features entry, installer key and shortcut gone; the data kept.
   Writes rename-upgrade-results.json, end-state.json and the msiexec logs to -LogRoot, and a summary to the job summary.
@@ -17,26 +18,37 @@
 param(
     [Parameter(Mandatory = $true)] [string] $CandidateDir,  # RDPlex-<version>-win-x64.msi + publish-sha256.txt
     [Parameter(Mandatory = $true)] [string] $LogRoot,
+    [ValidateSet('2.4.0', '2.5.0')] [string] $From = '2.4.0',
     [switch] $ConfirmDisposableRunner
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-$PublishedUrl = 'https://github.com/behnamfaghih/RDPlex/releases/download/v2.4.0/RDCM-2.4.0-win-x64.msi'
-$PublishedSha = '03722d91b805911e305d23d53fcd9fcfa118b4182334adaa4ec3ef9f79fc5214'
 $UpgradeCode  = '{D947A4CF-AA53-4997-B8AC-96D8B44CD780}'   # installer/Package.wxs, the same in every version
 $OldFiles     = 'RDCM.exe', 'RDCM.dll', 'RDCM.runtimeconfig.json', 'RDCM.deps.json'
 $NewFiles     = 'RDPlex.exe', 'RDPlex.dll', 'RDPlex.runtimeconfig.json', 'RDPlex.deps.json'
 $AppProcesses = 'RDPlex', 'RDCM'
-$OldName      = 'RDCM - Remote Connection Manager'   # 2.4.0's product name, shortcut and Apps & features entry
 $NewName      = 'RDPlex'                             # the candidate's, and its main window's title
+# The published releases, pinned. Name is the product name, shortcut and Apps & features entry.
+$source = @{
+    '2.4.0' = @{ Url = 'https://github.com/behnamfaghih/RDPlex/releases/download/v2.4.0/RDCM-2.4.0-win-x64.msi'
+                 Sha = '03722d91b805911e305d23d53fcd9fcfa118b4182334adaa4ec3ef9f79fc5214'; Files = $OldFiles
+                 Name = 'RDCM - Remote Connection Manager'; Key = 'HKCU:\Software\RDCM\Installer' }
+    '2.5.0' = @{ Url = 'https://github.com/behnamfaghih/RDPlex/releases/download/v2.5.0/RDPlex-2.5.0-win-x64.msi'
+                 Sha = '3ab8d7e81be56cd67b88f4cdc9a069cec4efbf9fec6a330edd2adda9671a0682'; Files = $NewFiles
+                 Name = 'RDPlex'; Key = 'HKCU:\Software\RDPlex\Installer' }
+}[$From]
+$PublishedUrl = $source.Url
+$PublishedSha = $source.Sha
+$OldName      = $source.Name
+$Renamed      = $OldName -cne $NewName               # 2.4.0: the upgrade also renames
 $installDir   = Join-Path $env:LOCALAPPDATA 'Programs\RDCM'   # the folder keeps its name (TD-14)
 $userdata     = Join-Path $env:LOCALAPPDATA 'RDCM'
 $startMenu    = [Environment]::GetFolderPath([Environment+SpecialFolder]::Programs)   # per-user ProgramMenuFolder
 $OldShortcut  = Join-Path $startMenu "$OldName.lnk"
 $NewShortcut  = Join-Path $startMenu "$NewName.lnk"
-$OldKey       = 'HKCU:\Software\RDCM\Installer'
+$OldKey       = $source.Key
 $NewKey       = 'HKCU:\Software\RDPlex\Installer'
 
 $results = [Collections.Generic.List[object]]::new()
@@ -55,7 +67,7 @@ function Get-Sha([string] $Path) { (Get-FileHash -LiteralPath $Path -Algorithm S
 # --- Safeguards: disposable hosted runner only -----------------------------------------------------------------------
 if (-not $ConfirmDisposableRunner -or $env:GITHUB_ACTIONS -ne 'true' -or
     $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:ImageOS -ne 'win22') {
-    throw 'Refusing to run: this check installs and removes RDCM 2.4.0 and RDPlex and writes their data. It needs a disposable GitHub-hosted windows-2022 runner and -ConfirmDisposableRunner.'
+    throw "Refusing to run: this check installs and removes the published $From and RDPlex and writes their data. It needs a disposable GitHub-hosted windows-2022 runner and -ConfirmDisposableRunner."
 }
 if (Test-Path -LiteralPath $LogRoot) { throw "Log folder already exists: $LogRoot" }
 New-Item -ItemType Directory -Path $LogRoot | Out-Null
@@ -195,18 +207,18 @@ try {
     Check 'No product for the UpgradeCode and no Apps & features entry' (@(Get-RelatedProducts).Count -eq 0 -and @(Get-UninstallEntries).Count -eq 0)
     Check 'User data folder absent or empty' (-not (Test-Path -LiteralPath $userdata) -or @(Get-ChildItem -LiteralPath $userdata -Force).Count -eq 0)
 
-    # 1. The published 2.4.0 MSI, pinned; the candidate built in this job.
-    $download = Join-Path $env:RUNNER_TEMP ('rdcm-2.4.0-' + [guid]::NewGuid().ToString('N'))
+    # 1. The published MSI, pinned; the candidate built in this job.
+    $download = Join-Path $env:RUNNER_TEMP ("rdcm-$From-" + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $download | Out-Null
-    $publishedMsi = Join-Path $download 'RDCM-2.4.0-win-x64.msi'
+    $publishedMsi = Join-Path $download (Split-Path $PublishedUrl -Leaf)
     Invoke-WebRequest -Uri $PublishedUrl -OutFile $publishedMsi -TimeoutSec 180
-    $published = Get-Package $publishedMsi '1 Published 2.4.0' $PublishedSha '' $OldFiles   # stops on a pin mismatch
-    Check "1 Published package is '$OldName' 2.4.0" ($published.Name -ceq $OldName -and $published.Version -eq '2.4.0') "'$($published.Name)' $($published.Version)"
+    $published = Get-Package $publishedMsi "1 Published $From" $PublishedSha '' $source.Files   # stops on a pin mismatch
+    Check "1 Published package is '$OldName' $From" ($published.Name -ceq $OldName -and $published.Version -eq $From) "'$($published.Name)' $($published.Version)"
     $candidateMsi = @(Get-ChildItem -LiteralPath $CandidateDir -Filter 'RDPlex-*-win-x64.msi' -File)
     Check '1 One candidate MSI' ($candidateMsi.Count -eq 1) (($candidateMsi | ForEach-Object Name) -join ', ')
     $candidate = Get-Package $candidateMsi[0].FullName '1 Candidate' '' (Join-Path $CandidateDir 'publish-sha256.txt') $NewFiles
-    Check "1 Candidate is '$NewName' 2.4.0 or later with its own ProductCode" ($candidate.Name -ceq $NewName -and
-        [version]$candidate.Version -ge [version]'2.4.0' -and $candidate.Code -ne $published.Code) "'$($candidate.Name)' $($candidate.Version) $($candidate.Code)"
+    Check "1 Candidate is '$NewName' later than $From with its own ProductCode" ($candidate.Name -ceq $NewName -and
+        [version]$candidate.Version -gt [version]$From -and $candidate.Code -ne $published.Code) "'$($candidate.Name)' $($candidate.Version) $($candidate.Code)"
     [GC]::Collect(); [GC]::WaitForPendingFinalizers()   # release the read-only package handles
 
     # 2. Synthetic data: fictional profiles on example.test and 192.0.2.0/24, settings, and two sentinels.
@@ -223,23 +235,28 @@ try {
     $script:data = Get-DataHashes
     Check '2 Synthetic profiles, settings and two sentinels written' ($script:data.Count -eq 4) (@($script:data.Keys) -join ', ')
 
-    # 3. The published 2.4.0.
-    Install-Msi '3-install-published-2.4.0' $published
-    Assert-Files $published '3 After the 2.4.0 install'
-    Assert-Shortcut '3 After the 2.4.0 install' $OldShortcut $published.Exe
-    Check "3 After the 2.4.0 install: no $NewName.lnk" (-not (Test-Path -LiteralPath $NewShortcut))
-    Check "3 After the 2.4.0 install: $OldKey present, $NewKey absent" ((Test-Path -LiteralPath $OldKey) -and -not (Test-Path -LiteralPath $NewKey))
-    Assert-AppsEntry $published '3 After the 2.4.0 install'
-    Assert-Data '3 After the 2.4.0 install'
+    # 3. The published release.
+    Install-Msi "3-install-published-$From" $published
+    Assert-Files $published "3 After the $From install"
+    Assert-Shortcut "3 After the $From install" $OldShortcut $published.Exe
+    if ($Renamed) {
+        Check "3 After the $From install: no $NewName.lnk" (-not (Test-Path -LiteralPath $NewShortcut))
+        Check "3 After the $From install: $OldKey present, $NewKey absent" ((Test-Path -LiteralPath $OldKey) -and -not (Test-Path -LiteralPath $NewKey))
+    }
+    else {
+        Check "3 After the $From install: $NewKey present" (Test-Path -LiteralPath $NewKey)
+    }
+    Assert-AppsEntry $published "3 After the $From install"
+    Assert-Data "3 After the $From install"
 
-    # 4. The candidate: a major upgrade that installs the RDPlex components, then removes 2.4.0 with its own.
+    # 4. The candidate: a major upgrade that installs its components, then removes the published release with its own.
     Install-Msi '4-upgrade-to-candidate' $candidate
     Assert-Files $candidate '4 After the upgrade'
-    Check "4 After the upgrade: $OldName.lnk removed" (-not (Test-Path -LiteralPath $OldShortcut))
+    if ($Renamed) { Check "4 After the upgrade: $OldName.lnk removed" (-not (Test-Path -LiteralPath $OldShortcut)) }
     Assert-Shortcut '4 After the upgrade' $NewShortcut $candidate.Exe
     Assert-AppsEntry $candidate '4 After the upgrade'
     Check "4 After the upgrade: $NewKey present" (Test-Path -LiteralPath $NewKey)
-    Check "4 After the upgrade: $OldKey removed" (-not (Test-Path -LiteralPath $OldKey))
+    if ($Renamed) { Check "4 After the upgrade: $OldKey removed" (-not (Test-Path -LiteralPath $OldKey)) }
     Assert-Data '4 After the upgrade'
 
     # 5. The upgraded app starts on the kept data and closes normally.
@@ -292,11 +309,11 @@ finally {
         dataFiles        = @(if (Test-Path -LiteralPath $userdata) { Get-ChildItem -LiteralPath $userdata -File -Force -Recurse | ForEach-Object { [IO.Path]::GetRelativePath($userdata, $_.FullName) } })
     }
     $state | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $LogRoot 'end-state.json') -Encoding utf8NoBOM
-    $summary = @('## RDPlex rename upgrade from the published 2.4.0', '',
+    $summary = @("## RDPlex upgrade from the published $From", '',
         "PASS $(@($results | Where-Object Outcome -eq 'PASS').Count) · FAIL $(@($results | Where-Object Outcome -eq 'FAIL').Count)", '',
         '| Outcome | Check | Detail |', '|---|---|---|') +
         @($results | ForEach-Object { "| $($_.Outcome) | $($_.Check) | $($_.Detail -replace '\|', '/') |" }) +
-        @('', 'Synthetic data only, silent installs, no remote connection. Not covered here: a taskbar pin of RDCM.exe, the installer''s close prompts, the restart path.')
+        @('', 'Synthetic data only, silent installs, no remote connection. Not covered here: a taskbar pin, the installer''s close prompts, the restart path.')
     if ($env:GITHUB_STEP_SUMMARY) { $summary | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 }
     $results | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $LogRoot 'rename-upgrade-results.json') -Encoding utf8NoBOM
 }

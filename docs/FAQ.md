@@ -80,7 +80,7 @@ The simplest full backup is a copy of that folder made while RDPlex is closed. *
 
 - **MSI:** **Settings > Apps > Installed apps** (**Apps & features** on Windows 10) **> RDPlex > Uninstall** (**RDCM - Remote Connection Manager** in 2.4 and older).
 - **ZIP:** close RDPlex and delete its folder.
-- **Microsoft Store:** uninstall it like any Store app (**RDCM - Remote Connection Manager** until the Store has 2.5.0).
+- **Microsoft Store:** uninstall it like any Store app (it was listed as **RDCM - Remote Connection Manager** before the 2.5.0 update).
 
 Uninstalling keeps your data folder, so a reinstall picks up where you left off. To remove everything, also delete the data folder above (both folders if you moved from the MSI to the Store version), and remove the sign-ins Windows remembered that you no longer need from **Credential Manager > Windows Credentials**: `TERMSRV/<computer>` entries, and entries named after an RD Gateway. Remote Desktop Connection shares these entries, so keep the ones it still uses. Windows also keeps RDPlex's taskbar jump list, which shows connection names, in your profile; delete your connections in RDPlex before uninstalling to empty it.
 

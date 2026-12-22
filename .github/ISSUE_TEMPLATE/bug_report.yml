@@ -11,7 +11,7 @@ body:
     attributes:
       label: RDPlex version
       description: "Shown in Settings > Apps > Installed apps (Apps & features on Windows 10), in the ZIP's file name, or in a failed tab's **Copy details**."
-      placeholder: "2.5.0"
+      placeholder: "2.6.0"
     validations:
       required: true
   - type: input

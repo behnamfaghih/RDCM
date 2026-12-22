@@ -27,7 +27,7 @@ internal static class DialogTemplateChecks
     // Copy rule 2: buttons name their outcome, so a footer never says only OK, Yes or No.
     private static readonly string[] VagueLabels = ["OK", "Yes", "No"];
 
-    // Windows that aren't dialogs: the main window and the Go to… palette.
+    // Windows that aren't dialogs: the main window, the Go to… palette and a session's own window.
     private static readonly Type[] NotDialogs = [typeof(MainWindow), typeof(CommandPalette), typeof(SessionWindow)];
 
     public static void Template()

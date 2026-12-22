@@ -157,13 +157,20 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  # TD-14: the published 2.4.0 MSI (RDCM.exe, the "RDCM - Remote Connection Manager" shortcut) upgraded to the candidate
-  # (RDPlex.exe, the "RDPlex" shortcut, new components): the old files and shortcut gone, one Apps & features entry, the
-  # data kept, RDPlex starts and closes, and the uninstall keeps the data. Synthetic data only, silent installs.
+  # The published MSIs upgraded to the candidate. From 2.4.0 (TD-14, RDCM.exe and the "RDCM - Remote Connection Manager"
+  # shortcut to RDPlex.exe and the "RDPlex" shortcut): the old files and shortcut gone. From 2.5.0, the first RDPlex
+  # release: the same names, a later version. Both: one Apps & features entry, the data kept, RDPlex starts and closes,
+  # and the uninstall keeps the data. Synthetic data only, silent installs.
   rename-upgrade:
-    name: Rename upgrade from 2.4.0 (windows-2022)
+    name: Upgrade from the published ${{ matrix.from }} (windows-2022)
     runs-on: windows-2022
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        from: ['2.4.0', '2.5.0']
+    env:
+      UPGRADE_FROM: ${{ matrix.from }}
     defaults:
       run:
         shell: pwsh
@@ -190,21 +197,22 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "git status failed ($LASTEXITCODE)" }
           if ($changed) { $changed | Write-Host; throw 'Tracked files changed while building the candidate.' }
 
-      - name: Upgrade the published 2.4.0 to the candidate
+      - name: Upgrade the published release to the candidate
         timeout-minutes: 20
         run: |
           $params = @{
             CandidateDir            = Join-Path $env:RUNNER_TEMP 'rdcm-rename-candidate'
-            LogRoot                 = Join-Path $env:RUNNER_TEMP "rdcm-rename-upgrade-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+            LogRoot                 = Join-Path $env:RUNNER_TEMP "rdcm-rename-upgrade-$env:UPGRADE_FROM-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+            From                    = $env:UPGRADE_FROM
             ConfirmDisposableRunner = $true
           }
           ./.github/scripts/Test-RdcmRenameUpgrade.ps1 @params
 
-      - name: Upload rename upgrade logs
+      - name: Upload upgrade logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rdplex-rename-upgrade-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/rdcm-rename-upgrade-${{ github.run_id }}-${{ github.run_attempt }}/
+          name: rdplex-upgrade-from-${{ matrix.from }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rdcm-rename-upgrade-${{ matrix.from }}-${{ github.run_id }}-${{ github.run_attempt }}/
           if-no-files-found: warn
           retention-days: 14
