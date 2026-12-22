@@ -84,7 +84,7 @@ internal static class ScreenshotTour
             StartStallGuard(new WindowInteropHelper(window).Handle);
 
             Begin("capturing the dialogs", TimeSpan.FromMinutes(4));
-            WithoutTabs(window);
+            foreach (var theme in Themes) { SetTheme(window, theme); Probe(window, "theme " + theme); }
             WithTabs(window);
         }
         finally
@@ -268,12 +268,15 @@ internal static class ScreenshotTour
     {
         // Branch computers whose addresses are documentation ones (RFC 5737): nothing answers, so Remote Desktop is honestly
         // still connecting when the overview is taken, and no remote desktop is shown.
+        Probe(window, "before dark");
         SetTheme(window, "Dark");
+        Probe(window, "after dark");
         Begin("opening the branch tabs", TimeSpan.FromMinutes(1));
         var tabs = new[] { "Brisbane branch server", "Warehouse kiosk 01", "Perth front desk", "Perth branch server" }
-            .Select(name => OpenTab(window, name)).ToList();
+            .Select(name => { var tab = OpenTab(window, name); Probe(window, "opened " + name); return tab; }).ToList();
         // Home with the four sessions in the title bar shows more of RDPlex than a session that is still connecting.
         ((TabControl)window.FindName("WorkspaceTabs")).SelectedItem = window.FindName("HomeTab");
+        Pump(TimeSpan.FromSeconds(0.5)); Probe(window, "home");
         ((ListBox)window.FindName("ConnectionsList")).ScrollIntoView(Profile(window, "Backup server"));
         Select(window, Profile(window, "Build agent 01"));
         Pump(TimeSpan.FromSeconds(1));
@@ -287,7 +290,9 @@ internal static class ScreenshotTour
         {
             SetTheme(window, theme);
             RequireConnecting();
+            Probe(window, "before overview " + theme);
             Shot($"overview-{theme.ToLowerInvariant()}", window);
+            Probe(window, "after overview " + theme);
             // A tab here only goes from connecting to failed, so connecting after the capture means connecting during it.
             RequireConnecting();
         }
@@ -314,7 +319,9 @@ internal static class ScreenshotTour
         Pump(TimeSpan.FromSeconds(7));
         foreach (var theme in Themes)
         {
+            Probe(window, "before recovery " + theme);
             SetTheme(window, theme);
+            Probe(window, "recovery " + theme);
             Shot($"failure-recovery-{theme.ToLowerInvariant()}", window);
         }
 
@@ -384,6 +391,36 @@ internal static class ScreenshotTour
         dialog.Height = height;
         dialog.Top = owner.Top + (owner.ActualHeight - height) / 2;
         dialog.Left = owner.Left + (owner.ActualWidth - dialog.ActualWidth) / 2;
+    }
+
+    [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent, EnumProc callback, IntPtr state);
+    private delegate bool EnumProc(IntPtr window, IntPtr state);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr window, System.Text.StringBuilder text, int size);
+    private static int _probe;
+
+    private static void Probe(MainWindow window, string step)
+    {
+        var handle = new WindowInteropHelper(window).Handle;
+        var (outer, frame) = Bounds(handle);
+        using var printed = Capture(handle);
+        using var screen = new Drawing.Bitmap(frame.Width, frame.Height);
+        using (var graphics = Drawing.Graphics.FromImage(screen)) graphics.CopyFromScreen(frame.Location, Drawing.Point.Empty, frame.Size);
+        string Edge(Drawing.Bitmap picture) => string.Join(" ", new[] { 100, 400, 700, 890 }.Select(y =>
+        {
+            var width = picture.Width; var last = picture.GetPixel(width - 2, y); var inner = picture.GetPixel(width - 20, y);
+            var strip = 0;
+            while (strip < 60 && Math.Abs(picture.GetPixel(width - 2 - strip, y).R - last.R) < 6) strip++;
+            return $"{y}:{inner.R}/{last.R}/{strip}";
+        }));
+        Console.WriteLine($"PROBE {++_probe} {step}: outer {outer} frame {frame} content {((FrameworkElement)window.Content).ActualWidth} print [{Edge(printed)}] screen [{Edge(screen)}]");
+        printed.Save(Path.Combine(_output, $"probe-{_probe:00}-print.png")); screen.Save(Path.Combine(_output, $"probe-{_probe:00}-screen.png"));
+        if (_probe is 1 or 6 or 12)
+            EnumChildWindows(handle, (child, _) =>
+            {
+                var name = new System.Text.StringBuilder(200); GetClassName(child, name, 200); GetWindowRect(child, out var r);
+                Console.WriteLine($"  child {name} visible {IsWindowVisible(child)} {r.ToRectangle()}"); return true;
+            }, IntPtr.Zero);
     }
 
     private static void RequireStandardColours()
