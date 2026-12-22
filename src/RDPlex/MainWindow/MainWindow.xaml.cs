@@ -60,7 +60,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         InitializeDiagnosticLog();
         RestoreWindowPlacement();
         WindowPlacer.Track(this);
-        WindowFocus.Track(this, () => WorkspaceTabs.SelectedItem as TabItem);
+        WindowFocus.Track(this, () => (WorkspaceTabs.SelectedItem as TabItem)?.Content as SessionView, () => WorkspaceTabs.SelectedItem as TabItem);
         ApplySidebar();
         InitializeStrip();
         ThemeManager.Apply(_settings.Appearance);

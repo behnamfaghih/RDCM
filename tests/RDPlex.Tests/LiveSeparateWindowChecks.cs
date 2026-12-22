@@ -132,6 +132,8 @@ internal static partial class LiveScenarioChecks
         finally { note.Close(); }
         var state = $"keyboard in the session {before}, gone while another window was used {left}, back afterwards {back}, the window remembered {remembered}, still {tab.Session.Snapshot.State}";
         result.Note($"left and used again, {where}", state);
+        // In its own window nothing else could have taken the hidden button's place, so the step tests what it says.
+        if (used is SessionWindow && remembered != "Button") problems.Add($"left and used again, {where}: the window remembered {remembered}, not the hidden button");
         if (!before || !left || !back || tab.Session.Snapshot.State != RdpSessionState.Connected) problems.Add($"left and used again, {where}: {state}");
     }
 

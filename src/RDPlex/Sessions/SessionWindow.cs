@@ -30,7 +30,7 @@ internal sealed class SessionWindow : Window
         Content = view;
         SetLabel(label);
         ThemeManager.TrackWindow(this);
-        WindowFocus.Track(this, () => (Content as SessionView)?.FocusTargetWhenSessionHides);
+        WindowFocus.Track(this, () => Content as SessionView, () => (Content as SessionView)?.FocusTargetWhenSessionHides);
     }
 
     /// <summary>The user closed the window: the main window closes the session's tab, after asking when it's active.</summary>

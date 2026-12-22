@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -26,16 +25,20 @@ internal static class WindowFocus
 
     /// <summary>
     /// Each time the window is used again: when the element it remembers can't have the keyboard any more, or is a tab that
-    /// isn't the selected one now (WPF would select it), <paramref name="instead"/> gets it. A remote desktop that had the
-    /// keyboard and is still shown gets it back from WPF, whatever element the window remembers from before.
+    /// isn't the selected one now (WPF would select it), <paramref name="instead"/> gets it. When the remote desktop of
+    /// <paramref name="session"/> had the keyboard and the same one is still shown, WPF gives it back to that one, whatever
+    /// element the window remembers from before.
     /// </summary>
-    public static void Track(Window window, Func<UIElement?> instead)
+    public static void Track(Window window, Func<SessionView?> session, Func<UIElement?> instead)
     {
-        var desktop = IntPtr.Zero;
-        window.Deactivated += (_, _) => desktop = HostedWindowWithKeyboard(new WindowInteropHelper(window).Handle);
+        SessionView? left = null;
+        // No element has the keyboard while a remote desktop has it, and none any more when the window is being minimised.
+        window.Deactivated += (_, _) => left = Keyboard.FocusedElement is null or HwndHost ? session() : null;
         window.Activated += (_, _) =>
         {
-            if (desktop != IntPtr.Zero && IsWindowVisible(desktop)) return;
+            var before = left;
+            left = null;
+            if (before is { ShowsDesktop: true } && ReferenceEquals(before, session())) return;
             if (FocusManager.GetFocusedElement(window) is UIElement remembered &&
                 (remembered is TabItem { IsSelected: false } || !remembered.IsEnabled || !remembered.IsVisible))
             {
@@ -43,21 +46,4 @@ internal static class WindowFocus
             }
         };
     }
-
-    /// <summary>
-    /// The window directly inside <paramref name="window"/> that has the keyboard in it, or zero while WPF has it. A session
-    /// keeps that one when it reconnects; what is inside it is new then.
-    /// </summary>
-    private static IntPtr HostedWindowWithKeyboard(IntPtr window)
-    {
-        var inside = GetFocus();
-        if (window == IntPtr.Zero || !IsChild(window, inside)) return IntPtr.Zero;
-        while (GetParent(inside) is var parent && parent != window && parent != IntPtr.Zero) inside = parent;
-        return inside;
-    }
-
-    [DllImport("user32.dll")] private static extern IntPtr GetFocus();
-    [DllImport("user32.dll")] private static extern IntPtr GetParent(IntPtr window);
-    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsChild(IntPtr parent, IntPtr window);
-    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsWindowVisible(IntPtr window);
 }

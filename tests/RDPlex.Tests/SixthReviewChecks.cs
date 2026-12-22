@@ -98,8 +98,9 @@ internal static class SixthReviewChecks
 
             // The other way round: a window with a live session is left and used again. The button that connected it is hidden
             // since then, but the window can still remember it; the remote desktop had the keyboard and gets it back.
-            void LeaveAndReturn(Window used, SessionView shown, EmbeddedRdpControl control, Action<RdpSessionState> set, string where)
+            void LeaveAndReturn(Window used, SessionView shown, EmbeddedRdpControl control, Action<RdpSessionState> set, string where, bool minimise)
             {
+                if (minimise) where += ", minimised in between,";
                 set(RdpSessionState.Disconnected);
                 used.Activate();
                 shown.PanelPrimaryButton.Focus();
@@ -109,17 +110,37 @@ internal static class SixthReviewChecks
                 var inside = NativeInput.Create(control.Handle);
                 NativeInput.Give(inside);
                 HomeChecks.Idle(used);
-                if (!pressed || !NativeInput.Has(inside) || !Typing())
+                var given = NativeInput.Has(inside);
+                if (minimise) used.WindowState = WindowState.Minimized;
+                if (!pressed || !given || !Typing())
                 {
-                    Console.WriteLine($"  (not checked: a live session {where} whose window is used again, because the windows didn't get the keyboard; {pressed}, {NativeInput.Has(inside)})");
+                    Console.WriteLine($"  (not checked: a live session {where} whose window is used again, because the windows didn't get the keyboard; {pressed}, {given})");
+                    used.WindowState = WindowState.Normal;
                     return;
                 }
+                if (minimise) used.WindowState = WindowState.Normal;
                 used.Activate();
                 HomeChecks.Idle(used);
                 // WPF names the host; which of the control's windows gets it is the remote desktop's own business.
                 Expect(NativeInput.IsIn(control.Handle) || System.Windows.Input.Keyboard.FocusedElement is System.Windows.Forms.Integration.WindowsFormsHost, $"a remote desktop {where} that had the keyboard has it again when its window is used again, not {System.Windows.Input.Keyboard.FocusedElement?.ToString() ?? "nothing"}");
             }
-            LeaveAndReturn(window, view, session, Set, "in a tab");
+            foreach (var minimise in new[] { false, true }) LeaveAndReturn(window, view, session, Set, "in a tab", minimise);
+
+            // From the jump list: another session is opened and the window comes forward at once, before it is laid out again.
+            NativeInput.Give(NativeInput.Create(session.Handle));
+            HomeChecks.Idle(window);
+            if (NativeInput.IsIn(session.Handle) && Typing())
+            {
+                var second = open("Charlie");
+                ((TabControl)window.FindName("WorkspaceTabs")).SelectedItem = second.Container;
+                window.Activate();
+                HomeChecks.Idle(window);
+                Expect(second.Container.IsSelected && second.Container.IsKeyboardFocusWithin && !NativeInput.IsIn(session.Handle),
+                    $"a session opened from elsewhere has the keyboard, not the one before it ({System.Windows.Input.Keyboard.FocusedElement?.ToString() ?? "nothing"}, in the first one's desktop {NativeInput.IsIn(session.Handle)})");
+            }
+            else Console.WriteLine("  (not checked: a session opened from elsewhere while another had the keyboard, because the windows didn't get it)");
+            ((TabControl)window.FindName("WorkspaceTabs")).SelectedItem = tab.Container;
+            HomeChecks.Idle(window);
 
             // The same in a window of its own, where there is no tab to go to.
             var moved = new SessionView();
@@ -144,11 +165,14 @@ internal static class SixthReviewChecks
                 using var own = new EmbeddedRdpControl(tab.Identity);
                 moved.AttachSession(own, new System.Windows.Forms.Integration.WindowsFormsHost { Child = own });
                 var next = 2;
-                LeaveAndReturn(separate, moved, own, state =>
+                foreach (var minimise in new[] { false, true })
                 {
-                    moved.Apply(new RdpSessionSnapshot(++next, state, RdpEndReason.None, "Synthetic", null, tab.Identity));
-                    HomeChecks.Idle(separate);
-                }, "in a window of its own");
+                    LeaveAndReturn(separate, moved, own, state =>
+                    {
+                        moved.Apply(new RdpSessionSnapshot(++next, state, RdpEndReason.None, "Synthetic", null, tab.Identity));
+                        HomeChecks.Idle(separate);
+                    }, "in a window of its own", minimise);
+                }
             }
             finally { separate.Release(); }
 

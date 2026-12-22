@@ -347,6 +347,9 @@ public partial class SessionView : System.Windows.Controls.UserControl
     internal UIElement FocusTargetWhenSessionHides =>
         System.Windows.LogicalTreeHelper.GetParent(this) is TabItem { IsEnabled: true } tab ? tab : MoreButton;
 
+    /// <summary>Whether the remote desktop is shown, not the page that says why there is none.</summary>
+    internal bool ShowsDesktop => _host is { Visibility: Visibility.Visible };
+
     /// <summary>A button that is switched off loses the focus it has. In a window that isn't in use only what it remembers changes.</summary>
     private void MoveFocusOffReleaseKeyboard()
     {
