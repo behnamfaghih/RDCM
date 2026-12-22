@@ -75,7 +75,7 @@ internal static class SixthReviewChecks
                 HomeChecks.Idle(window);
                 return other.IsActive && desktop.HasKeyboard && System.Windows.Input.Keyboard.FocusedElement is null;
             }
-            var session = new EmbeddedRdpControl(tab.Identity);
+            using var session = new EmbeddedRdpControl(tab.Identity);
             var host = new System.Windows.Forms.Integration.WindowsFormsHost { Child = session };
             view.AttachSession(session, host);
             foreach (var (name, holder) in new (string, UIElement)[] { ("Release keyboard", view.AppControlsButton), ("the remote desktop", host) })
@@ -95,6 +95,31 @@ internal static class SixthReviewChecks
                 HomeChecks.Idle(window);
                 Expect(ReferenceEquals(System.Windows.Input.Keyboard.FocusedElement, tab.Container), $"used again, the first window has the keyboard on the session's tab, not on {System.Windows.Input.Keyboard.FocusedElement?.ToString() ?? "nothing"} ({name} had it last)");
             }
+
+            // The other way round: a window with a live session is left and used again. The button that connected it is hidden
+            // since then, but the window can still remember it; the remote desktop had the keyboard and gets it back.
+            void LeaveAndReturn(Window used, SessionView shown, EmbeddedRdpControl control, Action<RdpSessionState> set, string where)
+            {
+                set(RdpSessionState.Disconnected);
+                used.Activate();
+                shown.PanelPrimaryButton.Focus();
+                var pressed = shown.PanelPrimaryButton.IsKeyboardFocused;
+                set(RdpSessionState.Connected);
+                // The remote desktop's own window is inside the control and isn't one of WinForms' controls.
+                var inside = NativeInput.Create(control.Handle);
+                NativeInput.Give(inside);
+                HomeChecks.Idle(used);
+                if (!pressed || !NativeInput.Has(inside) || !Typing())
+                {
+                    Console.WriteLine($"  (not checked: a live session {where} whose window is used again, because the windows didn't get the keyboard; {pressed}, {NativeInput.Has(inside)})");
+                    return;
+                }
+                used.Activate();
+                HomeChecks.Idle(used);
+                // WPF names the host; which of the control's windows gets it is the remote desktop's own business.
+                Expect(NativeInput.IsIn(control.Handle) || System.Windows.Input.Keyboard.FocusedElement is System.Windows.Forms.Integration.WindowsFormsHost, $"a remote desktop {where} that had the keyboard has it again when its window is used again, not {System.Windows.Input.Keyboard.FocusedElement?.ToString() ?? "nothing"}");
+            }
+            LeaveAndReturn(window, view, session, Set, "in a tab");
 
             // The same in a window of its own, where there is no tab to go to.
             var moved = new SessionView();
@@ -116,6 +141,14 @@ internal static class SixthReviewChecks
                     Expect(moved.MoreButton.IsKeyboardFocused, $"used again, that window has the keyboard on its button for more commands, not on {System.Windows.Input.Keyboard.FocusedElement?.ToString() ?? "nothing"}");
                 }
                 else Console.WriteLine("  (not checked: a session that ends in a window of its own, because the windows didn't get the keyboard)");
+                using var own = new EmbeddedRdpControl(tab.Identity);
+                moved.AttachSession(own, new System.Windows.Forms.Integration.WindowsFormsHost { Child = own });
+                var next = 2;
+                LeaveAndReturn(separate, moved, own, state =>
+                {
+                    moved.Apply(new RdpSessionSnapshot(++next, state, RdpEndReason.None, "Synthetic", null, tab.Identity));
+                    HomeChecks.Idle(separate);
+                }, "in a window of its own");
             }
             finally { separate.Release(); }
 
@@ -146,13 +179,22 @@ internal static class SixthReviewChecks
         [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool DestroyWindow(IntPtr window);
         [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr SetFocus(IntPtr window);
         [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetFocus();
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool IsChild(IntPtr parent, IntPtr window);
 
-        public bool HasKeyboard => GetFocus() == Handle;
+        public bool HasKeyboard => Has(Handle);
 
-        public void TakeKeyboard() => SetFocus(Handle);
+        public void TakeKeyboard() => Give(Handle);
+
+        public static bool Has(IntPtr window) => GetFocus() == window;
+
+        public static bool IsIn(IntPtr window) => GetFocus() is var focused && focused != IntPtr.Zero && (focused == window || IsChild(window, focused));
+
+        public static void Give(IntPtr window) => SetFocus(window);
 
         protected override System.Runtime.InteropServices.HandleRef BuildWindowCore(System.Runtime.InteropServices.HandleRef parent) =>
-            new(this, CreateWindowExW(0, "EDIT", "", 0x50000000, 0, 0, 100, 100, parent.Handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero));
+            new(this, Create(parent.Handle));
+
+        public static IntPtr Create(IntPtr parent) => CreateWindowExW(0, "EDIT", "", 0x50000000, 0, 0, 100, 100, parent, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
 
         protected override void DestroyWindowCore(System.Runtime.InteropServices.HandleRef window) => DestroyWindow(window.Handle);
     }

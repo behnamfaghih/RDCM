@@ -476,7 +476,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("Fifth review dialogs: gateway and wake settings wait for an address, a tag needs a new name, and an export and a policy that isn't set say what they are", FifthReviewChecks.Dialogs);
     Run("Fifth review contrast: the field with the cursor, an editor's tile and an action in words are clear in High Contrast", FifthReviewChecks.Contrast);
     Run("Sixth review session: Release keyboard can be used only while a remote desktop is shown, says when, and hands the keyboard to the session's tab", SixthReviewChecks.Session);
-    Run("Sixth review windows: a session that ends leaves the window in use and its keyboard alone, and a tab opened from elsewhere stays selected when its window is used again", SixthReviewChecks.Windows);
+    Run("Sixth review windows: a session that ends leaves the window in use and its keyboard alone, a live one gets the keyboard back when its window is used again, and a tab opened from elsewhere stays selected", SixthReviewChecks.Windows);
     Run("Sixth review controls: a field or button that can't be used is faint with its hint and edge in every theme, and Export's last card keeps its distance from the footer", SixthReviewChecks.Controls);
     Run("Seventh review words: an empty field that means something says so, closed details point to the right, and a template says what it keeps", SeventhReviewChecks.Words);
     Run("Seventh review room: the passphrase card has room around its fields, and every dialog's content reaches its bottom edge at 100% to 225%", SeventhReviewChecks.Room);

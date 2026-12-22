@@ -847,7 +847,7 @@ public partial class MainWindow
         }
         foreach (var view in _savedViews)
         {
-            items.Add(new PaletteItem(PaletteItemKind.SavedView, view.Name, view.Summary, "\uE728", "Open saved view",
+            items.Add(new PaletteItem(PaletteItemKind.SavedView, view.Name, view.ListLabel, "\uE728", "Open saved view",
                 null, () => OpenSavedView(view), ["saved view"], IsSuggested: false));
         }
         return items;

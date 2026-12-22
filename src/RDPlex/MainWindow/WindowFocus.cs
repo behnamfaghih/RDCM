@@ -1,6 +1,8 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 
 namespace RDCM;
 
@@ -24,14 +26,38 @@ internal static class WindowFocus
 
     /// <summary>
     /// Each time the window is used again: when the element it remembers can't have the keyboard any more, or is a tab that
-    /// isn't the selected one now (WPF would select it), <paramref name="instead"/> gets it.
+    /// isn't the selected one now (WPF would select it), <paramref name="instead"/> gets it. A remote desktop that had the
+    /// keyboard and is still shown gets it back from WPF, whatever element the window remembers from before.
     /// </summary>
-    public static void Track(Window window, Func<UIElement?> instead) => window.Activated += (_, _) =>
+    public static void Track(Window window, Func<UIElement?> instead)
     {
-        if (FocusManager.GetFocusedElement(window) is UIElement remembered &&
-            (remembered is TabItem { IsSelected: false } || !remembered.IsEnabled || !remembered.IsVisible))
+        var desktop = IntPtr.Zero;
+        window.Deactivated += (_, _) => desktop = HostedWindowWithKeyboard(new WindowInteropHelper(window).Handle);
+        window.Activated += (_, _) =>
         {
-            instead()?.Focus();
-        }
-    };
+            if (desktop != IntPtr.Zero && IsWindowVisible(desktop)) return;
+            if (FocusManager.GetFocusedElement(window) is UIElement remembered &&
+                (remembered is TabItem { IsSelected: false } || !remembered.IsEnabled || !remembered.IsVisible))
+            {
+                instead()?.Focus();
+            }
+        };
+    }
+
+    /// <summary>
+    /// The window directly inside <paramref name="window"/> that has the keyboard in it, or zero while WPF has it. A session
+    /// keeps that one when it reconnects; what is inside it is new then.
+    /// </summary>
+    private static IntPtr HostedWindowWithKeyboard(IntPtr window)
+    {
+        var inside = GetFocus();
+        if (window == IntPtr.Zero || !IsChild(window, inside)) return IntPtr.Zero;
+        while (GetParent(inside) is var parent && parent != window && parent != IntPtr.Zero) inside = parent;
+        return inside;
+    }
+
+    [DllImport("user32.dll")] private static extern IntPtr GetFocus();
+    [DllImport("user32.dll")] private static extern IntPtr GetParent(IntPtr window);
+    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsChild(IntPtr parent, IntPtr window);
+    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsWindowVisible(IntPtr window);
 }
