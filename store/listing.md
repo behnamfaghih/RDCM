@@ -4,7 +4,7 @@ Paste each field into Partner Center: **Store listings > English (Australia)**. 
 
 ## Product name
 
-`RDPlex`, the name in the package and on the Start menu from 2.5.0, reserved for this app in Partner Center. Choose it in the listing's **Product name** ([submitting 2.5.0](../docs/STORE-SUBMISSION.md#submitting-250-under-the-name-rdplex)). Submission 1 (2.2.0) is listed as `RDCM - Remote Connection Manager`.
+`RDPlex`, the name in the package and on the Start menu from 2.5.0, reserved for this app in Partner Center. Choose it in the listing's **Product name** ([submitting 2.5.0](../docs/STORE-SUBMISSION.md#submitting-250-under-the-name-rdplex)). Submission 1 (2.2.0) was listed as `RDCM - Remote Connection Manager`; since submission 2 (2.5.0, published 22 December 2026) the Store lists `RDPlex`.
 
 The display name in `installer/msix/AppxManifest.xml` must be one of the app's reserved names.
 
@@ -64,10 +64,10 @@ RDPlex is MIT licensed. The source code, release notes and issue tracker are on 
 
 ## What's new in this version (release notes)
 
-Leave this blank for the first submission. For later updates, paste the matching section of the release notes, shortened to 1,500 characters at most and without links. The text for 2.5.0, the first update under the name RDPlex (see [submitting 2.5.0](../docs/STORE-SUBMISSION.md#submitting-250-under-the-name-rdplex)):
+Leave this blank for the first submission. For later updates, paste the matching section of the release notes, shortened to 1,500 characters at most and without links. The text for 2.5.0, the first update under the name RDPlex (see [submitting 2.5.0](../docs/STORE-SUBMISSION.md#submitting-250-under-the-name-rdplex)), as entered: its last sentence is there because Store users go straight from 2.2.0 to 2.5.0:
 
 ```text
-RDCM is now RDPlex. The old name was easy to mistake for Microsoft's Remote Desktop Connection Manager, so the app has a new name. It's the same app: your connections, settings and recovery points stay where they were, and there's nothing to reinstall. New in 2.5: Wake-on-LAN per connection. Give a connection its network card's MAC address, then wake it from the list or Go to, or choose Wake and reconnect when a computer doesn't answer. Workspace backups can now be protected with a passphrase: the whole backup is encrypted with AES-256-GCM, and the passphrase is never stored, so keep it somewhere safe. Damaged or unexpected saved files are refused more carefully and never overwritten, and closing session tabs frees more memory.
+RDCM is now RDPlex. The old name was easy to mistake for Microsoft's Remote Desktop Connection Manager, so the app has a new name. It's the same app: your connections, settings and recovery points stay where they were, and there's nothing to reinstall. New in 2.5: Wake-on-LAN per connection. Give a connection its network card's MAC address, then wake it from the list or Go to, or choose Wake and reconnect when a computer doesn't answer. Workspace backups can now be protected with a passphrase: the whole backup is encrypted with AES-256-GCM, and the passphrase is never stored, so keep it somewhere safe. Damaged or unexpected saved files are refused more carefully and never overwritten, and closing session tabs frees more memory. Also new since the last Store version: RD Gateway per connection, import from Remote Desktop Connection Manager (.rdg) and mRemoteNG files, export as .rdp files, reopening your last sessions at start-up, and checking many connections at once.
 ```
 
 The text for 2.4.0, should it be needed:
@@ -108,17 +108,15 @@ Up to 20, 200 characters each.
 
 ## Search terms (keywords)
 
-Up to 7 terms, 40 characters each, 21 words in total (these use 12).
+Up to 7 terms, 40 characters each, 21 words in total (these use 12). These are the terms in Partner Center since the first submission, left unchanged for 2.5.0:
 
-1. remote desktop
-2. RDP
-3. connection manager
-4. tabbed sessions
-5. RDP client
-6. sysadmin
-7. server administration
+1. RDP manager
+2. Remote desktop connections
+3. Tabbed remote desktop
+4. RDCM
+5. Remote Connection Manager
 
-Other products' names are left out on purpose: keywords must describe the app.
+RDCM and Remote Connection Manager are this app's former name, kept so people who know it still find it. Other products' names are left out on purpose: keywords must describe the app.
 
 ## Screenshots
 
