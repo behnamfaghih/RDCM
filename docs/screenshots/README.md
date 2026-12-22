@@ -88,11 +88,11 @@ A connection labelled Production asks before it connects. The question can be tu
 
 ## Failure and recovery
 
-The print server's name doesn't resolve. The tab says what Remote Desktop reported, **Check connection** adds what it found (the name wasn't found, so port 3389 wasn't checked), and **Reconnect when it's available** keeps checking and reconnects the same tab once the computer answers.
+The print server's name doesn't resolve. **Check connection** found that out, so port 3389 wasn't checked. **Reconnect when it's available** is switched on: RDPlex keeps checking and reconnects the same tab once the computer answers. **What Windows reported** opens Remote Desktop's own explanation.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="failure-recovery-dark.png">
-  <img src="failure-recovery-light.png" alt="A failed session that says what went wrong and what the check found, with Try again, Edit connection, and Reconnect when it's available switched on">
+  <img src="failure-recovery-light.png" alt="A failed session waiting for its computer: the name wasn't found and the port wasn't checked, with Try again, Edit connection, and Reconnect when it's available switched on">
 </picture>
 
 [Dark](failure-recovery-dark.png) · [Light](failure-recovery-light.png)

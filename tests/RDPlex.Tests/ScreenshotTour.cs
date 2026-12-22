@@ -171,7 +171,9 @@ internal static class ScreenshotTour
                 Modal<ProfileReviewDialog>(() => window.ImportFiles(files), review =>
                 {
                     // The exact duplicate, so the picture shows the choice there is for it.
-                    ((System.Windows.Controls.ListBox)review.FindName("ChangeRows")).SelectedIndex = 2;
+                    var rows = (System.Windows.Controls.ListBox)review.FindName("ChangeRows");
+                    rows.SelectedIndex = 2;
+                    rows.ScrollIntoView(rows.SelectedItem);
                     Pump(TimeSpan.FromSeconds(1));
                     Shot($"import-review-{suffix}", window, review);
                 });
@@ -569,20 +571,29 @@ internal static class ScreenshotTour
     /// a dialog would run into the window behind it. They are drawn here as Windows 11 shows them.</summary>
     private static void DrawFramed(Drawing.Graphics graphics, Drawing.Bitmap picture, Drawing.Rectangle at)
     {
-        const int radius = 8, spread = 20, drop = 8;
+        const int radius = 8, spread = 28, drop = 10, darkest = 46;
+        var bounds = graphics.VisibleClipBounds;
+        using (var shadow = new Drawing.Bitmap((int)bounds.Width, (int)bounds.Height, Drawing.Imaging.PixelFormat.Format32bppPArgb))
+        {
+            using (var shade = Drawing.Graphics.FromImage(shadow))
+            {
+                // Each ring replaces the one around it, so the shadow gets darker towards the window without adding up.
+                shade.CompositingMode = Drawing.Drawing2D.CompositingMode.SourceCopy;
+                for (var ring = spread; ring >= 0; ring--)
+                {
+                    var nearness = 1 - ring / (spread + 1.0);
+                    using var brush = new Drawing.SolidBrush(Drawing.Color.FromArgb((int)Math.Round(darkest * nearness * nearness), 0, 0, 0));
+                    var around = Drawing.Rectangle.Inflate(at, ring, ring);
+                    around.Offset(0, drop);
+                    using var path = Rounded(around, radius + ring);
+                    shade.FillPath(brush, path);
+                }
+            }
+            graphics.DrawImageUnscaled(shadow, 0, 0);
+        }
         graphics.SmoothingMode = Drawing.Drawing2D.SmoothingMode.AntiAlias;
         // So that whole pixels stay whole: the window's own picture is copied exactly.
         graphics.PixelOffsetMode = Drawing.Drawing2D.PixelOffsetMode.Half;
-        using (var shade = new Drawing.SolidBrush(Drawing.Color.FromArgb(5, 0, 0, 0)))
-        {
-            for (var ring = spread; ring >= 1; ring--)
-            {
-                var around = Drawing.Rectangle.Inflate(at, ring, ring);
-                around.Offset(0, drop);
-                using var path = Rounded(around, radius + ring);
-                graphics.FillPath(shade, path);
-            }
-        }
         using (var inside = Rounded(at, radius))
         using (var brush = new Drawing.TextureBrush(picture))
         {

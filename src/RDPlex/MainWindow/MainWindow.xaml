@@ -326,7 +326,10 @@
                 </DataTrigger>
                 <!-- Never used: no empty text for a screen reader to stop at. -->
                 <DataTrigger Binding="{Binding Text, ElementName=LastUsed}" Value=""><Setter TargetName="LastUsed" Property="Visibility" Value="Collapsed" /></DataTrigger>
-                <DataTrigger Binding="{Binding Text, ElementName=LastUsed}" Value="Open now"><Setter TargetName="RowConnectButton" Property="Content" Value="Show" /></DataTrigger>
+                <DataTrigger Binding="{Binding Text, ElementName=LastUsed}" Value="Open now">
+                    <Setter TargetName="RowConnectButton" Property="Content" Value="Show" />
+                    <Setter TargetName="RowConnectButton" Property="AutomationProperties.Name" Value="{Binding Name, StringFormat='Show {0}'}" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
                     <Setter TargetName="RowActions" Property="Visibility" Value="Visible" /><Setter TargetName="RowStatus" Property="Visibility" Value="Hidden" />
                 </DataTrigger>
