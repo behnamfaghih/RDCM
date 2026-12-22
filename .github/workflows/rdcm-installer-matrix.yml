@@ -159,7 +159,7 @@ jobs:
 
   # The published MSIs upgraded to the candidate. From 2.4.0 (TD-14, RDCM.exe and the "RDCM - Remote Connection Manager"
   # shortcut to RDPlex.exe and the "RDPlex" shortcut): the old files and shortcut gone. From 2.5.0, the first RDPlex
-  # release: the same names, a later version. Both: one Apps & features entry, the data kept, RDPlex starts and closes,
+  # release, and 2.6.0: the same names, a later version. All: one Apps & features entry, the data kept, RDPlex starts and closes,
   # and the uninstall keeps the data. Synthetic data only, silent installs.
   rename-upgrade:
     name: Upgrade from the published ${{ matrix.from }} (windows-2022)
@@ -168,7 +168,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        from: ['2.4.0', '2.5.0']
+        from: ['2.4.0', '2.5.0', '2.6.0']
     env:
       UPGRADE_FROM: ${{ matrix.from }}
     defaults:

@@ -33,13 +33,13 @@ No passwords in RDPlex
 Windows Security signs you in and can remember the sign-in in Credential Manager, as Remote Desktop Connection does. RDPlex never stores, shows or logs a password, and its saved files hold none.
 
 Find any computer from the keyboard
-Search highlights what matched in each name, address and user name. Filters such as tag: and group: narrow the list, saved views pin to the sidebar, and Go to… (Ctrl+Shift+P) reaches every connection, open session and command.
+Search highlights what matched in each name, address and user name. Filters such as tag: and group: narrow the list, saved views can be pinned beside the list, and Go to… (Ctrl+Shift+P) reaches every connection, open session and command.
 
 Know where you're connecting
 Label connections Production, Staging, Test or Development. The label shows on the row and the tab, and RDPlex asks before it connects to Production.
 
 Recover in the same tab
-When a connection fails, the tab says what went wrong. Check connection tests the name and port, and Reconnect when available reconnects as soon as the computer answers again.
+When a connection fails, the tab says what went wrong. Check connection tests the name and port, and Reconnect when it's available reconnects as soon as the computer answers again.
 
 Changes you can review and undo
 Imports, bulk edits and workspace fixes show exactly what will change and save a recovery point first. Ctrl+Z undoes the last connection change. A file written by a newer version of RDPlex is kept aside, never lost.
@@ -64,7 +64,13 @@ RDPlex is MIT licensed. The source code, release notes and issue tracker are on 
 
 ## What's new in this version (release notes)
 
-Leave this blank for the first submission. For later updates, paste the matching section of the release notes, shortened to 1,500 characters at most and without links. The text for 2.6.0, the next update (not submitted; the Store has 2.5.0):
+Leave this blank for the first submission. For later updates, paste the matching section of the release notes, shortened to 1,500 characters at most and without links. The text for 2.7.0, the next update (not submitted; the Store has 2.5.0):
+
+```text
+RDPlex 2.7 has a new look. Home is now the first tab: favourites as cards, your groups at the left, and every connection with its full name, address and environment. On Windows 11 the session tabs sit in the title bar, so the remote desktop gets more room. Every dialog is rebuilt as compact pages that fit without scrolling. The connection editor has pages for the connection, RD Gateway, display, devices and advanced settings, and marks the ones you've changed. When a connection fails, the tab says what went wrong and what to try in plain words. Nothing is cut off at any display scale, windows always open inside one monitor, and RDPlex now follows Windows' text size setting. Your connections, settings and shortcuts stay as they were. New since the last Store version, too: any session can have a window of its own, for example on another monitor. Choose Move to new window in the session tab's menu, and Move back to tabs to bring it back, without reconnecting or signing in again.
+```
+
+The text for 2.6.0, should it be needed:
 
 ```text
 RDPlex 2.6 can give any session a window of its own. Choose Move to new window in the session tab's menu, or Move session to new window in Go to, and the session moves with its toolbar and environment label, without reconnecting or signing in again. Put it on another monitor or beside another session, then choose Back to tabs to bring it back. Closing that window closes the session, and RDPlex asks first when it's active. Switching tabs is kinder to the keyboard: a click on a connected session's tab sends the keyboard to it, and Ctrl+Tab and Go to leave it on the tab. In full screen across all monitors, RDPlex asks a computer that lays out only one monitor to fill it rather than show black bars, also after Windows restores a dropped connection.
@@ -95,7 +101,7 @@ Up to 20, 200 characters each.
 1. Every Remote Desktop session in a tab, hosted by the Windows Remote Desktop control
 2. No password storage: Windows signs you in and can remember the sign-in in Credential Manager
 3. Go to… (Ctrl+Shift+P) reaches every connection, open session and command from the keyboard
-4. Search that highlights matches, tag: and group: filters, and saved views pinned to the sidebar
+4. Search that highlights matches, tag: and group: filters, and saved views you can pin
 5. Production, Staging, Test and Development labels, and a question before connecting to Production
 6. A failed tab says what went wrong, checks the name and port, and reconnects when the computer answers
 7. Import RDCMan and mRemoteNG files with their groups, and .rdp files, lists or ranges, and review before saving
@@ -130,14 +136,14 @@ Desktop, PNG, from `store/screenshots/` (made by the screenshot script at 1600 �
 
 | File | Caption |
 |---|---|
-| `overview-light.png` | Every session in a tab, with groups, labels, favourites and saved views in the sidebar |
+| `overview-light.png` | Every connection on Home and every session in a tab, with your groups, labels, favourites and saved views |
 | `go-to-dark.png` | Go to… reaches every connection, session and command from the keyboard |
 | `search-light.png` | Search highlights what matched; tag: and group: filters narrow the list |
 | `production-confirmation-light.png` | RDPlex asks before it connects to a Production computer |
 | `failure-recovery-dark.png` | A failed tab says what went wrong and reconnects when the computer answers |
 | `import-review-light.png` | Every import, from RDCMan, mRemoteNG or .rdp files, is reviewed before anything is saved |
 | `add-several-review-dark.png` | Add a list or a range of computers in one go |
-| `connection-editor-light.png` | Each connection's sign-in, RD Gateway, Wake-on-LAN, display and device settings in one editor |
+| `connection-editor-light.png` | Each connection's sign-in, RD Gateway, display, device and Wake-on-LAN settings on short pages |
 | `sessions-dark.png` | Switch between open sessions from Go to… |
 | `overview-dark.png` | Dark theme |
 

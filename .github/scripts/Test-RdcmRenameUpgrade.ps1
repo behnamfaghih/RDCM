@@ -3,7 +3,7 @@
   Upgrade from a published release on a disposable GitHub-hosted windows-2022 runner. -From 2.4.0 is the rename upgrade
   (TD-14): the published 2.4.0 MSI installs RDCM.exe and the "RDCM - Remote Connection Manager" shortcut; the candidate
   built from this source installs RDPlex.exe and the "RDPlex" shortcut as new components, and its major upgrade must take
-  the old ones away. -From 2.5.0 is the upgrade from the first RDPlex release, which has the candidate's file and shortcut
+  the old ones away. -From 2.5.0 and -From 2.6.0 are upgrades from RDPlex releases, which have the candidate's file and shortcut
   names, so the candidate must be a later version. Synthetic data only, silent installs, no remote connection:
     1. Download the published MSI (SHA-256 pinned; stops on a mismatch before the MSI is opened).
     2. Seed synthetic data in %LOCALAPPDATA%\RDCM and record each file's SHA-256.
@@ -18,7 +18,7 @@
 param(
     [Parameter(Mandatory = $true)] [string] $CandidateDir,  # RDPlex-<version>-win-x64.msi + publish-sha256.txt
     [Parameter(Mandatory = $true)] [string] $LogRoot,
-    [ValidateSet('2.4.0', '2.5.0')] [string] $From = '2.4.0',
+    [ValidateSet('2.4.0', '2.5.0', '2.6.0')] [string] $From = '2.4.0',
     [switch] $ConfirmDisposableRunner
 )
 Set-StrictMode -Version Latest
@@ -37,6 +37,9 @@ $source = @{
                  Name = 'RDCM - Remote Connection Manager'; Key = 'HKCU:\Software\RDCM\Installer' }
     '2.5.0' = @{ Url = 'https://github.com/behnamfaghih/RDPlex/releases/download/v2.5.0/RDPlex-2.5.0-win-x64.msi'
                  Sha = '3ab8d7e81be56cd67b88f4cdc9a069cec4efbf9fec6a330edd2adda9671a0682'; Files = $NewFiles
+                 Name = 'RDPlex'; Key = 'HKCU:\Software\RDPlex\Installer' }
+    '2.6.0' = @{ Url = 'https://github.com/behnamfaghih/RDPlex/releases/download/v2.6.0/RDPlex-2.6.0-win-x64.msi'
+                 Sha = 'fd3e06cb2343f9d726c1de8ff1254b6c4d8fccb2fc07eca8931558a12bc53620'; Files = $NewFiles
                  Name = 'RDPlex'; Key = 'HKCU:\Software\RDPlex\Installer' }
 }[$From]
 $PublishedUrl = $source.Url
