@@ -153,7 +153,6 @@ internal static class ScreenshotTour
                 Modal<ProfileDialog>(() => Invoke(window, "EditProfile", [typeof(ConnectionProfile), typeof(WorkspaceTab)], sql, null),
                     dialog =>
                     {
-                        dialog.TagsExpander.IsExpanded = true;
                         Pump(TimeSpan.FromSeconds(0.5));
                         FitOver(window, dialog);
                         Pump(TimeSpan.FromSeconds(1));

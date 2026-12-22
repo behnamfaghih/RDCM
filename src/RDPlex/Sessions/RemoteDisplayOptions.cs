@@ -115,12 +115,12 @@ public static class RemoteDisplayOptions
         new("250%", 250)
     ];
 
-    /// <summary>B8: the choices, in mstsc's words, the default first.</summary>
+    /// <summary>B8: the choices, the default first; short, because they stand side by side.</summary>
     public static IReadOnlyList<WindowsKeyChoice> WindowsKeyChoices { get; } =
     [
-        new("Only in full screen", WindowsKeyTarget.FullScreen),
-        new("On the remote computer", WindowsKeyTarget.Remote),
-        new("On this computer", WindowsKeyTarget.Local)
+        new("Full screen only", WindowsKeyTarget.FullScreen),
+        new("Remote computer", WindowsKeyTarget.Remote),
+        new("This computer", WindowsKeyTarget.Local)
     ];
 
     /// <summary>
@@ -134,14 +134,14 @@ public static class RemoteDisplayOptions
         {
             return (WindowsKeyChoices, listed);
         }
-        var saved = new WindowsKeyChoice("Set by a later version (saved)", target);
+        var saved = new WindowsKeyChoice("Other (saved)", target);
         return ([.. WindowsKeyChoices, saved], saved);
     }
 
     /// <summary>B3: the choices, the default first.</summary>
     public static IReadOnlyList<MonitorChoice> MonitorChoices { get; } =
     [
-        new("The monitor RDPlex is on", FullScreenMonitors.Current),
+        new("One monitor", FullScreenMonitors.Current),
         new("All monitors", FullScreenMonitors.All)
     ];
 
@@ -153,7 +153,7 @@ public static class RemoteDisplayOptions
         {
             return (MonitorChoices, listed);
         }
-        var saved = new MonitorChoice("Set by a later version (saved)", monitors);
+        var saved = new MonitorChoice("Other (saved)", monitors);
         return ([.. MonitorChoices, saved], saved);
     }
 

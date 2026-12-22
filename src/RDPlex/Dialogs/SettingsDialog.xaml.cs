@@ -48,6 +48,7 @@ public partial class SettingsDialog : Window
         InitializeComponent();
         ThemeManager.TrackWindow(this);
         WindowPlacer.TrackDialog(this);
+        _ = new PageNavigator(this, PageList, PageScroller, AppearancePage, ConnectionsPage, HelpPage);
         ThemeBox.ItemsSource = Themes;
         DensityBox.ItemsSource = Densities;
         // An unrecognised saved value shows as System but isn't changed until the user picks a theme.
@@ -65,7 +66,7 @@ public partial class SettingsDialog : Window
             ReopenSessionsBox.ToolTip = unavailable;
             ToolTipService.SetShowOnDisabled(ReopenSessionsBox, true);
             System.Windows.Automation.AutomationProperties.SetHelpText(ReopenSessionsBox, unavailable);
-            ReopenSessionsHint.Text = unavailable;
+            ReopenSessionsRow.Description = unavailable;
         }
         _ready = true;
         Loaded += (_, _) => ThemeBox.Focus();

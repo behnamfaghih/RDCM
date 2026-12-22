@@ -102,7 +102,7 @@ internal static class SurfaceCaptures
         {
             pages.SelectedIndex = index;
             Settle(window);
-            save(System.Windows.Automation.AutomationProperties.GetName((DependencyObject)pages.Items[index]!) is { Length: > 0 } text ? text : $"page {index + 1}");
+            save(System.Windows.Automation.AutomationProperties.GetName((DependencyObject)pages.Items[index]!) is { Length: > 0 } text ? text.Split(',')[0] : $"page {index + 1}");
         }
     }
 

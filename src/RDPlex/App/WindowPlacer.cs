@@ -71,6 +71,7 @@ internal static class WindowPlacer
 
         public Tracker(Window window, Func<Size, Point>? position, bool dialog, bool keepPosition = false)
         {
+            if (dialog) FitText(window);
             (_window, _position, _dialog, _keepPosition, _minimum) = (window, position, dialog, keepPosition, (window.MinWidth, window.MinHeight));
             if (dialog || position is not null) window.WindowStartupLocation = WindowStartupLocation.Manual;
             window.SourceInitialized += (_, _) => Attach();
@@ -86,6 +87,17 @@ internal static class WindowPlacer
                 _scaleChanged = true;
                 if (!_userMoves) Later();
             };
+        }
+
+        /// <summary>A dialog grows with Windows' text size, so the text in it keeps its room. The work area still limits it.</summary>
+        private static void FitText(Window window)
+        {
+            var factor = TextScale.WindowFactor;
+            if (factor <= 1) return;
+            window.Width *= factor;
+            window.Height *= factor;
+            window.MinWidth *= factor;
+            window.MinHeight *= factor;
         }
 
         private bool PlacesItself => _dialog || _position is not null;

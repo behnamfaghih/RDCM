@@ -347,7 +347,7 @@
                                                                     <TextBlock Text="{Binding Name, Converter={StaticResource GroupHeaderNameConverter}}"
                                                                                Style="{StaticResource BodyStrongText}"
                                                                                Foreground="{DynamicResource PrimaryText}"
-                                                                               FontSize="{StaticResource FontSizeBody}"
+                                                                               FontSize="{DynamicResource FontSizeBody}"
                                                                                TextTrimming="CharacterEllipsis" />
                                                                 </DockPanel>
                                                             </Expander.Header>
@@ -695,7 +695,7 @@
                 <!-- C7: a status message can carry one action; it disappears when the message is replaced. -->
                 <Button x:Name="StatusActionButton" Grid.Column="1" Style="{StaticResource SubtleButton}"
                         MinHeight="22" Padding="8,0" Margin="8,2,0,2" VerticalAlignment="Center"
-                        FontSize="{StaticResource FontSizeCaption}" Visibility="Collapsed"
+                        FontSize="{DynamicResource FontSizeCaption}" Visibility="Collapsed"
                         Click="StatusAction_Click" />
                 <TextBlock x:Name="SessionSummaryText" Grid.Column="2" Style="{StaticResource CaptionText}"
                            VerticalAlignment="Center" Margin="16,0,0,0" Text="No open sessions" />

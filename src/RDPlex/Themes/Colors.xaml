@@ -8,72 +8,85 @@
         Colour roles hold the default (dark) values. ThemeManager replaces every colour role at runtime for Light,
         Dark and High Contrast (Windows system colours only), so all usages must be DynamicResource.
     -->
-    <SolidColorBrush x:Key="WindowBackground" Color="#1A1B1E" />
-    <SolidColorBrush x:Key="HeaderBackground" Color="#222327" />
-    <SolidColorBrush x:Key="PanelBackground" Color="#222327" />
-    <SolidColorBrush x:Key="SurfaceBackground" Color="#141517" />
-    <SolidColorBrush x:Key="ControlBackground" Color="#2B2D31" />
-    <SolidColorBrush x:Key="ControlHover" Color="#34363B" />
-    <SolidColorBrush x:Key="ControlPressed" Color="#26282C" />
-    <SolidColorBrush x:Key="InputFocusBackground" Color="#1E1F23" />
-    <SolidColorBrush x:Key="BorderBrushColor" Color="#3D4046" />
-    <SolidColorBrush x:Key="StrongBorderBrush" Color="#8E949D" />
-    <SolidColorBrush x:Key="DividerBrush" Color="#313338" />
-    <SolidColorBrush x:Key="PanelHover" Color="#2C2E33" />
-    <SolidColorBrush x:Key="SelectedBackground" Color="#2D3B50" />
-    <SolidColorBrush x:Key="SelectedText" Color="#F1F3F5" />
+    <SolidColorBrush x:Key="WindowBackground" Color="#1A1E25" />
+    <SolidColorBrush x:Key="HeaderBackground" Color="#15181E" />
+    <SolidColorBrush x:Key="PanelBackground" Color="#1A1E25" />
+    <SolidColorBrush x:Key="SurfaceBackground" Color="#171A20" />
+    <!-- Cards: the raised surface that groups fields or rows on a page -->
+    <SolidColorBrush x:Key="CardBackground" Color="#20242C" />
+    <SolidColorBrush x:Key="CardBorder" Color="#2D323C" />
+    <SolidColorBrush x:Key="ControlBackground" Color="#262B34" />
+    <SolidColorBrush x:Key="ControlHover" Color="#2F3541" />
+    <SolidColorBrush x:Key="ControlPressed" Color="#21252D" />
+    <SolidColorBrush x:Key="InputFocusBackground" Color="#1C2027" />
+    <SolidColorBrush x:Key="BorderBrushColor" Color="#3C434F" />
+    <SolidColorBrush x:Key="StrongBorderBrush" Color="#929BAB" />
+    <SolidColorBrush x:Key="DividerBrush" Color="#2D323C" />
+    <SolidColorBrush x:Key="PanelHover" Color="#262B34" />
+    <SolidColorBrush x:Key="SelectedBackground" Color="#2C3340" />
+    <SolidColorBrush x:Key="SelectedText" Color="#EDF0F5" />
+    <!-- Segmented choices: the track, the chosen segment and its text -->
+    <SolidColorBrush x:Key="TrackBackground" Color="#14171C" />
+    <SolidColorBrush x:Key="SegmentBackground" Color="#363E4B" />
+    <SolidColorBrush x:Key="SegmentText" Color="#EDF0F5" />
+    <!-- Tags -->
+    <SolidColorBrush x:Key="ChipBackground" Color="#263655" />
+    <SolidColorBrush x:Key="ChipText" Color="#B9D1FF" />
     <SolidColorBrush x:Key="SearchMatchBackground" Color="#6B5512" />
-    <SolidColorBrush x:Key="SearchMatchText" Color="#F1F3F5" />
-    <SolidColorBrush x:Key="PrimaryText" Color="#E9EBEE" />
-    <SolidColorBrush x:Key="SecondaryText" Color="#AEB3BB" />
-    <SolidColorBrush x:Key="TertiaryText" Color="#8E949D" />
-    <SolidColorBrush x:Key="DisabledText" Color="#6B7079" />
-    <SolidColorBrush x:Key="AccentBrush" Color="#5AA2FF" />
-    <SolidColorBrush x:Key="AccentText" Color="#8CC0FF" />
-    <SolidColorBrush x:Key="AccentButtonBackground" Color="#2E6BD1" />
-    <SolidColorBrush x:Key="AccentButtonHover" Color="#3A78DE" />
-    <SolidColorBrush x:Key="AccentButtonPressed" Color="#285FBC" />
-    <SolidColorBrush x:Key="AccentButtonBorder" Color="#3A78DE" />
-    <SolidColorBrush x:Key="AccentForeground" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="SearchMatchText" Color="#F6F8FB" />
+    <SolidColorBrush x:Key="PrimaryText" Color="#EDF0F5" />
+    <SolidColorBrush x:Key="SecondaryText" Color="#B4BCCA" />
+    <SolidColorBrush x:Key="TertiaryText" Color="#98A1B1" />
+    <SolidColorBrush x:Key="DisabledText" Color="#6B7382" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#8AB4FF" />
+    <SolidColorBrush x:Key="AccentText" Color="#A5C5FF" />
+    <SolidColorBrush x:Key="AccentButtonBackground" Color="#8AB4FF" />
+    <SolidColorBrush x:Key="AccentButtonHover" Color="#A5C5FF" />
+    <SolidColorBrush x:Key="AccentButtonPressed" Color="#76A3F2" />
+    <SolidColorBrush x:Key="AccentButtonBorder" Color="#8AB4FF" />
+    <SolidColorBrush x:Key="AccentForeground" Color="#0F1F3D" />
     <SolidColorBrush x:Key="SuccessBrush" Color="#4CC38A" />
-    <SolidColorBrush x:Key="WarningBrush" Color="#E5AE4A" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#FFC266" />
     <SolidColorBrush x:Key="FavoriteBrush" Color="#F2C14E" />
-    <SolidColorBrush x:Key="ErrorBrush" Color="#F07A74" />
+    <SolidColorBrush x:Key="ErrorBrush" Color="#FF9BA8" />
     <SolidColorBrush x:Key="FocusBrush" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="PopupBackground" Color="#2A2C30" />
-    <SolidColorBrush x:Key="PopupBorder" Color="#45484F" />
-    <SolidColorBrush x:Key="ScrollThumb" Color="#5A5E66" />
-    <SolidColorBrush x:Key="ScrollThumbHover" Color="#7A7F88" />
-    <SolidColorBrush x:Key="IconBackground" Color="#26364C" />
+    <SolidColorBrush x:Key="PopupBackground" Color="#262B34" />
+    <SolidColorBrush x:Key="PopupBorder" Color="#3C434F" />
+    <SolidColorBrush x:Key="ScrollThumb" Color="#565E6C" />
+    <SolidColorBrush x:Key="ScrollThumbHover" Color="#7A8394" />
+    <SolidColorBrush x:Key="IconBackground" Color="#263655" />
     <!-- Resting boundary of text boxes, drop-downs and search fields: at least 3:1 against adjacent surfaces -->
-    <SolidColorBrush x:Key="InputStrokeBrush" Color="#7A808A" />
+    <SolidColorBrush x:Key="InputStrokeBrush" Color="#7F8898" />
     <!-- Keyboard focus ring -->
     <SolidColorBrush x:Key="FocusStrokeBrush" Color="#FFFFFF" />
-    <!-- Environment roles: fill and badge text. Colour is never the only cue; badges always show text. -->
-    <SolidColorBrush x:Key="EnvironmentProductionBrush" Color="#F07A74" />
-    <SolidColorBrush x:Key="EnvironmentStagingBrush" Color="#E5AE4A" />
-    <SolidColorBrush x:Key="EnvironmentTestBrush" Color="#5CC8D6" />
-    <SolidColorBrush x:Key="EnvironmentDevelopmentBrush" Color="#4CC38A" />
-    <SolidColorBrush x:Key="EnvironmentProductionTextBrush" Color="#1A1B1E" />
-    <SolidColorBrush x:Key="EnvironmentStagingTextBrush" Color="#1A1B1E" />
-    <SolidColorBrush x:Key="EnvironmentTestTextBrush" Color="#1A1B1E" />
-    <SolidColorBrush x:Key="EnvironmentDevelopmentTextBrush" Color="#1A1B1E" />
+    <SolidColorBrush x:Key="ConnectedBrush" Color="#4CC38A" />
+    <!-- Environments: a dot, and the text beside it. Colour is never the only cue; the name is always there. -->
+    <SolidColorBrush x:Key="EnvironmentNoneBrush" Color="#98A1B1" />
+    <SolidColorBrush x:Key="EnvironmentProductionBrush" Color="#F0788A" />
+    <SolidColorBrush x:Key="EnvironmentStagingBrush" Color="#FFC266" />
+    <SolidColorBrush x:Key="EnvironmentTestBrush" Color="#C3A1F2" />
+    <SolidColorBrush x:Key="EnvironmentDevelopmentBrush" Color="#8AB4FF" />
+    <SolidColorBrush x:Key="EnvironmentProductionTextBrush" Color="#FF9BA8" />
+    <SolidColorBrush x:Key="EnvironmentStagingTextBrush" Color="#FFC266" />
+    <SolidColorBrush x:Key="EnvironmentTestTextBrush" Color="#CDB2F5" />
+    <SolidColorBrush x:Key="EnvironmentDevelopmentTextBrush" Color="#A5C5FF" />
 
     <!-- Theme-independent paint: hit-testable transparency and the activity bar's opacity mask -->
     <SolidColorBrush x:Key="TransparentBrush" Color="Transparent" />
     <Color x:Key="OpacityMaskClear">#00000000</Color>
     <Color x:Key="OpacityMaskOpaque">#FF000000</Color>
 
+    <!-- TextScale multiplies the font sizes by Windows' text size, so every use of them is a DynamicResource. -->
     <!-- Typography: Segoe UI Variable on Windows 11, Segoe UI elsewhere; the Display optical size from 20 px -->
     <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
     <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI</FontFamily>
     <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
     <sys:Double x:Key="FontSizeCaption">12</sys:Double>
-    <sys:Double x:Key="FontSizeBody">13</sys:Double>
-    <sys:Double x:Key="FontSizeSubtitle">16</sys:Double>
-    <sys:Double x:Key="FontSizeTitle">20</sys:Double>
+    <sys:Double x:Key="FontSizeBody">14</sys:Double>
+    <sys:Double x:Key="FontSizeSubtitle">18</sys:Double>
+    <sys:Double x:Key="FontSizeTitle">22</sys:Double>
     <sys:Double x:Key="FontSizeDisplay">28</sys:Double>
-    <sys:Double x:Key="FontSizeIcon">14</sys:Double>
+    <sys:Double x:Key="FontSizeIcon">16</sys:Double>
 
     <!-- Spacing: 4 px base -->
     <sys:Double x:Key="Space1">4</sys:Double>
@@ -84,17 +97,17 @@
     <sys:Double x:Key="Space6">32</sys:Double>
 
     <!-- Sizes -->
-    <sys:Double x:Key="ControlHeight">32</sys:Double>
-    <sys:Double x:Key="ControlHeightCompact">28</sys:Double>
-    <sys:Double x:Key="CommandBarHeight">44</sys:Double>
-    <sys:Double x:Key="TabHeight">36</sys:Double>
+    <sys:Double x:Key="ControlHeight">36</sys:Double>
+    <sys:Double x:Key="ControlHeightCompact">32</sys:Double>
+    <sys:Double x:Key="CommandBarHeight">48</sys:Double>
+    <sys:Double x:Key="TabHeight">38</sys:Double>
     <sys:Double x:Key="StatusBarHeight">28</sys:Double>
-    <sys:Double x:Key="RowHeight">44</sys:Double>
-    <sys:Double x:Key="RowHeightCompact">28</sys:Double>
+    <sys:Double x:Key="RowHeight">52</sys:Double>
+    <sys:Double x:Key="RowHeightCompact">32</sys:Double>
     <sys:Double x:Key="DialogMinButtonWidth">96</sys:Double>
 
     <!-- Shape and elevation: 1 px borders; drop shadows only on popups -->
-    <CornerRadius x:Key="ControlCornerRadius">4</CornerRadius>
+    <CornerRadius x:Key="ControlCornerRadius">6</CornerRadius>
     <CornerRadius x:Key="OverlayCornerRadius">8</CornerRadius>
     <Thickness x:Key="ElevationStrokeThickness">1</Thickness>
 

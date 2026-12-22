@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using ComboBox = System.Windows.Controls.ComboBox;
 using Control = System.Windows.Controls.Control;
 
@@ -13,7 +14,7 @@ public partial class TemplateEditorDialog : Window
     private readonly IReadOnlyList<ConnectionTemplate> _existing;
     private readonly Guid _id;
     private readonly string _usernameHelp;
-    private readonly string _tagsHelp;
+    private readonly PageNavigator _pages;
     internal Func<TemplateEditorDialog, ConnectionTemplate, bool>? Persist { get; init; }
     public ConnectionTemplate? Result { get; private set; }
 
@@ -23,23 +24,58 @@ public partial class TemplateEditorDialog : Window
         ThemeManager.TrackWindow(this);
         WindowPlacer.TrackDialog(this);
         Title = title;
+        _pages = new PageNavigator(this, PageList, PageScroller, TemplatePage, DisplayPage, DevicesPage);
         _existing = existing;
         _id = seed?.Id ?? Guid.NewGuid();
         TemplateNameBox.Text = seed?.Name ?? "";
         TemplatePortBox.Text = (seed?.Port ?? 3389).ToString(CultureInfo.InvariantCulture);
         TemplateGroupBox.Text = seed?.Group ?? "General";
         TemplateUsernameBox.Text = seed?.Username ?? "";
-        TemplateTagsBox.Text = seed?.Tags is { } tags ? string.Join(", ", tags) : "";
+        foreach (var tag in seed?.Tags ?? []) TemplateTagsField.Tags.Add(tag);
+        AutomationProperties.SetName(TemplateTagsField.Input, "Template tags");
+        AutomationProperties.SetHelpText(TemplateTagsField.Input, "Type a tag and press Enter. They are added to each connection's own tags. Backspace removes the last one.");
         TemplateEnvironmentBox.ItemsSource = ProfileEnvironment.Choices;
         TemplateEnvironmentBox.SelectedItem = ProfileEnvironment.ToChoice(seed?.Environment);
         SetResourcePreferences(seed?.LocalResources ?? RdpLocalResources.Defaults);
         SetDisplayPreferences(seed?.Display);
-        TemplateResourcesExpander.IsExpanded = seed?.LocalResources is not null;
-        TemplateDisplayExpander.IsExpanded = seed?.Display is not null;
+        TemplateNameBox.TextChanged += (_, _) => UpdateHeading();
+        UpdateHeading();
+        foreach (var choice in new Selector[]
+                 {
+                     TemplateResolutionBox, TemplateScaleBox, TemplateMonitorsBox, TemplateWindowsKeysBox,
+                     TemplateClipboardBox, TemplateDrivesBox, TemplatePrintersBox, TemplateMicrophoneBox
+                 })
+        {
+            choice.SelectionChanged += (_, _) => UpdatePages();
+        }
+        TemplateFullScreenBox.Click += (_, _) => UpdatePages();
+        UpdatePages();
         _usernameHelp = AutomationProperties.GetHelpText(TemplateUsernameBox);
-        _tagsHelp = AutomationProperties.GetHelpText(TemplateTagsBox);
         Loaded += (_, _) => { TemplateNameBox.Focus(); TemplateNameBox.SelectAll(); };
     }
+
+    private void UpdateHeading() => TemplateHeading.Text = TemplateNameBox.Text.Trim() is { Length: > 0 } name ? name : Title;
+
+    private void UpdatePages()
+    {
+        _pages.Pages[1].IsInUse = ReadDisplay() is not null;
+        _pages.Pages[2].IsInUse = ReadResources() != RdpLocalResources.Defaults;
+    }
+
+    private RdpLocalResources ReadResources() => new()
+    {
+        Clipboard = ReadPreference(TemplateClipboardBox),
+        Drives = ReadPreference(TemplateDrivesBox),
+        Printers = ReadPreference(TemplatePrintersBox),
+        Microphone = ReadPreference(TemplateMicrophoneBox)
+    };
+
+    private ProfileDisplay? ReadDisplay() => ProfileDisplay.From(
+        TemplateResolutionBox.SelectedItem as RemoteResolution ?? RemoteDisplayOptions.Resolutions[0],
+        TemplateScaleBox.SelectedItem as RemoteScale ?? RemoteDisplayOptions.Scales[0],
+        TemplateFullScreenBox.IsChecked == true,
+        (TemplateWindowsKeysBox.SelectedItem as WindowsKeyChoice)?.Target ?? WindowsKeyTarget.FullScreen,
+        (TemplateMonitorsBox.SelectedItem as MonitorChoice)?.Monitors ?? FullScreenMonitors.Current);
 
     private void SetResourcePreferences(RdpLocalResources preferences)
     {
@@ -85,37 +121,32 @@ public partial class TemplateEditorDialog : Window
         (TemplateMonitorsBox.ItemsSource, TemplateMonitorsBox.SelectedItem) = RemoteDisplayOptions.MonitorsFor(display);
     }
 
-    private static RedirectionPreference ReadPreference(ComboBox box) =>
+    private static RedirectionPreference ReadPreference(Selector box) =>
         box.SelectedItem is RedirectionPreference choice ? choice : (RedirectionPreference)(-1);
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
-        foreach (var input in new Control[] { TemplateNameBox, TemplatePortBox, TemplateGroupBox, TemplateUsernameBox, TemplateTagsBox,
+        foreach (var input in new Control[] { TemplateNameBox, TemplatePortBox, TemplateGroupBox, TemplateUsernameBox,
                      TemplateEnvironmentBox, TemplateClipboardBox, TemplateResolutionBox })
         {
             UiAssist.SetHasError(input, false);
             AutomationProperties.SetHelpText(input, "");
         }
         AutomationProperties.SetHelpText(TemplateUsernameBox, _usernameHelp);
-        AutomationProperties.SetHelpText(TemplateTagsBox, _tagsHelp);
+        TemplateErrorText.Text = "";
+        foreach (var page in _pages.Pages) page.HasProblem = false;
+        if (!TemplateTagsField.Commit())
+        {
+            _pages.GoTo(TemplateTagsField.Input);
+            return;
+        }
         var port = int.TryParse(TemplatePortBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : 0;
         var draft = new ConnectionTemplate(_id, TemplateNameBox.Text, port, TemplateGroupBox.Text)
         {
             Username = TemplateUsernameBox.Text,
-            Tags = BulkEditDialog.SplitTags(TemplateTagsBox.Text),
-            LocalResources = new RdpLocalResources
-            {
-                Clipboard = ReadPreference(TemplateClipboardBox),
-                Drives = ReadPreference(TemplateDrivesBox),
-                Printers = ReadPreference(TemplatePrintersBox),
-                Microphone = ReadPreference(TemplateMicrophoneBox)
-            },
-            Display = ProfileDisplay.From(
-                TemplateResolutionBox.SelectedItem as RemoteResolution ?? RemoteDisplayOptions.Resolutions[0],
-                TemplateScaleBox.SelectedItem as RemoteScale ?? RemoteDisplayOptions.Scales[0],
-                TemplateFullScreenBox.IsChecked == true,
-                (TemplateWindowsKeysBox.SelectedItem as WindowsKeyChoice)?.Target ?? WindowsKeyTarget.FullScreen,
-                (TemplateMonitorsBox.SelectedItem as MonitorChoice)?.Monitors ?? FullScreenMonitors.Current),
+            Tags = TemplateTagsField.Tags.ToArray(),
+            LocalResources = ReadResources(),
+            Display = ReadDisplay(),
             Environment = ProfileEnvironment.FromChoice(TemplateEnvironmentBox.SelectedItem)
         };
         var issue = ConnectionTemplate.Validate(draft);
@@ -132,18 +163,17 @@ public partial class TemplateEditorDialog : Window
                 "port" => TemplatePortBox,
                 "group" => TemplateGroupBox,
                 "username" => TemplateUsernameBox,
-                "tags" => TemplateTagsBox,
+                "tags" => TemplateTagsField.Input,
                 "resources" => TemplateClipboardBox,
                 "display" => TemplateResolutionBox,
                 "environment" => TemplateEnvironmentBox,
                 _ => TemplateNameBox
             };
-            if (issue.Field == "resources") TemplateResourcesExpander.IsExpanded = true;
-            if (issue.Field == "display") TemplateDisplayExpander.IsExpanded = true;
+            if (_pages.PageOf(input) is { } page) page.HasProblem = true;
             TemplateErrorText.Text = issue.Message;
             UiAssist.SetHasError(input, true);
             AutomationProperties.SetHelpText(input, issue.Message);
-            input.Focus();
+            _pages.GoTo(input);
             UIElementAutomationPeer.FromElement(TemplateErrorText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
             return;
         }

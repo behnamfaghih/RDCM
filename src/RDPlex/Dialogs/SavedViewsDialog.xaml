@@ -6,16 +6,16 @@
         ShowInTaskbar="False" Style="{StaticResource AppWindowStyle}">
     <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <DockPanel Margin="24,24,24,16">
+        <DockPanel Margin="24,20,24,16">
             <Button x:Name="SaveCurrentButton" DockPanel.Dock="Right" Content="_Save current view…" Click="New_Click" Style="{StaticResource DialogButton}"
                     local:UiAssist.Icon="&#xE710;" VerticalAlignment="Center" Margin="16,0,0,0" />
             <StackPanel>
                 <TextBlock Text="Saved views" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
                 <TextBlock Text="A saved view keeps a search, its filters and the list it applies to." Style="{StaticResource CaptionText}"
-                           Margin="0,6,0,0" TextWrapping="Wrap" />
+                           Margin="0,4,0,0" TextWrapping="Wrap" />
             </StackPanel>
         </DockPanel>
-        <Grid Grid.Row="1" Margin="24,0,24,24">
+        <Grid Grid.Row="1" Margin="24,0,24,16">
             <Grid.ColumnDefinitions><ColumnDefinition Width="232" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <DockPanel>
                 <TextBlock x:Name="SavedViewsStatus" DockPanel.Dock="Bottom" Margin="0,8,0,0" Style="{StaticResource CaptionText}"
@@ -63,9 +63,9 @@
         </Grid>
         <Border Grid.Row="2" Style="{StaticResource DialogFooter}">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="OpenViewButton" Content="_Open" Click="Open_Click" Style="{StaticResource DialogAccentButton}"
-                        Margin="0,0,8,0" AutomationProperties.Name="Open selected saved view" />
                 <Button Content="Done" IsCancel="True" Style="{StaticResource DialogButton}" />
+                <Button x:Name="OpenViewButton" Content="_Open" Click="Open_Click" Style="{StaticResource DialogAccentButton}"
+                        Margin="8,0,0,0" AutomationProperties.Name="Open selected saved view" />
             </StackPanel>
         </Border>
     </Grid>

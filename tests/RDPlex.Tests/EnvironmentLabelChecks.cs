@@ -112,12 +112,8 @@ internal static class EnvironmentLabelChecks
         Check(ProfileEnvironment.TryNormalize(" production ", out var production) && production == "Production" &&
               ProfileEnvironment.Normalize("STAGING") == "Staging",
             "case and spacing normalise to the label's own spelling");
-        Check(!ProfileEnvironment.TryNormalize("Prod", out var unknown) && unknown is null && ProfileEnvironment.ShortLabel("Prod") == "",
+        Check(!ProfileEnvironment.TryNormalize("Prod", out var unknown) && unknown is null,
             "an unknown value isn't a label");
-        Check(ProfileEnvironment.ShortLabel("Production") == "PROD" && ProfileEnvironment.ShortLabel("Staging") == "STAGE" &&
-              ProfileEnvironment.ShortLabel("Test") == "TEST" && ProfileEnvironment.ShortLabel("Development") == "DEV" &&
-              ProfileEnvironment.ShortLabel(null) == "",
-            "badges show PROD, STAGE, TEST and DEV");
         Check(ProfileEnvironment.AccessibleName("test") == "Test environment" && ProfileEnvironment.AccessibleName(null) == "",
             "screen readers hear the full label");
 
@@ -213,6 +209,9 @@ internal static class EnvironmentLabelChecks
         finally { dialog.Close(); }
     }
 
+    private static Color? DotColour(EnvironmentBadge badge) =>
+        (Descendants<EnvironmentDot>(badge).Single().Background as SolidColorBrush)?.Color;
+
     private static void Badges()
     {
         var badge = new EnvironmentBadge();
@@ -221,31 +220,31 @@ internal static class EnvironmentLabelChecks
         Check(badge.Visibility == Visibility.Collapsed && badge.Label.Text == "" &&
               ProfileEnvironment.AccessibleName("Unknown") == "", "an unknown value shows nothing");
 
-        // High Contrast: the contrast palette maps every environment token to Window and WindowText (DesignTokenChecks).
+        // High Contrast: the contrast palette maps every environment token to WindowText (DesignTokenChecks).
         var host = new Window { ShowActivated = false, ShowInTaskbar = false, Width = 200, Height = 80, Content = badge };
         foreach (var environment in ProfileEnvironment.All)
         {
-            host.Resources[ProfileEnvironment.BrushKey(environment)] = SystemColors.WindowBrush;
+            host.Resources[ProfileEnvironment.BrushKey(environment)] = SystemColors.WindowTextBrush;
             host.Resources[ProfileEnvironment.TextBrushKey(environment)] = SystemColors.WindowTextBrush;
         }
         try
         {
             host.Show();
-            foreach (var (environment, text) in new[] { ("Production", "PROD"), ("Staging", "STAGE"), ("Test", "TEST"), ("Development", "DEV") })
+            foreach (var environment in ProfileEnvironment.All)
             {
                 badge.Environment = environment;
                 Idle(host);
-                Check(badge.Visibility == Visibility.Visible && badge.Label.Text == text &&
+                Check(badge.Visibility == Visibility.Visible && badge.Label.Text == environment &&
                       AutomationProperties.GetName(badge.Label) == $"{environment} environment" && !badge.Focusable,
-                    $"{environment} shows {text} with its accessible name");
-                Check(badge.Background is SolidColorBrush fill && fill.Color == SystemColors.WindowColor &&
+                    $"{environment} shows its name with its accessible name");
+                Check(DotColour(badge) == SystemColors.WindowTextColor &&
                       badge.Label.Foreground is SolidColorBrush ink && ink.Color == SystemColors.WindowTextColor,
-                    $"{environment} in High Contrast is WindowText on Window, so the text carries the meaning");
+                    $"{environment} in High Contrast is WindowText, so the name carries the meaning");
             }
             host.Resources[ProfileEnvironment.BrushKey("Production")] = new SolidColorBrush(Color.FromRgb(0xC4, 0x2B, 0x1C));
             badge.Environment = "Production";
             Idle(host);
-            Check(badge.Background is SolidColorBrush themed && themed.Color == Color.FromRgb(0xC4, 0x2B, 0x1C),
+            Check(DotColour(badge) == Color.FromRgb(0xC4, 0x2B, 0x1C),
                 "the badge follows its colour token, so a theme change applies at once");
             badge.Environment = null;
             Check(badge.Visibility == Visibility.Collapsed && badge.Label.Text == "" && badge.ToolTip is null, "clearing the label hides the badge");
@@ -282,7 +281,7 @@ internal static class EnvironmentLabelChecks
             var dev = window.Profiles.Single(profile => profile.Name == "Synthetic dev");
 
             var prodRow = Row(list, prod);
-            Check(Descendants<EnvironmentBadge>(prodRow).Single().Label.Text == "PROD" &&
+            Check(Descendants<EnvironmentBadge>(prodRow).Single().Label.Text == "Production" &&
                   AutomationProperties.GetItemStatus(prodRow).StartsWith("Production environment", StringComparison.Ordinal),
                 "the Production row shows PROD and screen readers hear Production environment");
 
@@ -310,7 +309,7 @@ internal static class EnvironmentLabelChecks
             connect.Execute();
             Idle(window);
             var devTab = window.Tabs.Single();
-            Check(asked.Count == 4 && devTab.HeaderBadge?.Label.Text == "DEV" && devTab.View?.EnvironmentBadge.Label.Text == "DEV" &&
+            Check(asked.Count == 4 && devTab.HeaderBadge?.Label.Text == "Development" && devTab.View?.EnvironmentBadge.Label.Text == "Development" &&
                   devTab.View.ProductionStripe.Visibility == Visibility.Collapsed,
                 "Development connects without asking and shows DEV on the tab and toolbar, without the Production line");
             CloseTab(window, devTab);
@@ -320,8 +319,8 @@ internal static class EnvironmentLabelChecks
             connect.Execute();
             Idle(window);
             var prodTab = window.Tabs.Single();
-            Check(asked.Count == 5 && prodTab.Identity.Environment == "Production" && prodTab.HeaderBadge?.Label.Text == "PROD" &&
-                  prodTab.View?.EnvironmentBadge.Label.Text == "PROD" && prodTab.View.ProductionStripe.Visibility == Visibility.Visible &&
+            Check(asked.Count == 5 && prodTab.Identity.Environment == "Production" && prodTab.HeaderBadge?.Label.Text == "Production" &&
+                  prodTab.View?.EnvironmentBadge.Label.Text == "Production" && prodTab.View.ProductionStripe.Visibility == Visibility.Visible &&
                   AutomationProperties.GetName(prodTab.Container).Contains("Production environment", StringComparison.Ordinal),
                 "Connect after confirming opens a tab labelled PROD on the tab and toolbar, named for screen readers");
             connect.Execute();

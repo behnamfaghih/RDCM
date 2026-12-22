@@ -44,7 +44,7 @@
                         <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE7BA;" FontSize="12"
                                    Foreground="{DynamicResource WarningBrush}" />
                         <TextBlock x:Name="ProfileChangedText" Text="Profile changed · reconnect to apply"
-                                   FontSize="{StaticResource FontSizeCaption}" Margin="6,0,0,0"
+                                   FontSize="{DynamicResource FontSizeCaption}" Margin="6,0,0,0"
                                    Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" />
                     </StackPanel>
                 </Border>

@@ -19,8 +19,8 @@ public enum ChoiceDialogKind
 }
 
 /// <summary>
-/// Themed confirmation and message dialog. Choices are rendered left to right in the order given
-/// (primary first, Cancel last), following Windows dialog conventions.
+/// Themed confirmation and message dialog. Choices are given main action first and Cancel last, and shown as in every
+/// RDPlex dialog: Cancel at the left and the main action last, at the right.
 /// </summary>
 public sealed class ChoiceDialog : Window
 {
@@ -35,7 +35,7 @@ public sealed class ChoiceDialog : Window
     {
         Title = title;
         Style = (Style)Application.Current.FindResource("AppWindowStyle");
-        Width = 460;
+        Width = 480;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
@@ -82,8 +82,7 @@ public sealed class ChoiceDialog : Window
             Text = message,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 8, 0, 0),
-            LineHeight = 19
-        };
+                    };
         AutomationProperties.SetName(messageText, message);
         text.Children.Add(messageText);
         if (!string.IsNullOrWhiteSpace(details))
@@ -102,7 +101,7 @@ public sealed class ChoiceDialog : Window
             HorizontalAlignment = HorizontalAlignment.Right
         };
         Button? defaultButton = null;
-        for (var index = 0; index < choices.Count; index++)
+        for (var index = choices.Count - 1; index >= 0; index--)
         {
             var choiceIndex = index;
             var choice = choices[index];
@@ -112,7 +111,7 @@ public sealed class ChoiceDialog : Window
                 Content = choice.Label,
                 Style = (Style)Application.Current.FindResource(
                     choice.IsDefault && (!isCancel || choices.Count == 1) ? "DialogAccentButton" : "DialogButton"),
-                Margin = new Thickness(index == 0 ? 0 : 8, 0, 0, 0),
+                Margin = new Thickness(index == choices.Count - 1 ? 0 : 8, 0, 0, 0),
                 IsDefault = choice.IsDefault,
                 IsCancel = isCancel
             };
@@ -170,10 +169,10 @@ public sealed class ChoiceDialog : Window
             VerticalContentAlignment = VerticalAlignment.Top,
             MaxHeight = 140,
             Padding = new Thickness(8, 6, 8, 6),
-            FontSize = (double)Application.Current.FindResource("FontSizeCaption"),
             Margin = new Thickness(0, 6, 0, 0),
             Visibility = Visibility.Collapsed
         };
+        detailsBox.SetResourceReference(FontSizeProperty, "FontSizeCaption");
         AutomationProperties.SetName(detailsBox, "Technical details");
         var toggle = new Button
         {
