@@ -185,6 +185,151 @@ internal static class LayoutAuditChecks
         Report("windows that open outside their monitor's work area", outside);
     }
 
+    /// <summary>
+    /// Monitor layouts this machine may not have, with the same rules: above, below, left and right of each other, mixed
+    /// scales, negative coordinates, a taskbar on any side. Windows' part (a new scale after a move) is simulated.
+    /// </summary>
+    public static void SimulatedPlacement()
+    {
+        static MonitorDescription Monitor(int left, int top, int width, int height, int percent, string taskbar = "bottom", bool primary = false)
+        {
+            var bounds = new Rectangle(left, top, width, height);
+            var bar = 48 * percent / 100;
+            var area = taskbar switch
+            {
+                "top" => Rectangle.FromLTRB(bounds.Left, bounds.Top + bar, bounds.Right, bounds.Bottom),
+                "left" => Rectangle.FromLTRB(bounds.Left + bar, bounds.Top, bounds.Right, bounds.Bottom),
+                "right" => Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right - bar, bounds.Bottom),
+                _ => Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom - bar)
+            };
+            return new MonitorDescription(bounds, area, new Dpi(96 * percent / 100), primary);
+        }
+
+        (string Name, MonitorDescription[] Monitors)[] layouts =
+        [
+            ("a wide monitor at 100% above a laptop at 125%", [Monitor(0, 0, 1920, 1080, 125, primary: true), Monitor(-702, -1440, 3440, 1440, 100)]),
+            ("a laptop at 175% below a monitor at 100%", [Monitor(0, 0, 1920, 1080, 100, primary: true), Monitor(200, 1080, 2560, 1600, 175)]),
+            ("a 4K monitor at 200% on the left, taskbar at its top", [Monitor(0, 0, 1920, 1080, 100, primary: true), Monitor(-3840, -300, 3840, 2160, 200, "top")]),
+            ("a small monitor at 150% on the right, taskbar on its right", [Monitor(0, 0, 2560, 1440, 100, "left", primary: true), Monitor(2560, 500, 1366, 768, 150, "right")])
+        ];
+        var folder = Directory.CreateTempSubdirectory("rdplex-monitors-");
+        var outside = new List<string>();
+        var surfaces = Surfaces(folder.FullName, Amount.Typical).Where(surface => surface.Name is
+            "Connection editor" or "Settings" or "Templates" or "Message" or "Quick Connect" or "Keyboard shortcuts").ToArray();
+        Window? owner = null;
+        try
+        {
+            foreach (var (layoutName, monitors) in layouts)
+            {
+                Simulate(monitors);
+                foreach (var monitor in monitors)
+                {
+                    owner = new Window { ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual };
+                    LayoutAuditWindows.AllowAnySize(owner);
+                    owner.Show();
+                    foreach (var fills in new[] { true, false })
+                    {
+                        var (over, area) = (owner, monitor.WorkArea);
+                        LayoutAuditWindows.SetBounds(owner, fills ? area
+                            : new Rectangle(area.Right - area.Width / 3, area.Bottom - area.Height / 3, area.Width / 3, area.Height / 3));
+                        foreach (var (name, create) in surfaces)
+                        {
+                            var dialog = create();
+                            dialog.ShowActivated = false;
+                            dialog.Owner = over;
+                            LayoutAuditWindows.AllowAnySize(dialog);
+                            try
+                            {
+                                dialog.Show();
+                                LayoutAuditWindows.Idle(dialog);
+                                void Inside(string when, Rectangle work)
+                                {
+                                    var bounds = LayoutAuditWindows.Bounds(dialog);
+                                    if (!work.Contains(bounds)) outside.Add($"{name}, {layoutName}, over a window {(fills ? "filling" : "in the corner of")} {Describe(monitor)}, {when}: {Describe(bounds)} is outside {Describe(work)}");
+                                }
+                                Inside("on opening", area);
+                                if (!fills) continue;
+
+                                // A larger scale, then a taskbar twice as tall, then the old layout again.
+                                var larger = monitor with { Dpi = new Dpi(monitor.Dpi.Value + 48) };
+                                Simulate([.. monitors.Select(item => item == monitor ? larger : item)]);
+                                LayoutAuditWindows.SetDpi(dialog, larger.Dpi.Value);
+                                Inside("after its scale grew", area);
+                                var shorter = Rectangle.FromLTRB(area.Left, area.Top, area.Right, area.Bottom - 160);
+                                Simulate([.. monitors.Select(item => item == monitor ? larger with { WorkArea = shorter } : item)]);
+                                LayoutAuditWindows.WorkAreaChanged(dialog);
+                                Inside("after its work area shrank", shorter);
+                                Simulate(monitors);
+                                LayoutAuditWindows.SetDpi(dialog, monitor.Dpi.Value);
+                                LayoutAuditWindows.WorkAreaChanged(dialog);
+                                Inside("after the old layout came back", area);
+                            }
+                            finally
+                            {
+                                Simulate(monitors);
+                                dialog.Close();
+                            }
+                        }
+                    }
+                    owner.Close();
+                }
+            }
+        }
+        finally
+        {
+            MonitorLayout.Simulated = null;
+            owner?.Close();
+            folder.Delete(recursive: true);
+        }
+        Report("windows outside their monitor's work area in a simulated layout", outside);
+    }
+
+    /// <summary>In a simulated layout a window takes the scale of the monitor it was moved to, as Windows would tell it.</summary>
+    private static void Simulate(MonitorDescription[] monitors) => MonitorLayout.Simulated = new(monitors, handle =>
+    {
+        if (System.Windows.Interop.HwndSource.FromHwnd(handle)?.RootVisual is not Window window) return;
+        if (MonitorLayout.MonitorNearest(MonitorLayout.GetBounds(handle)) is { } monitor) LayoutAuditWindows.ApplyDpi(window, monitor.Dpi.Value);
+    });
+
+    /// <summary>B16: a session's own window opens, and stays, wholly on one monitor; its dialogs open over it.</summary>
+    public static void SessionWindows()
+    {
+        var outside = new List<string>();
+        foreach (var monitor in MonitorLayout.GetMonitors())
+        {
+            var area = monitor.WorkArea;
+            foreach (var (where, start) in new[]
+                     {
+                         ("the top left corner", area.Location),
+                         ("the bottom right corner", new System.Drawing.Point(area.Right - 200, area.Bottom - 120)),
+                         ("above the top edge", new System.Drawing.Point(area.Left + 40, area.Top - 8))
+                     })
+            {
+                var window = new SessionWindow(new SessionView(), "Finance database", null)
+                    { Width = monitor.Dpi.ToLogical(area.Width), Height = monitor.Dpi.ToLogical(area.Height), ShowActivated = false, ShowInTaskbar = false };
+                WindowPlacer.Track(window, _ => start);
+                try
+                {
+                    window.Show();
+                    LayoutAuditWindows.Idle(window);
+                    var bounds = LayoutAuditWindows.Bounds(window);
+                    if (!area.Contains(bounds)) outside.Add($"a session window from {where} of {Describe(monitor)}: {Describe(bounds)} is outside {Describe(area)}");
+                    var dialog = new SettingsDialog("System", false, _ => { }, _ => { }, _ => { }) { Owner = window, ShowActivated = false };
+                    dialog.Show();
+                    LayoutAuditWindows.Idle(dialog);
+                    bounds = LayoutAuditWindows.Bounds(dialog);
+                    dialog.Close();
+                    if (!area.Contains(bounds)) outside.Add($"a dialog over that session window on {Describe(monitor)}: {Describe(bounds)} is outside {Describe(area)}");
+                }
+                finally
+                {
+                    window.Release();
+                }
+            }
+        }
+        Report("session windows outside their monitor's work area", outside);
+    }
+
     // ----- What is in them -----
 
     /// <summary>Every dialog with nothing, ordinary and very long content, at every scale, at its smallest, default and largest size.</summary>

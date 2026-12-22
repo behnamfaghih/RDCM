@@ -4,7 +4,6 @@ using System.Windows.Controls;
 using Button = System.Windows.Controls.Button;
 using Orientation = System.Windows.Controls.Orientation;
 using Panel = System.Windows.Controls.Panel;
-using Point = System.Windows.Point;
 
 namespace RDCM;
 
@@ -26,6 +25,17 @@ public partial class MainWindow
 
     /// <summary>The window that shows the session's view.</summary>
     private Window HostWindow(WorkspaceTab tab) => (Window?)tab.SeparateWindow ?? this;
+
+    /// <summary>The window a dialog opens over: the session window the user is working in, or this one.</summary>
+    private Window DialogOwner => (Window?)Tabs.FirstOrDefault(tab => tab.SeparateWindow is { IsActive: true })?.SeparateWindow ?? this;
+
+    /// <summary>Where a session's own window opens, in physical pixels: a step down and right from this window.</summary>
+    private System.Drawing.Point SeparateWindowPosition()
+    {
+        var bounds = MonitorLayout.GetBounds(new System.Windows.Interop.WindowInteropHelper(this).Handle);
+        var step = new Dpi((int)Math.Round(System.Windows.Media.VisualTreeHelper.GetDpi(this).PixelsPerInchX)).ToPhysical(SeparateWindowOffset);
+        return new(bounds.Left + step, bounds.Top + step);
+    }
 
     /// <summary>Why the session can't move to a window of its own now, or null when it can.</summary>
     private static string? SeparateWindowUnavailableReason(WorkspaceTab tab) =>
@@ -57,7 +67,6 @@ public partial class MainWindow
             StatusText.Text = $"{SessionLabel(tab)}: {reason}";
             return;
         }
-        var origin = WindowState == WindowState.Normal ? new Point(Left, Top) : new Point(RestoreBounds.Left, RestoreBounds.Top);
         // An inactive main window restores its last focused element when activated again; that must not be in the moved view
         // (only a selected tab's view is in the window).
         if (ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container))
@@ -68,11 +77,9 @@ public partial class MainWindow
         var window = new SessionWindow(view, SessionLabel(tab), Icon)
         {
             Width = Math.Max(WorkspaceTabs.ActualWidth, SeparateWindowMinWidth),
-            Height = Math.Max(WorkspaceTabs.ActualHeight, SeparateWindowMinHeight) + SystemParameters.WindowCaptionHeight,
-            WindowStartupLocation = WindowStartupLocation.Manual,
-            Left = origin.X + SeparateWindowOffset,
-            Top = origin.Y + SeparateWindowOffset
+            Height = Math.Max(WorkspaceTabs.ActualHeight, SeparateWindowMinHeight) + SystemParameters.WindowCaptionHeight
         };
+        WindowPlacer.Track(window, _ => SeparateWindowPosition());
         window.CloseRequested += () => CloseTab(tab, confirm: true);
         tab.SeparateWindow = window;
         view.MoveBackButton.Visibility = Visibility.Visible;

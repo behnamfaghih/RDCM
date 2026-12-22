@@ -94,7 +94,7 @@ public partial class MainWindow
             StatusText.Text = ConnectionCheckBatch.TooMany(selected.Count);
             return;
         }
-        new ConnectionCheckDialog(selected, ReachabilityProbe) { Owner = this }.ShowDialog();
+        new ConnectionCheckDialog(selected, ReachabilityProbe) { Owner = DialogOwner }.ShowDialog();
     }
 
     private void WakeSelected_Click(object sender, RoutedEventArgs e) => WakeSelectedConnections();

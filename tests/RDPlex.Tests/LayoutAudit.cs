@@ -398,10 +398,34 @@ internal static class LayoutAuditWindows
             return IntPtr.Zero;
         });
 
+    [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);
+
+    public static void SetBounds(Window window, Rectangle bounds)
+    {
+        SetWindowPos(new WindowInteropHelper(window).Handle, IntPtr.Zero, bounds.X, bounds.Y, bounds.Width, bounds.Height, 0x0014);
+        Idle(window);
+    }
+
+    /// <summary>What Windows sends every window after a taskbar or monitor change.</summary>
+    public static void WorkAreaChanged(Window window)
+    {
+        SendMessage(new WindowInteropHelper(window).Handle, 0x001A, 0x002F, IntPtr.Zero);
+        Idle(window);
+    }
+
     /// <summary>Tells the window its monitor's scale changed, as Windows does; WPF then lays it out at that scale.</summary>
     public static void SetDpi(Window window, int dpi)
     {
+        ApplyDpi(window, dpi);
+        Idle(window);
+    }
+
+    /// <summary>As <see cref="SetDpi"/>, without waiting for layout: Windows sends the message in the middle of a move.</summary>
+    public static void ApplyDpi(Window window, int dpi)
+    {
         var current = VisualTreeHelper.GetDpi(window).PixelsPerInchX;
+        if ((int)Math.Round(current) == dpi) return;
         var bounds = Bounds(window);
         var rect = new NativeRect
         {
@@ -409,7 +433,6 @@ internal static class LayoutAuditWindows
             Right = bounds.Left + (int)Math.Round(bounds.Width * dpi / current), Bottom = bounds.Top + (int)Math.Round(bounds.Height * dpi / current)
         };
         SendMessage(new WindowInteropHelper(window).Handle, WmDpiChanged, dpi | dpi << 16, ref rect);
-        Idle(window);
     }
 
     public static void Idle(Window window) => window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, window.UpdateLayout);

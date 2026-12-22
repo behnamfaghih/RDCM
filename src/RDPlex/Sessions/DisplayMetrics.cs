@@ -120,27 +120,6 @@ public static class MonitorLayout
         return (info.Work.ToRectangle(), GetWindowDpi(hwnd) ?? GetSystemDpi());
     }
 
-    /// <summary>Positions a window by its top centre in physical screen pixels, within the monitor work area.</summary>
-    internal static void PositionAtTopCenter(System.Windows.Window window, Rectangle workArea, System.Windows.Point topCenter)
-    {
-        var handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
-        if (handle == IntPtr.Zero || !GetWindowRect(handle, out var rect))
-        {
-            return;
-        }
-
-        var width = rect.Right - rect.Left;
-        var height = rect.Bottom - rect.Top;
-        var left = Math.Clamp((int)Math.Round(topCenter.X) - width / 2,
-            workArea.Left, Math.Max(workArea.Left, workArea.Right - width));
-        var top = Math.Clamp((int)Math.Round(topCenter.Y),
-            workArea.Top, Math.Max(workArea.Top, workArea.Bottom - height));
-        if (left != rect.Left || top != rect.Top)
-        {
-            SetWindowPos(handle, IntPtr.Zero, left, top, 0, 0, SwpNoSize | SwpNoZOrder | SwpNoActivate);
-        }
-    }
-
     /// <summary>The monitor that holds most of these bounds, or the nearest one when they are off every screen.</summary>
     internal static MonitorDescription? MonitorNearest(Rectangle bounds)
     {
@@ -155,6 +134,11 @@ public static class MonitorLayout
     /// <summary>A window's bounds in physical screen pixels.</summary>
     internal static Rectangle GetBounds(IntPtr hwnd) => GetWindowRect(hwnd, out var rect) ? rect.ToRectangle() : Rectangle.Empty;
 
+    /// <summary>What a person sees of a window: without the invisible borders Windows adds for resizing, which a snapped window has off the screen.</summary>
+    internal static Rectangle GetVisibleBounds(IntPtr hwnd) =>
+        DwmGetWindowAttribute(hwnd, DwmExtendedFrameBounds, out var rect, Marshal.SizeOf<NativeRect>()) == 0 && rect.Right > rect.Left
+            ? rect.ToRectangle() : GetBounds(hwnd);
+
     /// <summary>Moves a window without resizing or activating it. Windows changes its scale on the way when the monitor has another one.</summary>
     internal static void Move(IntPtr hwnd, System.Drawing.Point position)
     {
@@ -167,6 +151,7 @@ public static class MonitorLayout
 
     internal sealed record SimulatedMonitors(IReadOnlyList<MonitorDescription> Monitors, Action<IntPtr> Moved);
 
+    private const int DwmExtendedFrameBounds = 9;
     private const int MonitorDpiTypeEffective = 0;
     private const uint MonitorInfoPrimary = 1;
     private const uint MonitorDefaultToPrimary = 1;
@@ -205,6 +190,9 @@ public static class MonitorLayout
 
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out NativeRect value, int size);
 
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromRect(ref NativeRect rect, uint flags);

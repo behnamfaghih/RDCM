@@ -51,30 +51,36 @@ internal static class WindowPlacer
 
     /// <summary>
     /// Places a window that isn't a dialog. <paramref name="position"/> gives its first position from its size, in physical
-    /// pixels; without one the window is placed by its owner (the main window restores its saved position itself).
+    /// pixels, and again after each change with <paramref name="keepPosition"/>. Without one the window sets its own first
+    /// position (the main window restores its saved one).
     /// </summary>
-    public static void Track(Window window, Func<Size, Point>? position = null) => new Tracker(window, position, dialog: false);
+    public static void Track(Window window, Func<Size, Point>? position = null, bool keepPosition = false) =>
+        new Tracker(window, position, dialog: false, keepPosition);
 
     private sealed class Tracker
     {
         private readonly Window _window;
         private readonly Func<Size, Point>? _position;
         private readonly bool _dialog;
+        private readonly bool _keepPosition;
         private readonly (double MinWidth, double MinHeight) _minimum;
         private IntPtr _handle;
         private bool _shown;
         private bool _userMoves;
         private bool _scaleChanged;
 
-        public Tracker(Window window, Func<Size, Point>? position, bool dialog)
+        public Tracker(Window window, Func<Size, Point>? position, bool dialog, bool keepPosition = false)
         {
-            (_window, _position, _dialog, _minimum) = (window, position, dialog, (window.MinWidth, window.MinHeight));
+            (_window, _position, _dialog, _keepPosition, _minimum) = (window, position, dialog, keepPosition, (window.MinWidth, window.MinHeight));
             if (dialog || position is not null) window.WindowStartupLocation = WindowStartupLocation.Manual;
             window.SourceInitialized += (_, _) => Attach();
-            // The content can grow after the window opens: details unfold, a message appears.
+            // The content can grow after the window opens: details unfold, a message appears. Windows that aren't dialogs
+            // are only resized by the user or by snapping, and stay where that puts them.
             window.SizeChanged += (_, _) =>
             {
-                if (_shown && !_userMoves) PutInside();
+                if (!_shown || _userMoves) return;
+                if (_dialog) PutInside();
+                else if (_keepPosition) PlaceFirst();
             };
             window.DpiChanged += (_, _) =>
             {
@@ -128,7 +134,8 @@ internal static class WindowPlacer
         {
             _scaleChanged = false;
             Limit();
-            PutInside();
+            if (_keepPosition) PlaceFirst();
+            else PutInside();
         });
 
         private void PlaceFirst()
@@ -148,9 +155,10 @@ internal static class WindowPlacer
         {
             if (_window.WindowState != WindowState.Normal || !_window.IsVisible) return;
             var bounds = Bounds();
-            if (MonitorLayout.MonitorNearest(bounds) is not { } monitor) return;
-            var inside = Inside(bounds.Location, monitor.WorkArea, bounds.Size);
-            if (inside != bounds.Location) MonitorLayout.Move(_handle, inside);
+            var seen = _dialog ? bounds : MonitorLayout.GetVisibleBounds(_handle);
+            if (MonitorLayout.MonitorNearest(seen) is not { } monitor) return;
+            var inside = Inside(seen.Location, monitor.WorkArea, seen.Size);
+            if (inside != seen.Location) MonitorLayout.Move(_handle, new Point(bounds.X + inside.X - seen.X, bounds.Y + inside.Y - seen.Y));
         }
 
         /// <summary>No larger than the work area; the content scrolls and the buttons stay in view.</summary>
@@ -166,10 +174,10 @@ internal static class WindowPlacer
                 _window.MaxWidth = width;
                 _window.MaxHeight = height;
             }
-            else if (_shown && _window.WindowState == WindowState.Normal)
+            else if (!_keepPosition && _window.WindowState == WindowState.Normal)
             {
-                if (_window.ActualWidth > width) _window.Width = width;
-                if (_window.ActualHeight > height) _window.Height = height;
+                if ((_shown ? _window.ActualWidth : _window.Width) > width) _window.Width = width;
+                if ((_shown ? _window.ActualHeight : _window.Height) > height) _window.Height = height;
             }
         }
 

@@ -77,12 +77,12 @@ public partial class MainWindow
         }
         catch (NotSupportedException exception)
         {
-            ChoiceDialog.ShowMessage(this, "Undo could not be saved", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Undo could not be saved", exception.Message, ChoiceDialogKind.Warning);
             return;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
         {
-            ChoiceDialog.ShowMessage(this, "Undo could not be saved",
+            ChoiceDialog.ShowMessage(DialogOwner, "Undo could not be saved",
                 "RDPlex could not save the profiles and their recovery point. Check file access and free disk space, then try again.",
                 ChoiceDialogKind.Error);
             return;

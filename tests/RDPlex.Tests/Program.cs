@@ -420,6 +420,10 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         LayoutAuditChecks.Auditor);
     Run("Layout audit placement: every dialog opens wholly inside the work area of its owner's monitor, with the main window maximised or in a corner, on each monitor",
         LayoutAuditChecks.Placement);
+    Run("Layout audit placement: with monitors above, below, left and right at mixed scales and negative coordinates, dialogs open inside their owner's monitor and stay inside when the scale or work area changes",
+        LayoutAuditChecks.SimulatedPlacement);
+    Run("Layout audit placement: a session's own window opens wholly on one monitor from any corner, however large, and its dialogs open there too",
+        LayoutAuditChecks.SessionWindows);
     Run("Layout audit dialogs: every dialog with empty, typical and very long content, at 100 to 200%, at its smallest, default and largest size: buttons in one even row, no cut-off text or overlap, labels in line, the main button in view, forms that fit",
         LayoutAuditChecks.Dialogs);
     Run("S14 shortcut reference: the named list takes focus, Page Down and Page Up scroll it and Tab reaches Close",

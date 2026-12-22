@@ -61,6 +61,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         LoadSettings();
         InitializeDiagnosticLog();
         RestoreWindowPlacement();
+        WindowPlacer.Track(this);
         ProfileColumn.Width = new GridLength(_settings.SidebarWidth);
         if (_settings.SidebarCollapsed)
         {
@@ -116,14 +117,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _startupNotices.Clear();
         foreach (var notice in notices)
         {
-            ChoiceDialog.ShowMessage(this, notice.Title, notice.Message, notice.Kind, notice.Details);
+            ChoiceDialog.ShowMessage(DialogOwner, notice.Title, notice.Message, notice.Kind, notice.Details);
         }
     }
 
     private void ShowError(string title, string message, Exception exception, string? context = null)
     {
         AppLog.Error($"{title}. {context}", exception);
-        ChoiceDialog.ShowMessage(this, title, message, ChoiceDialogKind.Error,
+        ChoiceDialog.ShowMessage(DialogOwner, title, message, ChoiceDialogKind.Error,
             context is null ? exception.Message : $"{exception.Message}{Environment.NewLine}{context}");
     }
 
@@ -261,7 +262,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void Add_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new ProfileDialog(existingProfiles: Profiles.ToList(), templates: TemplatesForNewProfile()) { Owner = this };
+        var dialog = new ProfileDialog(existingProfiles: Profiles.ToList(), templates: TemplatesForNewProfile()) { Owner = DialogOwner };
         if (dialog.ShowDialog() != true)
         {
             OpenRequestedProfile(dialog);
@@ -319,7 +320,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             StopRecovery(tab);
         }
-        var dialog = new ProfileDialog(current, Profiles.ToList()) { Owner = this };
+        var dialog = new ProfileDialog(current, Profiles.ToList()) { Owner = DialogOwner };
         if (dialog.ShowDialog() != true)
         {
             OpenRequestedProfile(dialog);
@@ -343,7 +344,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     new("Save & reconnect", "Save changes and reconnect using updated profile settings"),
                     new("Cancel", "Cancel profile changes")
                 ],
-                ChoiceDialogKind.Information) { Owner = this };
+                ChoiceDialogKind.Information) { Owner = DialogOwner };
             if (choice.ShowDialog() != true || choice.SelectedChoice == 2)
             {
                 return;
@@ -421,7 +422,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     new("Remove; keep sessions", "Remove saved profile and keep active sessions open", true),
                     new("Remove & disconnect", "Remove profile and disconnect affected sessions"),
                     new("Cancel", "Cancel profile removal")
-                ]) { Owner = this };
+                ]) { Owner = DialogOwner };
             if (choice.ShowDialog() != true || choice.SelectedChoice == 2)
             {
                 return;
@@ -436,7 +437,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 [
                     new("Remove", "Remove the saved connection profile", true),
                     new("Cancel", "Keep the saved connection profile")
-                ]) { Owner = this };
+                ]) { Owner = DialogOwner };
             if (confirm.ShowDialog() != true || confirm.SelectedChoice != 0)
             {
                 return;
@@ -555,7 +556,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return prompt(profile);
         }
         var dialog = ProductionConfirmation.Create(profile.Name, profile.Address);
-        dialog.Owner = this;
+        dialog.Owner = DialogOwner;
         return dialog.ShowDialog() == true && dialog.SelectedChoice == ProductionConfirmation.ConnectChoice;
     }
 
@@ -899,7 +900,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 [
                     new("Disconnect & close", "Disconnect and close this remote session tab"),
                     new("Cancel", "Keep this remote session tab open", true)
-                ]) { Owner = tab.SeparateWindow is { IsActive: true } window ? window : this };
+                ]) { Owner = DialogOwner };
             if (choice.ShowDialog() != true || choice.SelectedChoice != 0)
             {
                 return;
@@ -1778,15 +1779,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         catch (ProfileSourceChangedException exception)
         {
-            ChoiceDialog.ShowMessage(this, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
         }
         catch (NotSupportedException exception)
         {
-            ChoiceDialog.ShowMessage(this, "Couldn't save connections", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Couldn't save connections", exception.Message, ChoiceDialogKind.Warning);
         }
         catch (Exception exception) when (exception is InvalidDataException or JsonException)
         {
-            ChoiceDialog.ShowMessage(this, "Couldn't verify a recovery copy",
+            ChoiceDialog.ShowMessage(DialogOwner, "Couldn't verify a recovery copy",
                 "Your changes were kept off disk. Check the profile recovery files before saving again.", ChoiceDialogKind.Warning);
         }
         catch (IOException exception)
@@ -1858,7 +1859,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 [
                     new("Disconnect all & exit", "Disconnect all active remote sessions and exit", false),
                     new("Cancel", "Cancel exit and keep sessions open", true)
-                ]) { Owner = this };
+                ]) { Owner = DialogOwner };
             if (choice.ShowDialog() != true || choice.SelectedChoice != 0)
             {
                 e.Cancel = true;
@@ -1886,7 +1887,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (!TrySaveSettings(out var error) && error is not null)
         {
             AppLog.Warning("Saving preferences on close failed.", error);
-            ChoiceDialog.ShowMessage(this, "Preferences weren't saved", SettingsSaveMessage(error, closing: true),
+            ChoiceDialog.ShowMessage(DialogOwner, "Preferences weren't saved", SettingsSaveMessage(error, closing: true),
                 ChoiceDialogKind.Warning);
         }
 

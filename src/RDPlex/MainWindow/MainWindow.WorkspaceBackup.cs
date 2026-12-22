@@ -20,7 +20,7 @@ public partial class MainWindow
             return;
         }
         var dialog = createDialog?.Invoke(CaptureWorkspaceBackup) ?? new WorkspaceBackupDialog(CaptureWorkspaceBackup);
-        dialog.Owner = this;
+        dialog.Owner = DialogOwner;
         _workspaceBackupDialog = dialog;
         dialog.Closed += (_, _) =>
         {

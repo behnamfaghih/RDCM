@@ -36,7 +36,7 @@ public partial class MainWindow
 
     private void ShowConnectionFilters()
     {
-        var picker = new SearchFiltersDialog(ProfileGroups(), ProfileTags.Catalog(Profiles)) { Owner = this };
+        var picker = new SearchFiltersDialog(ProfileGroups(), ProfileTags.Catalog(Profiles)) { Owner = DialogOwner };
         if (picker.ShowDialog() != true || picker.Filters.Length == 0) return;
         ShowListMode(_listMode);
         SearchBox.Text = $"{SearchBox.Text.Trim()} {picker.Filters}".TrimStart();
@@ -51,11 +51,11 @@ public partial class MainWindow
         try { _savedViews = _savedViewStore.Load(); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
         {
-            ChoiceDialog.ShowMessage(this, "Saved views unavailable", SavedViewsDialog.StoreError(exception), ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Saved views unavailable", SavedViewsDialog.StoreError(exception), ChoiceDialogKind.Warning);
             return;
         }
         var dialog = new SavedViewsDialog(_savedViewStore, _savedViews, SearchBox.Text, _listMode, _activeSavedView?.Id,
-            ProfileGroups(), ProfileTags.Catalog(Profiles), _settings.PinnedViews ?? []) { Owner = this };
+            ProfileGroups(), ProfileTags.Catalog(Profiles), _settings.PinnedViews ?? []) { Owner = DialogOwner };
         dialog.ShowDialog();
         _savedViews = dialog.Views;
         if (!dialog.PinnedViews.SequenceEqual(_settings.PinnedViews ?? []))
@@ -177,7 +177,7 @@ public partial class MainWindow
     private void ShowTags()
     {
         if (!CanModifyProfiles()) return;
-        var dialog = new TagManagerDialog(Profiles, ApplyTagChange) { Owner = this };
+        var dialog = new TagManagerDialog(Profiles, ApplyTagChange) { Owner = DialogOwner };
         dialog.ShowDialog();
     }
 
@@ -220,7 +220,7 @@ public partial class MainWindow
     private bool CanModifyProfiles()
     {
         if (_profilesLoaded) return true;
-        ChoiceDialog.ShowMessage(this, "Connections are unavailable",
+        ChoiceDialog.ShowMessage(DialogOwner, "Connections are unavailable",
             "RDPlex could not load the saved inventory. Restore a verified recovery point or repair the profile file before saving changes.",
             ChoiceDialogKind.Warning);
         return false;
