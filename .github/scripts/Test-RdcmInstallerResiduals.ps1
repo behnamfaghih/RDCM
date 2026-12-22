@@ -394,8 +394,10 @@ function Stop-Rdcm([string] $Step, $P) {
     $closed = $P.WaitForExit(60000)
     Check "${Step}: app closed normally within 60 s" ($closed -and $P.ExitCode -eq 0) "exit $(if ($closed) { $P.ExitCode } else { 'none' })"
 }
+# By AutomationId, which every version has; its name is "Connection profiles" up to 2.6 and "Connections" after it.
 function Get-ProfileList($P) {
-    Find-Element ($UiaElement::FromHandle($P.MainWindowHandle)) 'Connection profiles' $CT::List
+    $condition = [System.Windows.Automation.PropertyCondition]::new($UiaElement::AutomationIdProperty, 'ConnectionsList')
+    Wait-Until { $UiaElement::FromHandle($P.MainWindowHandle).FindFirst($Descendants, $condition) } 30
 }
 # The list shows each profile by name (ListBoxItem AutomationProperties.Name = profile Name in 1.5.3 and the candidate).
 function Assert-ProfilesListed([string] $Step, $P) {
@@ -408,8 +410,12 @@ function Assert-ProfilesListed([string] $Step, $P) {
     Check "${Step}: the list shows the synthetic profiles" ($null -ne $listed) "listed: $(@($listed) -join ', ')"
     $list
 }
+# Every dialog has a title; a tooltip under the mouse pointer and a menu are windows without one.
+function Get-Dialogs([int] $ProcessId, [IntPtr] $Except) {
+    Get-OtherWindows $ProcessId $Except | Where-Object { [RdcmResiduals.Native]::Title($_) }
+}
 function Assert-NoRdcmDialog([string] $Step, $P) {
-    $extra = @(Get-OtherWindows $P.Id $P.MainWindowHandle)
+    $extra = @(Get-Dialogs $P.Id $P.MainWindowHandle)
     $detail = @($extra | ForEach-Object { "'$([RdcmResiduals.Native]::Title($_))' $(Save-WindowImage $_ 'rdcm-unexpected-window')" }) -join '; '
     Check "${Step}: no app dialog open" ($extra.Count -eq 0) $detail
 }
@@ -520,7 +526,7 @@ try {
     $connect = Find-Element ($UiaElement::FromHandle($rdcmMain)) 'Connect selected profile in a workspace tab' $CT::Button
     Check 'Connect button enabled for the selected lab profile' ($null -ne (Wait-Until { $connect.Current.IsEnabled } 10))
     Invoke-Element $connect
-    $state = Wait-Until { if ((Get-LabSession) -eq 'Active' -or @(Get-OtherWindows $rdcm.Id $rdcmMain).Count -gt 0) { $true } } 120
+    $state = Wait-Until { if ((Get-LabSession) -eq 'Active' -or @(Get-Dialogs $rdcm.Id $rdcmMain).Count -gt 0) { $true } } 120
     Assert-NoRdcmDialog '1.5.3 connect' $rdcm
     Check 'Lab account has an active Remote Desktop session opened by RDCM 1.5.3' ((Get-LabSession) -eq 'Active') "quser state: $(Get-LabSession)"
     Start-Sleep -Seconds 5   # let the remote desktop draw
@@ -560,11 +566,19 @@ try {
         $connectionsBefore = Get-Sha (Join-Path $userdata 'connections.json')
         # The checkpoint must hold the file 1.5.3 left, not one the candidate rewrote when it started.
         Check 'connections.json still as 1.5.3 left it before the first candidate save' ($connectionsBefore -eq $script:data['connections.json'])
-        Select-Element (Find-Element $list $EditName $CT::ListItem 10)
-        $edit = Find-Element ($UiaElement::FromHandle($app.MainWindowHandle)) 'Edit selected connection profile' $CT::Button
-        Check 'Edit button enabled for the selected profile' ($null -ne (Wait-Until { $edit.Current.IsEnabled } 10))
+        # The selected row's "..." button opens its menu, a window of its own without a title.
+        $row = Find-Element $list $EditName $CT::ListItem 10
+        Select-Element $row
+        Invoke-Element (Find-Element $row "More actions for $EditName" $CT::Button 10)
+        $edit = Wait-Until {
+            foreach ($menu in @(Get-OtherWindows $app.Id $app.MainWindowHandle)) {
+                $item = $UiaElement::FromHandle($menu).FindFirst($Descendants, (New-Condition 'Edit selected connection' $CT::MenuItem))
+                if ($item) { return $item }
+            }
+        } 15
+        Check 'Edit is in the selected connection''s menu, enabled' ($null -ne $edit -and $edit.Current.IsEnabled)
         Invoke-Element $edit
-        $editor = Wait-Until { @(Get-OtherWindows $app.Id $app.MainWindowHandle) | Select-Object -First 1 } 30
+        $editor = Wait-Until { Get-Dialogs $app.Id $app.MainWindowHandle | Select-Object -First 1 } 30
         Check 'Connection editor opened' ($null -ne $editor) $(if ($editor) { [RdcmResiduals.Native]::Title($editor) })
         $editorElement = $UiaElement::FromHandle($editor)
         $environment = Find-Element $editorElement 'Environment' $CT::List 15
@@ -573,7 +587,7 @@ try {
         $selected = @($environment.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection() | ForEach-Object { $_.Current.Name })
         Check "Environment set to $EditEnvironment in the editor" ($selected -contains $EditEnvironment) ($selected -join ', ')
         Add-Shot 'Editor captured before Save' $editor 'editor-environment'
-        Invoke-Element (Find-Element $editorElement 'Save profile without connecting' $CT::Button 10)
+        Invoke-Element (Find-Element $editorElement 'Save without connecting' $CT::Button 10)
         Check 'Editor closed after Save' ($null -ne (Wait-Until { -not [RdcmResiduals.Native]::IsWindow($editor) } 30))
         Check 'connections.json saved' ($null -ne (Wait-Until { (Get-Sha (Join-Path $userdata 'connections.json')) -ne $connectionsBefore } 30))
         Assert-NoRdcmDialog 'After Save' $app

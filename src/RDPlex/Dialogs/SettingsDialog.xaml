@@ -53,10 +53,10 @@
                         <local:SettingRow Icon="&#xE9D9;" Title="Keep a diagnostic _log" Description="On this PC only, without names, addresses or passwords">
                             <CheckBox x:Name="DiagnosticLogBox" Style="{StaticResource Switch}" AutomationProperties.Name="Keep a diagnostic log"
                                       ToolTip="Off by default. Two files of up to 512 KB each."
-                                      AutomationProperties.HelpText="Off by default. Records errors and connection events on this PC only, without passwords, connection names, host names or user names. Two files of up to 512 KB each."
+                                      AutomationProperties.HelpText="Off by default. Records errors and connection events on this PC only, without passwords, connection names, computer names or user names. Two files of up to 512 KB each."
                                       Checked="DiagnosticLog_Changed" Unchecked="DiagnosticLog_Changed" />
                         </local:SettingRow>
-                        <local:SettingRow Icon="&#xE8B7;" Title="Diagnostics folder" Description="Where RDPlex keeps the log">
+                        <local:SettingRow Icon="&#xF12B;" Title="Diagnostics folder" Description="Where RDPlex keeps the log">
                             <Button x:Name="OpenDiagnosticsButton" Content="Open _folder" Click="OpenDiagnostics_Click" AutomationProperties.Name="Open diagnostics folder"
                                     AutomationProperties.HelpText="Opens the folder that holds the diagnostic log in File Explorer." />
                         </local:SettingRow>

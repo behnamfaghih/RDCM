@@ -108,8 +108,8 @@ public sealed partial class ProfileStore
             {
                 // No inner exception: the reader's own messages can quote member names from the files.
                 throw new JsonException(
-                    $"The profile file and its recovery backup are invalid. The original file was preserved. " +
-                    $"Profile file error: {SafeJsonMessage(primaryException)} Backup error: {SafeJsonMessage(backupException)}");
+                    $"The connection file and its recovery backup are invalid. The original file was preserved. " +
+                    $"Connection file error: {SafeJsonMessage(primaryException)} Backup error: {SafeJsonMessage(backupException)}");
             }
         }
     }
@@ -129,7 +129,7 @@ public sealed partial class ProfileStore
         if (_newerFormat)
             throw new NotSupportedException(NewerFormatMessage);
         if (_primaryUnusable && !RecoveredFromBackup && !reviewed)
-            throw new InvalidDataException("Restore a verified recovery point before saving over the damaged profiles.");
+            throw new InvalidDataException("Restore a verified recovery point before saving over the damaged connections.");
 
         var preserveCorrupt = _primaryUnusable
             ? $"{FilePath}.corrupt-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.json" : null;
@@ -276,7 +276,7 @@ public sealed partial class ProfileStore
 
         static List<ConnectionProfile> Read(string json, JsonSerializerOptions? options) =>
             JsonSerializer.Deserialize<List<ConnectionProfile>>(json, options)
-            ?? throw new JsonException("The connection profile file must contain a JSON array.");
+            ?? throw new JsonException("The connection file must contain a JSON array.");
     }
 
     private static readonly Regex PathSegment = new(@"\G(?:\[(?<index>\d{1,9})\]|\.(?<name>[^.\[]+)|\['(?<name>.*?)'\])",
@@ -349,7 +349,7 @@ public sealed partial class ProfileStore
     {
         var data = JsonSerializer.SerializeToUtf8Bytes(CheckTagsBeforeWriting(profiles), JsonOptions);
         if (data.Length > MaxImportBytes)
-            throw new InvalidDataException($"An importable profile export can be up to {MaxImportBytes / (1024 * 1024)} MiB. Export fewer connections, or back up the connections file separately for this larger inventory.");
+            throw new InvalidDataException($"An importable connection export can be up to {MaxImportBytes / (1024 * 1024)} MiB. Export fewer connections, or back up the connections file separately for this larger inventory.");
         WriteExport(path, data);
     }
 
@@ -373,7 +373,7 @@ public sealed partial class ProfileStore
     {
         var inventory = profiles as IReadOnlyCollection<ConnectionProfile> ?? profiles.ToArray();
         if (inventory.Any(profile => profile is { HasValidTags: false }))
-            throw new InvalidDataException("A profile contains invalid tags. No profiles were written.");
+            throw new InvalidDataException("A connection contains invalid tags. No connections were written.");
         return inventory;
     }
 
@@ -383,7 +383,7 @@ public sealed partial class ProfileStore
     {
         var profiles = Deserialize(json, out unrecognisedField);
         if (profiles.Any(profile => profile is { HasValidTags: false }))
-            throw new JsonException("A profile contains invalid tags.");
+            throw new JsonException("A connection contains invalid tags.");
         return profiles;
     }
 

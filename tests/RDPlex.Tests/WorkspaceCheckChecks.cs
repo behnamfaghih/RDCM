@@ -419,7 +419,7 @@ internal static class WorkspaceCheckChecks
         Check(stale.Select(finding => finding.ProfileId).SequenceEqual([profiles[10].Id, profiles[11].Id, profiles[13].Id, profiles[14].Id]),
             $"connections outside the recent list are judged: {string.Join(", ", stale.Select(finding => finding.Item))}");
         Check(stale[0].Detail.StartsWith("Last connected on", StringComparison.Ordinal) &&
-              stale[2].Detail.StartsWith("No connection to this profile appears in the complete history retained since", StringComparison.Ordinal) &&
+              stale[2].Detail.StartsWith("It has no recorded use in the complete history retained since", StringComparison.Ordinal) &&
               stale.All(finding => !finding.FixByDefault) &&
               !longKept.Summary.Contains("no recorded connection date", StringComparison.Ordinal),
             "a dated connection gives its date, an undated one explains the period of complete retained history, and neither is removed by default");
@@ -620,7 +620,7 @@ internal static class WorkspaceCheckChecks
         var result = WorkspaceCheck.Run(At(boundary));
         var finding = result.Findings.Single();
         Check(finding.Kind == WorkspaceFindingKind.NotConnectedRecently && finding.ProfileId == profile.Id && !finding.FixByDefault &&
-              finding.Detail.StartsWith("No connection to this profile appears in the complete history retained since ", StringComparison.Ordinal) &&
+              finding.Detail.StartsWith("It has no recorded use in the complete history retained since ", StringComparison.Ordinal) &&
               finding.Detail.Contains("180 or more days ago", StringComparison.Ordinal) &&
               !finding.Detail.Contains("began recording", StringComparison.OrdinalIgnoreCase),
             "at exactly 180 days after eviction the finding describes complete retained history without claiming recording began then");
@@ -703,7 +703,7 @@ internal static class WorkspaceCheckChecks
             // The scan runs off the UI thread; the review opens when it ends.
             void Open()
             {
-                command.Execute();
+                owner.Dispatcher.Invoke(command.Execute);
                 Until(owner, () => !owner.IsCheckingWorkspace);
             }
 
@@ -730,7 +730,7 @@ internal static class WorkspaceCheckChecks
                 };
                 try
                 {
-                    command.Execute();
+                    owner.Dispatcher.Invoke(command.Execute);
                     Check(started.Wait(TimeSpan.FromSeconds(10)) && owner.IsCheckingWorkspace &&
                           owner.StatusText.Text == "Checking the workspace… Press Esc to cancel.",
                         "the scan runs in the background and says how to cancel");
@@ -772,7 +772,7 @@ internal static class WorkspaceCheckChecks
                 {
                     try
                     {
-                        command.Execute();
+                        owner.Dispatcher.Invoke(command.Execute);
                         Check(started.Wait(TimeSpan.FromSeconds(10)), "the scan is paused part-way");
                         typeof(MainWindow).GetMethod("RecordRecentConnection", BindingFlags.Instance | BindingFlags.NonPublic)!
                             .Invoke(owner, [other.Id]);

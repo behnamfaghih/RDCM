@@ -119,7 +119,8 @@ function Get-LabSession {
 }
 function Get-ListedProfiles($Process) {
     $root = $uia::FromHandle($Process.MainWindowHandle)
-    $listCondition = [System.Windows.Automation.PropertyCondition]::new($uia::NameProperty, 'Connection profiles')
+    # By AutomationId, which every version has; its name changed after 2.6.
+    $listCondition = [System.Windows.Automation.PropertyCondition]::new($uia::AutomationIdProperty, 'ConnectionsList')
     $list = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $listCondition)
     if (-not $list) { return $null }
     $itemCondition = [System.Windows.Automation.PropertyCondition]::new($uia::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem)

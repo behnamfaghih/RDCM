@@ -18,7 +18,7 @@ public enum ConnectionListMode
 /// <summary>Favourites, recent connections, list density, group expansion, and window placement.</summary>
 public partial class MainWindow
 {
-    private const int RecentProfilesShownInWorkspace = 5;
+    private const int RecentProfilesShown = 5;
 
     private readonly HashSet<string> _collapsedGroups = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<Guid> _favoriteIds = [];
@@ -93,7 +93,7 @@ public partial class MainWindow
         if (_sessionsReopened) return;
         _sessionsReopened = true;
         if (IsDemo || !_profilesLoaded || !_settings.ReopenSessionsAtStartup || _settings.LastSessions is not { Count: > 0 } ids) return;
-        var shown = WorkspaceTabs.SelectedItem;
+        var shown = CurrentTab?.Container;
         var saved = ids.Select(id => Profiles.FirstOrDefault(profile => profile.Id == id)).OfType<ConnectionProfile>().ToList();
         var wanted = saved.Where(profile => !_requestedBeforeReopen.Contains(profile.Id) &&
                                             !Tabs.Any(tab => tab.Identity.ProfileId == profile.Id)).ToList();
@@ -198,6 +198,7 @@ public partial class MainWindow
         {
             RefreshProfileView();
         }
+        UpdateHome();
         UpdateSelectionCommands();
         SavePreferences(added ? $"Added {profile.Name} to favourites" : $"Removed {profile.Name} from favourites");
     }
@@ -317,24 +318,10 @@ public partial class MainWindow
         RecentProfiles = _settings.RecentConnections
             .Select(recent => Profiles.FirstOrDefault(profile => profile.Id == recent.ProfileId))
             .OfType<ConnectionProfile>()
-            .Take(RecentProfilesShownInWorkspace)
+            .Take(RecentProfilesShown)
             .ToList();
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RecentProfiles)));
         UpdateSectionCounts();
         QueueJumpListUpdate();
-        if (RecentConnectionsPanel is not null)
-        {
-            RecentConnectionsPanel.Visibility = RecentProfiles.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        }
-    }
-
-    private void RecentConnection_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button { DataContext: ConnectionProfile profile })
-        {
-            ConnectionsList.SelectedItem = profile;
-            OpenTab(profile);
-        }
     }
 
     private void ConnectionFilter_Checked(object sender, RoutedEventArgs e)
@@ -342,43 +329,43 @@ public partial class MainWindow
         var mode = sender == ShowFavoritesButton ? ConnectionListMode.Favorites
             : sender == ShowRecentButton ? ConnectionListMode.Recent
             : ConnectionListMode.All;
-        if (mode == _listMode || _profileView is null)
+        if (_switchingLayout || _profileView is null || (mode == _listMode && _groupFilter is null))
         {
             return;
         }
-        _listMode = mode;
+        SetListMode(mode);
+    }
+
+    /// <summary>Shows a section in place of the group or section chosen before. Its button may be down already, so nothing waits for its event.</summary>
+    private void SetListMode(ConnectionListMode mode)
+    {
+        (_groupFilter, _listMode) = (null, mode);
+        _switchingLayout = true;
+        try { CheckSection(); }
+        finally { _switchingLayout = false; }
         ApplyListMode();
     }
 
-    private void SetListMode(ConnectionListMode mode)
-    {
-        (mode switch
-        {
-            ConnectionListMode.Favorites => ShowFavoritesButton,
-            ConnectionListMode.Recent => ShowRecentButton,
-            _ => ShowAllButton
-        }).IsChecked = true;
-    }
-
-    /// <summary>Grouped by group for All/Favourites; ungrouped, most recent first, for Recent.</summary>
+    /// <summary>Recent is most recent first. Otherwise Home lists by name, and the narrow list by group.</summary>
     private void ApplyListMode()
     {
         _searchQuery = SearchQuery.Parse(SearchBox.Text);
         using (_profileView.DeferRefresh())
         {
-            _profileView.CustomSort = _listMode == ConnectionListMode.Recent ? new RecentOrderComparer(_recentRanks) : null;
+            _profileView.CustomSort = _listMode == ConnectionListMode.Recent ? new RecentOrderComparer(_recentRanks)
+                : _onHome ? NameOrderComparer.Instance : null;
             UpdateGroupLevels();
         }
         RefreshProfileView(refresh: false);
     }
 
     /// <summary>
-    /// A9: one grouping level per "/" part of the deepest group, so "Parent/Child" shows as a tree; Recent isn't grouped.
+    /// A9: one grouping level per "/" part of the deepest group, so "Parent/Child" shows as a tree; Recent and Home aren't grouped.
     /// Flat groups give one level, as before. Changing the levels refreshes the view.
     /// </summary>
     private void UpdateGroupLevels()
     {
-        var depth = _listMode == ConnectionListMode.Recent ? 0
+        var depth = _listMode == ConnectionListMode.Recent || _onHome ? 0
             : Profiles.Count == 0 ? 1 : Profiles.Max(profile => GroupPath.Depth(profile.Group));
         var levels = _profileView.GroupDescriptions;
         if (levels.Count == depth && levels.All(level => level is PropertyGroupDescription { Converter: GroupLevelConverter }))

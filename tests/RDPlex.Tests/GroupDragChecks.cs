@@ -31,6 +31,7 @@ internal static class GroupDragChecks
         var window = new MainWindow(profiles, new AppSettingsStore(Path.Combine(folder.FullName, "settings.json")))
             { ShowInTaskbar = false };
         window.Show();
+        window.ShowConnections(home: false);
         try
         {
             var list = (ListBox)window.FindName("ConnectionsList");
@@ -126,7 +127,7 @@ internal static class GroupDragChecks
         }
     }
 
-    private static DragEventArgs Drag(UIElement target, RoutedEvent routedEvent, IDataObject data)
+    internal static DragEventArgs Drag(UIElement target, RoutedEvent routedEvent, IDataObject data)
     {
         var constructor = typeof(DragEventArgs).GetConstructor(BindingFlags.Instance | BindingFlags.NonPublic, null,
             [typeof(IDataObject), typeof(DragDropKeyStates), typeof(DragDropEffects), typeof(DependencyObject), typeof(Point)], null)!;

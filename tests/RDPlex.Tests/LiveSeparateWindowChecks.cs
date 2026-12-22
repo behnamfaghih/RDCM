@@ -7,7 +7,7 @@ using RDCM;
 internal static partial class LiveScenarioChecks
 {
     // ------------------------------------------------------------------------------------------------------------
-    // B16 (TD-15): Go to's Move session to new window and Move session back to tabs, five times, the window moved to another
+    // B16 (TD-15): Go to's Move to new window and Move back to tabs, five times, the window moved to another
     // monitor where there is one (the owner PC's monitors use different scaling). Recorded: connection state and
     // OnConnected events, the control's window handle, whether a click puts the keyboard in the session, display updates
     // sent, and process handles and GDI/USER objects. The spike before the feature moved the view by hand and also closed a
@@ -47,7 +47,7 @@ internal static partial class LiveScenarioChecks
             LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
             if (tab.SeparateWindow is not { } separate)
             {
-                problems.Add($"round {round}: Move session to new window opened no window");
+                problems.Add($"round {round}: Move to new window opened no window");
                 break;
             }
             var separateHandle = new WindowInteropHelper(separate).Handle;

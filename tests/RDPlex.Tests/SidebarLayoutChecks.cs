@@ -54,6 +54,7 @@ internal static class SidebarLayoutChecks
 
             window = new MainWindow(profiles, settings) { ShowActivated = false, ShowInTaskbar = false };
             window.Show();
+            window.ShowConnections(home: false);
             var list = (ListBox)window.FindName("ConnectionsList");
             var all = (RadioButton)window.FindName("ShowAllButton");
             var favorites = (RadioButton)window.FindName("ShowFavoritesButton");

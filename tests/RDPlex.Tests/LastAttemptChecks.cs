@@ -269,21 +269,21 @@ internal static class LastAttemptChecks
     {
         var row = Row(list, profile);
         var presenter = Descendants(row).OfType<ContentPresenter>().First();
-        var grid = (Grid)presenter.ContentTemplate.FindName("RowGrid", presenter);
+        var grid = (Grid)(presenter.ContentTemplate.FindName("RowGrid", presenter) ?? presenter.ContentTemplate.FindName("HomeRowGrid", presenter));
         return grid.Tag as string ?? "";
     }
 
     private static TextBlock TipLine(ListBox list, ConnectionProfile profile)
     {
         var presenter = Descendants(Row(list, profile)).OfType<ContentPresenter>().First();
-        return (TextBlock)presenter.ContentTemplate.FindName("TipLastAttempt", presenter);
+        return (TextBlock)(presenter.ContentTemplate.FindName("TipLastAttempt", presenter) ?? presenter.ContentTemplate.FindName("HomeTipLastAttempt", presenter));
     }
 
     /// <summary>The tooltip's Last attempt line as shown: the row's tooltip opened as WPF opens it, around its content.</summary>
     private static string ShownTipLine(ListBox list, ConnectionProfile profile)
     {
         var presenter = Descendants(Row(list, profile)).OfType<ContentPresenter>().First();
-        var grid = (Grid)presenter.ContentTemplate.FindName("RowGrid", presenter);
+        var grid = (Grid)(presenter.ContentTemplate.FindName("RowGrid", presenter) ?? presenter.ContentTemplate.FindName("HomeRowGrid", presenter));
         var tip = new ToolTip { Content = grid.ToolTip, PlacementTarget = grid, Placement = PlacementMode.Bottom };
         try
         {

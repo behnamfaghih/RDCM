@@ -63,7 +63,7 @@ internal static class WakeOnLanChecks
                     new ProfileStore(path).Load().Single().WakeOnLan == wake,
                 $"It is saved as connections.json's WakeOnLan member and read back ({member}).");
             var listed = store.GetRecoveryPoints().Single(point => point.UpgradeVersion == "2.5.0");
-            Require(listed.DisplayName.StartsWith("Before 2.5.0 profile changes", StringComparison.Ordinal) &&
+            Require(listed.DisplayName.StartsWith("Before 2.5.0 connection changes", StringComparison.Ordinal) &&
                     store.ReadRecoveryPoint(listed).Single().WakeOnLan is null, "The checkpoint is listed, verified and holds the connection without it.");
             var restore = store.PreviewRestore(store.Load(), listed);
             Require(restore.CanApply && restore.Rows.Single().Reason == $"Wake-on-LAN: “{Mac} via 192.0.2.255:7” → none.",

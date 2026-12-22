@@ -15,6 +15,7 @@ on:
       - '.github/scripts/Test-RdcmHighContrast.ps1'
       - 'src/RDPlex/Themes/ThemeManager.cs'
       - 'tests/RDPlex.Tests/AccessibilityAuditChecks.cs'
+      - 'tests/RDPlex.Tests/SurfaceCaptures.cs'
   workflow_dispatch:
     inputs:
       confirm:
@@ -45,7 +46,7 @@ jobs:
     if: github.event_name == 'pull_request' || inputs.confirm == 'disposable-runner'
     # Hosted images only; pull requests use windows-2022 (inputs are empty outside workflow_dispatch).
     runs-on: ${{ inputs.runner_image || 'windows-2022' }}
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -62,8 +63,12 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      # The runner's own screen is 1024x768: Windows draws nothing of a window past its edge, and 175% leaves too little room.
+      - name: Use a 1920x1080 screen
+        run: ./.github/scripts/Set-RdcmDisplayScale.ps1 -Percent 100 -Width 1920 -Height 1080
+
       - name: Run genuine High Contrast check
-        timeout-minutes: 15
+        timeout-minutes: 30
         env:
           # Passed through env, never interpolated into the script; pull requests use the safe default.
           RDCM_HC_SCHEME: ${{ matrix.scheme }}

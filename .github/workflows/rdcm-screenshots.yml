@@ -25,8 +25,9 @@ concurrency:
 
 jobs:
   screenshots:
-    name: Screenshots (windows-2022)
-    runs-on: windows-2022
+    # Windows Server 2025 has Windows 11's title bar and icon font, so the pictures show what most people see.
+    name: Screenshots (windows-2025)
+    runs-on: windows-2025
     timeout-minutes: 30
     defaults:
       run:

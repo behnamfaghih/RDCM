@@ -80,7 +80,7 @@ public static class RdpRedirection
         options ??= RdpLocalResources.Defaults;
         if (!options.IsValid)
         {
-            throw new RdpClientException("This profile contains an unsupported local resource setting. Edit the profile before connecting.");
+            throw new RdpClientException("This connection contains an unsupported local resource setting. Edit the connection before connecting.");
         }
         var rows = new List<RdpResourceObservation>(Resources.Length);
         foreach (var resource in Resources)

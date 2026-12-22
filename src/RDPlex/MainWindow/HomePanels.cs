@@ -1,0 +1,104 @@
+using System.Windows;
+using System.Windows.Controls;
+using Panel = System.Windows.Controls.Panel;
+using Size = System.Windows.Size;
+
+namespace RDCM;
+
+/// <summary>
+/// The tab strip: the tabs first, then the buttons that follow them. The tabs give way when there isn't room, so the
+/// buttons stay in view right after the last tab.
+/// </summary>
+public sealed class TabStripPanel : Panel
+{
+    protected override Size MeasureOverride(Size available)
+    {
+        var (width, height) = (0d, 0d);
+        for (var index = InternalChildren.Count - 1; index >= 0; index--)
+        {
+            var child = InternalChildren[index];
+            child.Measure(new Size(Math.Max(0, index == 0 ? available.Width - width : double.PositiveInfinity), available.Height));
+            width += child.DesiredSize.Width;
+            height = Math.Max(height, child.DesiredSize.Height);
+        }
+        return new Size(double.IsInfinity(available.Width) ? width : Math.Min(width, available.Width), height);
+    }
+
+    protected override Size ArrangeOverride(Size final)
+    {
+        var others = InternalChildren.Cast<UIElement>().Skip(1).Sum(child => child.DesiredSize.Width);
+        var left = 0d;
+        foreach (UIElement child in InternalChildren)
+        {
+            var width = left == 0 && ReferenceEquals(child, InternalChildren[0]) ? Math.Clamp(final.Width - others, 0, child.DesiredSize.Width) : child.DesiredSize.Width;
+            child.Arrange(new Rect(left, 0, width, final.Height));
+            left += width;
+        }
+        return final;
+    }
+}
+
+/// <summary>Cards of one width in rows, with equal gaps. A few cards keep the width they would have in a full row.</summary>
+public sealed class CardPanel : Panel
+{
+    internal const double Gap = 12;
+    private const double Narrowest = 200;
+    private const int Most = 6;
+
+    /// <summary>How many cards fit side by side.</summary>
+    internal static int Columns(double width) => Math.Clamp((int)((width + Gap) / (Narrowest * Math.Max(1, TextScale.WindowFactor) + Gap)), 1, Most);
+
+    protected override Size MeasureOverride(Size available)
+    {
+        var width = CardWidth(available.Width);
+        var height = 0d;
+        foreach (UIElement child in InternalChildren)
+        {
+            child.Measure(new Size(width, double.PositiveInfinity));
+            height = Math.Max(height, child.DesiredSize.Height);
+        }
+        var rows = (int)Math.Ceiling(InternalChildren.Count / (double)Columns(available.Width));
+        return new Size(available.Width, rows == 0 ? 0 : rows * height + (rows - 1) * Gap);
+    }
+
+    protected override Size ArrangeOverride(Size final)
+    {
+        var (columns, width) = (Columns(final.Width), CardWidth(final.Width));
+        var height = InternalChildren.Cast<UIElement>().Select(child => child.DesiredSize.Height).DefaultIfEmpty().Max();
+        for (var index = 0; index < InternalChildren.Count; index++)
+            InternalChildren[index].Arrange(new Rect(index % columns * (width + Gap), index / columns * (height + Gap), width, height));
+        return final;
+    }
+
+    private static double CardWidth(double width) => Math.Max(0, (width - (Columns(width) - 1) * Gap) / Columns(width));
+}
+
+/// <summary>
+/// One line of a compact row: the name, its address and its environment. The environment is always whole, the name takes
+/// what it needs of the rest, and the address shows only when all of it fits after the name.
+/// </summary>
+public sealed class NameLinePanel : Panel
+{
+    protected override Size MeasureOverride(Size available)
+    {
+        var (name, address, last) = Parts();
+        last.Measure(new Size(double.PositiveInfinity, available.Height));
+        var room = Math.Max(0, available.Width - last.DesiredSize.Width);
+        name.Measure(new Size(room, available.Height));
+        address.Measure(new Size(double.PositiveInfinity, available.Height));
+        if (address.DesiredSize.Width > room - name.DesiredSize.Width) address.Measure(new Size(0, available.Height));
+        var width = name.DesiredSize.Width + address.DesiredSize.Width + last.DesiredSize.Width;
+        return new Size(double.IsInfinity(available.Width) ? width : Math.Min(width, available.Width), InternalChildren.Cast<UIElement>().Max(child => child.DesiredSize.Height));
+    }
+
+    protected override Size ArrangeOverride(Size final)
+    {
+        var (name, address, last) = Parts();
+        last.Arrange(new Rect(Math.Max(0, final.Width - last.DesiredSize.Width), 0, last.DesiredSize.Width, final.Height));
+        address.Arrange(new Rect(name.DesiredSize.Width, 0, address.DesiredSize.Width, final.Height));
+        name.Arrange(new Rect(0, 0, name.DesiredSize.Width, final.Height));
+        return final;
+    }
+
+    private (UIElement Name, UIElement Address, UIElement Last) Parts() => (InternalChildren[0], InternalChildren[1], InternalChildren[2]);
+}

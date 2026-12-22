@@ -45,6 +45,8 @@ internal static class SessionDurationChecks
             {
                 var clock = new FakeClock { Now = TimeSpan.FromHours(3) };
                 owner.RecoveryClock = clock;
+                // The real mouse pointer may rest where the window opens; a tab shows no tooltip while its page is pointed at.
+                owner.IsHitTestVisible = false;
                 owner.Show();
                 Idle(owner);
                 var summary = Find<TextBlock>(owner, "SessionSummaryText");
@@ -105,7 +107,7 @@ internal static class SessionDurationChecks
                 // A new connection after a disconnection starts again.
                 Apply(owner, first, RdpSessionState.Disconnected, ++sequence);
                 Check(ToolTip(first) == $"{address} · Lab" && !summary.Text.Contains("connected for") && !TimerRunning(owner),
-                    "a disconnected session shows no duration");
+                    $"a disconnected session shows no duration (tooltip: {ToolTip(first)}; status bar: {summary.Text}; timer: {TimerRunning(owner)})");
                 clock.Now += TimeSpan.FromMinutes(5);
                 Apply(owner, first, RdpSessionState.Connected, ++sequence);
                 Check(ToolTip(first).EndsWith("\nConnected for less than a minute", StringComparison.Ordinal), "reconnecting starts the count again");

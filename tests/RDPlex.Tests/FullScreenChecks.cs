@@ -874,23 +874,28 @@ internal static class FullScreenChecks
         {
             window.Show();
             var button = (Button)view.FindName("FullScreenButton");
-            foreach (var (width, compact) in new[] { (1000d, false), (700d, true) })
+            var more = (Button)view.FindName("MoreButton");
+            foreach (var width in new[] { 1000d, 540d })
             {
                 view.Width = width;
                 window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, window.UpdateLayout);
-                Require(compact ? button.Content is null : Equals(button.Content, "Full screen"),
-                    $"The label is {(compact ? "hidden" : "shown")} at {width} DIP.");
                 var name = new ButtonAutomationPeer(button).GetName();
                 Require(name == "Full screen", $"The button is named 'Full screen' at {width} DIP, not '{name}'.");
-                Require(button.IsVisible, $"The button is shown at {width} DIP.");
+                Require(button.IsVisible && button.TranslatePoint(new System.Windows.Point(button.ActualWidth, 0), view).X <= width, $"The button is shown at {width} DIP.");
             }
+            // A session's window snapped to a third of a small screen: "…" has the command, so the button gives way.
+            view.Width = 460;
+            window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, window.UpdateLayout);
+            Require(!button.IsVisible && more.IsVisible && more.TranslatePoint(new System.Windows.Point(more.ActualWidth, 0), view).X <= 460,
+                "At 460 DIP the session's other commands stay in view and the button gives way to them.");
             Require(!button.IsEnabled && ToolTipService.GetShowOnDisabled(button), "Disabled until connected, with its tooltip still shown.");
             Require(Equals(button.ToolTip, SessionFullScreen.NotConnectedReason) &&
                     AutomationProperties.GetHelpText(button) == SessionFullScreen.NotConnectedReason, "The reason is in the tooltip and help text.");
             Require(button.Focusable && button.IsTabStop, "The button is reachable with the keyboard once enabled.");
-            var actions = (Panel)button.Parent;
-            Require(actions.Children.IndexOf(button) < actions.Children.IndexOf((UIElement)view.FindName("ReconnectButton")),
-                "Full screen comes before Reconnect in the session actions.");
+            var place = (UIElement)button.Parent;
+            var actions = (Panel)System.Windows.Media.VisualTreeHelper.GetParent(place);
+            Require(actions.Children.IndexOf(place) < actions.Children.IndexOf(more),
+                "Full screen comes before the session's other commands.");
         }
         finally
         {
@@ -952,7 +957,6 @@ internal static class FullScreenChecks
 
                 var view = new SessionView();
                 var button = (Button)view.FindName("FullScreenButton");
-                tab.ReconnectButton = (Button)view.FindName("ReconnectButton");
                 tab.FullScreenButton = button;
                 typeof(MainWindow).GetMethod("UpdateSessionControls", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [tab]);
                 Require(!button.IsEnabled && Equals(button.ToolTip, reason) && AutomationProperties.GetHelpText(button) == reason,
@@ -999,7 +1003,6 @@ internal static class FullScreenChecks
 
             var readyView = new SessionView();
             var readyButton = (Button)readyView.FindName("FullScreenButton");
-            readySaved.ReconnectButton = (Button)readyView.FindName("ReconnectButton");
             Invoke(owner, "WireFullScreenButton", readySaved, readyButton);
             UpdateControls(readySaved);
             Require(readyButton.IsEnabled && Equals(readyButton.ToolTip, SessionFullScreen.Help) &&

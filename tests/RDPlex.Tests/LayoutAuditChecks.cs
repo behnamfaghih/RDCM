@@ -19,7 +19,7 @@ internal static class LayoutAuditChecks
 {
     internal enum Amount { Empty, Typical, Long }
 
-    private static readonly int[] Scales = [96, 120, 144, 168, 192];
+    internal static readonly int[] Scales = [96, 120, 144, 168, 192];
 
     // ----- The rules themselves: each must report a planted fault, and pass a tidy window -----
 
@@ -123,6 +123,44 @@ internal static class LayoutAuditChecks
         Expect("the main button can't be seen", new ScrollViewer { Content = main, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         Expect("the page scrolls", new ScrollViewer { Content = new Border { Height = 900 }, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, page: true);
         Expect("dotted focus box", new Button { Content = "Plain", Style = new Style(typeof(Button)), HorizontalAlignment = HorizontalAlignment.Left });
+
+        // A chosen row in High Contrast, in both ways a template paints it: around its content, and beside it.
+        ThemeManager.SimulateHighContrast = true;
+        try
+        {
+            ThemeManager.Apply("Light");
+            foreach (var style in new[] { "NavListItem", "TableRow" })
+            {
+                ListBox Chosen(object colour)
+                {
+                    var text = new FrameworkElementFactory(typeof(TextBlock));
+                    text.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding());
+                    if (colour is string role) text.SetResourceReference(TextBlock.ForegroundProperty, role);
+                    else text.SetValue(TextBlock.ForegroundProperty, colour);
+                    return new ListBox
+                    {
+                        Items = { "Production" }, ItemTemplate = new DataTemplate { VisualTree = text }, SelectedIndex = 0,
+                        ItemContainerStyle = (Style)Application.Current.FindResource(style), VerticalAlignment = VerticalAlignment.Top
+                    };
+                }
+                Expect("High Contrast", Chosen(System.Windows.SystemColors.WindowTextBrush));
+                Expect("High Contrast", Chosen(System.Windows.SystemColors.HighlightBrush));
+                Expect("", Chosen("SecondaryText"));
+            }
+            // The command or choice that the keyboard is on: the ordinary hover colour is the window's own colour in Windows' contrast themes.
+            foreach (var item in new Control[] { new MenuItem { Header = "Edit", InputGestureText = "F2" }, new ComboBoxItem { Content = "Development" } })
+            {
+                item.GetType().GetProperty("IsHighlighted")!.GetSetMethod(nonPublic: true)!.Invoke(item, [true]);
+                Expect("", new StackPanel { Children = { item } });
+                Check(item.Template.FindName("Chrome", item) is Border { Background: System.Windows.Media.SolidColorBrush { Color: var marked } } && marked == System.Windows.SystemColors.HighlightColor,
+                    $"High Contrast shows which {item.GetType().Name} the keyboard is on");
+            }
+        }
+        finally
+        {
+            ThemeManager.SimulateHighContrast = false;
+            ThemeManager.Apply("Dark");
+        }
 
         var (save, cancel) = (Make("Save"), Make("Cancel"));
         cancel.Margin = new Thickness(8, 0, 0, 0);
@@ -510,7 +548,7 @@ internal static class LayoutAuditChecks
     public static void Dialogs()
     {
         var problems = new List<string>();
-        AuditDialogs("", Enum.GetValues<Amount>(), Scales, problems);
+        With("Light", 1, () => AuditDialogs("", Enum.GetValues<Amount>(), Scales, problems));
         // A fault that was fixed leaves the list, so the list can't hide the next one.
         problems.AddRange(Waiting.Where(item => !Found.Contains(item)).Select(item => $"{item.Surface} no longer has '{item.Rule}': take it off the waiting list"));
         Report("layout problems", problems);
@@ -520,23 +558,46 @@ internal static class LayoutAuditChecks
     public static void Appearances()
     {
         var problems = new List<string>();
-        var resources = Application.Current.Resources;
         Amount[] amounts = [Amount.Typical, Amount.Long];
+        With("Dark", 1, () => AuditDialogs("Dark, ", amounts, [96, 168], problems));
+        With("HighContrast", 1, () => AuditDialogs("High Contrast, ", amounts, [96, 168], problems));
+        With("Light", TextScale.Largest, () => AuditDialogs("Largest text, ", amounts, [96, 144, 192], problems));
+        Report("layout problems in other appearances", problems);
+    }
+
+    /// <summary>The palette that windows are measured in now, "Light", "Dark" or "HighContrast"; null when a check doesn't say.</summary>
+    private static string? _palette;
+
+    /// <summary>The setting a main window needs to open in that palette.</summary>
+    internal static string Appearance => _palette == "Dark" ? "Dark" : "Light";
+
+    /// <summary>
+    /// Runs with a palette and a Windows text size. Both hold for a main window too, which applies its own settings when it
+    /// opens, and <see cref="Audit"/> confirms them for everything it measures.
+    /// </summary>
+    internal static void With(string palette, double textSize, Action act)
+    {
+        (_palette, TextScale.Simulated, ThemeManager.SimulateHighContrast) = (palette, textSize, palette == "HighContrast");
         try
         {
-            ThemeManager.Apply("Dark");
-            AuditDialogs("Dark, ", amounts, [96, 168], problems);
-            AccessibilityAuditChecks.WithHighContrastColours(() => AuditDialogs("High Contrast, ", amounts, [96, 168], problems));
-            ThemeManager.Apply("Light");
-            TextScale.Apply(resources, TextScale.Largest);
-            AuditDialogs("Largest text, ", amounts, [96, 144, 192], problems);
+            ThemeManager.Apply(palette);
+            act();
         }
         finally
         {
-            TextScale.Apply(resources, 1);
+            (_palette, TextScale.Simulated, ThemeManager.SimulateHighContrast) = (null, null, false);
             ThemeManager.Apply("System");
         }
-        Report("layout problems in other appearances", problems);
+    }
+
+    /// <summary>What is about to be measured has the text size and the colours the pass is named for.</summary>
+    private static void ConfirmAppearance(string name)
+    {
+        if (_palette is null) return;
+        Check(TextScale.Factor == TextScale.Simulated, $"{name} is measured at text size {TextScale.Simulated}, not {TextScale.Factor}");
+        var resources = Application.Current.Resources;
+        var other = ThemeManager.GetPalette(_palette).Where(role => (resources[role.Key] as System.Windows.Media.SolidColorBrush)?.Color != role.Value).Select(role => role.Key).ToArray();
+        Check(other.Length == 0, $"{name} is measured in the {_palette} colours ({string.Join(", ", other)} differ)");
     }
 
     private static void AuditDialogs(string appearance, Amount[] amounts, int[] scales, List<string> problems)
@@ -577,10 +638,11 @@ internal static class LayoutAuditChecks
     }
 
     /// <summary>A 1920 x 1080 screen at a scale, whatever the PC running the checks has.</summary>
-    private static MonitorDescription[] OneScreen(int dpi) => [new(new(0, 0, 1920, 1080), new(0, 0, 1920, 1032), new Dpi(dpi), true)];
+    internal static MonitorDescription[] OneScreen(int dpi) => [new(new(0, 0, 1920, 1080), new(0, 0, 1920, 1032), new Dpi(dpi), true)];
 
-    private static void Audit(Window window, string name, Amount amount, int[] scales, List<string> problems)
+    internal static void Audit(Window window, string name, Amount amount, int[] scales, List<string> problems, bool formMustFit = true)
     {
+        ConfirmAppearance(name);
         var (width, height) = (window.Width, window.Height);
         var fixedSize = window.ResizeMode is ResizeMode.NoResize or ResizeMode.CanMinimize;
         var pages = window.FindName("PageList") as System.Windows.Controls.ListBox;
@@ -611,10 +673,13 @@ internal static class LayoutAuditChecks
                     LayoutAuditWindows.Idle(window);
                     Check(System.Windows.Media.VisualTreeHelper.GetDpi(window).PixelsPerInchX == dpi, $"{name} is measured at {dpi * 100 / 96}%");
                 }
-                // A form fits without scrolling at its default size up to 150%; a list of unknown length may scroll. With
+                // A form fits without scrolling at its default size up to 175%; a list of unknown length may scroll. With
                 // Windows' largest text a form may need more than the screen has.
-                var pagesMustFit = size == "default" && dpi <= 144 && amount != Amount.Long && !LongResults.Contains(name) && TextScale.Factor == 1;
+                var pagesMustFit = formMustFit && size == "default" && dpi <= 168 && amount != Amount.Long && !LongResults.Contains(name) && TextScale.Factor == 1;
                 var before = new Size(window.ActualWidth, window.ActualHeight);
+                Check(fixedSize || (Math.Abs(before.Width - window.Width) <= 1 && Math.Abs(before.Height - window.Height) <= 1 &&
+                      (size != "largest" || (before.Width >= screenWidth - 1 && before.Height >= screenHeight - 1))),
+                    $"{name} is measured at its {size} size at {dpi * 100 / 96}%: {window.Width:0}x{window.Height:0}, not {before.Width:0}x{before.Height:0}");
                 for (var page = 0; page < Math.Max(1, pages?.Items.Count ?? 1); page++)
                 {
                     var where = name;
@@ -626,13 +691,26 @@ internal static class LayoutAuditChecks
                         if (Math.Abs(window.ActualWidth - before.Width) > 1 || Math.Abs(window.ActualHeight - before.Height) > 1)
                             problems.Add($"{where} ({dpi * 100 / 96}%, {size} size): the window changed from {before} to {window.ActualWidth}x{window.ActualHeight}");
                     }
-                    problems.AddRange(LayoutAudit.Problems((FrameworkElement)window.Content, pagesMustFit)
+                    var content = (FrameworkElement)window.Content;
+                    var popups = HomeChecks.Descendants<System.Windows.Controls.Primitives.Popup>(content).Where(popup => popup.IsOpen).Select(popup => (FrameworkElement)popup.Child).ToArray();
+                    problems.AddRange(LayoutAudit.Problems(content, pagesMustFit)
                         .Where(problem => !IsWaiting(name, problem))
                         .Select(problem => $"{where} ({amount} content, {dpi * 100 / 96}%, {size} size): {problem}"));
+                    // An open popup is a window of its own. It keeps its monitor's real scale and size, so it's measured once.
+                    if (dpi == scales[0] && size == "default")
+                        problems.AddRange(popups.SelectMany(popup => LayoutAudit.Problems(popup)
+                            .Select(problem => $"{where}, its popup ({amount} content, {System.Windows.Media.VisualTreeHelper.GetDpi(popup).PixelsPerInchX * 100 / 96:0}%): {problem}")));
                 }
                 if (pages is not null) pages.SelectedIndex = 0;
             }
         }
+        // As it was, so that the next state of the same window, or a window it opens, starts from its own default size.
+        MonitorLayout.Simulated = new(OneScreen(96), _ => { });
+        LayoutAuditWindows.SetDpi(window, 96);
+        window.MaxHeight = 1032;
+        if (!fixedSize) (window.Width, window.Height) = (width, height);
+        LayoutAuditWindows.Idle(window);
+        ConfirmAppearance(name);
     }
 
     /// <summary>
@@ -693,7 +771,7 @@ internal static class LayoutAuditChecks
             ("Add several connections", () => new AddSeveralDialog(GroupPath.Tree(groups))),
             ("Export connections", () => new ExportDialog(some, some)),
             ("Review import", () => new ProfileReviewDialog(ProfileChangePlan.Import([], some))),
-            ("Restore profiles", () => new ProfileReviewDialog([], _ => throw new InvalidOperationException("No synthetic recovery point."))),
+            ("Restore connections", () => new ProfileReviewDialog([], _ => throw new InvalidOperationException("No synthetic recovery point."))),
             ("Saved views", () => new SavedViewsDialog(new SavedViewStore(Path.Combine(folder, $"views-{amount}.json")), views, "",
                 ConnectionListMode.All, views.FirstOrDefault()?.Id, groups, [], [])),
             ("Saved view editor", () => new SavedViewEditorDialog(text ? "Edit saved view" : "Save current view",
@@ -712,7 +790,7 @@ internal static class LayoutAuditChecks
     private static string Describe(Rectangle rectangle) => $"({rectangle.Left}, {rectangle.Top}) {rectangle.Width}x{rectangle.Height}";
 
     /// <summary>Every problem goes to the log, grouped; the failure itself keeps to the first few.</summary>
-    private static void Report(string what, List<string> problems)
+    internal static void Report(string what, List<string> problems)
     {
         if (problems.Count == 0) return;
         foreach (var problem in problems) Console.WriteLine($"  LAYOUT {problem}");

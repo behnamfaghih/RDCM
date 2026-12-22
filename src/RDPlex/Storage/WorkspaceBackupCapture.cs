@@ -41,7 +41,7 @@ internal static class WorkspaceBackupCapture
             {
                 cancellation.ThrowIfCancellationRequested();
                 if (profile is null || !profile.HasValidTags || profile.Notes is null)
-                    throw WorkspaceBackupSnapshot.Invalid("A connection profile is invalid. Check your connections before backing up.");
+                    throw WorkspaceBackupSnapshot.Invalid("A connection is invalid. Check your connections before backing up.");
                 portableProfiles.Add(BackupProfile.Capture(profile));
             }
 
@@ -60,7 +60,7 @@ internal static class WorkspaceBackupCapture
         }
         catch (Exception exception) when (exception is InvalidDataException or NotSupportedException)
         {
-            throw WorkspaceBackupSnapshot.Invalid("A workspace store is invalid or uses an unsupported format. Check your profiles, templates, Saved Views and preferences before backing up.");
+            throw WorkspaceBackupSnapshot.Invalid("A workspace store is invalid or uses an unsupported format. Check your connections, templates, Saved Views and preferences before backing up.");
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

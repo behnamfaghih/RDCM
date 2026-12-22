@@ -29,6 +29,9 @@ internal static class SurfaceCaptures
     private static int[] _scales = [100, 175];
     private static int _count;
 
+    /// <summary>Windows' contrast theme takes the place of Light and Dark while it's on.</summary>
+    private static string[] Appearances => SystemParameters.HighContrast ? ["High Contrast"] : ["Light", "Dark"];
+
     public static int Run(string folder, string scales, string only)
     {
         (_output, _only, _scales) = (Path.GetFullPath(folder), only, [.. scales.Split(',').Select(int.Parse)]);
@@ -64,7 +67,7 @@ internal static class SurfaceCaptures
         foreach (var (name, create) in Surfaces(folder))
         {
             if (!Wanted(name)) continue;
-            foreach (var appearance in new[] { "Light", "Dark" })
+            foreach (var appearance in Appearances)
             {
                 ThemeManager.Apply(appearance);
                 foreach (var scale in _scales)
@@ -134,7 +137,7 @@ internal static class SurfaceCaptures
             ("Confirmation", () => new ChoiceDialog("Save changes to “SQL 01”?", "It has an open session to sql01.syd.example.com. Save keeps that session as it is; Save and reconnect uses the new settings now.",
                 [new("Save", "Save, and keep the open session unchanged", true), new("Save and reconnect", "Save and reconnect with the new settings"), new("Cancel", "Cancel the change")])),
             ("Keyboard shortcuts", () => Shortcuts(folder)),
-            ("Settings", typical["Settings"]),
+            ("Settings", () => new SettingsDialog("System", false, _ => { }, _ => { }, _ => { }, setConfirmProduction: _ => { }, setReopenSessions: _ => { })),
             ("Quick Connect", typical["Quick Connect"]),
             ("Connection editor", () => new ProfileDialog(sql, profiles)),
             ("New connection", () => new ProfileDialog(existingProfiles: profiles, templates: templates)),
@@ -144,7 +147,7 @@ internal static class SurfaceCaptures
             ("Add several connections", () => new AddSeveralDialog(GroupPath.Tree(groups))),
             ("Export connections", () => new ExportDialog(profiles, some)),
             ("Review import", () => new ProfileReviewDialog(ProfileChangePlan.Import([], profiles))),
-            ("Restore profiles", () => new ProfileReviewDialog(
+            ("Restore connections", () => new ProfileReviewDialog(
                 [.. Enumerable.Range(0, 3).Select(index => new ProfileRecoveryPoint("demo", new DateTimeOffset(2026, 12, 18 - 3 * index, 16, 42 - 11 * index, 7, TimeSpan.Zero)))],
                 _ => ProfileChangePlan.Restore(profiles, Earlier()))),
             ("Saved views", () => new SavedViewsDialog(new SavedViewStore(Path.Combine(folder, "views.json")), views, "", ConnectionListMode.All, views[0].Id, groups, tags, [])),
@@ -153,8 +156,9 @@ internal static class SurfaceCaptures
             ("Connection security", () => new SecurityDetailsDialog(new RdpSessionSnapshot(1, RdpSessionState.Connected, RdpEndReason.None, "Connected", null, SessionIdentity.Capture(sql), null))),
             ("Manage tags", () => new TagManagerDialog(profiles, (_, _) => false)),
             ("Template editor", () => new TemplateEditorDialog("Edit template", templates, templates[0])),
+            ("Template editor, Development", () => new TemplateEditorDialog("Edit template", templates, templates.Single(item => item.Environment == "Development"))),
             ("Templates", () => new TemplateManagerDialog(new TemplateStore(Path.Combine(folder, "templates.json")), templates, 1)),
-            ("Workspace backup - preparing", typical["Workspace backup"])
+            ("Workspace backup - cancelled", typical["Workspace backup"])
         ];
     }
 
@@ -197,8 +201,11 @@ internal static class SurfaceCaptures
         var seeded = Directory.CreateDirectory(Path.Combine(folder, "seeded")).FullName;
         ScreenshotTour.Seed(seeded, Path.Combine(ScreenshotTour.RepositoryRoot(), "docs", "screenshots", "demo-profiles.json"));
         Shoot(seeded, "Main window - connections", 1280, 800, window => { Select(window, "SQL 01"); return null; });
+        Shoot(seeded, "Main window - largest", 1920, 1040, window => { Select(window, "SQL 01"); return null; });
         Shoot(seeded, "Main window - smallest", 1, 1, window => { Select(window, "SQL 01"); return null; });
-        Shoot(seeded, "Main window - several selected", 1280, 800, window => { Select(window, "SQL 01", "Web 01", "File server"); return null; });
+        Shoot(seeded, "Main window - several selected", 1280, 800, window => { Select(window, "Build agent 01", "Build agent 02", "Domain controller 01"); return null; });
+        // A 1920 x 1080 laptop at 175%.
+        Shoot(seeded, "Main window - laptop", 1097, 617, window => { Select(window, "Build agent 01"); return null; });
         Shoot(seeded, "Main window - search", 1280, 800, window => { ((TextBox)window.FindName("SearchBox")).Text = "tag:web syd"; return null; });
         Shoot(seeded, "Workspace backup", 1280, 800, window =>
         {
@@ -215,13 +222,63 @@ internal static class SurfaceCaptures
         Shoot(seeded, "Main window - connecting", 1280, 800, window => { Open(window, "Perth branch server", "192.0.2.10", 3389); return null; });
         Shoot(seeded, "Main window - failed session", 1280, 800, window => { Fail(window); return null; });
         Shoot(seeded, "Main window - failed session, smallest", 1, 1, window => { Fail(window); return null; });
-        Shoot(seeded, "Session window", 1280, 800, window =>
+        Shoot(seeded, "Main window - name not found", 1280, 800, window =>
+        {
+            window.ReachabilityProbe = new Probe(new(NameCheck.NotFound, PortCheck.NotChecked));
+            Fail(window);
+            Raise(window.Tabs[^1].View!.CheckConnectionButton);
+            return null;
+        });
+        Shoot(seeded, "Main window - waiting to reconnect", 1280, 800, window =>
+        {
+            window.ReachabilityProbe = new Probe(new(NameCheck.Resolved, PortCheck.TimedOut));
+            Fail(window);
+            window.Tabs[^1].View!.WaitSwitch.IsChecked = true;
+            return null;
+        });
+        Shoot(seeded, "Main window - many tabs", 1, 1, window =>
+        {
+            for (var number = 1; number <= 9; number++) Open(window, $"Payments application server {number}", "192.0.2.10", 3389);
+            return null;
+        });
+        Shoot(seeded, "Main window - remote display", 1280, 800, window =>
         {
             Fail(window);
-            ((CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(window)!).Get("session.newwindow").Execute();
-            Settle(window);
-            return window.Tabs[^1].SeparateWindow;
+            window.Tabs[^1].View!.DisplayButton.IsChecked = true;
+            return window.Tabs[^1].View!.DisplayPopup;
         });
+        Shoot(seeded, "Main window - session menu", 1280, 800, window =>
+        {
+            Fail(window);
+            Raise(window.Tabs[^1].View!.MoreButton);
+            return window.Tabs[^1].Container.ContextMenu;
+        });
+        Shoot(seeded, "Main window - more menu", 1280, 800, window =>
+        {
+            var more = (Button)window.FindName("MoreButton");
+            Raise(more);
+            return more.ContextMenu;
+        });
+        Shoot(seeded, "Main window - connection menu", 1280, 800, window =>
+        {
+            Select(window, "SQL 01");
+            var list = (ListBox)window.FindName("ConnectionsList");
+            list.ContextMenu!.PlacementTarget = list;
+            list.ContextMenu.IsOpen = true;
+            return list.ContextMenu;
+        });
+        foreach (var (name, width, height) in new[] { ("Session window", 0d, 0d), ("Session window - smallest", 1, 1), ("Session window - largest", 1920, 1040) })
+        {
+            Shoot(seeded, name, 1280, 800, window =>
+            {
+                Fail(window);
+                ((CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(window)!).Get("session.newwindow").Execute();
+                Settle(window);
+                var separate = window.Tabs[^1].SeparateWindow!;
+                if (width > 0) (separate.Width, separate.Height) = (Math.Max(width, separate.MinWidth), Math.Max(height, separate.MinHeight));
+                return separate;
+            });
+        }
         Shoot(seeded, "Main window - session in its own window", 1280, 800, window =>
         {
             Fail(window);
@@ -230,8 +287,8 @@ internal static class SurfaceCaptures
         });
     }
 
-    /// <summary>One window state in both themes at each scale; <paramref name="arrange"/> may return another window to take instead.</summary>
-    private static void Shoot(string data, string name, double width, double height, Func<MainWindow, Window?> arrange)
+    /// <summary>One window state in both themes at each scale; <paramref name="arrange"/> may return another window, a menu or a popup to take instead.</summary>
+    private static void Shoot(string data, string name, double width, double height, Func<MainWindow, object?> arrange)
     {
         if (!Wanted(name)) return;
         var window = new MainWindow(new ProfileStore(Path.Combine(data, "connections.json")), new AppSettingsStore(Path.Combine(data, "settings.json")))
@@ -244,16 +301,24 @@ internal static class SurfaceCaptures
             Invoke(window, "SetAppearance", [typeof(string)], "Light");
             (window.Width, window.Height) = (Math.Max(width, window.MinWidth), Math.Max(height, window.MinHeight));
             Settle(window);
-            var subject = arrange(window) ?? window;
+            var arranged = arrange(window);
+            var subject = arranged as Window ?? window;
             Settle(subject);
-            foreach (var appearance in new[] { "Light", "Dark" })
+            foreach (var appearance in Appearances)
             {
                 Invoke(window, "SetAppearance", [typeof(string)], appearance);
                 foreach (var scale in _scales)
                 {
                     LayoutAuditWindows.SetDpi(subject, 96 * scale / 100);
                     Settle(subject);
-                    Save(subject, name, appearance, scale);
+                    var shown = arranged switch
+                    {
+                        ContextMenu menu => (HwndSource?)PresentationSource.FromVisual(menu),
+                        Popup popup => (HwndSource?)PresentationSource.FromVisual(popup.Child),
+                        _ => (HwndSource?)PresentationSource.FromVisual(subject)
+                    };
+                    if (shown is null) throw new InvalidOperationException($"{name} closed before its picture.");
+                    Save(shown.Handle, name, appearance, scale);
                 }
             }
         }
@@ -264,6 +329,14 @@ internal static class SurfaceCaptures
             window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, () => { });
         }
     }
+
+    /// <summary>The same answer every time, without looking anything up.</summary>
+    private sealed class Probe(ReachabilityResult result) : IReachabilityProbe
+    {
+        public Task<ReachabilityResult> CheckAsync(string host, int port, TimeSpan timeout, CancellationToken cancellation) => Task.FromResult(result);
+    }
+
+    private static void Raise(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button));
 
     private static void Select(MainWindow window, params string[] names)
     {
@@ -283,9 +356,12 @@ internal static class SurfaceCaptures
         while (tab.Session.HasActiveSession && DateTime.UtcNow < deadline) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(200));
     }
 
+    /// <summary>A saved connection from the demo data, at another address, so what a session offers for it is all there.</summary>
     private static WorkspaceTab Open(MainWindow window, string name, string host, int port)
     {
-        Invoke(window, "OpenTab", [typeof(ConnectionProfile)], new ConnectionProfile { Name = name, Host = host, Port = port, Environment = "Staging" });
+        var saved = window.Profiles.FirstOrDefault(profile => profile.Name == name);
+        if (saved is not null) (saved.Host, saved.Port) = (host, port);
+        Invoke(window, "OpenTab", [typeof(ConnectionProfile)], saved ?? new ConnectionProfile { Name = name, Host = host, Port = port, Environment = "Staging" });
         LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
         return window.Tabs[^1];
     }
@@ -298,6 +374,7 @@ internal static class SurfaceCaptures
         var monitor = MonitorLayout.GetMonitors().OrderBy(item => item.Dpi.Value).First();
         window.ShowActivated = false;
         window.ShowInTaskbar = false;
+        window.IsHitTestVisible = false; // the mouse pointer may rest where the window opens, and would light up what is under it
         window.WindowStartupLocation = WindowStartupLocation.Manual;
         LayoutAuditWindows.AllowAnySize(window);
         window.SourceInitialized += (_, _) =>
@@ -314,10 +391,13 @@ internal static class SurfaceCaptures
         LayoutAuditWindows.Idle(window);
     }
 
-    private static void Save(Window window, string name, string appearance, int scale)
+    private static void Save(Window window, string name, string appearance, int scale) =>
+        Save(new WindowInteropHelper(window).Handle, name, appearance, scale);
+
+    private static void Save(IntPtr window, string name, string appearance, int scale)
     {
         LiveLabChecks.Pump(TimeSpan.FromMilliseconds(120));
-        using var picture = ScreenshotTour.Capture(new WindowInteropHelper(window).Handle);
+        using var picture = ScreenshotTour.Capture(window);
         picture.Save(Path.Combine(_output, $"{name} - {appearance} {scale}.png"), System.Drawing.Imaging.ImageFormat.Png);
         _count++;
         Console.WriteLine($"SURFACE {name} - {appearance} {scale}: {picture.Width} x {picture.Height}");

@@ -34,9 +34,9 @@
                         <TextBlock x:Name="BackupCounts" Style="{StaticResource BodyStrongText}" TextWrapping="Wrap"
                                    Focusable="True" FocusVisualStyle="{StaticResource FocusRing}" />
                         <TextBlock Text="Preferences included" Style="{StaticResource BodyStrongText}" Margin="0,12,0,2" AutomationProperties.HeadingLevel="Level2" />
-                        <TextBlock x:Name="PortablePreferences" Text="Theme, connection list density, sidebar visibility and collapsed groups."
+                        <TextBlock x:Name="PortablePreferences" Text="Theme, row density, whether the connection list is shown, and collapsed groups."
                                    Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Focusable="True" FocusVisualStyle="{StaticResource FocusRing}"
-                                   AutomationProperties.Name="Preferences included. Theme, connection list density, sidebar visibility and collapsed groups." />
+                                   AutomationProperties.Name="Preferences included. Theme, row density, whether the connection list is shown, and collapsed groups." />
                         <TextBlock Text="Not included" Style="{StaticResource BodyStrongText}" Margin="0,12,0,2" AutomationProperties.HeadingLevel="Level2" />
                         <TextBlock x:Name="ExcludedData" Text="Passwords and stored credentials, recent history, open sessions, window placement and recovery history."
                                    Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Focusable="True" FocusVisualStyle="{StaticResource FocusRing}"
@@ -45,11 +45,11 @@
                 </Border>
                 <local:SettingRow Icon="&#xE70B;" Title="Include _notes" Description="Notes can hold sensitive text">
                     <CheckBox x:Name="IncludeNotes" Style="{StaticResource Switch}" AutomationProperties.Name="Include notes of the connections" IsChecked="False"
-                              AutomationProperties.HelpText="Profile Notes may contain sensitive free text. Select to include all profile Notes in the backup."
+                              AutomationProperties.HelpText="Connection Notes may contain sensitive free text. Select to include all connection Notes in the backup."
                               Checked="NotesChanged" Unchecked="NotesChanged" />
                 </local:SettingRow>
                 <TextBlock x:Name="NotesWarning" Visibility="Collapsed" Style="{StaticResource CaptionText}" Foreground="{DynamicResource WarningBrush}" Margin="20,2,0,8"
-                           Text="Profile Notes may contain sensitive free text and will be included in this backup."
+                           Text="Connection Notes may contain sensitive free text and will be included in this backup."
                            TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                 <local:SettingRow Icon="&#xE72E;" Title="_Protect with a passphrase" Description="Encrypts the backup. A forgotten passphrase can't be recovered.">
                     <CheckBox x:Name="ProtectWithPassphrase" Style="{StaticResource Switch}" AutomationProperties.Name="Protect with a passphrase" IsChecked="False"

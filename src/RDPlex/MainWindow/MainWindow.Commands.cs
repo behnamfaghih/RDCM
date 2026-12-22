@@ -34,7 +34,7 @@ public partial class MainWindow
         _commands.Add(new AppCommand
         {
             Id = "connection.new", Title = "New connection…", Category = ConnectionsCategory, Icon = "\uE710",
-            Shortcut = new(Key.N, ModifierKeys.Control), Keywords = "add create profile",
+            Shortcut = new(Key.N, ModifierKeys.Control), Keywords = "add create connection profile",
             Execute = () => Add_Click(this, new RoutedEventArgs())
         });
         _commands.Add(new AppCommand
@@ -50,7 +50,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "connection.templates", Title = "Manage connection templates…", Category = ConnectionsCategory, Icon = "\uE8B7",
+            Id = "connection.templates", Title = "Manage connection templates…", Category = ConnectionsCategory, Icon = "\uF12B",
             Keywords = "defaults reusable port group username tags local resources display", Execute = ShowTemplates
         });
         _commands.Add(new AppCommand
@@ -161,7 +161,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "connection.restore", Title = "Restore connection profiles…", Category = ConnectionsCategory, Icon = "\uE81C",
+            Id = "connection.restore", Title = "Restore connections…", Category = ConnectionsCategory, Icon = "\uE81C",
             Keywords = "backup recover undo import recovery point", Execute = () => RestoreProfiles_Click(this, new RoutedEventArgs())
         });
         _commands.Add(new AppCommand
@@ -186,13 +186,13 @@ public partial class MainWindow
         _commands.Add(new AppCommand
         {
             Id = "session.next", Title = "Next session tab", Category = SessionsCategory, Icon = "\uE76C",
-            Shortcut = new(Key.Tab, ModifierKeys.Control), CanExecute = () => Tabs.Count > 1,
+            Shortcut = new(Key.Tab, ModifierKeys.Control), CanExecute = () => Tabs.Count > (CurrentTab is null ? 0 : 1),
             Execute = () => SelectTabByOffset(1)
         });
         _commands.Add(new AppCommand
         {
             Id = "session.previous", Title = "Previous session tab", Category = SessionsCategory, Icon = "\uE76B",
-            Shortcut = new(Key.Tab, ModifierKeys.Control | ModifierKeys.Shift), CanExecute = () => Tabs.Count > 1,
+            Shortcut = new(Key.Tab, ModifierKeys.Control | ModifierKeys.Shift), CanExecute = () => Tabs.Count > (CurrentTab is null ? 0 : 1),
             Execute = () => SelectTabByOffset(-1)
         });
         // B12: move the current tab one place; the session stays as it is.
@@ -215,15 +215,15 @@ public partial class MainWindow
         // B16: the current session in a window of its own, and back.
         _commands.Add(new AppCommand
         {
-            Id = "session.newwindow", Title = "Move session to new window", Category = SessionsCategory, Icon = "\uE8A7",
-            ActsOnCurrentSession = true, Keywords = "separate window detach undock pop out monitor",
+            Id = "session.newwindow", Title = "Move to new window", Category = SessionsCategory, Icon = "\uE8A7",
+            ActsOnCurrentSession = true, Keywords = "session separate window detach undock pop out monitor",
             CanExecute = () => CurrentTab is { SeparateWindow: null } tab && SeparateWindowUnavailableReason(tab) is null,
             Execute = () => { if (CurrentTab is { } tab) MoveToSeparateWindow(tab); }
         });
         _commands.Add(new AppCommand
         {
-            Id = "session.backtotabs", Title = "Move session back to tabs", Category = SessionsCategory, Icon = "\uE73F",
-            ActsOnCurrentSession = true, Keywords = "separate window attach dock tab",
+            Id = "session.backtotabs", Title = "Move back to tabs", Category = SessionsCategory, Icon = "\uE73F",
+            ActsOnCurrentSession = true, Keywords = "session separate window attach dock tab",
             CanExecute = () => CurrentTab is { SeparateWindow: not null } tab && MoveUnavailableReason(tab) is null,
             Execute = () => { if (CurrentTab is { } tab) MoveBackToTabs(tab); }
         });
@@ -253,7 +253,7 @@ public partial class MainWindow
         {
             Id = "session.saveasconnection", Title = "Save Quick Connect session as connection…", Category = SessionsCategory, Icon = "\uE74E",
             ActsOnCurrentSession = true,
-            Keywords = "keep add new profile remember temporary private",
+            Keywords = "keep add new connection profile remember temporary private",
             CanExecute = () => CurrentTab is { PendingClose: false, Identity.IsTransient: true },
             Execute = () => { if (CurrentTab is { } tab) SaveSessionAsConnection(tab); }
         });
@@ -349,9 +349,15 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "view.sidebar", Title = "Show or hide connections sidebar", Category = ViewCategory, Icon = "\uE90C",
+            Id = "view.sidebar", Title = "Show or hide the connection list", Category = ViewCategory, Icon = "\uE90C",
             Shortcut = new(Key.B, ModifierKeys.Control), Keywords = "panel toggle",
+            CanExecute = () => !_onHome, UnavailableReason = () => _onHome ? "Home always shows the connections." : null,
             Execute = () => SetSidebarCollapsed(ProfileSidebar.Visibility == Visibility.Visible)
+        });
+        _commands.Add(new AppCommand
+        {
+            Id = "view.home", Title = "Go to Home", Category = ViewCategory, Icon = "\uE80F",
+            Shortcut = new(Key.D0, ModifierKeys.Control), Keywords = "connections favourites start tab", Execute = ShowHome
         });
         _commands.Add(new AppCommand
         {
@@ -428,6 +434,8 @@ public partial class MainWindow
         var inTextInput = e.OriginalSource is TextBoxBase or PasswordBox;
         if (_commands.FindByShortcut(key, ShortcutModifiers(), inTextInput) is not { } command)
         {
+            // With one session Ctrl+Tab has nowhere to go; WPF's own tab control would leave it for Home.
+            if (key == Key.Tab && ShortcutModifiers().HasFlag(ModifierKeys.Control)) e.Handled = true;
             return;
         }
         command.Execute();
@@ -464,8 +472,9 @@ public partial class MainWindow
 
     private void SelectTabByOffset(int offset)
     {
-        var current = WorkspaceTabs.SelectedIndex;
-        SelectTabFromKeyboard(() => WorkspaceTabs.SelectedIndex = (current + offset + Tabs.Count) % Tabs.Count);
+        // From Home, the next session is the first and the previous one the last.
+        var current = CurrentTab is { } tab ? Tabs.IndexOf(tab) : offset > 0 ? -1 : 0;
+        SelectTabFromKeyboard(() => WorkspaceTabs.SelectedItem = Tabs[(current + offset + Tabs.Count) % Tabs.Count].Container);
     }
 
     /// <summary>
@@ -497,20 +506,22 @@ public partial class MainWindow
         if (from < 0 || to < 0 || to >= Tabs.Count || to == from) return;
         Tabs.Move(from, to);
         var items = WorkspaceTabs.Items;
+        // Home is the strip's first item.
+        var home = items.IndexOf(HomeTab) + 1;
         if (ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container))
         {
             var step = to > from ? 1 : -1;
             for (var index = from + step; index != to + step; index += step)
             {
-                var passed = items[index];
-                items.RemoveAt(index);
-                items.Insert(index - step, passed);
+                var passed = items[index + home];
+                items.RemoveAt(index + home);
+                items.Insert(index + home - step, passed);
             }
         }
         else
         {
             items.Remove(tab.Container);
-            items.Insert(to, tab.Container);
+            items.Insert(to + home, tab.Container);
         }
         StatusText.Text = $"Moved {SessionLabel(tab)} to position {to + 1} of {Tabs.Count}.";
     }

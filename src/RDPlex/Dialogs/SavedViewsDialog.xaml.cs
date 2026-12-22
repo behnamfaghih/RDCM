@@ -17,7 +17,7 @@ public partial class SavedViewsDialog : Window
     private readonly List<Guid> _pinned;
 
     public IReadOnlyList<SavedView> Views { get; private set; }
-    /// <summary>A16: the views pinned to the sidebar, in the order pinned, after any changes made here.</summary>
+    /// <summary>A16: the pinned views, in the order pinned, after any changes made here.</summary>
     public IReadOnlyList<Guid> PinnedViews => _pinned;
     public SavedView? ChosenView { get; private set; }
     private SavedView? Selected => SavedViewsList.SelectedItem as SavedView;
@@ -32,7 +32,7 @@ public partial class SavedViewsDialog : Window
         _groups = groups;
         _tags = tags;
         InitializeComponent();
-        if (TextScale.Factor > TextScale.Large)
+        if (TextScale.IsLarge)
         {
             // The words need the room; without the icons the four actions still fit one row.
             foreach (DependencyObject action in ViewActions.Children) UiAssist.SetIcon(action, null);
@@ -63,11 +63,11 @@ public partial class SavedViewsDialog : Window
     {
         if (Selected is not { } view) return;
         if (_pinned.Remove(view.Id))
-            Announce($"“{view.Name}” is no longer pinned to the sidebar.");
+            Announce($"“{view.Name}” is no longer pinned.");
         else if (_pinned.Count < AppSettings.MaxPinnedViews)
         {
             _pinned.Add(view.Id);
-            Announce($"“{view.Name}” is pinned to the sidebar.");
+            Announce($"“{view.Name}” is pinned beside the connections.");
         }
         UpdateButtons();
     }
@@ -96,7 +96,7 @@ public partial class SavedViewsDialog : Window
     private void Delete_Click(object sender, RoutedEventArgs e)
     {
         if (Selected is not { } view) return;
-        var confirm = new ChoiceDialog("Delete saved view", $"Delete “{view.Name}”? Your connection profiles are kept.",
+        var confirm = new ChoiceDialog("Delete saved view", $"Delete “{view.Name}”? Your connections are kept.",
             [new("Delete view", "Remove this saved view"), new("Cancel", "Keep this saved view", true, true)]) { Owner = this };
         if (confirm.ShowDialog() == true && confirm.SelectedChoice == 0)
             Save(Views.Where(item => item.Id != view.Id).ToArray(), null);
@@ -162,7 +162,7 @@ public partial class SavedViewsDialog : Window
         DuplicateViewButton.IsEnabled = selection is not null && SaveCurrentButton.IsEnabled;
         var pinned = selection is not null && _pinned.Contains(selection.Id);
         var full = !pinned && _pinned.Count >= AppSettings.MaxPinnedViews;
-        PinViewButton.Content = pinned ? "Un_pin from sidebar" : "_Pin to sidebar";
+        PinViewButton.Content = pinned ? "Un_pin" : "_Pin";
         PinViewButton.IsEnabled = selection is not null && !full;
         var limit = full ? $"Up to {AppSettings.MaxPinnedViews} views can be pinned. Unpin one first." : null;
         PinViewButton.ToolTip = limit;
@@ -175,7 +175,7 @@ public partial class SavedViewsDialog : Window
             new("Search and filters", selection.Search.Length > 0 ? selection.Search : "None"),
             new("List", selection.ListLabel),
             new("Order", selection.SortLabel),
-            new("Sidebar", pinned ? "Pinned" : "Not pinned")
+            new("Pinned", pinned ? "Yes" : "No")
         };
     }
 }

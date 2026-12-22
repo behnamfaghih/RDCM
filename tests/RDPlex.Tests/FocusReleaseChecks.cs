@@ -293,7 +293,7 @@ internal static class FocusReleaseChecks
             Require(texts.Any(text => text.Text.Contains("Ctrl+Alt+Left and Ctrl+Alt+Right", StringComparison.Ordinal) &&
                     text.Text.Contains("windowed", StringComparison.Ordinal) &&
                     text.Text.Contains("Release keyboard", StringComparison.Ordinal) &&
-                    text.Text.Contains("Disconnect", StringComparison.Ordinal)),
+                    text.Text.Contains("in the session's toolbar", StringComparison.Ordinal)),
                 "F1 explains where to find the Release keyboard fallback if the windowed shortcuts do not work.");
             var menu = (ContextMenu)Invoke(owner, "CreateSessionContextMenu", first)!;
             Require(menu.Items.OfType<MenuItem>().First().Header as string == "Focus remote desktop",

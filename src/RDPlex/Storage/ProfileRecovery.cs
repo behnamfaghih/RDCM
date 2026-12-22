@@ -7,14 +7,14 @@ namespace RDCM;
 public sealed class ProfileSourceChangedException : InvalidOperationException
 {
     public ProfileSourceChangedException()
-        : base("The saved connections changed outside RDPlex or could not be verified. Your profile changes were not saved. Reopen RDPlex and try again.")
+        : base("The saved connections changed outside RDPlex or could not be verified. Your connection changes were not saved. Reopen RDPlex and try again.")
     {
     }
 
     /// <summary>The save failed after the connections backup was kept aside, and the backup couldn't safely go back.
     /// <paramref name="keptFileName"/> is the name RDCM generated for it, never text from the file.</summary>
     internal ProfileSourceChangedException(string keptFileName, Exception innerException)
-        : base("The saved connections changed outside RDPlex or could not be verified. Your profile changes were not saved. " +
+        : base("The saved connections changed outside RDPlex or could not be verified. Your connection changes were not saved. " +
             $"The connections backup was kept unchanged as {keptFileName} in the same folder, so a later save can't replace it; " +
             "compare it with your connections. Reopen RDPlex and try again.", innerException)
     {
@@ -25,8 +25,8 @@ public sealed record ProfileRecoveryPoint(string FilePath, DateTimeOffset Create
 {
     public string? UpgradeVersion { get; init; }
     public bool IsUpgradeCheckpoint => UpgradeVersion is not null;
-    public string DisplayName => (UpgradeVersion is { } version ? $"Before {version} profile changes · " : "") +
-        CreatedAt.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.CurrentCulture);
+    public string DisplayName => (UpgradeVersion is { } version ? $"Before {version} connection changes · " : "") +
+        CreatedAt.LocalDateTime.ToString("d MMMM yyyy", CultureInfo.CurrentCulture) + ", " + CreatedAt.LocalDateTime.ToString("T", CultureInfo.CurrentCulture);
 }
 
 public sealed partial class ProfileStore
@@ -64,7 +64,7 @@ public sealed partial class ProfileStore
         using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         if (file.Length > MaxImportBytes)
         {
-            throw new InvalidDataException($"Choose a profile export no larger than {MaxImportBytes / (1024 * 1024)} MiB.");
+            throw new InvalidDataException($"Choose a connection export no larger than {MaxImportBytes / (1024 * 1024)} MiB.");
         }
         using var reader = new StreamReader(file);
         return Deserialize(reader.ReadToEnd(), out unrecognisedField);
@@ -175,7 +175,7 @@ public sealed partial class ProfileStore
              !string.Equals(directory, UpgradeDirectory(PreviousCheckpointVersion), StringComparison.OrdinalIgnoreCase)) ||
             ParseRecoveryPoint(path, out var expectedRevision) is null)
         {
-            throw new InvalidDataException("Choose a recovery point created by this RDPlex profile store.");
+            throw new InvalidDataException("Choose a recovery point created by this RDPlex connection store.");
         }
         var data = File.ReadAllBytes(path);
         if (Revision(data) != expectedRevision)
@@ -200,7 +200,7 @@ public sealed partial class ProfileStore
         if (_newerFormat)
             throw new NotSupportedException(NewerFormatMessage);
         if (_primaryUnusable && !RecoveredFromBackup && !plan.IsRestore)
-            throw new InvalidDataException("Restore a verified recovery point before saving over the damaged profiles.");
+            throw new InvalidDataException("Restore a verified recovery point before saving over the damaged connections.");
         PreservedNewerDataPath = null;
         PreservedBackupHadDroppedDetails = false;
         PreserveUpgradeCheckpoint(allowInvalidSource: plan.IsRestore);

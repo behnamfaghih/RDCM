@@ -30,6 +30,10 @@ internal static class FirstRunChecks
         run("first run: no preference records the welcome; it depends only on whether profiles exist", NoNewSetting);
     }
 
+    // Each action is a card: its name in semibold, with what it does below.
+    private static string Titled(Button button) =>
+        ((DockPanel)button.Content).Children.OfType<StackPanel>().Single().Children.OfType<TextBlock>().First().Text;
+
     private static void NoNewSetting()
     {
         var names = typeof(AppSettings).GetProperties().Select(property => property.Name).ToList();
@@ -58,17 +62,19 @@ internal static class FirstRunChecks
             window.UpdateLayout();
 
             var welcome = Find<FrameworkElement>(window, "FirstRunWelcome");
-            var intro = Find<FrameworkElement>(window, "NoSessionsIntro");
+            var home = Find<FrameworkElement>(window, "ConnectionsPage");
             var actions = Find<Panel>(window, "FirstRunActions");
             var title = Find<TextBlock>(window, "FirstRunTitle");
-            Check(window.Profiles.Count == 0 && welcome.IsVisible && intro.Visibility == Visibility.Collapsed,
-                "With no profiles the workspace shows the welcome instead of No open sessions.");
+            Check(window.Profiles.Count == 0 && welcome.IsVisible && home.Visibility == Visibility.Collapsed,
+                "With no profiles Home shows the welcome instead of an empty list.");
             Check(title.Text == "Welcome to RDPlex" &&
                   AutomationProperties.GetHeadingLevel(title) == AutomationHeadingLevel.Level1 &&
                   AutomationProperties.GetName(welcome) == "Welcome to RDPlex",
                 "The welcome is a named group with a level 1 heading.");
             Check(Find<TextBlock>(window, "FirstRunPasswordNote").Text.Contains("never stores passwords", StringComparison.Ordinal),
                 "The welcome repeats the no-passwords promise.");
+
+            Check(Find<Button>(window, "FirstRunRestore").Visibility == Visibility.Collapsed, "A new installation has nothing to restore, so the welcome doesn't offer it.");
 
             // Reading order is the visual tree order; each button is named and runs the registry command it names.
             var buttons = actions.Children.OfType<Button>().ToList();
@@ -83,7 +89,7 @@ internal static class FirstRunChecks
                 var command = palette.Get(expected.CommandId);
                 var peerName = new ButtonAutomationPeer(button).GetName();
                 Check((string)button.Tag == expected.CommandId && peerName == expected.AccessibleName &&
-                      command.Title == expected.AccessibleName && (string)button.Content == command.Title &&
+                      command.Title == expected.AccessibleName && Titled(button) == command.Title.TrimEnd('…') &&
                       button.IsVisible && button.IsEnabled && button.IsTabStop,
                     $"{expected.Name} should be visible, enabled, a Tab stop and named “{expected.AccessibleName}” for Narrator (was “{peerName}”).");
                 Check(AutomationProperties.GetAcceleratorKey(button) == (command.DisplayShortcut ?? "") &&
@@ -100,10 +106,10 @@ internal static class FirstRunChecks
             Check(buttons[1].MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)) && buttons[2].IsKeyboardFocused,
                 "Tab moves from New connection to Quick Connect.");
 
-            // At the minimum window width the actions wrap instead of being clipped.
+            // At the minimum window width the actions stay inside the page.
             window.Width = window.MinWidth;
             window.UpdateLayout();
-            var workspace = Find<FrameworkElement>(window, "EmptyWorkspace");
+            var workspace = welcome;
             foreach (var button in buttons)
             {
                 var bounds = button.TransformToAncestor(workspace).TransformBounds(new Rect(button.RenderSize));
@@ -139,8 +145,8 @@ internal static class FirstRunChecks
             failure?.Throw();
             Check(saved && window.Profiles.Count == 1 && window.Profiles[0].Name == "First", "The editor saves the first profile.");
             window.UpdateLayout();
-            Check(welcome.Visibility == Visibility.Collapsed && intro.Visibility == Visibility.Visible,
-                "The welcome disappears once a profile exists and No open sessions returns.");
+            Check(welcome.Visibility == Visibility.Collapsed && home.Visibility == Visibility.Visible,
+                "The welcome disappears once a profile exists and Home shows the list.");
             var list = Find<ListBox>(window, "ConnectionsList");
             Check(FocusManager.GetFocusedElement(window) is DependencyObject focused && IsWithin(focused, list),
                 $"Focus moves to the connection list, not a hidden welcome button (was {FocusManager.GetFocusedElement(window)?.GetType().Name ?? "nothing"}).");
@@ -149,10 +155,21 @@ internal static class FirstRunChecks
             var first = window.Profiles[0];
             window.Profiles.Remove(first);
             window.UpdateLayout();
-            Check(welcome.IsVisible && intro.Visibility == Visibility.Collapsed, "The welcome returns when the last profile goes.");
+            Check(welcome.IsVisible && home.Visibility == Visibility.Collapsed, "The welcome returns when the last profile goes.");
             window.Profiles.Add(first);
             window.UpdateLayout();
             Check(welcome.Visibility == Visibility.Collapsed, "Adding a profile hides it again.");
+
+            // Someone whose connections are gone, but who has a recovery point, can get them back from here.
+            var before = store.Apply(store.PreviewBulkRemove([.. window.Profiles], [first.Id]));
+            window.Profiles.Remove(first);
+            window.UpdateLayout();
+            var restore = Find<Button>(window, "FirstRunRestore");
+            Check(welcome.IsVisible && restore.IsVisible && restore.IsEnabled && restore.IsTabStop && (string)restore.Tag == "connection.restore",
+                "With a recovery point the welcome offers to restore the connections.");
+            store.Apply(store.PreviewRestore([], before));
+            window.Profiles.Add(first);
+            window.UpdateLayout();
             window.Close();
             window = null;
 
@@ -163,8 +180,8 @@ internal static class FirstRunChecks
                 reopened.Show();
                 reopened.UpdateLayout();
                 Check(reopened.Profiles.Count == 1 && Find<FrameworkElement>(reopened, "FirstRunWelcome").Visibility == Visibility.Collapsed &&
-                      Find<FrameworkElement>(reopened, "NoSessionsIntro").IsVisible,
-                    "With a saved profile the workspace starts with No open sessions.");
+                      Find<ListBox>(reopened, "ConnectionsList").IsVisible,
+                    "With a saved profile RDPlex starts with the list on Home.");
             }
             finally
             {

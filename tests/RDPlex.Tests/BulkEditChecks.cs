@@ -169,7 +169,7 @@ internal static class BulkEditChecks
                 Check(count.Text == ProfileSelection.Announcement(selected) &&
                       count.Visibility == (selected > 1 ? Visibility.Visible : Visibility.Collapsed),
                     $"with {selected} selected the list shows '{count.Text}' ({count.Visibility})");
-                Check(Find<Button>(owner, "EditButton").IsEnabled == (selected == 1) && Find<Button>(owner, "ConnectButton").IsEnabled == (selected == 1),
+                Check(states[selected]["connection.edit"] == (selected == 1) && states[selected]["connection.connect"] == (selected == 1),
                     $"Edit and Connect need exactly one connection ({selected} selected)");
             }
 
@@ -202,8 +202,8 @@ internal static class BulkEditChecks
             var menu = list.ContextMenu!.Items.OfType<MenuItem>().ToArray();
             Check(menu.Where(item => Equals(item.Tag, "single")).All(item => !item.IsEnabled) &&
                   Find<MenuItem>(owner, "BulkEditMenuItem").IsEnabled && Find<MenuItem>(owner, "ListRemoveMenuItem").IsEnabled &&
-                  AutomationProperties.GetName(Find<MenuItem>(owner, "ListRemoveMenuItem")) == "Remove 2 selected profiles",
-                "with two selected the menu offers Edit together and 'Remove 2 selected profiles' only");
+                  AutomationProperties.GetName(Find<MenuItem>(owner, "ListRemoveMenuItem")) == "Remove 2 selected connections",
+                "with two selected the menu offers Edit together and 'Remove 2 selected connections' only");
 
             // Enter on a list item with several selected explains instead of connecting.
             var item = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(owner.Profiles.First(profile => profile.Id == alpha.Id));
@@ -221,8 +221,8 @@ internal static class BulkEditChecks
             Idle(owner);
             Check(list.SelectedItems.Count == 3 && count.Text == "3 selected" && count.Visibility == Visibility.Visible,
                 $"selecting every connection announces it: {list.SelectedItems.Count} selected, '{count.Text}'");
-            Check(!Find<Button>(owner, "EditButton").IsEnabled && !Find<Button>(owner, "ConnectButton").IsEnabled &&
-                  AutomationProperties.GetName(Find<MenuItem>(owner, "ListRemoveMenuItem")) == "Remove 3 selected profiles",
+            Check(!registry.Get("connection.edit").CanExecute() && !registry.Get("connection.connect").CanExecute() &&
+                  AutomationProperties.GetName(Find<MenuItem>(owner, "ListRemoveMenuItem")) == "Remove 3 selected connections",
                 "with every connection selected Edit and Connect wait for one, and Remove names all three");
 
             // Boundary 2, the Ctrl+A route: the list's own Select All command is available in Extended mode and selects all.
@@ -316,7 +316,7 @@ internal static class BulkEditChecks
                 Click(Expect<ProfileReviewDialog>(window), "ApplyButton");
             }, window =>
             {
-                Check(window is ChoiceDialog && window.Title == "Profiles changed", $"a stale review reports 'Profiles changed', not '{window.Title}'");
+                Check(window is ChoiceDialog && window.Title == "Connections changed", $"a stale review reports 'Profiles changed', not '{window.Title}'");
                 window.Close();
             });
             Check(store.GetRecoveryPoints().Count == 0 && owner.Profiles.Select(profile => profile.Group).OrderBy(group => group)
@@ -350,7 +350,7 @@ internal static class BulkEditChecks
                 "the edited connections stay selected and announced");
             Check(owner.Tabs.Single() == tab && tab.Identity == identity && tab.Identity.Username == "alice" && tabs.Items.Contains(tab.Container),
                 "the open session tab stays open with the settings it started with");
-            Check(Find<TextBlock>(owner, "StatusText").Text.StartsWith("Changed 2 profile(s). A recovery point was saved.", StringComparison.Ordinal),
+            Check(Find<TextBlock>(owner, "StatusText").Text.StartsWith("Changed 2 connection(s). A recovery point was saved.", StringComparison.Ordinal),
                 "the status reports the change and the recovery point");
 
             // Delete with two selected reviews removing both.
@@ -358,7 +358,7 @@ internal static class BulkEditChecks
             {
                 var review = Expect<ProfileReviewDialog>(window);
                 Check(review.Plan is { Kind: ProfileChangeKind.BulkRemove } && review.Title == "Review removal of selected connections" &&
-                      (string)Find<Button>(review, "ApplyButton").Content == "_Remove profiles" &&
+                      (string)Find<Button>(review, "ApplyButton").Content == "_Remove connections" &&
                       review.Plan.Rows.Count(row => row.Action == "Remove") == 2, "Remove with two selected opens the removal review");
                 Click(review, "ApplyButton");
             });

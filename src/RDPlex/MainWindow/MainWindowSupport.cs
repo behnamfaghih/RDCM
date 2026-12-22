@@ -16,7 +16,7 @@ public partial class MainWindow
         try { return _templateStore.Load(); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
         {
-            StatusText.Text = "Connection templates are unavailable. You can still create a profile.";
+            StatusText.Text = "Connection templates are unavailable. You can still create a connection.";
             return [];
         }
     }
@@ -49,7 +49,7 @@ public partial class MainWindow
         {
             Title = "Import connections",
             Filter = "Connection files (*.rdp;*.rdg;*.xml;*.json)|*.rdp;*.rdg;*.xml;*.json|Remote Desktop files (*.rdp)|*.rdp|" +
-                "RDCMan files (*.rdg)|*.rdg|mRemoteNG files (*.xml)|*.xml|RDPlex profile JSON (*.json)|*.json|All files (*.*)|*.*",
+                "RDCMan files (*.rdg)|*.rdg|mRemoteNG files (*.xml)|*.xml|RDPlex connection JSON (*.json)|*.json|All files (*.*)|*.*",
             CheckFileExists = true,
             Multiselect = true
         };
@@ -125,12 +125,12 @@ public partial class MainWindow
         catch (JsonException)
         {
             ChoiceDialog.ShowMessage(DialogOwner, "Import unavailable",
-                "The selected file is not a valid RDPlex profile export.", ChoiceDialogKind.Warning);
+                "The selected file is not a valid RDPlex connection export.", ChoiceDialogKind.Warning);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             ChoiceDialog.ShowMessage(DialogOwner, "Import unavailable",
-                "The selected file or the current profiles could not be read. Check file access and try again.",
+                "The selected file or the current connections could not be read. Check file access and try again.",
                 ChoiceDialogKind.Warning);
         }
     }
@@ -154,12 +154,12 @@ public partial class MainWindow
         }
         catch (ProfileSourceChangedException exception)
         {
-            ChoiceDialog.ShowMessage(DialogOwner, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Connections changed", exception.Message, ChoiceDialogKind.Warning);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
         {
             ChoiceDialog.ShowMessage(DialogOwner, "Add unavailable",
-                "The current profiles could not be read or verified. Check file access and try again.", ChoiceDialogKind.Warning);
+                "The current connections could not be read or verified. Check file access and try again.", ChoiceDialogKind.Warning);
         }
     }
 
@@ -178,7 +178,7 @@ public partial class MainWindow
         }
         if (points.Count == 0)
         {
-            ChoiceDialog.ShowMessage(DialogOwner, "Restore connection profiles",
+            ChoiceDialog.ShowMessage(DialogOwner, "Restore connections",
                 "Apply an import, restore, or inventory-wide tag change to create a recovery point.",
                 ChoiceDialogKind.Information);
             return;
@@ -202,18 +202,18 @@ public partial class MainWindow
         }
         catch (ProfileSourceChangedException exception)
         {
-            ChoiceDialog.ShowMessage(DialogOwner, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Connections changed", exception.Message, ChoiceDialogKind.Warning);
             return;
         }
         catch (NotSupportedException exception)
         {
-            ChoiceDialog.ShowMessage(DialogOwner, "Profile change could not be saved", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Connection change could not be saved", exception.Message, ChoiceDialogKind.Warning);
             return;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
         {
-            ChoiceDialog.ShowMessage(DialogOwner, "Profile change could not be saved",
-                "RDPlex could not save the profiles and their recovery point. Check file access and free disk space, then try again.",
+            ChoiceDialog.ShowMessage(DialogOwner, "Connection change could not be saved",
+                "RDPlex could not save the connections and their recovery point. Check file access and free disk space, then try again.",
                 ChoiceDialogKind.Error);
             return;
         }
@@ -227,9 +227,9 @@ public partial class MainWindow
         // A20: an import can be undone; a restore is itself the way back, so it ends the undo step.
         var imported = plan.After.Count - plan.Before.Count;
         if (plan.IsRestore)
-            StatusText.Text = "Profiles restored. A new recovery point was saved.";
+            StatusText.Text = "Connections restored. A new recovery point was saved.";
         else
-            OfferUndo($"imported {imported} connection(s)", before, $"Imported {imported} profile(s). A recovery point was saved.");
+            OfferUndo($"imported {imported} connection(s)", before, $"Imported {imported} connection(s). A recovery point was saved.");
         ReportKeptNewerConnections(this);
         if (plan.IsRestore)
         {
@@ -296,7 +296,7 @@ public partial class MainWindow
         }
         catch (IOException exception)
         {
-            ShowError("Export failed", "The profiles couldn't be written to the selected location.", exception, $"File: {path}");
+            ShowError("Export failed", "The connections couldn't be written to the selected location.", exception, $"File: {path}");
         }
         catch (UnauthorizedAccessException exception)
         {
@@ -341,8 +341,8 @@ public partial class MainWindow
         var csv = format == ExportFormat.Csv;
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
-            Title = csv ? "Export a connection inventory" : "Export RDPlex profiles",
-            Filter = csv ? "Spreadsheet inventory (*.csv)|*.csv" : "RDPlex profile JSON (*.json)|*.json",
+            Title = csv ? "Export a connection inventory" : "Export RDPlex connections",
+            Filter = csv ? "Spreadsheet inventory (*.csv)|*.csv" : "RDPlex connection JSON (*.json)|*.json",
             DefaultExt = csv ? ".csv" : ".json",
             AddExtension = true,
             FileName = csv ? "rdplex-inventory.csv" : "rdplex-profiles.json"
@@ -352,6 +352,12 @@ public partial class MainWindow
 
     private void SystemParameters_StaticPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        Dispatcher.BeginInvoke(new Action(() => ThemeManager.Apply(_settings.Appearance)));
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            ThemeManager.Apply(_settings.Appearance);
+            FollowTextSize();
+            // High Contrast uses Windows' own title bar; the tabs move to and from it as it's turned on and off.
+            _titleBar?.Update();
+        }));
     }
 }

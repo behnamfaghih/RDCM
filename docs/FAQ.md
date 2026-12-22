@@ -43,7 +43,7 @@ Imports never take passwords: a password or saved sign-in in an `.rdp`, RDCMan o
 
 ## Does RDPlex send anything anywhere?
 
-RDPlex itself doesn't. There's no telemetry, analytics, crash reporting, update check or account. (Windows itself may send a crash report to Microsoft, depending on your Windows diagnostic settings, as it does for any app; for the Store version, Microsoft can pass such reports to the developer, as the privacy policy explains.) RDPlex connects only to the computers you open, and their RD Gateway. **Check connection** and **Reconnect when available** contact a computer's Remote Desktop port only when you ask. **Wake** sends a Wake-on-LAN packet on your network, only when you ask. See the [privacy policy](../store/privacy-policy.md).
+RDPlex itself doesn't. There's no telemetry, analytics, crash reporting, update check or account. (Windows itself may send a crash report to Microsoft, depending on your Windows diagnostic settings, as it does for any app; for the Store version, Microsoft can pass such reports to the developer, as the privacy policy explains.) RDPlex connects only to the computers you open, and their RD Gateway. **Check connection** and **Reconnect when it's available** contact a computer's Remote Desktop port only when you ask. **Wake** sends a Wake-on-LAN packet on your network, only when you ask. See the [privacy policy](../store/privacy-policy.md).
 
 ## How do I move from RDCMan, mRemoteNG or mstsc?
 

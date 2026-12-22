@@ -101,7 +101,7 @@ internal static class HostListChecks
                 "Add several connections… is a command in Go to….");
             var list = (ListBox)window.FindName("ConnectionsList");
             Require(list.ContextMenu!.Items.OfType<MenuItem>().Any(item => Equals(item.Header, "Add several…") &&
-                    AutomationProperties.GetName(item) == "Add several connection profiles"),
+                    AutomationProperties.GetName(item) == "Add several connections"),
                 "The list's menu offers it next to New connection….");
 
             var pointsBefore = profiles.GetRecoveryPoints().Count;

@@ -148,9 +148,9 @@ internal sealed record WorkspaceBackupSnapshot(ImmutableArray<BackupProfile> Pro
             if (profile is null || profile.Name is null || profile.Tags.IsDefault ||
                 profile.Tags.Length > ProfileTags.MaxCount ||
                 !profileIds.Add(profile.Id) || !profileNames.Add(profile.Name.Trim()))
-                throw Invalid($"Connection profile {i + 1} is invalid or has a duplicate name or identifier. Check your connections.");
+                throw Invalid($"Connection {i + 1} is invalid or has a duplicate name or identifier. Check your connections.");
             if ((readingArchive || notesIncluded) && (profile.Notes is not null) != notesIncluded)
-                throw Invalid("The profile Notes do not match the backup’s Notes setting.");
+                throw Invalid("The connection Notes do not match the backup’s Notes setting.");
 
             CheckText(profile.Name);
             CheckText(profile.Username);
@@ -160,13 +160,13 @@ internal sealed record WorkspaceBackupSnapshot(ImmutableArray<BackupProfile> Pro
             {
                 // Only with Notes in a backup file, only for several lines, and always matching the single-line Notes beside it.
                 // Without Notes they aren't written, so they aren't checked either: excluding Notes still backs up a long note.
-                if (readingArchive && !notesIncluded) throw Invalid("The profile Notes do not match the backup’s Notes setting.");
+                if (readingArchive && !notesIncluded) throw Invalid("The connection Notes do not match the backup’s Notes setting.");
                 if (notesIncluded)
                 {
                     CheckText(lines, MaxNotesBytes);
                     if (!lines.Contains('\n') || lines.Contains('\r') ||
                         !string.Equals(ConnectionProfile.SingleLineNotes(lines), profile.Notes, StringComparison.Ordinal))
-                        throw Invalid($"Connection profile {i + 1} has multi-line Notes that don't match its Notes.");
+                        throw Invalid($"Connection {i + 1} has multi-line Notes that don't match its Notes.");
                 }
             }
             if (profile.Environment is not null) CheckText(profile.Environment);
@@ -180,7 +180,7 @@ internal sealed record WorkspaceBackupSnapshot(ImmutableArray<BackupProfile> Pro
                 !Equals(native.Display, profile.Display) ||
                 !string.Equals(native.Environment, profile.Environment, StringComparison.Ordinal) ||
                 native.Gateway != profile.Gateway || native.ReconnectAttempts != profile.ReconnectAttempts || native.WakeOnLan != profile.WakeOnLan)
-                throw Invalid($"Connection profile {i + 1} is invalid. Check your connections before backing up.");
+                throw Invalid($"Connection {i + 1} is invalid. Check your connections before backing up.");
         }
 
         var favouriteIds = new HashSet<Guid>();

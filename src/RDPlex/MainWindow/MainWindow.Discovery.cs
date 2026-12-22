@@ -38,7 +38,7 @@ public partial class MainWindow
     {
         var picker = new SearchFiltersDialog(ProfileGroups(), ProfileTags.Catalog(Profiles)) { Owner = DialogOwner };
         if (picker.ShowDialog() != true || picker.Filters.Length == 0) return;
-        ShowListMode(_listMode);
+        if (ProfileSidebar.Visibility != Visibility.Visible) SetSidebarCollapsed(false);
         SearchBox.Text = $"{SearchBox.Text.Trim()} {picker.Filters}".TrimStart();
         SearchBox.Focus();
         SearchBox.CaretIndex = SearchBox.Text.Length;
@@ -54,7 +54,9 @@ public partial class MainWindow
             ChoiceDialog.ShowMessage(DialogOwner, "Saved views unavailable", SavedViewsDialog.StoreError(exception), ChoiceDialogKind.Warning);
             return;
         }
-        var dialog = new SavedViewsDialog(_savedViewStore, _savedViews, SearchBox.Text, _listMode, _activeSavedView?.Id,
+        // A view holds a search, so a group chosen on Home is saved as one.
+        var search = _onHome && _groupFilter is { } group ? $"{SearchBox.Text.Trim()} group:{SearchQuery.Quote(group)}".TrimStart() : SearchBox.Text;
+        var dialog = new SavedViewsDialog(_savedViewStore, _savedViews, search, _listMode, _activeSavedView?.Id,
             ProfileGroups(), ProfileTags.Catalog(Profiles), _settings.PinnedViews ?? []) { Owner = DialogOwner };
         dialog.ShowDialog();
         _savedViews = dialog.Views;
@@ -105,7 +107,8 @@ public partial class MainWindow
             var count = PinnedViewsList.Items.Count;
             var next = count == 0 ? null : PinnedViewsList.ItemContainerGenerator.ContainerFromIndex(Math.Clamp(index, 0, count - 1));
             if ((next is null ? null : FindPinButton(next)) is { } button) button.Focus();
-            else SavedViewsButton.Focus();
+            // While several connections are selected, their own buttons are in its place.
+            else if (!SavedViewsButton.Focus()) SearchBox.Focus();
         });
     }
 
@@ -124,16 +127,12 @@ public partial class MainWindow
         try
         {
             SearchBox.Text = view.Search;
-            var modeChanged = _listMode != view.Mode;
             SetListMode(view.Mode);
-            if (!modeChanged) RefreshProfileView();
         }
         finally { _activatingSavedView = false; }
-        if (ProfileSidebar.Visibility == Visibility.Visible)
-        {
-            SearchBox.Focus();
-            SearchBox.CaretIndex = SearchBox.Text.Length;
-        }
+        if (ProfileSidebar.Visibility != Visibility.Visible) SetSidebarCollapsed(false);
+        SearchBox.Focus();
+        SearchBox.CaretIndex = SearchBox.Text.Length;
         StatusText.Text = $"Opened view “{view.Name}”.";
     }
 
@@ -142,13 +141,11 @@ public partial class MainWindow
         if (_activeSavedView is not null)
         {
             _activeSavedView = null;
-            var modeChanged = _listMode != ConnectionListMode.All;
             _activatingSavedView = true;
             try
             {
                 SearchBox.Clear();
                 SetListMode(ConnectionListMode.All);
-                if (!modeChanged) RefreshProfileView();
             }
             finally { _activatingSavedView = false; }
             return true;
@@ -163,7 +160,7 @@ public partial class MainWindow
         SearchClearButton.Visibility = _activeSavedView is not null || SearchBox.Text.Length > 0
             ? Visibility.Visible : Visibility.Collapsed;
         SearchClearButton.ToolTip = _activeSavedView is null ? "Clear search (Esc)" : "Leave saved view (Esc)";
-        AutomationProperties.SetName(SearchClearButton, _activeSavedView is null ? "Clear profile search" : "Leave saved view");
+        AutomationProperties.SetName(SearchClearButton, _activeSavedView is null ? "Clear search" : "Leave saved view");
         var label = _activeSavedView is { } view
             ? "View: " + view.Name + (view.Search != SearchBox.Text.Trim() || view.Mode != _listMode ? " (modified)" : "")
             : "";
@@ -207,12 +204,12 @@ public partial class MainWindow
         }
         catch (ProfileSourceChangedException exception)
         {
-            ChoiceDialog.ShowMessage(owner, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(owner, "Connections changed", exception.Message, ChoiceDialogKind.Warning);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
         {
             ChoiceDialog.ShowMessage(owner, "Tag change could not be saved",
-                "Check access and free disk space for the profiles and recovery files, then try again.", ChoiceDialogKind.Warning);
+                "Check access and free disk space for the connections and recovery files, then try again.", ChoiceDialogKind.Warning);
         }
         return false;
     }
@@ -221,7 +218,7 @@ public partial class MainWindow
     {
         if (_profilesLoaded) return true;
         ChoiceDialog.ShowMessage(DialogOwner, "Connections are unavailable",
-            "RDPlex could not load the saved inventory. Restore a verified recovery point or repair the profile file before saving changes.",
+            "RDPlex could not load the saved inventory. Restore a verified recovery point or repair the connection file before saving changes.",
             ChoiceDialogKind.Warning);
         return false;
     }

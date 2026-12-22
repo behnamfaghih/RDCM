@@ -37,7 +37,7 @@ public partial class MainWindow
     {
         Dispatcher.VerifyAccess();
         if (!_profilesLoaded || _workspaceProfilesSkipped)
-            throw WorkspaceBackupSnapshot.Invalid("Some connection profiles could not be loaded. Resolve the profile recovery or validation issue before backing up.");
+            throw WorkspaceBackupSnapshot.Invalid("Some connections could not be loaded. Resolve the connection recovery or validation issue before backing up.");
         return WorkspaceBackupCapture.Take(_store, _settingsStore, _templateStore, _savedViewStore, Profiles, _savedViews,
             _settings.Appearance, IsCompactList, _settings.SidebarCollapsed, _collapsedGroups, _favoriteIds, cancellation);
     }

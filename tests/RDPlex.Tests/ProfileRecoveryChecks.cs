@@ -131,7 +131,7 @@ internal static class ProfileRecoveryChecks
         var plan = store.PreviewImport(store.Load(), path);
         Check(plan.CanApply && plan.Rows.Select(row => row.Action).SequenceEqual(["Add", "Skip", "Skip", "Skip", "Skip", "Skip"]));
         Check(plan.Rows[1].Reason.Contains("name") && plan.Rows[2].Reason.Contains("identifier"));
-        Check(plan.Rows[3].Reason.Contains("does not contain") && plan.Rows[4].Reason.Contains("host"));
+        Check(plan.Rows[3].Reason.Contains("does not contain") && plan.Rows[4].Reason.Contains("computer name"));
         Check(File.ReadAllBytes(store.FilePath).SequenceEqual(before));
         Check(store.GetRecoveryPoints().Count == 0 && !File.Exists(store.BackupPath));
     });
@@ -185,6 +185,14 @@ internal static class ProfileRecoveryChecks
         Fails<InvalidDataException>(() => store.PreviewRestore(current, point));
         var invalid = ProfileChangePlan.Restore(current, [null, original, original]);
         Check(!invalid.CanApply && invalid.Rows.Count(row => row.Action == "Invalid") == 2);
+
+        // What a restore changes is read first; what stays as it is comes after it.
+        ConnectionProfile same = Profile("Same"), renamed = Profile("Renamed"), gone = Profile("Gone"), back = Profile("Back");
+        var earlier = renamed.Copy();
+        earlier.Name = "Earlier name";
+        var mixed = ProfileChangePlan.Restore([same, renamed, gone], [same, earlier, back]);
+        Check(mixed.Rows.Select(row => row.Action).SequenceEqual(["Replace", "Add", "Remove", "Keep"]) &&
+              mixed.After.Select(profile => profile.Id).SequenceEqual([same.Id, renamed.Id, back.Id]));
         Check(File.ReadAllBytes(store.FilePath).SequenceEqual(importedBytes));
     });
 

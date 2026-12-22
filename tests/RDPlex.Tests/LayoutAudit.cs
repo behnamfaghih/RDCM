@@ -36,6 +36,7 @@ internal static class LayoutAudit
         Labels(items, found);
         MainButton(items, found);
         FocusBoxes(items, found);
+        if (ThemeManager.SimulateHighContrast) SelectionColours(items, found);
         if (pagesMustFit) Pages(items, found);
         return found.Distinct().ToList();
     }
@@ -104,6 +105,52 @@ internal static class LayoutAudit
             if (node is FrameworkElement { ToolTip: not null }) return true;
         }
         return false;
+    }
+
+    // ----- High Contrast: what is drawn on the selection colour uses the selection's text colour -----
+
+    private static void SelectionColours(List<Item> items, List<string> found)
+    {
+        foreach (var item in items)
+        {
+            var brush = item.Element switch
+            {
+                TextBlock block when !string.IsNullOrWhiteSpace(TextOf(block)) => block.Foreground,
+                System.Windows.Shapes.Shape shape => shape.Fill ?? shape.Stroke,
+                _ => null
+            };
+            if (brush is not SolidColorBrush { Color: { A: > 0 } colour } || BehindIt(item.Element) is not { } behind) continue;
+            if (colour == behind) found.Add($"High Contrast: {Name(item.Element)} has the colour of what is behind it, {colour}");
+            if (behind != System.Windows.SystemColors.HighlightColor) continue;
+            if (colour == System.Windows.SystemColors.HighlightTextColor || colour == System.Windows.SystemColors.GrayTextColor) continue;
+            found.Add($"High Contrast: {Name(item.Element)} is {colour} on the selection colour, not the selection's text colour");
+        }
+    }
+
+    /// <summary>The colour an element is drawn on: that of what holds it, or of what a panel painted under it before.</summary>
+    private static System.Windows.Media.Color? BehindIt(Visual element)
+    {
+        var below = element;
+        for (var node = VisualTreeHelper.GetParent(element) as Visual; node is not null; (below, node) = (node, VisualTreeHelper.GetParent(node) as Visual))
+        {
+            for (var index = VisualTreeHelper.GetChildrenCount(node) - 1; index >= 0; index--)
+            {
+                if (VisualTreeHelper.GetChild(node, index) is not Border { IsVisible: true } border || ReferenceEquals(border, below)) continue;
+                if (node is Panel panel && panel.Children.IndexOf(border) < panel.Children.IndexOf((UIElement)below) && Opaque(border.Background) is { } under &&
+                    border.TransformToVisual(node).TransformBounds(new Rect(border.RenderSize)).Contains(
+                        element.TransformToVisual(node).Transform(new System.Windows.Point(1, ((FrameworkElement)element).ActualHeight / 2)))) return under;
+            }
+            var brush = node switch
+            {
+                Border border => border.Background,
+                Panel panel => panel.Background,
+                _ => null
+            };
+            if (Opaque(brush) is { } colour) return colour;
+        }
+        return null;
+
+        static System.Windows.Media.Color? Opaque(System.Windows.Media.Brush? brush) => brush is SolidColorBrush { Color: { A: 255 } colour } ? colour : null;
     }
 
     // ----- Controls and text that something else cuts -----
@@ -210,9 +257,14 @@ internal static class LayoutAudit
 
     // ----- Overlap -----
 
+    /// <summary>A button at the end of a text box, in the edge that the box's padding keeps free of text.</summary>
+    private static bool InFreeEdge(Item box, Item button) => box.Element is TextBox { Padding.Right: > 0 } text && button.Element is ButtonBase &&
+        button.Bounds.Left >= box.Bounds.Right - text.Padding.Right - Tolerance && button.Bounds.Right <= box.Bounds.Right + Tolerance;
+
     private static void Overlaps(List<Item> items, List<string> found)
     {
-        var parts = items.Where(item => !item.InsideControl && !item.Shown.IsEmpty &&
+        // A list with nothing in it paints nothing; its empty state is shown in its place.
+        var parts = items.Where(item => !item.InsideControl && !item.Shown.IsEmpty && item.Element is not System.Windows.Controls.ListBox { HasItems: false } &&
             (IsControl(item.Element) || item.Element is TextBlock text && !IsIcon(text) && !string.IsNullOrWhiteSpace(TextOf(text)))).ToList();
         for (var first = 0; first < parts.Count; first++)
         {
@@ -221,6 +273,7 @@ internal static class LayoutAudit
                 var overlap = Rect.Intersect(parts[first].Shown, parts[second].Shown);
                 if (overlap.IsEmpty || overlap.Width <= Tolerance || overlap.Height <= Tolerance) continue;
                 if (parts[first].Element.IsAncestorOf(parts[second].Element) || parts[second].Element.IsAncestorOf(parts[first].Element)) continue;
+                if (InFreeEdge(parts[first], parts[second]) || InFreeEdge(parts[second], parts[first])) continue;
                 found.Add($"overlap of {overlap.Width:0.#}x{overlap.Height:0.#}: {Name(parts[first].Element)} and {Name(parts[second].Element)}");
             }
         }
@@ -408,16 +461,22 @@ internal static class LayoutAuditWindows
     }
 
     /// <summary>Lets a window be larger than this machine's screen: Windows otherwise caps it, and a hosted runner has 1024 x 768.</summary>
-    public static void AllowAnySize(Window window) => window.SourceInitialized += (_, _) =>
-        HwndSource.FromHwnd(new WindowInteropHelper(window).Handle)?.AddHook(static (IntPtr _, int message, IntPtr _, IntPtr lParam, ref bool handled) =>
-        {
-            if (message != WmGetMinMaxInfo) return IntPtr.Zero;
-            var info = Marshal.PtrToStructure<MinMaxInfo>(lParam);
-            info.MaxTrackSize = new NativePoint { X = 20000, Y = 20000 };
-            Marshal.StructureToPtr(info, lParam, false);
-            // Not handled: WPF's own handler comes next and has to take this limit instead of the screen's.
-            return IntPtr.Zero;
-        });
+    public static void AllowAnySize(Window window)
+    {
+        // A window that is open already, such as a session's own, has its handle.
+        if (new WindowInteropHelper(window).Handle is var handle && handle != IntPtr.Zero) HwndSource.FromHwnd(handle)?.AddHook(AnySize);
+        else window.SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(window).Handle)?.AddHook(AnySize);
+    }
+
+    private static IntPtr AnySize(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (message != WmGetMinMaxInfo) return IntPtr.Zero;
+        var info = Marshal.PtrToStructure<MinMaxInfo>(lParam);
+        info.MaxTrackSize = new NativePoint { X = 20000, Y = 20000 };
+        Marshal.StructureToPtr(info, lParam, false);
+        // Not handled: WPF's own handler comes next and has to take this limit instead of the screen's.
+        return IntPtr.Zero;
+    }
 
     [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);

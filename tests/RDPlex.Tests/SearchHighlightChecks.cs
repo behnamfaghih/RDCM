@@ -36,6 +36,7 @@ internal static class SearchHighlightChecks
         var window = new MainWindow(profiles, new AppSettingsStore(Path.Combine(folder.FullName, "settings.json")))
             { ShowActivated = false, ShowInTaskbar = false };
         window.Show();
+        window.ShowConnections(home: false);
         try
         {
             var search = (TextBox)window.FindName("SearchBox");

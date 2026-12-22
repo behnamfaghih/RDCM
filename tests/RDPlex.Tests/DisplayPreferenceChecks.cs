@@ -106,7 +106,7 @@ internal static class DisplayPreferenceChecks
             var checkpoint = Directory.GetFiles(DisplayCheckpoints(folder)).Single();
             Require(File.ReadAllBytes(checkpoint).SequenceEqual(saved), "The checkpoint holds the file exactly as it was before the first such save.");
             var listed = store.GetRecoveryPoints().Single(item => item.UpgradeVersion == "1.7.0");
-            Require(listed.DisplayName.StartsWith("Before 1.7.0 profile changes", StringComparison.Ordinal) &&
+            Require(listed.DisplayName.StartsWith("Before 1.7.0 connection changes", StringComparison.Ordinal) &&
                     store.ReadRecoveryPoint(listed).Single().Display is null && store.PreviewRestore(store.Load(), listed).CanApply,
                 "The checkpoint is listed, verified and restorable.");
             Require(store.PreviewRestore(store.Load(), listed).Rows.Single() is { Action: "Replace" } row &&

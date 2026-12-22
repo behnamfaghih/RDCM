@@ -16,7 +16,7 @@ public static class ProfileValidation
     {
         if (!ConnectionProfile.IsValidHost(profile.Host))
         {
-            yield return new("host", "Enter a valid host name or IP address.");
+            yield return new("host", "Enter a valid computer name or IP address.");
         }
         if (profile.Port is < 1 or > 65535)
         {
@@ -24,7 +24,7 @@ public static class ProfileValidation
         }
         if (profile.Id == Guid.Empty)
         {
-            yield return new("name", "This profile has an invalid identifier.");
+            yield return new("name", "This connection has an invalid identifier.");
         }
         else if (string.IsNullOrWhiteSpace(profile.Name))
         {
@@ -49,7 +49,7 @@ public static class ProfileValidation
         }
         if (profile.LocalResources is { IsValid: false })
         {
-            yield return new("resources", "This profile contains an unsupported local resource setting.");
+            yield return new("resources", "This connection contains an unsupported local resource setting.");
         }
         if (!profile.HasValidEnvironment)
         {
@@ -70,7 +70,7 @@ public static class ProfileValidation
         if (profile.Id != Guid.Empty && !string.IsNullOrWhiteSpace(profile.Name) && existingProfiles.Any(existing => existing.Id != profile.Id &&
                 string.Equals(existing.Name?.Trim(), profile.Name.Trim(), StringComparison.OrdinalIgnoreCase)))
         {
-            yield return new("name", "A profile with this name already exists. Choose a distinct name.");
+            yield return new("name", "A connection with this name already exists. Choose a distinct name.");
         }
     }
 

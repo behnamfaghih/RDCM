@@ -39,6 +39,63 @@ public partial class MainWindow
     private string? SingleSelectionReason() =>
         ConnectionsList.SelectedItems.Count > 1 ? ProfileSelection.SingleOnlyReason(ConnectionsList.SelectedItems.Count) : null;
 
+    private bool _hasSeveralSelected;
+
+    /// <summary>Several connections are selected, so their rows on Home offer nothing for one of them alone.</summary>
+    public bool HasSeveralSelected
+    {
+        get => _hasSeveralSelected;
+        private set
+        {
+            if (_hasSeveralSelected == value) return;
+            _hasSeveralSelected = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasSeveralSelected)));
+        }
+    }
+
+    private bool _selecting;
+
+    /// <summary>Selects these connections in one step: the buttons for all of them, one of which can have the keyboard, stay while it happens.</summary>
+    private void SelectTogether(IEnumerable<ConnectionProfile> profiles)
+    {
+        _selecting = true;
+        try
+        {
+            ConnectionsList.SelectedItems.Clear();
+            foreach (var profile in profiles) ConnectionsList.SelectedItems.Add(profile);
+        }
+        finally
+        {
+            _selecting = false;
+        }
+        UpdateSelectionCommands();
+        // The list itself doesn't show that it has the keyboard; a row or the search box does.
+        if (!ConnectionsList.IsKeyboardFocused) return;
+        if (ConnectionsList.SelectedItem is null) SearchBox.Focus();
+        else FocusSelectedConnection();
+    }
+
+    /// <summary>While several connections are selected, what can be done with all of them takes the place of the list's own tools.</summary>
+    private void ShowSelectionTools(int count)
+    {
+        HasSeveralSelected = count > 1;
+        if (count > 1)
+        {
+            AutomationProperties.SetName(ConnectSelectedButton, $"Connect to all {count} selected connections");
+            AutomationProperties.SetName(EditSelectedButton, $"Edit {count} selected connections together");
+            AutomationProperties.SetName(MoreSelectedButton, $"More actions for {count} selected connections");
+        }
+        if (SelectionTools.Visibility == Visibility.Visible == count > 1) return;
+        var focused = SelectionTools.IsKeyboardFocusWithin || ViewTools.IsKeyboardFocusWithin;
+        SelectionTools.Visibility = count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        ViewTools.Visibility = count > 1 ? Visibility.Collapsed : Visibility.Visible;
+        if (!focused) return;
+        if (count > 0) FocusSelectedConnection();
+        else ConnectionsList.Focus();
+    }
+
+    private void MoreSelected_Click(object sender, RoutedEventArgs e) => OpenListMenu(MoreSelectedButton, Rect.Empty);
+
     private void UpdateSelectionAnnouncement(int count)
     {
         var text = ProfileSelection.Announcement(count);
@@ -231,7 +288,7 @@ public partial class MainWindow
     internal const string ProfileDragFormat = "RDCM.ConnectionProfiles";
 
     private (ConnectionProfile Profile, Point Start, bool Deferred)? _profileDragStart;
-    private ToggleButton? _dropHeader;
+    private System.Windows.Controls.Control? _dropTarget;
 
     internal bool IsProfileDragPending => _profileDragStart is not null;
 
@@ -291,7 +348,7 @@ public partial class MainWindow
         }
         finally
         {
-            SetDropHeader(null);
+            SetDropTarget(null);
         }
     }
 
@@ -300,13 +357,13 @@ public partial class MainWindow
         if (!e.Data.GetDataPresent(ProfileDragFormat)) return;
         var target = DropTarget(e);
         e.Effects = target is null ? DragDropEffects.None : DragDropEffects.Move;
-        SetDropHeader(target?.Header);
+        SetDropTarget(target?.Header);
         e.Handled = true;
     }
 
     private void ConnectionsList_DragLeave(object sender, DragEventArgs e)
     {
-        if (e.Data.GetDataPresent(ProfileDragFormat)) SetDropHeader(null);
+        if (e.Data.GetDataPresent(ProfileDragFormat)) SetDropTarget(null);
     }
 
     /// <summary>A17: a drop on a group header opens the Move to group review once the drag has finished.</summary>
@@ -315,27 +372,29 @@ public partial class MainWindow
         if (!e.Data.GetDataPresent(ProfileDragFormat)) return;
         e.Handled = true;
         var target = DropTarget(e);
-        SetDropHeader(null);
-        if (target is not { Group: var group, Ids: var ids }) return;
-        Dispatcher.BeginInvoke(() =>
-        {
-            if (!CanModifyProfiles()) return;
-            ReviewBulkChange(() => _store.PreviewMoveToGroup(Profiles, ids, group), "Move unavailable");
-        });
+        SetDropTarget(null);
+        if (target is { Group: var group, Ids: var ids }) ReviewDroppedMove(ids, group);
     }
 
-    /// <summary>
-    /// A17: the group header under the pointer and its group, when at least one of the dragged connections still in this
-    /// list isn't already in that group; otherwise null, and the drop is refused there.
-    /// </summary>
-    private (ToggleButton Header, string Group, HashSet<Guid> Ids)? DropTarget(DragEventArgs e)
+    private void ReviewDroppedMove(HashSet<Guid> ids, string group) => Dispatcher.BeginInvoke(() =>
     {
-        if (e.OriginalSource is not DependencyObject source || GroupHeaderOf(source) is not { } header ||
-            HeaderGroup(header) is not { } group || DroppedIds(e) is not { Count: > 0 } ids) return null;
+        if (!CanModifyProfiles()) return;
+        ReviewBulkChange(() => _store.PreviewMoveToGroup(Profiles, ids, group), "Move unavailable");
+    });
+
+    /// <summary>A17: the group header under the pointer and its group; null, and the drop is refused, where nothing would move.</summary>
+    private (ToggleButton Header, string Group, HashSet<Guid> Ids)? DropTarget(DragEventArgs e) =>
+        e.OriginalSource is DependencyObject source && GroupHeaderOf(source) is { } header &&
+        HeaderGroup(header) is { } group && MovableIds(e, group) is { } ids
+            ? (header, group, ids) : null;
+
+    /// <summary>The dragged connections still in this list, when at least one of them isn't already in the group; otherwise null.</summary>
+    private HashSet<Guid>? MovableIds(DragEventArgs e, string group)
+    {
+        if (DroppedIds(e) is not { Count: > 0 } ids) return null;
         var path = GroupPath.Normalize(group);
         return Profiles.Any(profile => ids.Contains(profile.Id) &&
-                   !string.Equals(GroupPath.Normalize(profile.Group), path, StringComparison.Ordinal))
-            ? (header, group, ids) : null;
+            !string.Equals(GroupPath.Normalize(profile.Group), path, StringComparison.Ordinal)) ? ids : null;
     }
 
     private HashSet<Guid>? DroppedIds(DragEventArgs e) =>
@@ -344,12 +403,12 @@ public partial class MainWindow
     private static string? HeaderGroup(ToggleButton header) =>
         header.TemplatedParent is Expander { DataContext: CollectionViewGroup { Name: string group } } ? group : null;
 
-    private void SetDropHeader(ToggleButton? header)
+    private void SetDropTarget(System.Windows.Controls.Control? target)
     {
-        if (ReferenceEquals(_dropHeader, header)) return;
-        if (_dropHeader is not null) UiAssist.SetIsDropTarget(_dropHeader, false);
-        _dropHeader = header;
-        if (header is not null) UiAssist.SetIsDropTarget(header, true);
+        if (ReferenceEquals(_dropTarget, target)) return;
+        if (_dropTarget is not null) UiAssist.SetIsDropTarget(_dropTarget, false);
+        _dropTarget = target;
+        if (target is not null) UiAssist.SetIsDropTarget(target, true);
     }
 
     /// <summary>A8: copies a template's values into the connections selected when Template Manager opened, through the review and a recovery point.</summary>
@@ -385,12 +444,12 @@ public partial class MainWindow
         }
         catch (ProfileSourceChangedException exception)
         {
-            ChoiceDialog.ShowMessage(DialogOwner, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Connections changed", exception.Message, ChoiceDialogKind.Warning);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
         {
             ChoiceDialog.ShowMessage(DialogOwner, unavailableTitle,
-                "The current profiles could not be read or verified. Check file access and try again.", ChoiceDialogKind.Warning);
+                "The current connections could not be read or verified. Check file access and try again.", ChoiceDialogKind.Warning);
         }
     }
 
@@ -399,7 +458,7 @@ public partial class MainWindow
         // The list must still be the one that was reviewed; otherwise nothing is written.
         if (Profiles.Count != plan.Before.Count || Profiles.Where((profile, index) => profile.Id != plan.Before[index].Id).Any())
         {
-            ChoiceDialog.ShowMessage(DialogOwner, "Profiles changed",
+            ChoiceDialog.ShowMessage(DialogOwner, "Connections changed",
                 "The connection list changed while you were reviewing. Nothing was saved. Select the connections and try again.",
                 ChoiceDialogKind.Warning);
             return;
@@ -414,18 +473,18 @@ public partial class MainWindow
         }
         catch (ProfileSourceChangedException exception)
         {
-            ChoiceDialog.ShowMessage(DialogOwner, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Connections changed", exception.Message, ChoiceDialogKind.Warning);
             return;
         }
         catch (NotSupportedException exception)
         {
-            ChoiceDialog.ShowMessage(DialogOwner, "Profile change could not be saved", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Connection change could not be saved", exception.Message, ChoiceDialogKind.Warning);
             return;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
         {
-            ChoiceDialog.ShowMessage(DialogOwner, "Profile change could not be saved",
-                "RDPlex could not save the profiles and their recovery point. Check file access and free disk space, then try again.",
+            ChoiceDialog.ShowMessage(DialogOwner, "Connection change could not be saved",
+                "RDPlex could not save the connections and their recovery point. Check file access and free disk space, then try again.",
                 ChoiceDialogKind.Error);
             return;
         }
@@ -447,7 +506,7 @@ public partial class MainWindow
             RefreshProfileView();
             UpdateWorkspace();
             UpdateSelectionCommands();
-            var removed = $"Removed {changed.Count} profile(s). A recovery point was saved; open sessions stay connected.";
+            var removed = $"Removed {changed.Count} connection(s). A recovery point was saved; open sessions stay connected.";
             // A failed preferences save keeps its message; Ctrl+Z still undoes the removal.
             OfferUndo($"removed {changed.Count} connection(s)", before, SavePreferences(removed) ? removed : null);
         }
@@ -474,15 +533,13 @@ public partial class MainWindow
             var selected = Profiles.Where(profile => changed.Contains(profile.Id)).ToArray();
             RefreshProfileView();
             UpdateRecentRanks();
-            ConnectionsList.SelectedItems.Clear();
-            foreach (var profile in selected) ConnectionsList.SelectedItems.Add(profile);
-            UpdateSelectionCommands();
+            SelectTogether(selected);
             var moved = plan is { Kind: ProfileChangeKind.MoveToGroup, TargetGroup: { } target } ? target : null;
             OfferUndo(plan is { Kind: ProfileChangeKind.ApplyTemplate, TemplateName: { } template }
-                    ? $"Applied template “{template}” to {changed.Count} profile(s). A recovery point was saved."
+                    ? $"Applied template “{template}” to {changed.Count} connection(s). A recovery point was saved."
                     : moved is null ? $"changed {changed.Count} connection(s)" : $"moved {changed.Count} connection(s) to “{moved}”", before,
                 (moved is null
-                    ? $"Changed {changed.Count} profile(s). A recovery point was saved."
+                    ? $"Changed {changed.Count} connection(s). A recovery point was saved."
                     : $"Moved {changed.Count} connection(s) to “{moved}”. A recovery point was saved.") +
                 (reconnect > 0 ? " Open sessions keep their settings; reconnect to apply." : ""));
         }

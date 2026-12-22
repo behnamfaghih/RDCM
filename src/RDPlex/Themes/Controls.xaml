@@ -24,8 +24,11 @@
         <Setter Property="Control.Template">
             <Setter.Value>
                 <ControlTemplate>
-                    <Rectangle Margin="0.5" RadiusX="4" RadiusY="4" StrokeThickness="{StaticResource FocusStrokeThickness}"
-                               Stroke="{DynamicResource FocusStrokeBrush}" SnapsToDevicePixels="True" />
+                    <Grid SnapsToDevicePixels="True">
+                        <Rectangle Margin="0.5" RadiusX="4" RadiusY="4" StrokeThickness="{StaticResource FocusStrokeThickness}" Stroke="{DynamicResource FocusStrokeBrush}" />
+                        <!-- In High Contrast the ring can be as dark as the selection it is drawn on. -->
+                        <Rectangle Margin="2.5" RadiusX="2" RadiusY="2" Stroke="{DynamicResource FocusInnerBrush}" />
+                    </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -84,14 +87,6 @@
     </Style>
 
     <!--
-        Expanders take the theme text colour instead of the Windows control-text default, which is near-black on dark
-        surfaces. High Contrast maps it to WindowText.
-    -->
-    <Style TargetType="Expander">
-        <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
-    </Style>
-
-    <!--
         Check box captions (for example Settings and Filters) likewise take the theme text colour instead of the
         Windows control-text default, which was near-black on dark surfaces. The box is RDPlex's own: Windows' template
         brings its dotted focus box back whatever the style says.
@@ -142,7 +137,7 @@
         </Style.Triggers>
     </Style>
 
-    <!-- D3: dialog option buttons follow the theme like check boxes. The list filter uses the keyed SegmentButton. -->
+    <!-- D3: dialog option buttons follow the theme like check boxes. -->
     <Style TargetType="RadioButton">
         <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
         <Setter Property="Background" Value="{DynamicResource ControlBackground}" />
@@ -195,6 +190,44 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
+    <!--
+        Section expanders (for example the editor's Tags and Local resources) take the theme text colour instead of
+        the Windows control-text default, which was near-black on dark surfaces. High Contrast maps it to WindowText.
+    -->
+    <Style TargetType="Expander">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Expander">
+                    <StackPanel>
+                        <ToggleButton x:Name="HeaderSite" IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                      Foreground="{TemplateBinding Foreground}" FocusVisualStyle="{StaticResource FocusRing}" HorizontalAlignment="Left"
+                                      AutomationProperties.Name="{TemplateBinding Header}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}" Padding="8,6,12,6" Margin="-8,0,0,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <local:Glyph x:Name="Chevron" Style="{StaticResource IconGlyph}" Text="&#xE76C;" FontSize="10" Foreground="{DynamicResource SecondaryText}" Width="12" Margin="0,0,8,0" />
+                                            <TextBlock Text="{Binding Header, RelativeSource={RelativeSource AncestorType=Expander}}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Chevron" Property="Text" Value="&#xE70D;" /></Trigger>
+                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ControlHover}" /></Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                        <ContentPresenter x:Name="ExpandSite" Visibility="Collapsed" />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsExpanded" Value="True"><Setter TargetName="ExpandSite" Property="Visibility" Value="Visible" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="FieldErrorText" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
         <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
@@ -219,14 +252,6 @@
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="Margin" Value="0,0,0,8" />
-    </Style>
-
-    <Style x:Key="VerticalDivider" TargetType="Border">
-        <Setter Property="Width" Value="1" />
-        <Setter Property="Height" Value="20" />
-        <Setter Property="Margin" Value="6,0" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="Background" Value="{DynamicResource DividerBrush}" />
     </Style>
 
     <Style x:Key="Keycap" TargetType="Border">
@@ -503,6 +528,11 @@
         <Setter Property="MinHeight" Value="20" />
     </Style>
 
+    <!-- An action in words that waits for the user, at the height of the buttons beside it. -->
+    <Style x:Key="QuietButton" TargetType="Button" BasedOn="{StaticResource SubtleButton}">
+        <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+    </Style>
+
     <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource SubtleButton}">
         <Setter Property="Width" Value="28" />
         <Setter Property="Height" Value="28" />
@@ -546,7 +576,7 @@
         <Setter Property="local:UiAssist.HoverBackground" Value="{DynamicResource ControlHover}" />
         <Setter Property="Opacity" Value="0" />
         <Setter Property="ToolTip" Value="Add to favourites (Ctrl+D)" />
-        <Setter Property="AutomationProperties.Name" Value="Add to favourites" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding Name, StringFormat='Add {0} to favourites'}" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
                 <Setter Property="Opacity" Value="1" />
@@ -562,14 +592,14 @@
                 <Setter Property="Foreground" Value="{DynamicResource FavoriteBrush}" />
                 <Setter Property="local:UiAssist.Icon" Value="&#xE735;" />
                 <Setter Property="ToolTip" Value="Remove from favourites (Ctrl+D)" />
-                <Setter Property="AutomationProperties.Name" Value="Remove from favourites" />
+                <Setter Property="AutomationProperties.Name" Value="{Binding Name, StringFormat='Remove {0} from favourites'}" />
             </Trigger>
         </Style.Triggers>
     </Style>
 
     <!-- Toggle with an icon only (for example list density). Checked state uses the selection colours. -->
     <Style x:Key="IconToggleButton" TargetType="ToggleButton">
-        <Setter Property="Foreground" Value="{DynamicResource SecondaryText}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
         <Setter Property="Width" Value="28" />
         <Setter Property="Height" Value="28" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
@@ -589,40 +619,11 @@
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SelectedBackground}" />
+                            <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="True" />
                             <Setter Property="Foreground" Value="{DynamicResource SelectedText}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <!-- Segmented filter choice (radio semantics). Width stays constant between states to avoid layout jumps. -->
-    <Style x:Key="SegmentButton" TargetType="RadioButton">
-        <Setter Property="Foreground" Value="{DynamicResource SecondaryText}" />
-        <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
-        <Setter Property="Padding" Value="9,0" />
-        <Setter Property="MinHeight" Value="26" />
-        <Setter Property="SnapsToDevicePixels" Value="True" />
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInset}" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}"
-                            Padding="{TemplateBinding Padding}">
-                        <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True" />
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource PanelHover}" />
-                            <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
-                        </Trigger>
-                        <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SelectedBackground}" />
-                            <Setter Property="Foreground" Value="{DynamicResource SelectedText}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -970,7 +971,7 @@
         <Setter Property="Padding" Value="10,6" />
         <Setter Property="Margin" Value="0,1" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInset}" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="Template">
             <Setter.Value>
@@ -985,11 +986,15 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SelectedBackground}" />
+                            <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="True" />
                             <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
                             <Setter Property="Foreground" Value="{DynamicResource SelectedText}" />
                         </Trigger>
+                        <!-- In High Contrast the hover colour can be the list's own, so this is drawn as the selection there; the ring tells it from the chosen one. -->
                         <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="True" />
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource PanelHover}" />
+                            <Setter TargetName="Chrome" Property="TextElement.Foreground" Value="{DynamicResource PrimaryText}" />
                         </Trigger>
                         <MultiTrigger>
                             <MultiTrigger.Conditions>
@@ -997,9 +1002,11 @@
                                 <Condition Property="IsSelected" Value="True" />
                             </MultiTrigger.Conditions>
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SelectedBackground}" />
+                            <Setter TargetName="Chrome" Property="TextElement.Foreground" Value="{DynamicResource SelectedText}" />
                         </MultiTrigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
+                            <Setter TargetName="Chrome" Property="TextElement.Foreground" Value="{DynamicResource DisabledText}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -1097,6 +1104,8 @@
     </Style>
 
     <Style TargetType="ScrollViewer">
+        <!-- Every page and list is solid; the tab strip, which isn't, turns this off. -->
+        <Setter Property="RenderOptions.ClearTypeHint" Value="Enabled" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ScrollViewer">
@@ -1115,7 +1124,9 @@
                                                 ContentTemplate="{TemplateBinding ContentTemplate}"
                                                 CanContentScroll="{TemplateBinding CanContentScroll}"
                                                 CanHorizontallyScroll="False"
-                                                CanVerticallyScroll="False" />
+                                                CanVerticallyScroll="False"
+                                                RenderOptions.ClearTypeHint="{TemplateBinding RenderOptions.ClearTypeHint}"
+                                                local:UiAssist.HintedContent="{TemplateBinding Content}" />
                         <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Column="1"
                                    AutomationProperties.AutomationId="VerticalScrollBar"
                                    Cursor="Arrow" Minimum="0"
@@ -1175,6 +1186,7 @@
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SelectedBackground}" />
+                            <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="True" />
                             <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
                             <Setter Property="Foreground" Value="{DynamicResource SelectedText}" />
                         </Trigger>
@@ -1206,6 +1218,7 @@
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SegmentBackground}" />
+                            <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="True" />
                             <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource BorderBrushColor}" />
                             <Setter TargetName="Content" Property="TextElement.FontWeight" Value="SemiBold" />
                             <Setter Property="Foreground" Value="{DynamicResource SegmentText}" />
@@ -1288,6 +1301,7 @@
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SelectedBackground}" />
+                            <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="True" />
                             <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
                             <Setter TargetName="Content" Property="TextElement.FontWeight" Value="SemiBold" />
                             <Setter Property="Foreground" Value="{DynamicResource SelectedText}" />
@@ -1503,7 +1517,10 @@
                         </Border>
                         <Border Background="{DynamicResource PopupBackground}" BorderBrush="{DynamicResource PopupBorder}"
                                 BorderThickness="1" CornerRadius="{StaticResource OverlayCornerRadius}" Padding="4">
-                            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                            <!-- A long menu, or Windows' largest text on a small screen, scrolls instead of losing its last commands. -->
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                                <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                            </ScrollViewer>
                         </Border>
                     </Grid>
                 </ControlTemplate>
@@ -1537,11 +1554,15 @@
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <!-- In High Contrast the hover colour can be the menu's own, so this is drawn as the selection there. -->
                         <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="True" />
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource PanelHover}" />
+                            <Setter TargetName="Chrome" Property="TextElement.Foreground" Value="{DynamicResource PrimaryText}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
+                            <Setter TargetName="Chrome" Property="TextElement.Foreground" Value="{DynamicResource DisabledText}" />
                             <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource DisabledText}" />
                             <Setter TargetName="Gesture" Property="Foreground" Value="{DynamicResource DisabledText}" />
                         </Trigger>
@@ -1610,32 +1631,34 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
-                        <Border Background="{DynamicResource HeaderBackground}">
-                            <!-- B19: the overflow list sits at the end of the strip, never over the session (TD-09).
-                                 It opens Go to… Sessions, a separate window that lists every tab with its state. -->
-                            <DockPanel>
-                                <Button x:Name="TabOverflowButton" DockPanel.Dock="Right"
-                                        Style="{StaticResource SubtleButton}"
-                                        Command="{x:Static local:WorkspaceTabCommands.ShowAllSessions}"
-                                        local:UiAssist.Icon="&#xE70D;" local:UiAssist.IconSize="10"
-                                        Content="{Binding Items.Count, RelativeSource={RelativeSource TemplatedParent}}"
-                                        Margin="4,0" VerticalAlignment="Center"
-                                        KeyboardNavigation.TabIndex="2"
-                                        ToolTip="All open sessions: find a tab by name or state"
-                                        AutomationProperties.Name="{Binding Items.Count, RelativeSource={RelativeSource TemplatedParent}, StringFormat='All open sessions, {0} tabs'}"
-                                        AutomationProperties.HelpText="Opens a list of every open session that filters as you type" />
-                                <ScrollViewer x:Name="TabScroller" HorizontalScrollBarVisibility="Auto"
-                                              VerticalScrollBarVisibility="Disabled" Focusable="False">
-                                    <StackPanel Orientation="Horizontal" IsItemsHost="True"
-                                                KeyboardNavigation.TabIndex="1" />
-                                </ScrollViewer>
-                            </DockPanel>
-                        </Border>
-                        <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Row="1"
-                                          ContentSource="SelectedContent"
-                                          Margin="{TemplateBinding Padding}"
-                                          KeyboardNavigation.TabIndex="3" />
+                        <!-- The strip is the window's title bar on Windows 11; the window sets the room for its icon and buttons. -->
+                        <local:TabStripPanel x:Name="TabStrip" Height="{DynamicResource TabStripHeight}" Margin="{DynamicResource TabStripInset}">
+                            <ScrollViewer x:Name="TabScroller" RenderOptions.ClearTypeHint="Auto" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                                          CanContentScroll="True" Focusable="False" VerticalAlignment="Bottom" KeyboardNavigation.TabIndex="1">
+                                <local:SessionTabsPanel IsItemsHost="True" />
+                            </ScrollViewer>
+                            <Button x:Name="NewSessionButton" Style="{StaticResource IconButton}" Width="{DynamicResource IconButtonSize}" Height="{DynamicResource IconButtonSize}"
+                                    Command="{x:Static local:WorkspaceTabCommands.QuickConnect}" local:UiAssist.Icon="&#xE710;" local:UiAssist.IconSize="12"
+                                    Margin="6,6,0,0" VerticalAlignment="Center" KeyboardNavigation.TabIndex="2"
+                                    ToolTip="Quick Connect: open a computer in a new tab without saving it (Ctrl+Shift+N)"
+                                    AutomationProperties.Name="Quick Connect in a new tab" />
+                            <!-- B19: shown when the tabs don't fit. It opens Go to… Sessions, a separate window that lists every tab with its state. -->
+                            <Button x:Name="TabOverflowButton" Style="{StaticResource SubtleButton}"
+                                    Command="{x:Static local:WorkspaceTabCommands.ShowAllSessions}" local:UiAssist.Icon="&#xE70D;" local:UiAssist.IconSize="10"
+                                    Content="{Binding Tabs.Count}" Height="{DynamicResource IconButtonSize}" MinHeight="0" Margin="4,6,0,0" VerticalAlignment="Center" KeyboardNavigation.TabIndex="3"
+                                    ToolTip="All open sessions: find a tab by name or state"
+                                    AutomationProperties.Name="{Binding Tabs.Count, StringFormat='All open sessions, {0} tabs'}"
+                                    AutomationProperties.HelpText="Opens a list of every open session that filters as you type" />
+                        </local:TabStripPanel>
+                        <!-- The strip is transparent for Windows' title bar, which turns ClearType off for the window; the page is solid. -->
+                        <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Row="1" ContentSource="SelectedContent" RenderOptions.ClearTypeHint="Enabled"
+                                          Margin="{TemplateBinding Padding}" KeyboardNavigation.TabIndex="4" />
                     </Grid>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding ScrollableWidth, ElementName=TabScroller}" Value="0">
+                            <Setter TargetName="TabOverflowButton" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -1644,21 +1667,16 @@
     <Style x:Key="WorkspaceTabItem" TargetType="TabItem">
         <Setter Property="Foreground" Value="{DynamicResource SecondaryText}" />
         <Setter Property="Background" Value="{StaticResource TransparentBrush}" />
-        <Setter Property="Padding" Value="12,0,6,0" />
-        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="Padding" Value="12,0,8,0" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInset}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TabItem">
-                    <Grid>
-                        <Border x:Name="Chrome" Background="{TemplateBinding Background}"
-                                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter ContentSource="Header" VerticalAlignment="Center" />
-                        </Border>
-                        <Border x:Name="Indicator" Height="2" VerticalAlignment="Top"
-                                Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
-                    </Grid>
+                    <!-- As tall as the strip under its top margin, so the selected tab joins the page below it. -->
+                    <Border x:Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="8,8,0,0" Padding="{TemplateBinding Padding}"
+                            BorderBrush="{StaticResource TransparentBrush}" BorderThickness="1,1,1,0" MinHeight="36">
+                        <ContentPresenter ContentSource="Header" VerticalAlignment="Center" />
+                    </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource PanelHover}" />
@@ -1666,13 +1684,200 @@
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource WindowBackground}" />
-                            <Setter TargetName="Indicator" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+                            <Setter Property="TextElement.FontWeight" Value="SemiBold" />
                             <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!-- ===================================================================
+         Home: navigation at the left, favourites as cards, connections as a calm table
+         =================================================================== -->
+    <!-- One of the list's sections (all, favourites, recent) in Home's navigation: icon, name and how many it holds. -->
+    <Style x:Key="NavSection" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="Margin" Value="0,0,0,2" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInset}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}">
+                        <Grid>
+                            <Border x:Name="Pill" Width="3" Height="16" CornerRadius="1.5" HorizontalAlignment="Left"
+                                    Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
+                            <DockPanel Margin="12,0" VerticalAlignment="Center">
+                                <TextBlock Text="{TemplateBinding local:UiAssist.Icon}" Style="{StaticResource IconGlyph}" Margin="0,0,12,0" />
+                                <TextBlock DockPanel.Dock="Right" Text="{TemplateBinding local:UiAssist.Detail}" Style="{StaticResource CaptionText}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                <ContentPresenter x:Name="Content" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource PanelHover}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SelectedBackground}" />
+                            <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="True" />
+                            <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Content" Property="TextElement.FontWeight" Value="SemiBold" />
+                            <Setter Property="Foreground" Value="{DynamicResource SelectedText}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The same sections as equal segments above the narrow list beside a session. -->
+    <Style x:Key="PaneSection" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+        <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
+        <Setter Property="MinHeight" Value="26" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInset}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" BorderBrush="{StaticResource TransparentBrush}" BorderThickness="1" CornerRadius="5">
+                        <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <ContentPresenter x:Name="Content" />
+                            <TextBlock x:Name="Icon" Text="{TemplateBinding local:UiAssist.Icon}" Style="{StaticResource IconGlyph}" Visibility="Collapsed" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <!-- With very large text the three words don't fit side by side. -->
+                        <Trigger Property="local:UiAssist.IconOnly" Value="True">
+                            <Setter TargetName="Content" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Icon" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource PanelHover}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SegmentBackground}" />
+                            <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="True" />
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource BorderBrushColor}" />
+                            <Setter TargetName="Content" Property="TextElement.FontWeight" Value="SemiBold" />
+                            <Setter Property="Foreground" Value="{DynamicResource SegmentText}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- An action in the navigation: Settings, a pinned view. -->
+    <Style x:Key="NavButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInset}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}">
+                        <DockPanel Margin="12,0" VerticalAlignment="Center">
+                            <TextBlock Text="{TemplateBinding local:UiAssist.Icon}" Style="{StaticResource IconGlyph}" Margin="0,0,12,0" />
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource PanelHover}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ControlPressed}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A card that opens something: a favourite, or a first step. -->
+    <Style x:Key="CardButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+        <Setter Property="Background" Value="{DynamicResource CardBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}" />
+        <Setter Property="Padding" Value="16" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInset}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                            CornerRadius="{StaticResource OverlayCornerRadius}" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ControlHover}" />
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource StrongBorderBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ControlPressed}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The tinted square that carries an icon on a card or beside a title. -->
+    <Style x:Key="IconTile" TargetType="Border">
+        <Setter Property="Width" Value="36" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="CornerRadius" Value="{StaticResource OverlayCornerRadius}" />
+        <Setter Property="Background" Value="{DynamicResource ChipBackground}" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource ChipText}" />
+    </Style>
+
+    <!-- A row of Home's table: a thin line below it, and its background inset so it follows the card's round corners. -->
+    <Style x:Key="TableRow" TargetType="ListBoxItem">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+        <Setter Property="MinHeight" Value="52" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInset}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Grid Background="{StaticResource TransparentBrush}">
+                        <Border x:Name="Chrome" Margin="4,2" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}" />
+                        <ContentPresenter x:Name="Content" Margin="16,0,12,0" VerticalAlignment="Center" />
+                        <Border Height="1" VerticalAlignment="Bottom" Margin="16,0" Background="{DynamicResource DividerBrush}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource PanelHover}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SelectedBackground}" />
+                            <Setter TargetName="Content" Property="local:UiAssist.IsOnSelection" Value="True" />
+                            <Setter Property="Foreground" Value="{DynamicResource SelectedText}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The small button on a row that is hovered, focused or selected. -->
+    <Style x:Key="RowButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="MinHeight" Value="{DynamicResource IconButtonSize}" />
+        <Setter Property="MinWidth" Value="84" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Focusable" Value="False" />
     </Style>
 
     <!-- ===================================================================
@@ -1771,34 +1976,5 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
-    </Style>
-
-    <!-- Small coloured dot for session state; Tag carries the indicator key -->
-    <Style x:Key="StateDot" TargetType="Ellipse">
-        <Setter Property="Width" Value="8" />
-        <Setter Property="Height" Value="8" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="Fill" Value="{DynamicResource TertiaryText}" />
-        <Setter Property="Visibility" Value="Collapsed" />
-        <Style.Triggers>
-            <Trigger Property="Tag" Value="Connected">
-                <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
-                <Setter Property="Visibility" Value="Visible" />
-            </Trigger>
-            <Trigger Property="Tag" Value="Busy">
-                <Setter Property="Fill" Value="{DynamicResource WarningBrush}" />
-                <Setter Property="Visibility" Value="Visible" />
-            </Trigger>
-            <Trigger Property="Tag" Value="Failed">
-                <Setter Property="Fill" Value="{DynamicResource ErrorBrush}" />
-                <Setter Property="Visibility" Value="Visible" />
-            </Trigger>
-            <Trigger Property="Tag" Value="Idle">
-                <Setter Property="Fill" Value="{StaticResource TransparentBrush}" />
-                <Setter Property="Stroke" Value="{DynamicResource TertiaryText}" />
-                <Setter Property="StrokeThickness" Value="1.5" />
-                <Setter Property="Visibility" Value="Visible" />
-            </Trigger>
-        </Style.Triggers>
     </Style>
 </ResourceDictionary>

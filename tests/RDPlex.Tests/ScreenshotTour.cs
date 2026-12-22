@@ -128,6 +128,15 @@ internal static class ScreenshotTour
                 new() { ProfileId = Id("Build agent 01"), LastConnected = now.AddDays(-1) },
                 new() { ProfileId = Id("File server"), LastConnected = now.AddDays(-3) }
             ],
+            LastAttempts =
+            [
+                new() { ProfileId = Id("Perth branch server"), At = now.AddMinutes(-12), Outcome = ConnectionAttempt.Connected },
+                new() { ProfileId = Id("SQL 01"), At = now.AddHours(-2), Outcome = ConnectionAttempt.Connected },
+                new() { ProfileId = Id("Web 01"), At = now.AddHours(-5), Outcome = ConnectionAttempt.Connected },
+                new() { ProfileId = Id("Build agent 01"), At = now.AddDays(-1), Outcome = ConnectionAttempt.Connected },
+                new() { ProfileId = Id("File server"), At = now.AddDays(-3), Outcome = ConnectionAttempt.Connected },
+                new() { ProfileId = Id("SQL 02 (replica)"), At = now.AddDays(-4), Outcome = ConnectionAttempt.Failed, Failure = nameof(RdpFailureCategory.Unreachable) }
+            ],
             PinnedViews = [.. views.Select(view => view.Id)],
             CollapsedGroups = ["Development", "Infrastructure", "Lab", "Melbourne"]
         });
@@ -259,8 +268,11 @@ internal static class ScreenshotTour
         Begin("opening the branch tabs", TimeSpan.FromMinutes(1));
         var tabs = new[] { "Brisbane branch server", "Warehouse kiosk 01", "Perth front desk", "Perth branch server" }
             .Select(name => OpenTab(window, name)).ToList();
-        SelectTab(window, tabs[^1]);
-        Select(window, Profile(window, "Perth branch server"));
+        // Home with the four sessions in the title bar shows more of RDPlex than a session that is still connecting.
+        ((TabControl)window.FindName("WorkspaceTabs")).SelectedItem = window.FindName("HomeTab");
+        ((ListBox)window.FindName("ConnectionsList")).ScrollIntoView(Profile(window, "Backup server"));
+        Select(window, Profile(window, "Build agent 01"));
+        Pump(TimeSpan.FromSeconds(1));
         Console.WriteLine($"Overview tabs: {Describe(window)}");
         void RequireConnecting()
         {
@@ -294,7 +306,7 @@ internal static class ScreenshotTour
         Press(view.CheckConnectionButton);
         LiveLabChecks.PumpUntil(() => failed.Recovery.Check is null, TimeSpan.FromSeconds(10));
         Pump(TimeSpan.FromSeconds(1));
-        Press(view.WaitButton);
+        Press(view.WaitSwitch);
         Pump(TimeSpan.FromSeconds(7));
         foreach (var theme in Themes)
         {
@@ -434,9 +446,11 @@ internal static class ScreenshotTour
         Pump(TimeSpan.FromSeconds(1));
     }
 
-    private static void Press(Button button)
+    private static void Press(System.Windows.Controls.Primitives.ButtonBase button)
     {
-        if (button.IsEnabled && button.IsVisible) button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button));
+        if (!button.IsEnabled || !button.IsVisible) return;
+        if (button is ToggleButton toggle) toggle.IsChecked = toggle.IsChecked != true;
+        else button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button));
     }
 
     private static void Invoke(MainWindow window, string method, Type[] parameters, params object?[] arguments)
@@ -510,6 +524,8 @@ internal static class ScreenshotTour
 
     private static void Shot(string name, params Window[] windows)
     {
+        // The runner's mouse pointer may rest over a window, and would light up what is under it.
+        foreach (var window in windows) window.IsHitTestVisible = false;
         windows[0].UpdateLayout();
         Pump(TimeSpan.FromSeconds(0.4));
         var captures = windows.Select(window =>
@@ -562,7 +578,29 @@ internal static class ScreenshotTour
             }
         }
         var visible = new Drawing.Rectangle(frame.Left - outer.Left, frame.Top - outer.Top, frame.Width, frame.Height);
-        return whole.Clone(visible, Drawing.Imaging.PixelFormat.Format32bppArgb);
+        var picture = whole.Clone(visible, Drawing.Imaging.PixelFormat.Format32bppArgb);
+        if (outer != frame) FillBorder(picture);
+        return picture;
+    }
+
+    /// <summary>Windows paints a window's one-pixel border on the screen itself; PrintWindow leaves it black. It gets the colour beside it.</summary>
+    private static void FillBorder(Drawing.Bitmap picture)
+    {
+        var (right, bottom) = (picture.Width - 1, picture.Height - 1);
+        void Fill(int x, int y, int fromX, int fromY)
+        {
+            if (picture.GetPixel(x, y) is { R: 0, G: 0, B: 0 }) picture.SetPixel(x, y, picture.GetPixel(fromX, fromY));
+        }
+        for (var x = 1; x < right; x++)
+        {
+            Fill(x, 0, x, 1);
+            Fill(x, bottom, x, bottom - 1);
+        }
+        for (var y = 0; y <= bottom; y++)
+        {
+            Fill(0, y, 1, y);
+            Fill(right, y, right - 1, y);
+        }
     }
 
     private static (Drawing.Rectangle Outer, Drawing.Rectangle Frame) Bounds(IntPtr handle)
@@ -659,13 +697,17 @@ internal static class ScreenshotTour
 
     internal static string RepositoryRoot()
     {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        // The High Contrast workflow builds the runner outside the checkout and starts it from there.
+        foreach (var start in new[] { AppContext.BaseDirectory, Environment.CurrentDirectory })
         {
-            if (File.Exists(Path.Combine(directory.FullName, "RDPlex.sln")) &&
-                File.Exists(Path.Combine(directory.FullName, "docs", "screenshots", "demo-profiles.json")))
-                return directory.FullName;
+            for (var directory = new DirectoryInfo(start); directory is not null; directory = directory.Parent)
+            {
+                if (File.Exists(Path.Combine(directory.FullName, "RDPlex.sln")) &&
+                    File.Exists(Path.Combine(directory.FullName, "docs", "screenshots", "demo-profiles.json")))
+                    return directory.FullName;
+            }
         }
-        throw new InvalidOperationException("The RDPlex source folder (RDPlex.sln with docs\\screenshots\\demo-profiles.json) wasn't found above the test runner.");
+        throw new InvalidOperationException("The RDPlex source folder (RDPlex.sln with docs\\screenshots\\demo-profiles.json) wasn't found above the test runner or the current folder.");
     }
 
     // ------------------------------------------------------------------------------------------------------------

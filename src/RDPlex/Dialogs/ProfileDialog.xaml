@@ -256,7 +256,7 @@
                         <StackPanel>
                             <Label Content="No_tes" Target="{Binding ElementName=NotesBox}" />
                             <!-- A14: Enter adds a line here; Ctrl+Enter still saves and connects (A22: only saves for an open session); Tab leaves the box. -->
-                            <TextBox x:Name="NotesBox" Height="312" TextWrapping="Wrap" AcceptsReturn="True" AcceptsTab="False"
+                            <TextBox x:Name="NotesBox" Height="288" TextWrapping="Wrap" AcceptsReturn="True" AcceptsTab="False"
                                      VerticalContentAlignment="Top" Padding="10,8" VerticalScrollBarVisibility="Auto"
                                      AutomationProperties.Name="Notes (optional)"
                                      AutomationProperties.HelpText="Optional. Enter starts a new line. Ctrl+Enter saves and connects."
@@ -272,11 +272,11 @@
         <Border x:Name="EditorFooter" Grid.Row="2" Style="{StaticResource DialogFooter}">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Content="Cancel" IsCancel="True" Style="{StaticResource DialogButton}" AutomationProperties.Name="Cancel profile editing" />
+                    <Button Content="Cancel" IsCancel="True" Style="{StaticResource DialogButton}" AutomationProperties.Name="Cancel editing" />
                     <Button x:Name="SaveProfileButton" Content="Save" IsDefault="True" Click="Save_Click" Style="{StaticResource DialogButton}" Margin="8,0,0,0"
-                            ToolTip="Save without connecting (Enter)" AutomationProperties.Name="Save profile without connecting" />
+                            ToolTip="Save without connecting (Enter)" AutomationProperties.Name="Save without connecting" />
                     <Button x:Name="SaveAndConnectButton" Content="Save and connect" Click="SaveAndConnect_Click" Style="{StaticResource DialogAccentButton}" Margin="8,0,0,0"
-                            ToolTip="Save and open a session (Ctrl+Enter)" AutomationProperties.Name="Save profile and connect" />
+                            ToolTip="Save and open a session (Ctrl+Enter)" AutomationProperties.Name="Save and connect" />
                 </StackPanel>
                 <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE72E;" FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource SecondaryText}" Margin="0,0,8,0" />
                 <TextBlock Text="Windows handles the sign-in. RDPlex stores no passwords." Style="{StaticResource CaptionText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" />

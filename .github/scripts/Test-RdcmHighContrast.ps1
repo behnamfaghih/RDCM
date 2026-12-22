@@ -21,6 +21,8 @@
        S13 dialog template and S14 UI Automation audit of every production dialog under the live palette. Not Narrator.
     5b. With RDCM_HC_SCREENSHOTS set, the probe saves the main window and the dialog audit saves every production dialog
        and a failed tab's recovery panel as PNG files under screens/ (rendered from WPF, so no other window is captured).
+    5c. Then RDPlex.Tests --surfaces saves a picture of every window, page and dialog at 100% and 175% under surfaces/,
+       of RDPlex's own windows with fictional data only.
     6. Restores the captured flags and scheme in `finally`, and the LastHighContrastTheme value, and verifies mode, flags
        (settable bits), scheme and the seven system colours (bounded). One narrow, logged exception for the inactive scheme
        name: see Get-RestoreCheck.
@@ -408,7 +410,7 @@ internal static class Program
         Pump(DispatcherPriority.ContextIdle);
         uint osWindow = Rgb(Os(5)), osText = Rgb(Os(8));
 
-        // MainWindow.xaml: <Border x:Name="ProfileSidebar" Background="{DynamicResource PanelBackground}">;
+        // MainWindow.xaml: <Border x:Name="ProfileSidebar" Background="{DynamicResource WindowBackground}">;
         // its first child row has Margin 16,12, so (4,4) is the border's own fill.
         var sidebar = window.FindName("ProfileSidebar") as System.Windows.Controls.Border;
         if (sidebar is null || sidebar.ActualWidth < 8 || sidebar.ActualHeight < 8)
@@ -650,15 +652,18 @@ internal static class Program
     }
 
     # Production dialogs under the same live scheme, one fresh process per phase: the existing S14 UI Automation audit,
-    # then the existing S13 template (not Narrator). Each phase re-checks the scheme first and keeps its log, even on timeout.
+    # then the existing S13 template (not Narrator), then a picture of every window, page and dialog with fictional data.
+    # Each phase re-checks the scheme first and keeps its log, even on timeout.
     $dialogFailures = [Collections.Generic.List[string]]::new()
     $summary.dialogs = [ordered]@{}
-    foreach ($phase in 'audit', 'template') {
+    foreach ($phase in 'audit', 'template', 'surfaces') {
         if (-not ([RdcmHcNative]::Get().On -and (Get-SysColours) -eq $hcColours)) {
             throw "DIALOGS: High Contrast was not on with the runner scheme before the $phase phase ($(Get-SysColours))."
         }
         $dialogStart = [Diagnostics.ProcessStartInfo]::new($testsExe)
-        foreach ($argument in @('--high-contrast-dialogs', $phase, $hcColours)) { $dialogStart.ArgumentList.Add($argument) }
+        $arguments = if ($phase -eq 'surfaces') { @('--surfaces', (Join-Path $LogRoot 'surfaces'), '100,175') } else { @('--high-contrast-dialogs', $phase, $hcColours) }
+        foreach ($argument in $arguments) { $dialogStart.ArgumentList.Add($argument) }
+        $dialogStart.WorkingDirectory = $repo
         if ($phase -eq 'audit') { $dialogStart.Environment['RDCM_HC_SCREENSHOTS'] = $screens }
         $dialogStart.UseShellExecute = $false
         $dialogStart.RedirectStandardOutput = $true
@@ -667,7 +672,8 @@ internal static class Program
         $dialogOut = $dialogs.StandardOutput.ReadToEndAsync()
         $dialogErr = $dialogs.StandardError.ReadToEndAsync()
         $dialogLog = Join-Path $LogRoot "dialogs-$phase-output.log"
-        $finished = $dialogs.WaitForExit(4 * $StepTimeoutSeconds * 1000)
+        $phaseSeconds = if ($phase -eq 'surfaces') { 480 } else { 4 * $StepTimeoutSeconds }
+        $finished = $dialogs.WaitForExit($phaseSeconds * 1000)
         if (-not $finished) {
             $dialogs.Kill($true)
             [void]$dialogs.WaitForExit(10000)
@@ -682,9 +688,9 @@ internal static class Program
             exitCode = if ($finished) { $dialogs.ExitCode } else { $null }
             trail    = @(($out -split "`r?`n") | Where-Object { $_ -match '^(PROGRESS|STALL|PASS) ' } | Select-Object -Last 8)
         }
-        if (-not $finished) { $dialogFailures.Add("DIALOGS_TIMEOUT ($phase): no exit within $(4 * $StepTimeoutSeconds) s; see dialogs-$phase-output.log") }
+        if (-not $finished) { $dialogFailures.Add("DIALOGS_TIMEOUT ($phase): no exit within $phaseSeconds s; see dialogs-$phase-output.log") }
         elseif ($dialogs.ExitCode -ne 0) { $dialogFailures.Add("DIALOGS_FAILED ($phase): exit $($dialogs.ExitCode); see dialogs-$phase-output.log") }
-        else { Step "Dialogs ($phase): passed for every production dialog under the live scheme." }
+        else { Step "Dialogs ($phase): passed under the live scheme." }
     }
     if ($dialogFailures.Count -gt 0) { throw ($dialogFailures -join ' | ') }
     $exitCode = 0

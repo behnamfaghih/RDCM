@@ -132,7 +132,7 @@ var testCount = 0;
 var failedTests = new List<string>();
 string? currentTest = null;
 // RDCM_CHECKS_MATCHING: run only the checks whose name contains this text, for a quicker loop while developing. The
-// verify script and CI never set it.
+// verify script and the required CI check never set it.
 var onlyMatching = Environment.GetEnvironmentVariable("RDCM_CHECKS_MATCHING");
 if (onlyMatching is { Length: > 0 })
 {
@@ -437,6 +437,20 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         LayoutAuditChecks.Dialogs);
     Run("Layout audit appearances: every dialog and page in Dark, in High Contrast's colours and at Windows' largest text size keeps the same rules",
         LayoutAuditChecks.Appearances);
+    Run("Layout audit main window: Home, its narrow list, the tabs, a session's toolbar and panel and its own window, empty, typical and very long, at 100 to 200%, smallest, default and largest, in Light, Dark, High Contrast and Windows' largest text",
+        LayoutAuditMainWindow.Verify);
+    Run("Home: the tab comes first and stays in view, a group narrows only Home, favourites are cards, Ctrl+0 goes back and closing the last tab returns to it",
+        HomeChecks.Verify);
+    Run("Home rows: Connect opens the row's own connection, a search marks its matches, a narrow window puts the address under the name, a group accepts dropped rows, and a middle click closes a tab only on the tab itself",
+        HomeChecks.Rows);
+    Run("Home and the list beside a session: filters and views keep the chosen group, a saved view replaces it, the list keeps its width, pinned views leave it room, and the toolbar follows an edited connection",
+        HomeChecks.Kept);
+    Run("Home keyboard: Tab leaves the tabs for the page, the arrow keys go between them, and Shift+Tab comes back to the chosen one",
+        HomeChecks.Keyboard);
+    Run("Home selection: with several connections chosen, their number, Connect, Edit and … stand above the list, and no row offers something for itself alone",
+        HomeChecks.Selection);
+    Run("Home tabs: a name that doesn't fit keeps its end, and the tab's tooltip has it whole", HomeChecks.TabNames);
+    Run("Home: the title bar keeps dragging, double-click, the system menu and Windows' own buttons, and Windows' title bar returns when it's off", HomeChecks.TitleBar);
     Run("S14 shortcut reference: the named list takes focus, Page Down and Page Up scroll it and Tab reaches Close",
         DialogTemplateChecks.ShortcutPaging);
     Run("S14 accessibility audit: the auditor reports unnamed focusable controls, type names and buttons outside the Tab order, honours recorded exceptions and passes a clean window",
@@ -1851,6 +1865,8 @@ void RunLifecycleTests()
                 // Shown off-screen and never activated; showing it creates the native control while the surface is hidden.
                 var window = new System.Windows.Window
                 {
+                    // Every window of RDPlex rounds its layout to whole pixels (AppWindowStyle).
+                    UseLayoutRounding = true,
                     Content = view, Width = 900, Height = 600, Left = -32000, Top = -32000, ShowActivated = false, ShowInTaskbar = false,
                     WindowStartupLocation = System.Windows.WindowStartupLocation.Manual
                 };

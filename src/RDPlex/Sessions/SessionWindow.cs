@@ -22,6 +22,10 @@ internal sealed class SessionWindow : Window
         {
             Style = style;
         }
+        // The toolbar with its icons, and what a failed session needs to say, still fit.
+        // Half of a small screen, so it can be snapped beside another window; the toolbar drops what its menu also has.
+        MinWidth = 420 * TextScale.WindowFactor;
+        MinHeight = 240;
         Icon = icon;
         Content = view;
         SetLabel(label);

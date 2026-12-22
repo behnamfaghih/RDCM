@@ -15,6 +15,9 @@ public static class WorkspaceTabCommands
 {
     /// <summary>B19: lists every open session, with its state, in Go to… Sessions.</summary>
     public static readonly RoutedUICommand ShowAllSessions = new("All open sessions", nameof(ShowAllSessions), typeof(WorkspaceTabCommands));
+
+    /// <summary>The + after the last tab.</summary>
+    public static readonly RoutedUICommand QuickConnect = new("Quick Connect", nameof(QuickConnect), typeof(WorkspaceTabCommands));
 }
 
 /// <summary>
@@ -29,18 +32,21 @@ public partial class MainWindow
 
     private void InitializeCommandBar()
     {
-        // The overflow button runs the registry's session.list, so it shares Go to…'s availability (at least one tab).
-        CommandBindings.Add(new CommandBinding(WorkspaceTabCommands.ShowAllSessions,
+        // The strip's buttons run registry commands, so they share Go to…'s availability.
+        Bind(WorkspaceTabCommands.ShowAllSessions, "session.list");
+        Bind(WorkspaceTabCommands.QuickConnect, "connection.quick");
+
+        void Bind(ICommand routed, string id) => CommandBindings.Add(new CommandBinding(routed,
             (_, e) =>
             {
-                var command = _commands.Get("session.list");
+                var command = _commands.Get(id);
                 if (command.CanExecute())
                 {
                     command.Execute();
                 }
                 e.Handled = true;
             },
-            (_, e) => { e.CanExecute = _commands.Get("session.list").CanExecute(); e.Handled = true; }));
+            (_, e) => { e.CanExecute = _commands.Get(id).CanExecute(); e.Handled = true; }));
     }
 
     private void ShowSessionList() => ShowCommandPalette(sessions: true);
@@ -92,12 +98,6 @@ public partial class MainWindow
                 item.IsEnabled = command.CanExecute();
             }
         }
-
-        var isFavorite = SelectedProfile is { } selected && _favoriteIds.Contains(selected.Id);
-        MoreFavoriteMenuItem.Header = isFavorite ? "Remove from favourites" : "Add to favourites";
-        UiAssist.SetIcon(MoreFavoriteMenuItem, isFavorite ? "" : "");
-        AutomationProperties.SetName(MoreFavoriteMenuItem,
-            isFavorite ? "Remove selected profile from favourites" : "Add selected profile to favourites");
     }
 
     private static void SetMenuCheck(MenuItem item, bool isChecked)
@@ -184,6 +184,7 @@ public partial class MainWindow
     {
         _settings.Appearance = appearance;
         ThemeManager.Apply(appearance);
+        FollowTextSize();
     }
 
     /// <summary>C7: each sidebar section shows how many saved connections it holds, whatever the search.</summary>
@@ -193,14 +194,15 @@ public partial class MainWindow
         {
             return;
         }
-        SetSectionCount(ShowAllButton, "All", Profiles.Count);
+        SetSectionCount(ShowAllButton, _onHome ? "All connections" : "All", Profiles.Count);
         SetSectionCount(ShowFavoritesButton, "Favourites", Profiles.Count(profile => _favoriteIds.Contains(profile.Id)));
         SetSectionCount(ShowRecentButton, "Recent", Profiles.Count(profile => _recentRanks.ContainsKey(profile.Id)));
     }
 
-    private static void SetSectionCount(RadioButton section, string label, int count)
+    private void SetSectionCount(RadioButton section, string label, int count)
     {
-        section.Content = $"{label} · {count}";
+        section.Content = _onHome ? label : $"{label} · {count}";
+        UiAssist.SetDetail(section, $"{count}");
         AutomationProperties.SetHelpText(section, $"{count} connection{(count == 1 ? "" : "s")}");
     }
 

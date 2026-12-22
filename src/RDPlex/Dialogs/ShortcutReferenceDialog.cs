@@ -39,7 +39,7 @@ public sealed class ShortcutReferenceDialog : Window
         {
             Text = "RDPlex shortcuts work when RDPlex has keyboard focus. In a windowed remote desktop, " +
                    $"{SessionFocusRelease.LeftKeys} and {SessionFocusRelease.RightKeys} can return focus to RDPlex. " +
-                   "If focus stays in the session, select the keyboard icon beside Disconnect (Release keyboard).",
+                   "If focus stays in the session, select the keyboard icon (Release keyboard) in the session's toolbar.",
             Style = (Style)Application.Current.FindResource("CaptionText"),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 4, 0, 4)

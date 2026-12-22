@@ -132,6 +132,13 @@ public static class MonitorLayout
         return Describe(MonitorFromRect(ref rect, MonitorDefaultToNearest));
     }
 
+    /// <summary>The whole of the monitor a window is on, taskbar included.</summary>
+    internal static Rectangle MonitorBounds(IntPtr hwnd)
+    {
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        return GetMonitorInfo(MonitorFromWindow(hwnd, MonitorDefaultToNearest), ref info) ? info.Monitor.ToRectangle() : Rectangle.Empty;
+    }
+
     /// <summary>A window's bounds in physical screen pixels.</summary>
     internal static Rectangle GetBounds(IntPtr hwnd) => GetWindowRect(hwnd, out var rect) ? rect.ToRectangle() : Rectangle.Empty;
 

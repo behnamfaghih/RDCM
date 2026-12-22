@@ -188,7 +188,7 @@ internal static class ProductivityChecks
                 dialog.DialogResult = false;
                 cancelled = true;
             });
-            Check(cancelled && tabs.Items.Count == 0 && !File.Exists(profiles.FilePath));
+            Check(cancelled && window.Tabs.Count == 0 && !File.Exists(profiles.FilePath));
 
             // A loopback-only endpoint exercises native loading without contacting an external machine.
             using var boundPort = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork,
@@ -202,7 +202,7 @@ internal static class ProductivityChecks
                     Control<TextBox>(dialog, "ComputerBox").Text = $"127.0.0.1:{endpoint.Port}";
                     Click(dialog, "QuickConnectAccept");
                 });
-                Check(tabs.Items.Count == 1 && tabs.SelectedItem is TabItem { Tag: WorkspaceTab { Identity.IsTransient: true } });
+                Check(window.Tabs.Count == 1 && tabs.SelectedItem is TabItem { Tag: WorkspaceTab { Identity.IsTransient: true } });
             }
             var tab = (WorkspaceTab)((TabItem)tabs.SelectedItem).Tag;
             Check(tab.Identity.Port == endpoint.Port && tab.Identity.Host == "127.0.0.1" && tab.Session.ControlGeneration > 0);
@@ -210,7 +210,7 @@ internal static class ProductivityChecks
             apply.Invoke(window, [tab, tab.Session.Snapshot with { State = RdpSessionState.Connected }]);
             Check(settings.Load().RecentConnections.Count == 0 && window.FavoriteIds.Count == 0 && window.Profiles.Count == 0);
             typeof(MainWindow).GetMethod("CloseTab", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, [tab, false]);
-            Check(tabs.Items.Count == 0);
+            Check(window.Tabs.Count == 0);
         }
         finally { window.Close(); }
 

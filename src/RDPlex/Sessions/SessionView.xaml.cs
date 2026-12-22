@@ -13,13 +13,13 @@ namespace RDCM;
 /// </summary>
 public partial class SessionView : System.Windows.Controls.UserControl
 {
-    private const double CompactWidth = 820;
+    private const double CompactWidth = 760;
     private const double NarrowWidth = 600;
+    private const double SmallestWidth = 520;
+    private const double TightPanelHeight = 580;
     private EmbeddedRdpControl? _session;
     private WindowsFormsHost? _host;
     private RdpSessionSnapshot? _snapshot;
-    // A13: the action that started the current wait, so Cancel returns focus to it.
-    private System.Windows.Controls.Button? _waitStartedBy;
     private readonly System.Windows.Threading.DispatcherTimer _copyFeedbackTimer = new() { Interval = TimeSpan.FromSeconds(2) };
 
     public SessionView()
@@ -27,6 +27,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
         InitializeComponent();
         SizeChanged += (_, args) => UpdateDensity(args.NewSize.Width);
         HostContainer.SizeChanged += (_, _) => UpdateSessionAreaSize();
+        StatePanel.SizeChanged += (_, args) => UpdatePanelGaps(args.NewSize.Height);
         _copyFeedbackTimer.Tick += (_, _) => ResetCopyButton();
     }
 
@@ -41,6 +42,35 @@ public partial class SessionView : System.Windows.Controls.UserControl
         UpdateSessionAreaSize();
     }
 
+    /// <summary>The toolbar's name and address. A Quick Connect session is named by its private label, as in its messages.</summary>
+    public void SetIdentity(string label, SessionIdentity identity)
+    {
+        SessionName.Text = label;
+        SessionAddress.Text = identity.IsTransient || label == identity.Address ? "" : $"   {identity.Address}";
+        SessionTitle.ToolTip = label + SessionAddress.Text;
+    }
+
+    /// <summary>Reconnect when it's available is on.</summary>
+    internal bool IsWaiting => WaitSwitch.IsChecked == true;
+
+    /// <summary>The user, or an assistive technology, turned waiting on or off. Showing the state doesn't raise it.</summary>
+    internal event Action<bool>? WaitRequested;
+
+    private bool _showingWait;
+    private bool _tightPanel;
+
+    private void WaitSwitch_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_showingWait) WaitRequested?.Invoke(IsWaiting);
+    }
+
+    private void ShowWaiting(bool waiting)
+    {
+        _showingWait = true;
+        WaitSwitch.IsChecked = waiting;
+        _showingWait = false;
+    }
+
     /// <summary>A15: shows the session's environment badge on the toolbar, plus the top line for Production.</summary>
     public void SetEnvironment(string? environment)
     {
@@ -53,7 +83,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
         _snapshot = snapshot;
         ApplyServerAuthentication(snapshot.ServerAuthentication);
         var indicator = SessionIndicator.For(snapshot.State);
-        StateDot.Tag = indicator;
+        StateMark.State = indicator;
         StatusTextBlock.SetResourceReference(TextBlock.ForegroundProperty,
             snapshot.State == RdpSessionState.Failed ? "ErrorBrush" : "PrimaryText");
         // The bar follows the busy state; its template (bound to MotionPolicy) decides whether it shows and moves.
@@ -71,6 +101,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
             _host.Visibility = showSession ? Visibility.Visible : Visibility.Hidden;
         }
         StatePanel.Visibility = showSession ? Visibility.Collapsed : Visibility.Visible;
+        UpdateDensity(ActualWidth);
         if (!showSession)
         {
             ShowStatePanel(snapshot);
@@ -117,8 +148,8 @@ public partial class SessionView : System.Windows.Controls.UserControl
                     ?? (snapshot.EndReason == RdpEndReason.ControlError ? RdpFailureCategory.ClientError : RdpFailureCategory.Unknown);
                 var guidance = RdpFailureClassifier.Describe(category, snapshot.EndReason, snapshot.Identity.Port);
                 title = guidance.Title;
-                message = snapshot.Detail ?? snapshot.Message;
-                hint = snapshot.Failure is null ? null : guidance.Hint;
+                // Plain words where the cause is known; otherwise Windows' own, which are the only ones there are.
+                message = snapshot.Failure is not null && guidance.Hint is { } known ? known : snapshot.Detail ?? snapshot.Message;
                 canRetry = true;
                 primaryLabel = "Try again";
                 break;
@@ -133,18 +164,19 @@ public partial class SessionView : System.Windows.Controls.UserControl
                 break;
         }
 
-        StateIcon.Text = failed ? "\uE783" : "\uE7F4";
-        StateIcon.SetResourceReference(TextBlock.ForegroundProperty, failed ? "ErrorBrush" : "TertiaryText");
         StateTitle.Text = title;
         StateMessage.Text = message;
         StateHint.Text = hint ?? "";
         StateHint.Visibility = hint is null ? Visibility.Collapsed : Visibility.Visible;
         PanelPrimaryButton.Content = primaryLabel;
         PanelPrimaryButton.Visibility = canRetry ? Visibility.Visible : Visibility.Collapsed;
-        PanelCloseButton.Visibility = canRetry ? Visibility.Visible : Visibility.Collapsed;
+        PanelCloseButton.Visibility = canRetry && !failed ? Visibility.Visible : Visibility.Collapsed;
         PanelCancelButton.Visibility = canCancel ? Visibility.Visible : Visibility.Collapsed;
         StateActions.Visibility = canRetry || canCancel ? Visibility.Visible : Visibility.Collapsed;
-        PanelCopyButton.Visibility = failed ? Visibility.Visible : Visibility.Collapsed;
+        PanelCopyButton.Visibility = EditProfileButton.Visibility = failed ? Visibility.Visible : Visibility.Collapsed;
+        ReportedText.Text = failed && snapshot.Detail is { } reported && reported != message ? reported : "";
+        ReportedDetail.Visibility = ReportedText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (!failed) ReportedDetail.IsExpanded = false;
         ResetCopyButton();
         ShowRecoveryForState(failed, canCancel);
     }
@@ -157,15 +189,16 @@ public partial class SessionView : System.Windows.Controls.UserControl
     {
         if (failed)
         {
-            RecoveryActions.Visibility = WaitingPanel.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            CheckCard.Visibility = WaitOptions.Visibility = Visibility.Visible;
             return;
         }
-        var focused = RecoveryActions.IsKeyboardFocusWithin || WaitingPanel.IsKeyboardFocusWithin;
-        RecoveryActions.Visibility = Visibility.Collapsed;
-        WaitingPanel.Visibility = Visibility.Collapsed;
+        var focused = CheckCard.IsKeyboardFocusWithin || WaitOptions.IsKeyboardFocusWithin || EditProfileButton.IsKeyboardFocused;
+        CheckCard.Visibility = WaitOptions.Visibility = Visibility.Collapsed;
+        CheckRows.ItemsSource = null;
         RecoveryResults.Visibility = Visibility.Collapsed;
         RecoveryResults.Text = "";
         WaitingText.Text = "";
+        ShowWaiting(false);
         if (focused && canCancel)
         {
             PanelCancelButton.Focus();
@@ -173,23 +206,26 @@ public partial class SessionView : System.Windows.Controls.UserControl
     }
 
     /// <summary>
-    /// Shows a failure's recovery state (B5, B6): check results, waiting progress with Cancel, and whether Edit… is available
-    /// and why not. The text never names the host or user. When the focused action is replaced, focus moves to its
-    /// replacement; announcements are polite.
+    /// Shows a failure's recovery state (B5, B6): the list of checks, a check's result, waiting and its progress, and whether
+    /// Edit connection is available and why not. The text never names the host or user. When the focused action is replaced,
+    /// focus moves to its replacement; announcements are polite.
     /// </summary>
     internal void ShowRecovery(string? results, string? waiting, bool checking, string? editUnavailableReason, bool announce,
-        bool canWake = false)
+        bool canWake = false, ReachabilityResult? check = null, DateTimeOffset? lastConnected = null)
     {
         var failed = _snapshot?.State == RdpSessionState.Failed;
         var isWaiting = failed && waiting is not null;
         var isChecking = failed && checking && !isWaiting;
         var wakeFocused = WakeButton.IsKeyboardFocusWithin;
-        var waitFocused = WaitButton.IsKeyboardFocusWithin || wakeFocused;
-        var stopFocused = StopWaitingButton.IsKeyboardFocusWithin;
         var checkFocused = CheckConnectionButton.IsKeyboardFocusWithin;
         var cancelCheckFocused = CancelCheckButton.IsKeyboardFocusWithin;
-        // While a check runs, Cancel check takes Check connection's place.
-        CheckConnectionButton.Visibility = isChecking ? Visibility.Collapsed : Visibility.Visible;
+        if (failed)
+        {
+            var rows = RecoveryCheckRow.For(_snapshot!.Failure?.Category ?? RdpFailureCategory.Unknown, check, isChecking, _snapshot.Identity.Port, lastConnected);
+            if (CheckRows.ItemsSource is not IReadOnlyList<RecoveryCheckRow> shown || !shown.SequenceEqual(rows)) CheckRows.ItemsSource = rows;
+        }
+        // While a check runs, Cancel check takes Check connection's place; waiting makes its own checks.
+        CheckConnectionButton.Visibility = isChecking || isWaiting ? Visibility.Collapsed : Visibility.Visible;
         CancelCheckButton.Visibility = isChecking ? Visibility.Visible : Visibility.Collapsed;
         if (isChecking && checkFocused)
         {
@@ -201,38 +237,45 @@ public partial class SessionView : System.Windows.Controls.UserControl
         }
         RecoveryResults.Text = failed ? results ?? "" : "";
         RecoveryResults.Visibility = RecoveryResults.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        CheckHint.Visibility = RecoveryResults.Text.Length > 0 ? Visibility.Collapsed : Visibility.Visible;
         WaitingText.Text = isWaiting ? waiting ?? "" : "";
-        WaitingPanel.Visibility = isWaiting ? Visibility.Visible : Visibility.Collapsed;
-        RecoveryActions.Visibility = failed && !isWaiting ? Visibility.Visible : Visibility.Collapsed;
-        WakeButton.Visibility = failed && canWake ? Visibility.Visible : Visibility.Collapsed;
-        if (wakeFocused && !isWaiting && !canWake && failed)
+        WaitingText.Visibility = isWaiting ? Visibility.Visible : Visibility.Collapsed;
+        WaitHint.Visibility = isWaiting ? Visibility.Collapsed : Visibility.Visible;
+        ShowWaiting(isWaiting);
+        WakeButton.Visibility = WakeRow.Visibility = failed && canWake && !isWaiting ? Visibility.Visible : Visibility.Collapsed;
+        if (failed && ((wakeFocused && WakeButton.Visibility != Visibility.Visible) || (isWaiting && (checkFocused || cancelCheckFocused))))
         {
-            WaitButton.Focus();
+            WaitSwitch.Focus();
         }
-        var editHelp = editUnavailableReason ?? "Edit this connection's saved profile. Save and connect tries again in this tab.";
+        var editHelp = editUnavailableReason ?? "Edit this saved connection. Save and connect tries again in this tab.";
         EditProfileButton.IsEnabled = editUnavailableReason is null;
         EditProfileButton.ToolTip = editHelp;
         AutomationProperties.SetHelpText(EditProfileButton, editHelp);
-        if (isWaiting && waitFocused)
-        {
-            _waitStartedBy = wakeFocused ? WakeButton : WaitButton;
-            StopWaitingButton.Focus();
-        }
-        else if (!isWaiting && stopFocused)
-        {
-            UIElement target = !failed ? PanelCancelButton.Visibility == Visibility.Visible ? PanelCancelButton : FocusTargetWhenSessionHides
-                : _waitStartedBy is { Visibility: Visibility.Visible } started ? started : WaitButton;
-            target.Focus();
-        }
-        if (!isWaiting)
-        {
-            _waitStartedBy = null;
-        }
         if (announce)
         {
             UIElementAutomationPeer.CreatePeerForElement(isWaiting ? WaitingText : RecoveryResults)?
                 .RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         }
+    }
+
+    // ----- The remote display's resolution and scale -----
+
+    private void DisplayPopup_Opened(object? sender, EventArgs e)
+    {
+        // A click that closes the popup is over the button too, and would open it again.
+        DisplayButton.IsHitTestVisible = false;
+        if (!ResolutionPicker.Focus()) DisplayPopup.Child.MoveFocus(new System.Windows.Input.TraversalRequest(System.Windows.Input.FocusNavigationDirection.First));
+    }
+
+    private void DisplayPopup_Closed(object? sender, EventArgs e) =>
+        Dispatcher.BeginInvoke(() => DisplayButton.IsHitTestVisible = true, System.Windows.Threading.DispatcherPriority.Input);
+
+    private void DisplayPopup_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != System.Windows.Input.Key.Escape || ResolutionPicker.IsDropDownOpen || ScalePicker.IsDropDownOpen) return;
+        e.Handled = true;
+        DisplayPopup.IsOpen = false;
+        DisplayButton.Focus();
     }
 
     /// <summary>Raised with a short message for the application status bar.</summary>
@@ -325,6 +368,8 @@ public partial class SessionView : System.Windows.Controls.UserControl
         var off = status?.Effective == ServerAuthenticationMode.Off;
         var unknown = status is { Effective: null };
         SecurityButton.Content = off ? "Identity off" : unknown ? "Identity unknown" : "Security";
+        // An icon while all is well; in words when it isn't.
+        UiAssist.SetIconOnly(SecurityButton, !off && !unknown);
         SecurityButton.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, off ? "WarningBrush" : "PrimaryText");
         var label = off ? "Server identity not enforced. Open connection security details" :
             unknown ? "Server identity enforcement unknown. Open connection security details" : "Open connection security details";
@@ -358,7 +403,6 @@ public partial class SessionView : System.Windows.Controls.UserControl
             return;
         }
         PanelCopyButton.Content = "Copied";
-        UiAssist.SetIcon(PanelCopyButton, "\uE73E");
         _copyFeedbackTimer.Stop();
         _copyFeedbackTimer.Start();
         StatusMessage?.Invoke("Copied diagnostic details. Connection, computer, and user names were left out.");
@@ -368,7 +412,6 @@ public partial class SessionView : System.Windows.Controls.UserControl
     {
         _copyFeedbackTimer.Stop();
         PanelCopyButton.Content = "Copy details";
-        UiAssist.SetIcon(PanelCopyButton, "\uE8C8");
     }
 
     private static string AppVersion =>
@@ -399,18 +442,37 @@ public partial class SessionView : System.Windows.Controls.UserControl
         _session.SetSessionArea(new SessionAreaMetrics(dpi.ToPhysical(HostContainer.ActualWidth), dpi.ToPhysical(HostContainer.ActualHeight), dpi));
     }
 
-    // Collapses labels to icons so the single-row toolbar fits narrow workspaces.
+    // On a small screen at 175% the panel still fits without scrolling, with every action it can have.
+    private void UpdatePanelGaps(double height)
+    {
+        var tight = height < TightPanelHeight * TextScale.WindowFactor;
+        if (tight == _tightPanel) return;
+        _tightPanel = tight;
+        Resources["PanelMargin"] = new Thickness(24, tight ? 6 : 16, 24, tight ? 6 : 16);
+        Resources["BlockGap"] = new Thickness(0, tight ? 10 : 24, 0, 0);
+        Resources["CheckRowPadding"] = new Thickness(16, tight ? 5 : 12, 16, tight ? 5 : 12);
+        Resources["CheckFootMargin"] = new Thickness(16, tight ? 2 : 8, 8, tight ? 2 : 8);
+        Resources["OptionPadding"] = new Thickness(0, tight ? 6 : 12, 0, tight ? 6 : 12);
+        Resources["LastOptionPadding"] = new Thickness(0, tight ? 6 : 12, 0, 0);
+    }
+
+    // What gives way when the toolbar is short of room: the state in words, then the buttons' words, then the buttons whose
+    // commands are in the "…" menu too. A lost connection always shows.
     private void UpdateDensity(double width)
     {
-        var compact = width < CompactWidth;
-        var labelVisibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        ResolutionLabel.Visibility = labelVisibility;
-        ScaleLabel.Visibility = labelVisibility;
-        ScalePicker.Margin = new Thickness(compact ? 6 : 0, 0, 0, 0);
-        MoveBackButton.Content = compact ? null : "Back to tabs";
-        FullScreenButton.Content = compact ? null : "Full screen";
-        ReconnectButton.Content = compact ? null : "Reconnect";
-        DisconnectButton.Content = compact ? null : "Disconnect";
-        ProfileChangedText.Visibility = width < NarrowWidth ? Visibility.Collapsed : Visibility.Visible;
+        width /= TextScale.WindowFactor;
+        var state = _snapshot?.State;
+        StatusTextBlock.Visibility = state == RdpSessionState.AutoReconnecting || (state == RdpSessionState.Connected && width >= CompactWidth)
+            ? Visibility.Visible : Visibility.Collapsed;
+        // With very large text the name gets a line of its own.
+        var twoLines = TextScale.IsLarge && width < NarrowWidth;
+        Grid.SetColumnSpan(SessionTitle, twoLines ? 5 : 1);
+        foreach (var item in new UIElement[] { StatusTextBlock, EnvironmentBadge, ProfileChangedPlace, ToolbarButtons }) Grid.SetRow(item, twoLines ? 1 : 0);
+        SessionTitle.Margin = twoLines ? new Thickness(0, 6, 8, 2) : new Thickness(0, 0, 16, 0);
+        ToolbarButtons.Margin = twoLines ? new Thickness(0, 0, 0, 6) : default;
+        UiAssist.SetIconOnly(MoveBackButton, width < NarrowWidth);
+        UiAssist.SetIconOnly(ProfileChangedChip, width < CompactWidth);
+        // Their places collapse, not the buttons: MainWindow decides whether each button applies.
+        MoveBackPlace.Visibility = ProfileChangedPlace.Visibility = FullScreenPlace.Visibility = width < SmallestWidth ? Visibility.Collapsed : Visibility.Visible;
     }
 }

@@ -1586,7 +1586,7 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             var requested = identity.LocalResources ?? RdpLocalResources.Defaults;
             if (!requested.IsValid)
             {
-                throw new RdpClientException("This profile contains an unsupported local resource setting. Edit the profile before connecting.");
+                throw new RdpClientException("This connection contains an unsupported local resource setting. Edit the connection before connecting.");
             }
             var previous = instance.ResourceOverrides;
             var firstAttempt = instance.InitialResources is null;

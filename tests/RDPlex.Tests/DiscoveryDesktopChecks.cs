@@ -136,10 +136,9 @@ internal static class DiscoveryDesktopChecks
             {
                 Check(fixture.Views.Load().Single().Name == "Database view" && restarted.Profiles.Count == 3, "restart reads saved data");
                 var saved = CommandPaletteSearch.Filter("Database view", BuildPalette(restarted)).Single(item => item.Kind == PaletteItemKind.SavedView);
-                Commands(restarted).Get("view.sidebar").Execute();
+                Check(!Commands(restarted).Get("view.sidebar").CanExecute(), "Home always shows its list");
                 saved.Execute();
-                Check(Find<Border>(restarted, "ProfileSidebar").Visibility == Visibility.Collapsed, "view preserves session workspace geometry");
-                Commands(restarted).Get("view.sidebar").Execute();
+                Check(Find<Border>(restarted, "ProfileSidebar").Visibility == Visibility.Visible, "a view opens in Home's list");
                 Check(Find<ListBox>(restarted, "ConnectionsList").Items.Count == 1 && restarted.Tabs.Count == 0, "restart activation");
                 restarted.Profiles.Remove(restarted.Profiles.Single(item => item.Id == profile.Id));
                 Check(Find<ListBox>(restarted, "ConnectionsList").Items.Count == 0 && restarted.Tabs.Count == 0, "view follows removed profiles");

@@ -11,10 +11,8 @@ using System.Windows.Forms.Integration;
 using Binding = System.Windows.Data.Binding;
 using Button = System.Windows.Controls.Button;
 using ComboBox = System.Windows.Controls.ComboBox;
-using Ellipse = System.Windows.Shapes.Ellipse;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using Orientation = System.Windows.Controls.Orientation;
-using TextTrimming = System.Windows.TextTrimming;
 using VerticalAlignment = System.Windows.VerticalAlignment;
 
 namespace RDCM;
@@ -55,25 +53,22 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _templateStore = new TemplateStore(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(store.FilePath))!, "templates.json"));
         _savedViewStore = new SavedViewStore(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(store.FilePath))!, "savedviews.json"));
         InitializeComponent();
-        StorageNote.ToolTip = $"Profiles are stored locally in {DataLocation.DisplayFolder}. RDPlex never saves passwords: " +
+        StorageNote.ToolTip = $"Connections are stored locally in {DataLocation.DisplayFolder}. RDPlex never saves passwords: " +
             "Windows signs you in, and Windows may remember the sign-in in Credential Manager.";
         ThemeManager.TrackWindow(this);
         LoadSettings();
         InitializeDiagnosticLog();
         RestoreWindowPlacement();
         WindowPlacer.Track(this);
-        ProfileColumn.Width = new GridLength(_settings.SidebarWidth);
-        if (_settings.SidebarCollapsed)
-        {
-            SetSidebarCollapsed(true);
-        }
+        ApplySidebar();
+        InitializeStrip();
         ThemeManager.Apply(_settings.Appearance);
         SystemParameters.StaticPropertyChanged += SystemParameters_StaticPropertyChanged;
         InitializePreferences();
         DataContext = this;
         _profileView = (ListCollectionView)CollectionViewSource.GetDefaultView(Profiles);
         _profileView.Filter = FilterProfile;
-        UpdateGroupLevels();
+        InitializeHome();
         LoadProfiles();
         LoadSavedViews();
         UpdateRecentRanks();
@@ -244,7 +239,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         profile is not null && ProfileValidation.Validate(profile, []) is null;
 
     private bool FilterProfile(object item) =>
-        item is ConnectionProfile profile && MatchesListSearch(_searchQuery, profile);
+        item is ConnectionProfile profile && (!_onHome || _groupFilter is null || GroupPath.IsWithin(profile.Group, _groupFilter)) &&
+        MatchesListSearch(_searchQuery, profile);
 
     private bool MatchesListSearch(SearchQuery query, ConnectionProfile profile)
     {
@@ -342,7 +338,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 [
                     new("Save", "Save, and keep the open session unchanged", true),
                     new("Save and reconnect", "Save and reconnect with the new settings"),
-                    new("Cancel", "Cancel profile changes")
+                    new("Cancel", "Cancel connection changes")
                 ],
                 ChoiceDialogKind.Information) { Owner = DialogOwner };
             if (choice.ShowDialog() != true || choice.SelectedChoice == 2)
@@ -393,7 +389,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         UpdateConnectionCount();
         UpdateRecentRanks();
         OfferUndo($"updated “{current.Name}”", before, activeTabs.Count > 0 && !reconnect && !tagsOnly
-            ? $"Saved {current.Name}. Profile changed; reconnect to apply."
+            ? $"Saved {current.Name}. Connection changed; reconnect to apply."
             : $"Updated {current.Name}");
     }
 
@@ -423,7 +419,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 [
                     new("Remove", "Remove the saved connection, and keep its sessions open", true),
                     new("Remove and disconnect", "Remove and disconnect its sessions"),
-                    new("Cancel", "Cancel profile removal")
+                    new("Cancel", "Cancel connection removal")
                 ]) { Owner = DialogOwner };
             if (choice.ShowDialog() != true || choice.SelectedChoice == 2)
             {
@@ -434,11 +430,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         else
         {
             var confirm = new ChoiceDialog(
-                "Remove connection profile",
-                $"Remove the saved profile “{profile.Name}”? No active session uses this profile.",
+                "Remove connection",
+                $"Remove the saved connection “{profile.Name}”? No active session uses this connection.",
                 [
-                    new("Remove", "Remove the saved connection profile", true),
-                    new("Cancel", "Keep the saved connection profile")
+                    new("Remove", "Remove the saved connection", true),
+                    new("Cancel", "Keep the saved connection")
                 ]) { Owner = DialogOwner };
             if (confirm.ShowDialog() != true || confirm.SelectedChoice != 0)
             {
@@ -618,12 +614,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         };
         // B18: built as it opens, so it says how long the session has been connected, and reset as it closes. The
         // description screen readers get is set on its own (WPF would otherwise use the last tooltip shown).
-        tab.Container.ToolTipOpening += (_, _) => tab.Container.ToolTip = SessionToolTip(tab);
+        // Events from its page pass through the tab too, because the page is its logical child; there it isn't the tab that's pointed at.
+        tab.Container.ToolTipOpening += (_, args) =>
+        {
+            if (tab.Container.Content is UIElement { IsMouseOver: true }) args.Handled = true;
+            else tab.Container.ToolTip = SessionToolTip(tab);
+        };
         tab.Container.ToolTipClosing += (_, _) => tab.Container.ToolTip = WorkspaceTab.Describe(tab.Identity);
         AutomationProperties.SetHelpText(tab.Container, WorkspaceTab.Describe(identity));
         tab.Container.MouseUp += (_, args) =>
         {
-            if (args.ChangedButton == MouseButton.Middle)
+            if (args.ChangedButton == MouseButton.Middle && args.OriginalSource is System.Windows.Media.Visual source && tab.Container.IsAncestorOf(source))
             {
                 CloseTab(tab, confirm: true);
                 args.Handled = true;
@@ -645,15 +646,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         view.StatusTextBlock.SetBinding(TextBlock.TextProperty, new Binding(nameof(WorkspaceTab.Status)) { Source = tab });
         AutomationProperties.SetHelpText(view.StatusTextBlock, $"{identity.Name} session status");
 
-        view.ReconnectButton.Tag = tab;
-        view.ReconnectButton.Click += ReconnectTab_Click;
-        AutomationProperties.SetName(view.ReconnectButton, $"Reconnect {identity.Name} session");
-        tab.ReconnectButton = view.ReconnectButton;
-
-        view.DisconnectButton.Tag = tab;
-        view.DisconnectButton.Click += DisconnectTab_Click;
-        AutomationProperties.SetName(view.DisconnectButton, $"Disconnect {identity.Name} session");
-        tab.DisconnectButton = view.DisconnectButton;
+        view.SetIdentity(SessionLabel(tab), identity);
+        view.MoreButton.Click += (_, _) => ShowSessionMenu(tab, view.MoreButton);
+        AutomationProperties.SetName(view.MoreButton, $"More commands for {SessionLabel(tab)}");
+        view.ProfileChangedChip.Click += (_, _) => ReconnectTab(tab);
 
         view.AppControlsButton.Tag = tab;
         view.AppControlsButton.Click += FocusApplication_Click;
@@ -733,6 +729,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (snapshot.Identity != tab.Identity)
         {
             tab.UpdateIdentity(snapshot.Identity);
+            tab.View?.SetIdentity(SessionLabel(tab), snapshot.Identity);
             tab.Container.ContextMenu = CreateSessionContextMenu(tab);
         }
         tab.Status = snapshot.Message;
@@ -798,9 +795,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         if (WorkspaceTabs.SelectedItem == tab.Container)
         {
-            // A Quick Connect session's address is private, and the message can name it, so its state is shown instead.
-            StatusText.Text = tab.Identity.IsTransient ? $"{SessionLabel(tab)}: {PublicStatus(tab, snapshot)}"
-                : $"{tab.Identity.Name} ({tab.Identity.Address}): {snapshot.Message}";
+            StatusText.Text = $"{SessionLabel(tab)}: {PublicStatus(tab, snapshot)}";
         }
         else if (previousState != snapshot.State &&
                  (snapshot.State is RdpSessionState.Failed or RdpSessionState.AutoReconnecting ||
@@ -817,34 +812,35 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    private StackPanel CreateTabHeader(WorkspaceTab tab, SessionIdentity identity)
+    /// <summary>State, name, environment and close. The name gives way when the strip is short of room (<see cref="SessionTabsPanel"/>).</summary>
+    private Grid CreateTabHeader(WorkspaceTab tab, SessionIdentity identity)
     {
-        var header = new StackPanel
+        var header = new Grid { VerticalAlignment = VerticalAlignment.Center };
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.ColumnDefinitions.Add(new ColumnDefinition());
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        void Add(UIElement part, int column)
         {
-            Orientation = Orientation.Horizontal,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        tab.HeaderDot = new Ellipse
-        {
-            Style = (Style)FindResource("StateDot"),
-            Width = 7,
-            Height = 7,
-            Margin = new Thickness(0, 0, 8, 0)
-        };
-        header.Children.Add(tab.HeaderDot);
+            Grid.SetColumn(part, column);
+            header.Children.Add(part);
+        }
 
-        tab.HeaderLabel = new TextBlock
+        tab.HeaderMark = new SessionMark { Margin = new Thickness(0, 0, 8, 0) };
+        Add(tab.HeaderMark, 0);
+
+        tab.HeaderLabel = new TabName
         {
-            Text = identity.Name,
+            FullName = identity.Name,
             VerticalAlignment = VerticalAlignment.Center,
             MaxWidth = 180,
-            TextTrimming = TextTrimming.CharacterEllipsis
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Left
         };
-        header.Children.Add(tab.HeaderLabel);
+        Add(tab.HeaderLabel, 1);
 
         // A15: the environment as text after the name (collapsed when none).
-        tab.HeaderBadge = new EnvironmentBadge { Environment = identity.Environment, Margin = new Thickness(6, 0, 0, 0) };
-        header.Children.Add(tab.HeaderBadge);
+        tab.HeaderBadge = new EnvironmentBadge { Environment = identity.Environment, ShowsDot = false, Margin = new Thickness(8, 0, 0, 0) };
+        Add(tab.HeaderBadge, 2);
 
         var closeButton = new Button
         {
@@ -855,7 +851,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         };
         AutomationProperties.SetName(closeButton, $"Close {identity.Name} session tab");
         closeButton.Click += CloseTab_Click;
-        header.Children.Add(closeButton);
+        Add(closeButton, 3);
         return header;
     }
 
@@ -927,6 +923,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         tab.Session?.Dispose();
         tab.Host?.Dispose();
+        if (ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container))
+        {
+            // The session beside it, or Home when it was the last one.
+            var index = Tabs.IndexOf(tab);
+            WorkspaceTabs.SelectedItem = index + 1 < Tabs.Count ? Tabs[index + 1].Container : index > 0 ? Tabs[index - 1].Container : HomeTab;
+        }
         Tabs.Remove(tab);
         WorkspaceTabs.Items.Remove(tab.Container);
         CloseSeparateWindow(tab);
@@ -1263,6 +1265,22 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             }
         }, System.Windows.Threading.DispatcherPriority.Input);
 
+    /// <summary>The toolbar's … button opens the tab's own menu.</summary>
+    private static void ShowSessionMenu(WorkspaceTab tab, Button button)
+    {
+        if (tab.Container.ContextMenu is not { } menu) return;
+        menu.PlacementTarget = button;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.Closed += Reset;
+        menu.IsOpen = true;
+
+        void Reset(object? sender, RoutedEventArgs e)
+        {
+            menu.Closed -= Reset;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
+        }
+    }
+
     private System.Windows.Controls.ContextMenu CreateSessionContextMenu(WorkspaceTab tab)
     {
         var menu = new System.Windows.Controls.ContextMenu();
@@ -1321,6 +1339,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             if (saveAs is not null) saveAs.IsEnabled = !tab.PendingClose;
             moveLeft.IsEnabled = Tabs.IndexOf(tab) > 0;
             moveRight.IsEnabled = Tabs.IndexOf(tab) is var index && index >= 0 && index < Tabs.Count - 1;
+            moveLeft.Visibility = moveRight.Visibility = tab.SeparateWindow is null ? Visibility.Visible : Visibility.Collapsed;
             var separateReason = SeparateWindowUnavailableReason(tab);
             newWindow.Visibility = tab.SeparateWindow is null ? Visibility.Visible : Visibility.Collapsed;
             newWindow.IsEnabled = separateReason is null;
@@ -1354,7 +1373,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     /// <summary>What the status bar says about a session: its message, or only its state when the message could name a private address.</summary>
     private static string PublicStatus(WorkspaceTab tab, RdpSessionSnapshot snapshot) =>
-        tab.Identity.IsTransient ? SessionIndicator.Describe(SessionIndicator.For(snapshot.State)) : snapshot.Message;
+        tab.Identity.IsTransient ? SessionIndicator.Describe(SessionIndicator.For(snapshot.State))
+        // In the words of the session's own panel; what Windows reported can be several lines long.
+        : snapshot is { State: RdpSessionState.Failed, Failure: { } failure }
+            ? RdpFailureClassifier.Describe(failure.Category, snapshot.EndReason, snapshot.Identity.Port).Title
+        : snapshot.Message;
 
     private static System.Windows.Controls.MenuItem CreateMenuItem(
         string text,
@@ -1380,21 +1403,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private static void UpdateSessionControls(WorkspaceTab tab)
     {
-        if (tab.ReconnectButton is null)
-        {
-            return;
-        }
-
         var state = tab.Snapshot?.State ?? RdpSessionState.Created;
-        if (tab.HeaderDot is not null)
-        {
-            tab.HeaderDot.Tag = SessionIndicator.For(state);
-        }
-        tab.ReconnectButton.IsEnabled = CanReconnect(state) && !tab.PendingClose;
-        if (tab.DisconnectButton is not null)
-        {
-            tab.DisconnectButton.IsEnabled = CanDisconnect(state);
-        }
+        if (tab.HeaderMark is not null) tab.HeaderMark.State = SessionIndicator.For(state);
         if (tab.FullScreenButton is not null)
         {
             var fullScreenReason = FullScreenUnavailableReason(tab);
@@ -1454,8 +1464,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             StatusText.Text = $"{SessionLabel(tab)}: {(tab.Snapshot is { } snapshot ? PublicStatus(tab, snapshot) : tab.Status)}";
             item.BringIntoView();
         }
-        if (sender == WorkspaceTabs && ReferenceEquals(e.Source, WorkspaceTabs))
+        if (sender == WorkspaceTabs && ReferenceEquals(e.Source, WorkspaceTabs) && _homeReady)
         {
+            ShowConnections(home: ReferenceEquals(WorkspaceTabs.SelectedItem, HomeTab));
             UpdateSessionSummary();
             _palette?.RefreshSessions();
         }
@@ -1507,8 +1518,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    private void ConnectionsList_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
-        UpdateSelectionCommands();
+    private void ConnectionsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_selecting) UpdateSelectionCommands();
+    }
 
     private void UpdateSelectionCommands()
     {
@@ -1516,8 +1529,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var selected = SelectedProfile;
         var count = ConnectionsList.SelectedItems.Count;
         var enabled = selected is not null;
-        EditButton.IsEnabled = enabled;
-        ConnectButton.IsEnabled = enabled;
         if (ConnectionsList.ContextMenu is not null)
         {
             foreach (var item in ConnectionsList.ContextMenu.Items.OfType<System.Windows.Controls.MenuItem>())
@@ -1531,18 +1542,19 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 };
             }
             AutomationProperties.SetName(ListRemoveMenuItem,
-                count > 1 ? $"Remove {count} selected profiles" : "Remove selected profile");
+                count > 1 ? $"Remove {count} selected connections" : "Remove selected connection");
             UpdateWakeMenuItem();
             ConnectSelectedMenuItem.Header = count > 1 ? $"Connect to all {count} selected" : "Connect to all selected";
             AutomationProperties.SetName(ConnectSelectedMenuItem,
-                count > 1 ? $"Connect to all {count} selected profiles" : "Connect to all selected profiles");
+                count > 1 ? $"Connect to all {count} selected connections" : "Connect to all selected connections");
         }
+        ShowSelectionTools(count);
         UpdateSelectionAnnouncement(count);
         var isFavorite = selected is not null && _favoriteIds.Contains(selected.Id);
         FavoriteMenuItem.Header = isFavorite ? "Remove from favourites" : "Add to favourites";
         UiAssist.SetIcon(FavoriteMenuItem, isFavorite ? "\uE735" : "\uE734");
         AutomationProperties.SetName(FavoriteMenuItem,
-            isFavorite ? "Remove selected profile from favourites" : "Add selected profile to favourites");
+            isFavorite ? "Remove selected connection from favourites" : "Add selected connection to favourites");
     }
 
     private void ConnectionsList_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
@@ -1568,7 +1580,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void UpdateWorkspace()
     {
-        EmptyWorkspace.Visibility = Tabs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateFirstRunWelcome();
         UpdateProfileEmptyState();
         UpdateSessionIndicators();
@@ -1580,7 +1591,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         foreach (var button in FirstRunActions.Children.OfType<Button>())
         {
             var command = _commands.Get((string)button.Tag);
-            button.Content = command.Title;
             AutomationProperties.SetName(button, command.Title);
             if (command.DisplayShortcut is { } shortcut)
             {
@@ -1591,12 +1601,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Shows the welcome (C1) exactly while no profile exists. Nothing is stored: it follows the profile list.
+    /// Shows the welcome (C1) on Home exactly while no profile exists. Nothing is stored: it follows the profile list.
     /// When it hides with focus inside, focus moves to the connection list instead of a collapsed button.
     /// </summary>
     private void UpdateFirstRunWelcome()
     {
-        var visibility = Profiles.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var visibility = Profiles.Count == 0 && _onHome ? Visibility.Visible : Visibility.Collapsed;
+        if (visibility == Visibility.Visible) FirstRunRestore.Visibility = CanRestoreConnections() ? Visibility.Visible : Visibility.Collapsed;
         if (FirstRunWelcome.Visibility == visibility)
         {
             return;
@@ -1605,7 +1616,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                        (FirstRunWelcome.IsKeyboardFocusWithin ||
                         FocusManager.GetFocusedElement(this) is System.Windows.Media.Visual focused && FirstRunWelcome.IsAncestorOf(focused));
         FirstRunWelcome.Visibility = visibility;
-        NoSessionsIntro.Visibility = visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        ConnectionsPage.Visibility = visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
         if (hadFocus)
         {
             Dispatcher.BeginInvoke(() =>
@@ -1624,6 +1635,21 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     ConnectionsList.Focus();
                 }
             }, System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+    }
+
+    /// <summary>There were connections here before: a recovery point, or a file that couldn't be read.</summary>
+    private bool CanRestoreConnections()
+    {
+        if (!_profilesLoaded) return true;
+        try
+        {
+            return _store.GetRecoveryPoints().Count > 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Restore says what is wrong with the folder.
+            return true;
         }
     }
 
@@ -1647,14 +1673,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         UpdateSearchHighlights();
         // The view's count is the filtered count, so the profiles are filtered only once per refresh.
         var filtered = _profileView.Count;
-        var narrowed = !_searchQuery.IsEmpty || _listMode != ConnectionListMode.All;
+        var narrowed = !_searchQuery.IsEmpty || _listMode != ConnectionListMode.All || (_onHome && _groupFilter is not null);
+        // Beside a session the sections already show how many there are.
+        ConnectionCountText.Visibility = narrowed || _onHome ? Visibility.Visible : Visibility.Collapsed;
         ConnectionCountText.Text = narrowed ? $"{filtered} of {Profiles.Count}" : $"{Profiles.Count}";
         AutomationProperties.SetName(ConnectionCountText, narrowed
-            ? $"Showing {filtered} of {Profiles.Count} profiles"
-            : $"{Profiles.Count} saved profile{(Profiles.Count == 1 ? "" : "s")}");
+            ? $"Showing {filtered} of {Profiles.Count} connections"
+            : Profiles.Count == 1 ? "1 saved connection" : $"{Profiles.Count} saved connections");
         UpdateSectionCounts();
         UpdateSavedViewIndicator();
         UpdateProfileEmptyState();
+        UpdateHome();
     }
 
     private void UpdateProfileEmptyState()
@@ -1667,7 +1696,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (Profiles.Count == 0)
         {
             ShowProfileEmptyState("\uE7F4", "No connections yet",
-                "Create a connection profile to start your remote desktop workspace.", "New connection", accent: true);
+                "Create a connection to start your remote desktop workspace.", "New connection", accent: true);
             return;
         }
 
@@ -1739,38 +1768,37 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void ToggleSidebar_Click(object sender, RoutedEventArgs e) =>
         SetSidebarCollapsed(ProfileSidebar.Visibility == Visibility.Visible);
 
+    /// <summary>Shows or hides the narrow list beside a session. Home always shows the connections.</summary>
     private void SetSidebarCollapsed(bool collapsed)
     {
-        if (collapsed)
+        if (collapsed) KeepSidebarWidth();
+        var focusWasInSidebar = !_onHome && ProfileSidebar.IsKeyboardFocusWithin;
+        _settings.SidebarCollapsed = collapsed;
+        ApplySidebar();
+        if (collapsed && focusWasInSidebar)
         {
-            if (ProfileColumn.ActualWidth > 0)
-            {
-                _settings.SidebarWidth = Math.Clamp(ProfileColumn.ActualWidth, SidebarMinWidth, SidebarMaxWidth);
-            }
-            var focusWasInSidebar = ProfileSidebar.IsKeyboardFocusWithin;
-            _settings.SidebarCollapsed = true;
-            ProfileColumn.MinWidth = 0;
-            ProfileColumn.Width = new GridLength(0);
-            ProfileSidebar.Visibility = Visibility.Collapsed;
-            SidebarSplitter.Visibility = Visibility.Collapsed;
-            if (focusWasInSidebar)
-            {
-                SidebarToggleButton.Focus();
-            }
+            SidebarToggleButton.Focus();
         }
-        else
-        {
-            _settings.SidebarCollapsed = false;
-            ProfileColumn.MinWidth = SidebarMinWidth;
-            ProfileColumn.MaxWidth = SidebarMaxWidth;
-            ProfileColumn.Width = new GridLength(_settings.SidebarWidth);
-            ProfileSidebar.Visibility = Visibility.Visible;
-            SidebarSplitter.Visibility = Visibility.Visible;
-        }
+    }
+
+    /// <summary>The width the user gave the list by dragging its edge.</summary>
+    private void KeepSidebarWidth()
+    {
+        if (ProfileColumn.ActualWidth > 0) _settings.SidebarWidth = Math.Clamp(ProfileColumn.ActualWidth, SidebarMinWidth, SidebarMaxWidth);
+    }
+
+    private void ApplySidebar()
+    {
+        var collapsed = _settings.SidebarCollapsed;
+        ProfileColumn.MinWidth = collapsed ? 0 : Math.Min(AppSettings.DefaultSidebarWidth, SidebarMinWidth * TextScale.WindowFactor);
+        ProfileColumn.MaxWidth = SidebarMaxWidth;
+        ProfileColumn.Width = new GridLength(collapsed ? 0 : _settings.SidebarWidth);
+        ProfileSidebar.Visibility = collapsed && !_onHome ? Visibility.Collapsed : Visibility.Visible;
+        SidebarSplitter.Visibility = collapsed || _onHome ? Visibility.Collapsed : Visibility.Visible;
 
         var action = collapsed ? "Show" : "Hide";
         SidebarToggleButton.ToolTip = $"{action} connections (Ctrl+B)";
-        AutomationProperties.SetName(SidebarToggleButton, $"{action} connections sidebar");
+        AutomationProperties.SetName(SidebarToggleButton, $"{action} connections");
     }
 
     private bool SaveProfiles()
@@ -1788,7 +1816,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         catch (ProfileSourceChangedException exception)
         {
-            ChoiceDialog.ShowMessage(DialogOwner, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Connections changed", exception.Message, ChoiceDialogKind.Warning);
         }
         catch (NotSupportedException exception)
         {
@@ -1797,7 +1825,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         catch (Exception exception) when (exception is InvalidDataException or JsonException)
         {
             ChoiceDialog.ShowMessage(DialogOwner, "Couldn't verify a recovery copy",
-                "Your changes were kept off disk. Check the profile recovery files before saving again.", ChoiceDialogKind.Warning);
+                "Your changes were kept off disk. Check the connection recovery files before saving again.", ChoiceDialogKind.Warning);
         }
         catch (IOException exception)
         {
@@ -1876,10 +1904,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             }
         }
 
-        if (ProfileColumn.ActualWidth > 0)
-        {
-            _settings.SidebarWidth = Math.Clamp(ProfileColumn.ActualWidth, SidebarMinWidth, SidebarMaxWidth);
-        }
+        KeepSidebarWidth();
         _settings.MainWindow = WindowPlacementService.Capture(this) ?? _settings.MainWindow;
         // B11: the saved connections with tabs, in tab order, for the next start; Quick Connect tabs aren't kept. After an
         // unexpected error none are, so a session that crashes RDCM doesn't do it again at every start. When the
@@ -1973,14 +1998,12 @@ public sealed class WorkspaceTab(SessionIdentity identity, EmbeddedRdpControl se
     /// <summary>B18: when the tab's connection started (RDCM's clock), or null when it isn't connected. Never saved.</summary>
     public TimeSpan? ConnectedSince { get; set; }
     public TabItem Container { get; set; } = new();
-    public TextBlock HeaderLabel { get; set; } = new();
+    public TabName HeaderLabel { get; set; } = new();
 
     /// <summary>A15: the environment badge after the tab name.</summary>
     public EnvironmentBadge? HeaderBadge { get; set; }
-    public Ellipse? HeaderDot { get; set; }
+    public SessionMark? HeaderMark { get; set; }
     public Button? FullScreenButton { get; set; }
-    public Button? ReconnectButton { get; set; }
-    public Button? DisconnectButton { get; set; }
     public Button? AppControlsButton { get; set; }
     public ComboBox? ResolutionPicker { get; set; }
     public ComboBox? ScalePicker { get; set; }
@@ -1992,7 +2015,7 @@ public sealed class WorkspaceTab(SessionIdentity identity, EmbeddedRdpControl se
         private set
         {
             _identity = value;
-            HeaderLabel.Text = value.Name;
+            HeaderLabel.FullName = value.Name;
             if (HeaderBadge is not null) HeaderBadge.Environment = value.Environment;
             View?.SetEnvironment(value.Environment);
             Container.ToolTip = Describe(value);
@@ -2034,7 +2057,7 @@ public sealed class WorkspaceTab(SessionIdentity identity, EmbeddedRdpControl se
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ProfileChanged)));
             if (value)
             {
-                Status = $"{Status} · Profile changed; reconnect to apply";
+                Status = $"{Status} · Connection changed; reconnect to apply";
             }
         }
     }

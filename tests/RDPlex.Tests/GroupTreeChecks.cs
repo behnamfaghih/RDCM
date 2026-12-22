@@ -182,6 +182,7 @@ internal static class GroupTreeChecks
         try
         {
             owner.Show();
+            owner.ShowConnections(home: false);
             Idle(owner);
             var list = Find<ListBox>(owner, "ConnectionsList");
             var registry = Registry(owner);

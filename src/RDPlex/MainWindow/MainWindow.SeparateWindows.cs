@@ -16,8 +16,9 @@ namespace RDCM;
 public partial class MainWindow
 {
     private const double SeparateWindowOffset = 48;
-    private const double SeparateWindowMinWidth = 640;
-    private const double SeparateWindowMinHeight = 480;
+    // Enough for a session that couldn't connect: what happened and every way on, without scrolling.
+    private const double SeparateWindowMinWidth = 760;
+    private const double SeparateWindowMinHeight = 640;
 
     /// <summary>Whether the session's view is on screen: in its own window, or in the selected tab.</summary>
     private bool IsShown(WorkspaceTab tab) =>
@@ -74,10 +75,12 @@ public partial class MainWindow
             System.Windows.Input.FocusManager.SetFocusedElement(this, tab.Container);
         }
         tab.Container.Content = CreateSeparatePlaceholder(tab);
+        // As large as the page it leaves, without the tabs and the connection list, so the remote desktop keeps about the size it had.
+        var page = (FrameworkElement)WorkspaceTabs.Template.FindName("PART_SelectedContentHost", WorkspaceTabs);
         var window = new SessionWindow(view, SessionLabel(tab), Icon)
         {
-            Width = Math.Max(WorkspaceTabs.ActualWidth, SeparateWindowMinWidth),
-            Height = Math.Max(WorkspaceTabs.ActualHeight, SeparateWindowMinHeight) + SystemParameters.WindowCaptionHeight
+            Width = Math.Max(page.ActualWidth, SeparateWindowMinWidth * TextScale.WindowFactor),
+            Height = Math.Max(page.ActualHeight, SeparateWindowMinHeight * TextScale.WindowFactor) + SystemParameters.WindowCaptionHeight
         };
         WindowPlacer.Track(window, _ => SeparateWindowPosition());
         window.CloseRequested += () => CloseTab(tab, confirm: true);
@@ -175,32 +178,38 @@ public partial class MainWindow
     private FrameworkElement CreateSeparatePlaceholder(WorkspaceTab tab)
     {
         var label = SessionLabel(tab);
-        var title = new TextBlock
-        {
-            Text = $"{label} is in its own window",
-            TextAlignment = TextAlignment.Center,
-            TextWrapping = TextWrapping.Wrap
-        };
-        title.SetResourceReference(StyleProperty, "SubtitleText");
-        var show = new Button { Content = "Show window", MinWidth = 96, Margin = new Thickness(0, 0, 8, 0) };
-        show.SetResourceReference(StyleProperty, "AccentButton");
+        var title = new TextBlock { Text = $"{label} is in its own window", TextWrapping = TextWrapping.Wrap };
+        title.SetResourceReference(StyleProperty, "TitleText");
+        AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level1);
+        var about = new TextBlock { Text = "Its tab stays here, so you can bring the window to the front or move the session back.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
+        about.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryText");
+        var show = new Button { Content = "Show window" };
+        show.SetResourceReference(StyleProperty, "DialogAccentButton");
         AutomationProperties.SetName(show, $"Show {label} window");
         show.Click += (_, _) => ShowSeparateWindow(tab);
-        var back = new Button { Content = "Move back to tabs", MinWidth = 96 };
+        var back = new Button { Content = "Move back to tabs" };
+        back.SetResourceReference(StyleProperty, "DialogButton");
         AutomationProperties.SetName(back, $"Move {label} back to tabs");
         back.Click += (_, _) => MoveBackToTabs(tab);
-        var actions = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, HorizontalAlignment = System.Windows.HorizontalAlignment.Center, Margin = new Thickness(0, 18, 0, 0)
-        };
+        var actions = new ActionsPanel { Margin = new Thickness(0, 24, 0, 0) };
         actions.Children.Add(show);
         actions.Children.Add(back);
-        var panel = new StackPanel { VerticalAlignment = System.Windows.VerticalAlignment.Center, HorizontalAlignment = System.Windows.HorizontalAlignment.Center, MaxWidth = 480 };
+        // The same place and width as the panel of a session that isn't connected.
+        var panel = new StackPanel { VerticalAlignment = System.Windows.VerticalAlignment.Center, Margin = new Thickness(24, 16, 24, 16) };
+        panel.SetResourceReference(MaxWidthProperty, "PanelMaxWidth");
         panel.Children.Add(title);
+        panel.Children.Add(about);
         panel.Children.Add(actions);
         var root = new Grid();
         root.SetResourceReference(Panel.BackgroundProperty, "SurfaceBackground");
-        root.Children.Add(panel);
+        System.Windows.Documents.TextElement.SetFontWeight(root, FontWeights.Normal); // not the chosen tab's semibold
+        // Centred, and scrolled when a long name with large text needs more than the page.
+        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+        var page = new Grid();
+        page.SetBinding(MinHeightProperty, new System.Windows.Data.Binding(nameof(ScrollViewer.ViewportHeight)) { Source = scroll });
+        page.Children.Add(panel);
+        scroll.Content = page;
+        root.Children.Add(scroll);
         return root;
     }
 }

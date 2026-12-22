@@ -59,6 +59,7 @@ internal static class BulkConnectChecks
         var window = new MainWindow(profiles, new AppSettingsStore(Path.Combine(folder.FullName, "settings.json")))
             { ShowInTaskbar = false };
         window.Show();
+        window.ShowConnections(home: false);
         var asked = new List<int>();
         var declined = new List<string>();
         window.ProductionPrompt = profile => { declined.Add(profile.Name); return false; };
@@ -95,7 +96,7 @@ internal static class BulkConnectChecks
                     ReferenceEquals(registry.FindByShortcut(Key.Enter, ModifierKeys.Control | ModifierKeys.Shift, inTextInput: false), command),
                 $"Connect to selected connections is a command on Ctrl+Shift+Enter ({command.DisplayShortcut}).");
             var menuItem = (MenuItem)window.FindName("ConnectSelectedMenuItem");
-            Require(menuItem.IsEnabled && AutomationProperties.GetName(menuItem) == "Connect to all 2 selected profiles" &&
+            Require(menuItem.IsEnabled && AutomationProperties.GetName(menuItem) == "Connect to all 2 selected connections" &&
                     Equals(menuItem.Header, "Connect to all 2 selected") &&
                     menuItem.InputGestureText == "Ctrl+Shift+Enter",
                 $"The list's menu offers it for the selection ({AutomationProperties.GetName(menuItem)}).");

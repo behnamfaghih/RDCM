@@ -6,8 +6,8 @@ Every window, dialog and page follows this. It is based on Microsoft's [Windows 
 
 ## Space and size
 
-- Spacing goes in steps of 4: **4** between an icon and its button's edge, **8** from a label to its field and between buttons, **4** between setting rows, **12** between other cards, **16** between fields, **20** to **24** inside a card, **24** at the edge of a dialog and between blocks, **32** at the edge of Home.
-- Fields and buttons are **36** high (**32** in a toolbar), and a button in a dialog is at least **96** wide. A settings row is at least **68**, a list row **52** (**32** when compact), the tab strip **44**.
+- Spacing goes in steps of 4: **4** between an icon and its button's edge, **8** from a label to its field and between buttons, **4** between setting rows and between a card and the rows under it, **12** between other cards, **16** between fields, **20** to **24** inside a card, **24** at the edge of a dialog and between blocks, **32** at the edge of Home.
+- Fields and buttons are **36** high (**32** in a toolbar), and a button in a dialog is at least **96** wide. A settings row is at least **68**, a list row **52** (**40** when compact), the tab strip **44**.
 - Corners: **6** on controls, **8** on cards and popups.
 
 ## Type
@@ -35,22 +35,29 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 - **One filled button on a screen:** the thing most people came to do.
 - A dialog has one footer: one row, one height, 8 between buttons, at the right. Cancel comes first and the main action last. The footer never wraps, stretches or scrolls.
 - A button that acts on a list, or on the item chosen in it, is with the list, not in the footer.
-- When actions don't fit, the least used go into a **More** menu. They never go onto a second row.
+- When a toolbar's or a list's actions don't fit, the least used go into a **More** menu. They never go onto a second row.
+- When a row of a list gets narrow, its details go under the name. The name has its line to itself and is the last thing to be cut.
+- A compact row is one line: the name first, then the whole environment, and the address only when all of it fits.
+- The two or three buttons of a message in a page, such as a session that isn't connected, stand in one row or, when they don't all fit, all below each other at one width. Never some of each. A dialog's footer always fits.
+- With Windows' largest text a pane may give up words that its icons and tooltips also say, and put a second line under the first. It never cuts a name to keep a detail.
+- A page about a session keeps every action in view on a small screen: its gaps get smaller before anything scrolls.
+- A tab that is short of room leaves out the middle of its name, not the end: names that belong together often differ only in their last word. The tooltip has it whole.
+- What can be done with several chosen rows stands above the list, beside their number, and those rows offer nothing for one of them alone.
 - An icon alone needs a tooltip and an accessible name, and has to be one people know. If in doubt, use the word.
 
 ## Dialogs
 
 - A dialog keeps one size on all its pages, and opens wholly inside one monitor's work area, over the window that opened it (`WindowPlacer`).
-- Nothing scrolls at the default size at 100% to 150%. On a small screen or with large text only the content scrolls; the title and the footer stay.
+- Nothing scrolls at the default size at 100% to 175%. On a small screen or with large text only the content scrolls; the title and the footer stay.
 - Esc cancels. Enter runs the main action, except in the connection editor: there it saves, as it always has, and Ctrl+Enter saves and connects. Focus starts on the first thing to fill in, or on the safe choice of a warning.
 - One size per kind: a question 440–480 wide, a short task 480–520, a list or a result 600–780, pages 820–940.
 
 ## Colour
 
 - Blue is for the one main action, selection and focus, and for the dot beside "Development".
-- Red, amber and purple name an environment (Production, Staging, Test) and nothing else. Development's dot is blue. **The word is always beside the colour.**
+- A red, amber or purple dot names an environment (Production, Staging, Test) and nothing else. Development's dot is blue. **The word is always beside the colour.**
 - A problem has a warning sign as well as its colour. Nothing is told by colour alone.
-- High Contrast uses Windows' own colours, and Windows' own title bar.
+- High Contrast uses Windows' own colours, and Windows' own title bar. Everything in a chosen row uses the selection's pair of colours: a template that paints the selection sets `UiAssist.IsOnSelection` on the part that holds the content. The command or choice that the keyboard is on, in a menu or a drop-down list, is drawn the same way, because the hover colour can be the window's own.
 
 ## Icons
 
@@ -63,7 +70,7 @@ Say what belongs here in one sentence and offer the one thing that fills it. An 
 ## Words
 
 - Say "connection", not "profile"; "computer", not "host"; "sign in", not "log on". Use the same words for a command in its button, its menu and Go to….
-- Sentence case. A command that asks for more before it does anything ends in "…", in a menu and on a button. The buttons in a footer don't.
+- Sentence case. A command that asks for more before it does anything ends in "…", in a menu and on a button.
 - Say what happened, then what to do. No codes in the first sentence, no blame, no "please", no exclamation marks.
 
 ## Which pattern each screen uses
@@ -72,7 +79,7 @@ Say what belongs here in one sentence and offer the one thing that fills it. An 
 |---|---|---|
 | Home | Page: favourites as cards, every connection as a list, groups at the side | Finding a computer and choosing Connect is the main job, so it gets the whole window |
 | Connections beside a session (Ctrl+B) | Narrow list with the same search, sections and menus | People who switch computers often keep the list in view |
-| Tabs | In the title bar on Windows 11, with Home first; directly below it on Windows 10 and in High Contrast | A session gets almost the whole window |
+| Tabs | In the title bar on Windows 11, with Home first; directly below it on Windows 10 and in High Contrast. A full strip scrolls by whole tabs and has a button that lists them all | A session gets almost the whole window |
 | Session | One toolbar row: name and address, then icons, then a menu with everything else | Nothing can be drawn over a remote desktop, so its chrome has to be small |
 | Session that isn't connected | One column: what happened, what is known, one next step, other ways back | One clear thing to do; details only for those who want them |
 | Session in its own window | The same view in a standard window | The same controls in the same places |
@@ -89,4 +96,4 @@ Say what belongs here in one sentence and offer the one thing that fills it. An 
 
 ## Checking a change
 
-`RDPlex.Tests` runs the layout audit on every dialog and page at 100% to 200%, in Light, Dark and High Contrast, with Windows' largest text and with very long names, and checks where every window opens. Look at the changed windows as well: `RDPlex.Tests.exe --surfaces <folder> 100,175 "<name>"` takes pictures of them with fictional data.
+`RDPlex.Tests` runs the layout audit on every window, dialog and page at 100% to 200%, in Light, Dark and High Contrast, with Windows' largest text and with very long names, and checks where every window opens. A menu or another popup is measured at the real scale of its monitor only. Look at the changed windows as well: `RDPlex.Tests.exe --surfaces <folder> 100,175 "<name>"` takes pictures of them with fictional data.

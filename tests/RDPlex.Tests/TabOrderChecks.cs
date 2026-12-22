@@ -247,7 +247,7 @@ internal static class TabOrderChecks
             Idle(window);
             Require(bravoView.IsKeyboardFocusWithin && !bravo.Container.IsKeyboardFocused,
                 $"A click released in the session view leaves focus where it was ({Focused()}).");
-            LeftUp(((Panel)bravo.Container.Header).Children.OfType<TextBlock>().First());
+            LeftUp(((Panel)bravo.Container.Header).Children.OfType<TabName>().Single());
             Idle(window);
             Require(bravo.Session.Snapshot.State != RdpSessionState.Connected && bravo.Container.IsKeyboardFocused,
                 $"A click on a tab that isn't connected leaves focus on the tab ({bravo.Session.Snapshot.State}, {Focused()}).");
@@ -257,7 +257,7 @@ internal static class TabOrderChecks
             // (Charlie isn't connected: on its tab).
             bravoView.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
             Idle(window);
-            var charlieHeader = ((Panel)charlie.Container.Header).Children.OfType<TextBlock>().First();
+            var charlieHeader = ((Panel)charlie.Container.Header).Children.OfType<TabName>().Single();
             foreach (var routed in new[] { UIElement.PreviewMouseDownEvent, UIElement.MouseDownEvent })
             {
                 charlieHeader.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = routed });
@@ -393,12 +393,12 @@ internal static class TabOrderChecks
             Idle(window);
             var separate = alpha.SeparateWindow;
             Require(separate is { IsVisible: true } && ReferenceEquals(Window.GetWindow(view), separate) && separate.Title == "Alpha - RDPlex",
-                $"Go to's Move session to new window shows the view in a window named after the tab ({separate?.Title}).");
+                $"Go to's Move to new window shows the view in a window named after the tab ({separate?.Title}).");
             Idle(separate!);
             Require(!ReferenceEquals(alpha.Container.Content, view) && window.Tabs.IndexOf(alpha) == 0 && ReferenceEquals(alpha.Session, control) &&
-                    view.EnvironmentBadge.IsVisible && view.ProductionStripe.IsVisible && view.MoveBackButton.IsVisible && view.ReconnectButton.IsVisible,
+                    view.EnvironmentBadge.IsVisible && view.ProductionStripe.IsVisible && view.MoveBackButton.IsVisible && view.MoreButton.IsVisible,
                 "The tab keeps its place with a placeholder, the session is the same, and the window shows the Production label, " +
-                "the toolbar and Back to tabs.");
+                "the toolbar and Move back to tabs.");
             Require(!commands.Get("session.newwindow").CanExecute() && commands.Get("session.backtotabs").CanExecute(),
                 "In its own window, a session can move back to tabs.");
             var menu = alpha.Container.ContextMenu!;
@@ -468,7 +468,7 @@ internal static class TabOrderChecks
     private static string Order(MainWindow window, TabControl strip)
     {
         var tabs = string.Join(" ", window.Tabs.Select(tab => tab.Identity.Name));
-        var items = string.Join(" ", strip.Items.OfType<TabItem>().Select(item => ((WorkspaceTab)item.Tag).Identity.Name));
+        var items = string.Join(" ", strip.Items.OfType<TabItem>().Select(item => item.Tag).OfType<WorkspaceTab>().Select(tab => tab.Identity.Name));
         return tabs == items ? tabs : $"{tabs} (strip: {items})";
     }
 

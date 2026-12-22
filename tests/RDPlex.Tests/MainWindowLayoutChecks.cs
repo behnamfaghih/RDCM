@@ -23,29 +23,30 @@ internal static class MainWindowLayoutChecks
     private const double Tolerance = 0.01;
     private const string PrivateEndpoint = "overflow-private-endpoint.example.invalid";
 
-    private static readonly string[] BarOrder =
-        ["NewButton", "ConnectButton", "EditButton", "MoreButton", "DataButton", "CommandPaletteButton", "SettingsButton"];
-
     // C2: names from before the regrouping are kept, so assistive technology finds the same commands.
     private static readonly (string Element, string Name)[] KeptNames =
     [
-        ("NewButton", "Create new connection profile"),
-        ("ConnectButton", "Connect selected profile in a workspace tab"),
-        ("EditButton", "Edit selected connection profile"),
+        ("NewButton", "Create new connection"),
         ("CommandPaletteButton", "Open command palette"),
-        ("RemoveMenuItem", "Remove selected connection profile"),
-        ("ImportMenuItem", "Import connection profiles"),
-        ("ExportMenuItem", "Export connection profiles"),
-        ("RestoreProfilesMenuItem", "Restore connection profiles"),
+        ("ListRemoveMenuItem", "Remove selected connection"),
+        ("ImportMenuItem", "Import connections"),
+        ("ExportMenuItem", "Export connections"),
+        ("RestoreProfilesMenuItem", "Restore connections"),
         ("WorkspaceBackupMenuItem", "Create workspace backup")
     ];
 
-    private static readonly (string Header, string Name, string Command)[] DataItems =
+    // The More menu: everything that adds, looks after or moves connections. What acts on one connection is on its row.
+    private static readonly (string Header, string Command)[] MoreItems =
     [
-        ("Import connections…", "Import connection profiles", "connection.import"),
-        ("Export connections…", "Export connection profiles", "connection.export"),
-        ("Restore profiles…", "Restore connection profiles", "connection.restore"),
-        ("Back up workspace…", "Create workspace backup", "workspace.backup")
+        ("Add several…", "connection.addseveral"),
+        ("Quick Connect…", "connection.quick"),
+        ("Manage connection templates…", "connection.templates"),
+        ("Manage tags…", "view.tags"),
+        ("Check workspace…", "view.workspaceCheck"),
+        ("Import connections…", "connection.import"),
+        ("Export connections…", "connection.export"),
+        ("Restore connections…", "connection.restore"),
+        ("Back up workspace…", "workspace.backup")
     ];
 
     public static void CommandBar()
@@ -56,53 +57,41 @@ internal static class MainWindowLayoutChecks
             var owner = fixture.Owner;
             var context = $"on a {monitor.Dpi.Value} DPI monitor";
             Check((int)Math.Round(VisualTreeHelper.GetDpi(owner).PixelsPerInchX) == monitor.Dpi.Value, $"window DPI {context}");
-            var connect = Find<Button>(owner, "ConnectButton");
-            var bar = (Panel)VisualTreeHelper.GetParent(connect);
-            var trailing = bar.Children.OfType<StackPanel>().Single();
-            var shown = bar.Children.OfType<Button>().Concat(trailing.Children.OfType<Button>())
-                .Where(button => button.Name != "SidebarToggleButton").ToArray();
-            Check(shown.Select(button => button.Name).SequenceEqual(BarOrder),
-                $"the bar shows New, Connect, Edit, More, Data, Go to… and Settings, in that order {context}: {string.Join(", ", shown.Select(b => b.Name))}");
-            Check(shown.All(button => button.IsVisible), $"every bar command is visible at 900 DIP {context}");
+            var create = Find<Button>(owner, "NewButton");
+            var header = (Panel)VisualTreeHelper.GetParent(create);
+            var shown = header.Children.OfType<Button>().Where(button => button.IsVisible).ToArray();
+            Check(shown.Select(button => button.Name).SequenceEqual(["MoreButton", "NewButton"]) &&
+                  Find<Button>(owner, "CommandPaletteButton").IsVisible && Find<Button>(owner, "SettingsButton").IsVisible,
+                $"at 900 DIP Home's header has More and New connection, with Go to… and Settings in their own places {context}: {string.Join(", ", shown.Select(b => b.Name))}");
             var accent = owner.FindResource("AccentButton");
-            Check(ReferenceEquals(connect.Style, accent) && shown.Count(button => ReferenceEquals(button.Style, accent)) == 1,
-                $"Connect is the bar's only primary (accent) action {context}");
+            Check(ReferenceEquals(create.Style, accent) && Descendants<Button>(owner).Count(button => button.IsVisible && ReferenceEquals(button.Style, accent)) == 1,
+                $"New connection is Home's only filled button {context}");
 
             foreach (var (element, name) in KeptNames)
             {
                 var target = (FrameworkElement)owner.FindName(element);
                 Check(AutomationProperties.GetName(target) == name, $"{element} keeps its accessible name '{name}'");
             }
-            foreach (var button in new[] { "MoreButton", "DataButton" })
-            {
-                var peer = new ButtonAutomationPeer(Find<Button>(owner, button));
-                Check(peer.GetName().Length > 0 && peer.GetHelpText().Contains("menu", StringComparison.OrdinalIgnoreCase),
-                    $"{button} is named and says it opens a menu");
-            }
+            var morePeer = new ButtonAutomationPeer(Find<Button>(owner, "MoreButton"));
+            Check(morePeer.GetName().Length > 0 && morePeer.GetHelpText().Contains("menu", StringComparison.OrdinalIgnoreCase), "More is named and says it opens a menu");
             // S13 (C5): Settings opens the Settings dialog (checked in DialogTemplateChecks.Settings), not a menu.
             var settingsButton = Find<Button>(owner, "SettingsButton");
             Check(new ButtonAutomationPeer(settingsButton).GetName() == "Settings" && settingsButton.ContextMenu is null &&
                   AutomationProperties.GetAcceleratorKey(settingsButton) == "Ctrl+,",
                 "SettingsButton keeps its name, shows Ctrl+, and opens the Settings dialog rather than a menu");
 
-            // Data holds exactly Import, Export, Restore profiles and Back up workspace, each a registry command.
             var registry = Registry(owner);
-            var data = Find<Button>(owner, "DataButton").ContextMenu!.Items.OfType<MenuItem>().ToArray();
-            Check(data.Select(item => ((string)item.Header, AutomationProperties.GetName(item), (string)item.Tag))
-                    .SequenceEqual(DataItems), "Data holds Import, Export, Restore profiles and Back up workspace");
+            var items = Find<Button>(owner, "MoreButton").ContextMenu!.Items.OfType<MenuItem>().ToArray();
+            Check(items.Select(item => ((string)item.Header, (string)item.Tag)).SequenceEqual(MoreItems),
+                $"More holds what it should, in order: {string.Join(", ", items.Select(item => item.Header))}");
             var palette = ((IReadOnlyList<PaletteItem>)Invoke(owner, "BuildPaletteItems")!)
                 .Where(item => item.Kind == PaletteItemKind.Command).Select(item => item.Title).ToHashSet();
-            foreach (var menu in new[] { "MoreButton", "DataButton" })
+            foreach (var item in items)
             {
-                foreach (var item in Find<Button>(owner, menu).ContextMenu!.Items.OfType<MenuItem>())
-                {
-                    var command = registry.Get((string)item.Tag);
-                    Check(command.ShowInPalette && AutomationProperties.GetName(item).Length > 0,
-                        $"{menu} item '{item.Header}' runs a registry command that keeps its Go to… entry and is named");
-                }
+                var command = registry.Get((string)item.Tag);
+                Check(command.ShowInPalette && palette.Contains(command.Title) && AutomationProperties.GetName(item).Length > 0,
+                    $"More's '{item.Header}' runs a registry command that keeps its Go to… entry and is named");
             }
-            foreach (var (_, _, id) in DataItems)
-                Check(palette.Contains(registry.Get(id).Title), $"Go to… still lists {id}");
             Check(registry.FindByShortcut(Key.F1, ModifierKeys.None, false)?.Id == "help.shortcuts" &&
                   registry.FindByShortcut(Key.P, ModifierKeys.Control | ModifierKeys.Shift, false)?.Id == "view.palette",
                 "F1 and Ctrl+Shift+P keep their routes");
@@ -110,34 +99,40 @@ internal static class MainWindowLayoutChecks
             // Menus open below their button, take availability from the registry, and show its shortcuts.
             var more = Find<Button>(owner, "MoreButton");
             var moreMenu = more.ContextMenu!;
-            var remove = Find<MenuItem>(owner, "RemoveMenuItem");
             Click(more);
             Check(moreMenu.IsOpen && ReferenceEquals(moreMenu.PlacementTarget, more) && moreMenu.Placement == PlacementMode.Bottom,
                 "More opens its menu below the button");
             moreMenu.IsOpen = false;
-            Check(!remove.IsEnabled && remove.InputGestureText == "Del", "Remove needs a selection and shows Del");
-            // Select the saved profile by data, as the other desktop checks do, then confirm each link of the chain on its own.
+            Idle(owner);
+
+            // One connection's commands: on its row while the row is selected, and in the menu that its … button and a right-click open.
             var list = Find<ListBox>(owner, "ConnectionsList");
             var profile = owner.Profiles.Single();
+            Check(!registry.Get("connection.remove").CanExecute(), "Remove needs a selection");
             list.SelectedItem = profile;
             Idle(owner);
             Check(ReferenceEquals(list.SelectedItem, profile), $"the synthetic profile is selected {context}");
             Check(registry.Get("connection.remove").CanExecute() && registry.Get("connection.favorite").CanExecute(),
                 $"a selection makes the registry's Remove and favourite commands available {context}");
-            Click(more);
+            var row = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(profile);
+            var rowButtons = Descendants<Button>(row).Where(button => button.IsVisible).ToArray();
+            Check(rowButtons.Select(button => button.Name).SequenceEqual(["HomeFavoriteButton", "RowConnectButton", "RowMoreButton"]),
+                $"the selected row shows favourite, Connect and more {context}: {string.Join(", ", rowButtons.Select(button => button.Name))}");
+            Check(rowButtons.All(button => new ButtonAutomationPeer(button).GetName().Contains(profile.Name, StringComparison.Ordinal)),
+                $"the row's buttons name their connection {context}: {string.Join(", ", rowButtons.Select(button => new ButtonAutomationPeer(button).GetName()))}");
+            var rowMenu = list.ContextMenu!;
+            Click(rowButtons[2]);
             Idle(owner);
-            moreMenu.IsOpen = false;
+            var (remove, favourite) = (Find<MenuItem>(owner, "ListRemoveMenuItem"), Find<MenuItem>(owner, "FavoriteMenuItem"));
+            var under = new Rect(rowButtons[2].TranslatePoint(default, list), rowButtons[2].RenderSize);
+            Check(rowMenu.IsOpen && ReferenceEquals(rowMenu.PlacementTarget, list) && rowMenu.PlacementRectangle == under &&
+                  rowMenu.Placement == System.Windows.Controls.Primitives.PlacementMode.Bottom && remove.IsEnabled && remove.InputGestureText == "Del",
+                $"the row's … opens the connection's menu below it, with Remove and its shortcut {context}");
+            Check(favourite.IsEnabled && favourite.Header as string == "Add to favourites", $"the menu names the favourite action {context}: '{favourite.Header}'");
+            rowMenu.IsOpen = false;
             Idle(owner);
-            var favourite = Find<MenuItem>(owner, "MoreFavoriteMenuItem");
-            Check(remove.IsEnabled, $"a selection enables Remove in More {context}");
-            Check(favourite.IsEnabled && favourite.Header as string == "Add to favourites" &&
-                  AutomationProperties.GetName(favourite) == "Add selected profile to favourites",
-                $"a selection names the favourite action in More {context}: '{favourite.Header}'");
-            var dataButton = Find<Button>(owner, "DataButton");
-            Click(dataButton);
-            Check(dataButton.ContextMenu!.IsOpen && ReferenceEquals(dataButton.ContextMenu.PlacementTarget, dataButton),
-                "Data opens its menu below the button");
-            dataButton.ContextMenu!.IsOpen = false;
+            Check(rowMenu.Placement == System.Windows.Controls.Primitives.PlacementMode.MousePoint && rowMenu.PlacementRectangle.IsEmpty,
+                $"a right-click afterwards opens the menu at the pointer again {context}");
             // S13 (C5): the former Settings menu's System, Light, Dark, compact list and Keyboard shortcuts keep their
             // registry commands and Go to… entries. Go to… hides only the appearance already in use, as before.
             foreach (var id in new[] { "view.appearance.system", "view.appearance.light", "view.appearance.dark" })
@@ -186,15 +181,18 @@ internal static class MainWindowLayoutChecks
         Idle(owner);
         RequireCounts(owner, 3, 2, 2, "a search narrows the list, not the section sizes");
 
-        // At the narrowest sidebar the segments wrap rather than run under the density toggle or past the edge.
-        var toggle = Find<ToggleButton>(owner, "CompactListToggle");
-        var row = (FrameworkElement)VisualTreeHelper.GetParent(toggle);
-        var toggleBounds = Bounds(toggle, row);
+        // Beside a session, at the narrowest pane, the three sections share the row and none runs out of it or is cut.
+        fixture.AddTab("Alpha", RdpSessionState.Connected, null);
+        Find<TabControl>(owner, "WorkspaceTabs").SelectedIndex = 1;
+        Idle(owner);
+        var sections = Find<Panel>(owner, "ConnectionSections");
+        var previousRight = 0.0;
         foreach (var section in new[] { "ShowAllButton", "ShowFavoritesButton", "ShowRecentButton" })
         {
-            var bounds = Bounds(Find<RadioButton>(owner, section), row);
-            Check(!bounds.IntersectsWith(toggleBounds) && bounds.Right <= row.ActualWidth + Tolerance,
-                $"{section} fits beside the density toggle at a 240 DIP sidebar");
+            var bounds = Bounds(Find<RadioButton>(owner, section), sections);
+            Check(bounds.Width > 0 && bounds.Left >= previousRight - Tolerance && bounds.Right <= sections.ActualWidth + Tolerance,
+                $"{section} fits its row in a 240 DIP pane");
+            previousRight = bounds.Right;
         }
     }
 
@@ -240,7 +238,7 @@ internal static class MainWindowLayoutChecks
             Check(scroller.ExtentWidth > scroller.ViewportWidth + 1, $"16 tabs overflow the strip at 900 DIP {context}");
             var buttonBounds = Bounds(button, tabs);
             Check(button.IsVisible && button.IsEnabled && button.Focusable && button.IsTabStop,
-                $"the overflow button is visible, enabled and keyboard reachable {context}");
+                $"the overflow button is visible, enabled and keyboard reachable {context} (visible {button.IsVisible}, enabled {button.IsEnabled}, stop {button.IsTabStop}, scrollable {scroller.ScrollableWidth}, tabs {tabs.ActualWidth}, at {buttonBounds})");
             Check(WorkspaceTabCommands.ShowAllSessions.CanExecute(null, owner) && registry.Get("session.list").CanExecute(),
                 $"with tabs open the overflow command and session.list are both available {context}");
             Check(buttonBounds.Right <= tabs.ActualWidth + Tolerance && Bounds(scroller, tabs).Right <= buttonBounds.Left + Tolerance &&
@@ -352,8 +350,10 @@ internal static class MainWindowLayoutChecks
     {
         Idle(owner);
         var actual = new[] { "ShowAllButton", "ShowFavoritesButton", "ShowRecentButton" }
-            .Select(name => Find<RadioButton>(owner, name).Content as string).ToArray();
-        Check(actual.SequenceEqual([$"All · {all}", $"Favourites · {favourites}", $"Recent · {recent}"]),
+            .Select(name => Find<RadioButton>(owner, name)).Select(section => $"{section.Content}, {AutomationProperties.GetHelpText(section)}").ToArray();
+        string Counted(string label, int count) => $"{label}, {count} connection{(count == 1 ? "" : "s")}";
+        Check(actual.SequenceEqual([Counted("All connections", all), Counted("Favourites", favourites), Counted("Recent", recent)]) &&
+              new[] { "ShowAllButton", "ShowFavoritesButton", "ShowRecentButton" }.Select(name => UiAssist.GetDetail(Find<RadioButton>(owner, name))).SequenceEqual([$"{all}", $"{favourites}", $"{recent}"]),
             $"section counts {scenario}: {string.Join(", ", actual)}");
     }
 
@@ -389,6 +389,16 @@ internal static class MainWindowLayoutChecks
         target.GetType().GetMethod(method, NonPublicInstance)!.Invoke(target, arguments);
     private static void Idle(FrameworkElement window) =>
         window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, window.UpdateLayout);
+    private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            var child = VisualTreeHelper.GetChild(root, index);
+            if (child is T match) yield return match;
+            foreach (var inner in Descendants<T>(child)) yield return inner;
+        }
+    }
+
     private static void Check(bool okay, string scenario)
     {
         if (!okay) throw new InvalidOperationException(scenario);

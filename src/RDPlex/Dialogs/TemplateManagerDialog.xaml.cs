@@ -71,7 +71,7 @@ public partial class TemplateManagerDialog : Window
         {
             return;
         }
-        var confirmation = new ChoiceDialog("Delete template", $"Delete “{template.Name}”? Saved profiles keep their copied settings.",
+        var confirmation = new ChoiceDialog("Delete template", $"Delete “{template.Name}”? Saved connections keep their copied settings.",
             [new("Delete template", "Delete the selected template"), new("Cancel", "Keep the selected template", true, true)])
         { Owner = this };
         if (confirmation.ShowDialog() == true && confirmation.SelectedChoice == 0)

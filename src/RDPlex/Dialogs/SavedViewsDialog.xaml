@@ -45,8 +45,8 @@
                     <TextBlock x:Name="ViewDetailsName" DockPanel.Dock="Top" Style="{StaticResource SubtitleText}" TextTrimming="CharacterEllipsis"
                                AutomationProperties.HeadingLevel="Level2" />
                     <StackPanel x:Name="ViewActions" DockPanel.Dock="Top" Orientation="Horizontal" Margin="-8,8,0,8">
-                        <!-- A16: Pin to sidebar / Unpin from sidebar for the selected view. -->
-                        <Button x:Name="PinViewButton" Content="_Pin to sidebar" local:UiAssist.Icon="&#xE718;" Click="Pin_Click"
+                        <!-- A16: Pin or Unpin for the selected view. -->
+                        <Button x:Name="PinViewButton" Content="_Pin" local:UiAssist.Icon="&#xE718;" Click="Pin_Click"
                                 Style="{StaticResource SubtleButton}" ToolTipService.ShowOnDisabled="True" />
                         <Button x:Name="EditViewButton" Content="_Edit…" local:UiAssist.Icon="&#xE70F;" Click="Edit_Click" Margin="4,0,0,0"
                                 Style="{StaticResource SubtleButton}" AutomationProperties.Name="Edit or rename selected saved view" />
