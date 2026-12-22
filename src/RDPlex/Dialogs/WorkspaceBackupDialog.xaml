@@ -57,7 +57,7 @@
                               AutomationProperties.HelpText="Encrypts the backup. Nobody can open it without the passphrase, and a forgotten passphrase can't be recovered."
                               Checked="PassphraseChanged" Unchecked="PassphraseChanged" />
                 </local:SettingRow>
-                <Border x:Name="PassphraseFields" Visibility="Collapsed" Style="{StaticResource Card}" Padding="20,12">
+                <Border x:Name="PassphraseFields" Visibility="Collapsed" Style="{StaticResource Card}" Padding="20,8">
                     <StackPanel>
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>

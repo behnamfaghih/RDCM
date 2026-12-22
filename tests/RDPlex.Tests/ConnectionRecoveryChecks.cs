@@ -339,7 +339,7 @@ internal static class ConnectionRecoveryChecks
         Idle(owner);
         var visible = new[]
         {
-            Name(quickView.CheckConnectionButton), Name(quickView.WaitSwitch), Name(quickView.PanelPrimaryButton), Name(quickView.PanelCloseButton), Name(quickView.PanelCancelButton),
+            Name(quickView.CheckConnectionButton), Name(quickView.WaitSwitch),
             Name(quickView.EditProfileButton), quickView.WaitingText.Text, AutomationProperties.GetHelpText(quickView.EditProfileButton)
         };
         Require(!quickView.EditProfileButton.IsEnabled &&

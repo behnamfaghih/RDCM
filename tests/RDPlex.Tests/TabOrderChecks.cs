@@ -449,6 +449,12 @@ internal static class TabOrderChecks
             Require(quickWindow is { Title: "Private Quick Connect 1 - RDPlex" } && !AutomationProperties.GetName(quickWindow).Contains("127.0.0.1") &&
                     shown.Any(text => text.Contains("Private Quick Connect 1")) && !shown.Any(text => text.Contains("127.0.0.1")),
                 $"A Quick Connect session's window and placeholder use its private label ({quickWindow?.Title}; {string.Join(" | ", shown)}).");
+            // Nor do the names of what is on its page and in its toolbar; the three on the page say whose they are.
+            var view = quick.View!;
+            var names = HomeChecks.Descendants<System.Windows.Controls.Control>(view).Select(AutomationProperties.GetName).ToList();
+            var page = new[] { view.PanelPrimaryButton, view.PanelCloseButton, view.PanelCancelButton }.Select(AutomationProperties.GetName).ToList();
+            Require(page.All(name => name.Contains("Private Quick Connect 1")) && !names.Concat(page).Any(name => name.Contains("127.0.0.1")),
+                $"The controls of a Quick Connect session use its private label ({string.Join(" | ", page.Concat(names.Where(name => name.Contains("127.0.0.1"))))}).");
             deadline = DateTime.UtcNow.AddSeconds(20);
             while (window.Tabs.Any(tab => tab.Session.HasActiveSession) && DateTime.UtcNow < deadline) Idle(window);
             window.Close();

@@ -127,6 +127,8 @@ internal static class LayoutAuditChecks
         }
         Expect("button named differently", Spoken("_Release keyboard", "Return focus to RDPlex"));
         Expect("", Spoken("_Connect…", "Connect to Web 1"));
+        Expect("", Spoken("Recent · 12", "Recent"));
+        Expect("button named differently", Spoken("Filter · Production", "Filter"));
 
         var main = new Button { Content = "Save", IsDefault = true, Margin = new Thickness(0, 600, 0, 0) };
         Expect("the main button can't be seen", new ScrollViewer { Content = main, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
