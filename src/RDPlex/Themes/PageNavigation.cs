@@ -70,7 +70,9 @@ internal sealed class PageNavigator
     {
         if (PageOf(element) is { } page) _list.SelectedItem = page;
         _scroller.UpdateLayout();
-        element.Focus();
+        // A field that is off now can't take focus; the page's first field is the way to turn it on.
+        if (element.IsEnabled) element.Focus();
+        else FocusFirstField();
     }
 
     public PageItem? PageOf(UIElement element) => Pages.FirstOrDefault(item => Contains(item.Page, element));
@@ -131,6 +133,7 @@ internal sealed class PageNavigator
         {
             if (item.Page is null || AccessKeyTarget(item.Page, letter) is not { } target || IsHidden(target, item.Page)) continue;
             GoTo(target);
+            if (!target.IsEnabled) return true;
             // The key now does what it does on its own page: a switch switches and a button opens.
             if (PresentationSource.FromVisual(_window) is { } keys) AccessKeyManager.ProcessKey(keys, letter.ToString(), false);
             return true;

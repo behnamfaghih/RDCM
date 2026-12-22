@@ -831,7 +831,11 @@ public sealed class ProfileChangePlan
     {
         var text = new System.Text.StringBuilder();
         if (!string.Equals(before.Group, after.Group, StringComparison.Ordinal))
-            text.Append($" Group: {PreviewLabel(ShownGroup(before.Group))} → {PreviewLabel(ShownGroup(after.Group))}.");
+        {
+            // Two spellings of one path read the same with room around the "/"; then they are shown as they are.
+            var (from, to) = (ShownGroup(before.Group), ShownGroup(after.Group));
+            text.Append(from == to ? $" Group: {PreviewLabel(before.Group)} → {PreviewLabel(after.Group)}." : $" Group: {PreviewLabel(from)} → {PreviewLabel(to)}.");
+        }
         if (!string.Equals(before.Username, after.Username, StringComparison.Ordinal))
             text.Append($" Username: {UsernameLabel(before.Username)} → {UsernameLabel(after.Username)}.");
         text.Append(DescribeTags(after.Tags, before.Tags, compare: true));

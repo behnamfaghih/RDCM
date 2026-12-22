@@ -1274,14 +1274,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private System.Windows.Controls.ContextMenu CreateSessionContextMenu(WorkspaceTab tab)
     {
         var menu = new System.Windows.Controls.ContextMenu();
-        var focus = CreateMenuItem("Focus remote desktop", $"Focus {tab.Identity.Name} remote desktop",
+        var focus = CreateMenuItem("Focus remote desktop", $"Focus {SessionLabel(tab)} remote desktop",
             "\uE8B0", null, (_, _) => tab.Session.FocusRemoteDesktop());
         var fullScreen = CreateMenuItem("Full screen", $"Show {SessionLabel(tab)} session full screen",
             "\uE740", null, (_, _) => EnterFullScreen(tab));
         ToolTipService.SetShowOnDisabled(fullScreen, true);
         var reconnect = CreateMenuItem("Reconnect", $"Reconnect: {SessionLabel(tab)} session",
             "\uE72C", null, (_, _) => ReconnectTab(tab));
-        var disconnect = CreateMenuItem("Disconnect", $"Disconnect {tab.Identity.Name} session",
+        var disconnect = CreateMenuItem("Disconnect", $"Disconnect {SessionLabel(tab)} session",
             "\uE73B", null, (_, _) => tab.Session.DisconnectSession());
         menu.Items.Add(focus);
         menu.Items.Add(fullScreen);
@@ -1314,7 +1314,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         menu.Items.Add(newWindow);
         menu.Items.Add(backToTabs);
         menu.Items.Add(new Separator());
-        menu.Items.Add(CreateMenuItem("Close", $"Close {tab.Identity.Name} session tab",
+        menu.Items.Add(CreateMenuItem("Close", $"Close {SessionLabel(tab)} session tab",
             "\uE711", "Ctrl+W", (_, _) => CloseTab(tab, confirm: true)));
         menu.Opened += (_, _) =>
         {

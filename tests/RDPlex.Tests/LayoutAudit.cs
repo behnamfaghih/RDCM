@@ -266,6 +266,25 @@ internal static class LayoutAudit
         // A list with nothing in it paints nothing; its empty state is shown in its place.
         var parts = items.Where(item => !item.InsideControl && !item.Shown.IsEmpty && item.Element is not System.Windows.Controls.ListBox { HasItems: false } &&
             (IsControl(item.Element) || item.Element is TextBlock text && !IsIcon(text) && !string.IsNullOrWhiteSpace(TextOf(text)))).ToList();
+        Compare(parts, found);
+        // A row of a list counts as one control above, but its own texts, icons and buttons mustn't meet either.
+        foreach (var row in items.Where(item => item.InsideControl && !item.Shown.IsEmpty && (item.Element is SessionMark ||
+                         item.Element is ButtonBase && !IsTemplatePart(item.Element) ||
+                         item.Element is TextBlock text && !string.IsNullOrWhiteSpace(TextOf(text)) && !IsIn<ButtonBase>(text) && !IsIn<SessionMark>(text)))
+                     .GroupBy(item => RowOf(item.Element)).Where(row => row.Key is not null))
+        {
+            Compare([.. row], found);
+        }
+    }
+
+    private static ListBoxItem? RowOf(DependencyObject? element)
+    {
+        while (element is not null and not ListBoxItem) element = VisualTreeHelper.GetParent(element);
+        return element as ListBoxItem;
+    }
+
+    private static void Compare(List<Item> parts, List<string> found)
+    {
         for (var first = 0; first < parts.Count; first++)
         {
             for (var second = first + 1; second < parts.Count; second++)

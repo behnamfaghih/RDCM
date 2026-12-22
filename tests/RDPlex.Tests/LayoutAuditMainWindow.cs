@@ -191,6 +191,14 @@ internal static class LayoutAuditMainWindow
         var deadline = DateTime.UtcNow.AddSeconds(60);
         while (window.Tabs.Any(item => item.Session.HasActiveSession) && DateTime.UtcNow < deadline) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
         Check(window.Tabs.All(item => !item.Session.HasActiveSession), "the synthetic sessions have ended");
+        // Home again: a favourite whose session failed has its star, its mark and its longest status in one row.
+        var session = tabs.SelectedItem;
+        tabs.SelectedIndex = 0;
+        Choose(window.Profiles[^1]);
+        list.ScrollIntoView(window.Profiles[0]);
+        Look("Home with a failed session");
+        tabs.SelectedItem = session;
+        LayoutAuditWindows.Idle(window);
         // The list beside the session has a chosen row with an environment, as after connecting from it.
         var chosen = window.Profiles.First(profile => profile.Environment is not null);
         Choose(chosen);

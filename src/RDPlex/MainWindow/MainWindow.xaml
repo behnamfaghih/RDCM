@@ -245,7 +245,9 @@
                     <ColumnDefinition x:Name="AddressColumn" Width="1.4*" />
                     <ColumnDefinition x:Name="GroupColumn" Width="1.25*" />
                     <ColumnDefinition x:Name="EnvironmentColumn" Width="{DynamicResource EnvironmentWidth}" />
-                    <ColumnDefinition Width="Auto" MinWidth="154" />
+                    <!-- The star's own column. The last one has the width of the longest status, so the star and the texts line up from row to row. -->
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition x:Name="StatusColumn" Width="Auto" MinWidth="{DynamicResource RowStatusWidth}" />
                 </Grid.ColumnDefinitions>
                 <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE7F4;" FontSize="16" Foreground="{DynamicResource SecondaryText}" VerticalAlignment="Center" Margin="0,0,14,0" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
@@ -266,7 +268,7 @@
                     <local:EnvironmentBadge Environment="{Binding Environment}" />
                 </Border>
                 <!-- At rest: open now, or when it was last used. Hovered, focused or selected: what can be done with it. -->
-                <StackPanel x:Name="RowStatus" Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0">
+                <StackPanel x:Name="RowStatus" Grid.Column="6" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0">
                     <local:SessionMark Margin="0,0,8,0">
                         <local:SessionMark.State>
                             <MultiBinding Converter="{StaticResource SessionIndicatorConverter}">
@@ -286,21 +288,19 @@
                     </TextBlock>
                 </StackPanel>
                 <!-- The star is one button in one place: at rest it tells which connections are favourites, as in the narrow list. -->
-                <StackPanel Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Button x:Name="HomeFavoriteButton" Style="{StaticResource RowFavoriteButton}" Width="{DynamicResource IconButtonSize}" Height="{DynamicResource IconButtonSize}" Margin="0,0,4,0" Click="RowFavorite_Click">
-                        <Button.Tag>
-                            <MultiBinding Converter="{StaticResource IdInSetConverter}">
-                                <Binding Path="Id" />
-                                <Binding Path="DataContext.FavoriteIds" RelativeSource="{RelativeSource AncestorType=ListBox}" />
-                            </MultiBinding>
-                        </Button.Tag>
-                    </Button>
-                    <StackPanel x:Name="RowActions" Orientation="Horizontal" Visibility="Hidden">
+                <Button x:Name="HomeFavoriteButton" Grid.Column="5" Style="{StaticResource RowFavoriteButton}" Width="{DynamicResource IconButtonSize}" Height="{DynamicResource IconButtonSize}" VerticalAlignment="Center" Margin="0,0,4,0" Click="RowFavorite_Click">
+                    <Button.Tag>
+                        <MultiBinding Converter="{StaticResource IdInSetConverter}">
+                            <Binding Path="Id" />
+                            <Binding Path="DataContext.FavoriteIds" RelativeSource="{RelativeSource AncestorType=ListBox}" />
+                        </MultiBinding>
+                    </Button.Tag>
+                </Button>
+                <StackPanel x:Name="RowActions" Grid.Column="6" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Hidden">
                     <Button x:Name="RowConnectButton" Style="{StaticResource RowButton}" Content="Connect" Click="RowConnect_Click"
                             AutomationProperties.Name="{Binding Name, StringFormat='Connect to {0}'}" />
                     <Button x:Name="RowMoreButton" Style="{StaticResource IconButton}" Width="{DynamicResource IconButtonSize}" Height="{DynamicResource IconButtonSize}" Focusable="False" Margin="4,0,0,0" local:UiAssist.Icon="&#xE712;" Click="RowMore_Click"
                             ToolTip="More actions (Shift+F10)" AutomationProperties.Name="{Binding Name, StringFormat='More actions for {0}'}" />
-                    </StackPanel>
                 </StackPanel>
             </Grid>
             <DataTemplate.Triggers>
@@ -317,12 +317,12 @@
                     <Setter TargetName="HomeGroup" Property="Visibility" Value="Collapsed" />
                     <Setter TargetName="EnvironmentColumn" Property="Width" Value="{DynamicResource NarrowEnvironmentWidth}" />
                     <Setter TargetName="LastUsed" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="StatusColumn" Property="MinWidth" Value="{DynamicResource NarrowRowStatusWidth}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding DataContext.IsTightHome, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
                     <Setter TargetName="EnvironmentColumn" Property="Width" Value="0" />
                     <Setter TargetName="HomeEnvironment" Property="Visibility" Value="Collapsed" />
                     <Setter TargetName="HomeEnvironmentBelow" Property="Visibility" Value="Visible" />
-                    <Setter TargetName="HomeFavoriteButton" Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
                 <!-- Never used: no empty text for a screen reader to stop at. -->
                 <DataTrigger Binding="{Binding Text, ElementName=LastUsed}" Value=""><Setter TargetName="LastUsed" Property="Visibility" Value="Collapsed" /></DataTrigger>
@@ -357,6 +357,10 @@
                     </MultiDataTrigger.Conditions>
                     <Setter TargetName="HomeFavoriteButton" Property="Visibility" Value="Hidden" />
                 </MultiDataTrigger>
+                <!-- Last, so it holds for chosen rows too: the name needs the star's room. -->
+                <DataTrigger Binding="{Binding DataContext.IsTightHome, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
+                    <Setter TargetName="HomeFavoriteButton" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
     </Window.Resources>

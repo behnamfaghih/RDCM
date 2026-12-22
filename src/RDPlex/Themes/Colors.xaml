@@ -100,6 +100,8 @@
     <sys:Double x:Key="PanelMaxWidth">560</sys:Double>
     <GridLength x:Key="EnvironmentWidth">128</GridLength>
     <GridLength x:Key="NarrowEnvironmentWidth">104</GridLength>
+    <sys:Double x:Key="RowStatusWidth">118</sys:Double>
+    <sys:Double x:Key="NarrowRowStatusWidth">118</sys:Double>
 
     <!-- Spacing: 4 px base -->
     <sys:Double x:Key="Space1">4</sys:Double>

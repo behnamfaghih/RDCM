@@ -462,6 +462,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("Second review dialogs: each says which connection, what empty means and what will change, in words with one meaning", SecondReviewChecks.Dialogs);
     Run("Second review backup: notes are named as left out while they are, and the result says where the file is", SecondReviewChecks.Backup);
     Run("Third review lists: a command has one name and one icon, and a favourite is marked in Home's list too", ThirdReviewChecks.MainWindowLists);
+    Run("Third review star: it has its own room beside the longest status, also with Windows' largest text", ThirdReviewChecks.StarHasRoom);
     Run("Third review waiting: the status bar follows a session's line also from Home, and a wait says when it ends", ThirdReviewChecks.Waiting);
     Run("Third review dialogs: a template says what it sets, a dialog names its connections, and nothing is claimed that isn't so", ThirdReviewChecks.Dialogs);
     Run("Third review backup: it doesn't list passwords as left out, and says once that it's done", ThirdReviewChecks.Backup);

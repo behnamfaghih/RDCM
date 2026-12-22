@@ -62,6 +62,45 @@ internal static class ThirdReviewChecks
         Report(failed);
     });
 
+    /// <summary>A favourite's star has its own room beside the mark and the longest status, also with Windows' largest text.</summary>
+    public static void StarHasRoom()
+    {
+        var failed = new List<string>();
+        foreach (var size in new[] { 1, 1.5, TextScale.Largest })
+        {
+            LayoutAuditChecks.With("Light", size, () => HomeChecks.WithWindow((window, open) =>
+            {
+                var tab = open("Alpha");
+                typeof(MainWindow).GetMethod("ApplySnapshot", NonPublicInstance)!.Invoke(window, [tab,
+                    new RdpSessionSnapshot(1, RdpSessionState.Failed, RdpEndReason.None, "Synthetic", null, tab.Identity, new RdpFailureInfo(RdpFailureCategory.Unreachable, 516))]);
+                var attempts = typeof(MainWindow).GetProperty(nameof(MainWindow.LastAttempts))!;
+                var id = window.Profiles.Single(profile => profile.Name == "Alpha").Id;
+                attempts.SetValue(window, new Dictionary<Guid, ConnectionAttempt> { [id] = new() { ProfileId = id, At = DateTimeOffset.Now, Outcome = ConnectionAttempt.Failed } });
+                ((TabControl)window.FindName("WorkspaceTabs")).SelectedIndex = 0;
+                window.Width = 1900;
+                var list = (ListBox)window.FindName("ConnectionsList");
+                list.Items.Refresh();
+                list.SelectedIndex = -1;
+                HomeChecks.Idle(window);
+                var row = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(window.Profiles.Single(profile => profile.Id == id));
+                Rect Place(FrameworkElement element) => element.TransformToAncestor(row).TransformBounds(new Rect(element.RenderSize));
+                var star = HomeChecks.Descendants<Button>(row).Single(button => button.Name == "HomeFavoriteButton");
+                var status = HomeChecks.Descendants<StackPanel>(row).Single(panel => panel.Name == "RowStatus");
+                var words = string.Join(" ", HomeChecks.Descendants<TextBlock>(status).Where(text => text.IsVisible).Select(text => text.Text));
+                if (!star.IsVisible || !words.Contains("Couldn't connect", StringComparison.Ordinal)) failed.Add($"at {size:0.##} the row has no star or status to measure ({star.IsVisible}, {words})");
+                else if (Place(star).Right > Place(status).Left + 0.5) failed.Add($"at {size:0.##} the star ends at {Place(star).Right:0} and the status begins at {Place(status).Left:0}");
+                foreach (var width in new[] { 1900.0, 900 })
+                {
+                    window.Width = width;
+                    HomeChecks.Idle(window);
+                    var stars = HomeChecks.Descendants<Button>(list).Where(button => button is { Name: "HomeFavoriteButton", RenderSize.Width: > 0 }).Select(button => Math.Round(button.TranslatePoint(default, list).X)).Distinct().ToArray();
+                    if (stars.Length > 1) failed.Add($"at {size:0.##} and {width} wide the stars don't line up ({string.Join(", ", stars)})");
+                }
+            }));
+        }
+        Report(failed);
+    }
+
     /// <summary>The status bar follows a session's own line also after Home was opened, and a wait says when it ends.</summary>
     public static void Waiting() => HomeChecks.WithWindow((window, open) =>
     {
@@ -83,6 +122,11 @@ internal static class ThirdReviewChecks
         var headers = menu.Items.OfType<MenuItem>().Select(item => item.Header as string).ToArray();
         menu.IsOpen = false;
         Expect(headers.Contains("Try again") && !headers.Contains("Reconnect"), $"and its menu says it with the same words ({string.Join(", ", headers)})");
+
+        // What a screen reader hears in the menu of a Quick Connect session doesn't have its address either.
+        var temporary = new WorkspaceTab(SessionIdentity.ForQuickConnect(new("private.example.test", 3389, "")), null!);
+        var names = ((ContextMenu)typeof(MainWindow).GetMethod("CreateSessionContextMenu", NonPublicInstance)!.Invoke(window, [temporary])!).Items.OfType<MenuItem>().Select(AutomationProperties.GetName).ToArray();
+        Expect(names.Length > 5 && !names.Any(name => name.Contains("example.test", StringComparison.Ordinal)), $"the menu of a Quick Connect session keeps its address private ({string.Join(", ", names)})");
 
         tab.View!.WaitSwitch.IsChecked = true;
         LiveLabChecks.Pump(TimeSpan.FromMilliseconds(200));
@@ -155,6 +199,14 @@ internal static class ThirdReviewChecks
             Save(dialog);
             Expect(saved is { Display: null }, "off again leaves the display settings out, whatever the five say");
         });
+        // The key of a display setting, from another page, while the template sets none of them: the box that turns them on.
+        With(new TemplateEditorDialog("New template", []), dialog =>
+        {
+            var pages = (PageNavigator)typeof(TemplateEditorDialog).GetField("_pages", NonPublicInstance)!.GetValue(dialog)!;
+            Expect(pages.HandleKey(System.Windows.Input.Key.E, System.Windows.Input.ModifierKeys.Alt) && ((ListBox)dialog.FindName("PageList")).SelectedIndex == 1 &&
+                   ReferenceEquals(System.Windows.Input.FocusManager.GetFocusedElement(dialog), dialog.FindName("TemplateSetsDisplay")),
+                $"Alt+E leads to the Display page and its first usable field, not to {System.Windows.Input.FocusManager.GetFocusedElement(dialog)?.GetType().Name ?? "nothing"}");
+        });
         var full = new ConnectionTemplate(Guid.NewGuid(), "Synthetic", 3389, "Sydney") { Display = new ProfileDisplay { StartFullScreen = true }, Environment = "Production" };
         With(new TemplateEditorDialog("Edit template", [full], full) { Persist = Keep(template => saved = template) }, dialog =>
         {
@@ -182,6 +234,11 @@ internal static class ThirdReviewChecks
         Expect(plan.Rows.All(row => row.Line?.Contains("host.example.test", StringComparison.Ordinal) == true && row.Line.Contains("Sydney / Production", StringComparison.Ordinal) && !row.Line.Contains("recovery point", StringComparison.Ordinal)),
             $"Restore's rows say address, group and tags ({string.Join(" | ", plan.Rows.Select(row => $"{row.Action}: {row.Line}"))})");
         Expect(plan.Summary == "1 to add · 0 to replace · 1 to remove · 2 to keep", $"and its summary counts what stays ({plan.Summary})");
+
+        // Two spellings of one group read the same with room around the "/", so then they are shown as they are.
+        var spaced = new ConnectionProfile { Name = "Web 03", Host = "host.example.test", Group = "Sydney / Production" };
+        var move = ProfileChangePlan.MoveToGroup([spaced], [spaced.Id], "Sydney/Production").Rows.Single().Reason;
+        Expect(move.Contains("Sydney / Production → Sydney/Production", StringComparison.Ordinal), $"Move to group says what changes ({move})");
 
         // One way to say that a username can stay empty.
         const string user = @"Optional, e.g. DOMAIN\user";

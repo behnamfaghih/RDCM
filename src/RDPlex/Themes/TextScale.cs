@@ -19,7 +19,8 @@ internal static class TextScale
         ("FontSizeCaption", 12, 1), ("FontSizeBody", 14, 1), ("FontSizeIcon", 16, 0.8),
         ("FontSizeSubtitle", 18, 0.8), ("FontSizeTitle", 22, 0.6), ("FontSizeDisplay", 28, 0.5),
         ("TabStripHeight", 44, 0.5), ("IconButtonSize", 32, 0.36), ("HeaderButtonHeight", 36, 0.28), ("HomeNavigationWidth", 256, 0.35),
-        ("PanelMaxWidth", 560, 0.6)
+        ("PanelMaxWidth", 560, 0.6),
+        ("RowStatusWidth", 118, 0.8), ("NarrowRowStatusWidth", 118, 0.5)
     ];
 
     /// <summary>Columns that hold one word of text, such as an environment.</summary>
