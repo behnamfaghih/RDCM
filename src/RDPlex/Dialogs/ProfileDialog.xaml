@@ -16,7 +16,7 @@
         </Grid.RowDefinitions>
 
         <!-- The connection being edited: its name, address and environment follow the fields as they change. -->
-        <Grid x:Name="EditorHeader" Margin="24,20,24,16" MinHeight="56">
+        <Grid x:Name="EditorHeader" Margin="24,20,24,12" MinHeight="56">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />

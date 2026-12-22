@@ -105,6 +105,7 @@ internal static class FifthReviewChecks
                 Expect(!Find<TextBox>("WakeBroadcastBox").IsEnabled, "once it's left empty there's nothing to broadcast");
                 Type("WakeBroadcastBox", "192.0.2.255");
             }
+            else Console.WriteLine("  (not checked: emptying the broadcast address, because the window didn't get the keyboard)");
             Expect(Find<TextBox>("WakeBroadcastBox").IsEnabled, "a broadcast address without a MAC address can still be corrected");
             // As it was, so that closing asks nothing.
             Type("WakeBroadcastBox", "");
@@ -114,7 +115,7 @@ internal static class FifthReviewChecks
         With(new ExportDialog([plain], [plain]), dialog =>
         {
             var said = string.Join(" ", HomeChecks.Descendants<TextBlock>(dialog).Select(text => text.Text));
-            foreach (var part in new[] { "without group, environment, tags, notes, display or devices", "RDPlex can import them" }) Expect(said.Contains(part, StringComparison.Ordinal), $"exporting .rdp files says \"{part}\"");
+            foreach (var part in new[] { "without group, environment, tags, notes, Wake-on-LAN, display or devices", "RDPlex can import them" }) Expect(said.Contains(part, StringComparison.Ordinal), $"exporting .rdp files says \"{part}\"");
         });
 
         var tagged = new ConnectionProfile { Name = "SQL 01", Host = "sql01.example.test", Tags = ["sql"] };
@@ -128,10 +129,10 @@ internal static class FifthReviewChecks
         });
 
         // What the page promises about a .rdp file is what such a file holds.
-        var full = new ConnectionProfile { Name = "SQL 01", Host = "sql01.example.test", Username = @"CORP\ops", Group = "Sydney", Tags = ["payments"], Notes = "Synthetic note", Gateway = new() { Host = "gateway.example.test" } };
+        var full = new ConnectionProfile { Name = "SQL 01", Host = "sql01.example.test", Username = @"CORP\ops", Group = "Sydney", Tags = ["payments"], Notes = "Synthetic note", Environment = "Staging", WakeOnLan = new() { MacAddress = "02-00-5E-10-00-01" }, Gateway = new() { Host = "gateway.example.test" } };
         var file = RdpFileExport.Content(full);
         Expect(new[] { "sql01.example.test", "ops", "gateway.example.test" }.All(part => file.Contains(part, StringComparison.Ordinal)), "a .rdp file has the address, the user name and the gateway");
-        Expect(!new[] { "Sydney", "payments", "Synthetic note" }.Any(part => file.Contains(part, StringComparison.Ordinal)), "and no group, tag or note");
+        Expect(!new[] { "Sydney", "payments", "Synthetic note", "Staging", "00-5E-10" }.Any(part => file.Contains(part, StringComparison.Ordinal)), "and no group, tag, note, environment or network card");
 
         var unset = new SecurityDetailsDialog(SecurityChecks.Usual(SessionIdentity.Capture(plain)));
         With(unset, () =>

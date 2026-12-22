@@ -203,6 +203,8 @@ public partial class MainWindow
     {
         section.Content = _onHome ? label : $"{label} · {count}";
         UiAssist.SetDetail(section, $"{count}");
+        // Voice control finds it by its word; the number is told apart, once.
+        AutomationProperties.SetName(section, ReferenceEquals(section, ShowAllButton) ? "All connections" : label);
         AutomationProperties.SetHelpText(section, $"{count} connection{(count == 1 ? "" : "s")}");
     }
 
@@ -258,7 +260,7 @@ public partial class MainWindow
         var label = SessionLabel(tab);
         if (tab.SeparateWindow is not null)
         {
-            SetStatus($"{label} (own window): {message}", "Show window", $"Show {label} window", () => ShowSeparateWindow(tab));
+            SetStatus($"{label} (own window): {message}", "Show window", $"Show window: {label}", () => ShowSeparateWindow(tab));
             return;
         }
         SetStatus($"{label} (background tab): {message}", "Show tab", $"Show tab: {label}",

@@ -644,7 +644,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         AllowTabDrag(tab);
 
         view.StatusTextBlock.SetBinding(TextBlock.TextProperty, new Binding(nameof(WorkspaceTab.Status)) { Source = tab });
-        AutomationProperties.SetHelpText(view.StatusTextBlock, $"{identity.Name} session status");
+        AutomationProperties.SetHelpText(view.StatusTextBlock, $"{SessionLabel(tab)} session status");
 
         view.SetIdentity(SessionLabel(tab), identity);
         view.MoreButton.Click += (_, _) => ShowSessionMenu(tab, view.MoreButton);
@@ -669,10 +669,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         view.PanelPrimaryButton.Click += ReconnectTab_Click;
         view.PanelCancelButton.Tag = tab;
         view.PanelCancelButton.Click += DisconnectTab_Click;
-        AutomationProperties.SetName(view.PanelCancelButton, $"Cancel connecting to {identity.Name}");
+        AutomationProperties.SetName(view.PanelCancelButton, $"Cancel connecting to {SessionLabel(tab)}");
         view.PanelCloseButton.Tag = tab;
         view.PanelCloseButton.Click += CloseTab_Click;
-        AutomationProperties.SetName(view.PanelCloseButton, $"Close tab: {identity.Name}");
+        AutomationProperties.SetName(view.PanelCloseButton, $"Close tab: {SessionLabel(tab)}");
         view.StatusMessage += message => StatusText.Text = message;
         WireRecovery(tab);
 
@@ -681,7 +681,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         resolutionPicker.DisplayMemberPath = nameof(RemoteResolution.Label);
         resolutionPicker.SelectedItem = startResolution;
         resolutionPicker.Tag = tab;
-        AutomationProperties.SetName(resolutionPicker, $"Resolution for {identity.Name} remote session");
+        AutomationProperties.SetName(resolutionPicker, $"Resolution for {SessionLabel(tab)} remote session");
         resolutionPicker.SelectionChanged += ResolutionPicker_SelectionChanged;
         tab.ResolutionPicker = resolutionPicker;
 
@@ -690,7 +690,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         scalePicker.DisplayMemberPath = nameof(RemoteScale.Label);
         scalePicker.SelectedItem = startScale;
         scalePicker.Tag = tab;
-        AutomationProperties.SetName(scalePicker, $"DPI scale for {identity.Name} remote session");
+        AutomationProperties.SetName(scalePicker, $"DPI scale for {SessionLabel(tab)} remote session");
         scalePicker.SelectionChanged += ScalePicker_SelectionChanged;
         tab.ScalePicker = scalePicker;
 
@@ -837,7 +837,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             Tag = tab,
             ToolTip = "Close tab (Ctrl+W)"
         };
-        AutomationProperties.SetName(closeButton, $"Close {identity.Name} session tab");
+        AutomationProperties.SetName(closeButton, $"Close {SessionLabel(tab)} session tab");
         closeButton.Click += CloseTab_Click;
         header.Children.Add(closeButton);
         return header;

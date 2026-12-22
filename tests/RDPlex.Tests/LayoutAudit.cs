@@ -209,8 +209,8 @@ internal static class LayoutAudit
         foreach (var item in items)
         {
             if (item.Element is not ButtonBase { Content: string content } button || !content.Any(char.IsLetter)) continue;
-            // The access key's mark and the dots of a command that asks for more aren't spoken.
-            var words = content.Replace("_", "").TrimEnd('…', '.').Trim();
+            // The access key's mark, a number after the words and the dots of a command that asks for more aren't spoken.
+            var words = content.Replace("_", "").Split(" · ")[0].TrimEnd('…', '.').Trim();
             var name = UIElementAutomationPeer.CreatePeerForElement(button)?.GetName() ?? "";
             if (!name.Contains(words, StringComparison.CurrentCultureIgnoreCase)) found.Add($"button named differently from its words: \"{words}\" is called \"{name}\"");
         }

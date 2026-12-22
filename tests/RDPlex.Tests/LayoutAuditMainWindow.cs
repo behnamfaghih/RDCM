@@ -233,6 +233,18 @@ internal static class LayoutAuditMainWindow
             "a favourite's row has its star (with large text only once the window is wide enough) and the mark of its failed session " +
             $"(mark: {mark?.State ?? "none"}, star: {star.Tag} {star.Visibility}, pointer on it: {pointed}, then {failed.IsMouseOver}, keyboard in it: {failed.IsKeyboardFocusWithin})");
         Look("Home with a failed session");
+        // Go to… with the open sessions only: a longer name than its row has room for is in its tooltip.
+        Invoke(window, "ShowCommandPalette", [typeof(string), typeof(bool)], "", false);
+        var sessions = window.OwnedWindows.OfType<CommandPalette>().Single();
+        try
+        {
+            sessions.ShowSessions();
+            Audit(sessions, "Go to, open sessions", amount, scales, found);
+            var titles = HomeChecks.Descendants<ListBoxItem>(sessions).Where(row => row is { IsVisible: true, DataContext: SessionPaletteRow }).ToArray();
+            Check(titles.Length > 0 && titles.All(row => HomeChecks.Descendants<TextBlock>(row).Any(text => text.ToolTip is string tip && tip.StartsWith(((SessionPaletteRow)row.DataContext).Title, StringComparison.Ordinal))),
+                "every open session in Go to… has its whole name in a tooltip");
+        }
+        finally { sessions.Close(); }
         list.IsHitTestVisible = true;
         tabs.SelectedItem = session;
         LayoutAuditWindows.Idle(window);

@@ -73,6 +73,7 @@ internal sealed class SessionPaletteRow(PaletteSession session) : INotifyPropert
     public string Title => Session.Name;
     public string Subtitle => Session.StateLabel + (Session.IsCurrent ? " · Current" : "") +
         (Session.IsTemporary ? " · Temporary" : "");
+    public string Tip => $"{Title}\n{Subtitle}";
     public string Icon => "\uE8A7";
     public string Label => $"Tab {Session.TabNumber}";
     public string? Shortcut => null;

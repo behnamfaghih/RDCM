@@ -174,7 +174,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
         StateHint.Text = hint ?? "";
         StateHint.Visibility = hint is null ? Visibility.Collapsed : Visibility.Visible;
         PanelPrimaryButton.Content = primaryLabel;
-        AutomationProperties.SetName(PanelPrimaryButton, $"{primaryLabel}: {snapshot.Identity.Name}");
+        AutomationProperties.SetName(PanelPrimaryButton, SessionName.Text.Length > 0 ? $"{primaryLabel}: {SessionName.Text}" : primaryLabel);
         PanelPrimaryButton.Visibility = canRetry ? Visibility.Visible : Visibility.Collapsed;
         PanelCloseButton.Visibility = canRetry && !failed ? Visibility.Visible : Visibility.Collapsed;
         PanelCancelButton.Visibility = canCancel ? Visibility.Visible : Visibility.Collapsed;
