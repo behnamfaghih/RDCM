@@ -18,9 +18,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Hosted runners only: this script writes RDCM data for the current account.' }
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Hosted runners only: this script writes RDPlex data for the current account.' }
 $dataDirectory = Join-Path $env:LOCALAPPDATA 'RDCM'
-if (Test-Path -LiteralPath $dataDirectory) { throw "$dataDirectory already exists; this script only seeds an account that has never run RDCM." }
+if (Test-Path -LiteralPath $dataDirectory) { throw "$dataDirectory already exists; this script only seeds an account that has never run RDPlex." }
 $RdcmPath = (Resolve-Path -LiteralPath $RdcmPath).Path
 New-Item -ItemType Directory -Force -Path $EvidenceDirectory | Out-Null
 
@@ -163,7 +163,7 @@ $started = [DateTime]::UtcNow.AddSeconds(-2)
 $process = Start-Process -FilePath $RdcmPath -PassThru
 $failures = @()
 try {
-    $window = Wait-For { $process.Refresh(); if ($process.HasExited) { throw "RDCM exited with $($process.ExitCode)." }; [long]$process.MainWindowHandle } 60 'the RDCM window'
+    $window = Wait-For { $process.Refresh(); if ($process.HasExited) { throw "RDPlex exited with $($process.ExitCode)." }; [long]$process.MainWindowHandle } 60 'the RDPlex window'
     $summary.windowTitle = $process.MainWindowTitle
     try { $summary.explicitAppUserModelId = [RdcmShellWindow]::AppUserModelId($window) }
     catch { $summary.explicitAppUserModelId = "unreadable: $($_.Exception.Message)" }
@@ -171,11 +171,11 @@ try {
     $file = Wait-For {
         Get-Destinations | Where-Object { $_.LastWriteTimeUtc -ge $started -and
             (Test-Contains (Get-Texts (Read-Bytes $_.FullName)) $profiles[1].Name) } | Select-Object -First 1
-    } 60 'a CustomDestinations file with RDCM entries'
+    } 60 'a CustomDestinations file with RDPlex entries'
     Start-Sleep -Seconds 2
     $changed = @(Get-Destinations | Where-Object { $_.LastWriteTimeUtc -ge $started })
     $holding = @($changed | Where-Object { Test-Contains (Get-Texts (Read-Bytes $_.FullName)) $profiles[1].Name })
-    if ($holding.Count -ne 1) { $failures += "Expected one file with RDCM entries, found $($holding.Count)." }
+    if ($holding.Count -ne 1) { $failures += "Expected one file with RDPlex entries, found $($holding.Count)." }
 
     $bytes = [System.IO.File]::ReadAllBytes($file.FullName)
     Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $EvidenceDirectory $file.Name)
@@ -221,4 +221,4 @@ if ($failures.Count -gt 0) {
     $failures | ForEach-Object { Write-Host "FAIL $_" }
     exit 1
 }
-Write-Host "PASS RDCM's jump list is registered in $($summary.file.name) with its favourites and recent connection, names only."
+Write-Host "PASS RDPlex's jump list is registered in $($summary.file.name) with its favourites and recent connection, names only."

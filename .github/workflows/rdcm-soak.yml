@@ -1,4 +1,4 @@
-name: RDCM soak (opt-in)
+name: RDPlex soak (opt-in)
 
 # Phase 7 reliability: a disposable GitHub-hosted runner becomes its own Remote Desktop host, exactly as in the live lab
 # (.github/scripts/Initialize-RdcmLiveLab.ps1: a throwaway local account with a password generated and masked inside the
@@ -92,7 +92,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rdcm-soak-${{ github.run_id }}-${{ github.run_attempt }}
+          name: rdplex-soak-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/rdcm-soak-${{ github.run_id }}-${{ github.run_attempt }}/
           if-no-files-found: warn
           retention-days: 30

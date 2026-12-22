@@ -31,7 +31,7 @@ Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
-    throw 'Refused: this script opens RDCM windows on the desktop and runs a downloaded scanner. It runs only on a GitHub-hosted runner.'
+    throw 'Refused: this script opens RDPlex windows on the desktop and runs a downloaded scanner. It runs only on a GitHub-hosted runner.'
 }
 
 # Pinned on 17 Dec 2026 (L7): release v2.4.2 of github.com/microsoft/axe-windows, asset AxeWindowsCLI-2.4.2.zip
@@ -137,13 +137,13 @@ try {
 
     $testsOut = Join-Path $work 'tests'
     & dotnet build (Join-Path $repo 'tests\RDPlex.Tests\RDPlex.Tests.csproj') -c Release --nologo -o $testsOut *> (Join-Path $LogRoot 'tests-build.log')
-    if ($LASTEXITCODE -ne 0) { throw "BUILD: RDCM.Tests build failed ($LASTEXITCODE); see tests-build.log" }
+    if ($LASTEXITCODE -ne 0) { throw "BUILD: RDPlex.Tests build failed ($LASTEXITCODE); see tests-build.log" }
     $testsExe = Join-Path $testsOut 'RDPlex.Tests.exe'
     if (-not (Test-Path -LiteralPath $testsExe)) { throw "BUILD: $testsExe not found" }
     $dirty = git -C $repo status --porcelain --untracked-files=no
     if ($LASTEXITCODE -ne 0) { throw "BUILD: git status failed ($LASTEXITCODE)" }
     if ($dirty) { throw "BUILD: tracked files changed during the build: $($dirty -join '; ')" }
-    Step 'RDCM.Tests built (Release) outside the checkout; tracked files unchanged.'
+    Step 'RDPlex.Tests built (Release) outside the checkout; tracked files unchanged.'
 
     $signals = Join-Path $work 'signals'
     New-Item -ItemType Directory -Path $signals | Out-Null
@@ -162,7 +162,7 @@ try {
         }
         if (-not (Test-Path -LiteralPath "$stem.ready")) {
             if (Test-Path -LiteralPath $finished) { break }
-            if ($scanHost.Process.HasExited) { throw "HOST_STOPPED: RDCM.Tests exited ($($scanHost.Process.ExitCode)) before surface $index; see host-output.log" }
+            if ($scanHost.Process.HasExited) { throw "HOST_STOPPED: RDPlex.Tests exited ($($scanHost.Process.ExitCode)) before surface $index; see host-output.log" }
             throw "HOST_TIMEOUT: surface $index wasn't shown within $ScanTimeoutSeconds s; see host-output.log"
         }
 
@@ -198,8 +198,8 @@ try {
 
     $announced = [int](Get-Content -LiteralPath $finished -Raw)
     if ($announced -ne $surfaces.Count -or $surfaces.Count -eq 0) { $failures.Add("HOST: announced $announced surfaces, scanned $($surfaces.Count)") }
-    if (-not $scanHost.Process.WaitForExit(60000)) { $failures.Add('HOST: RDCM.Tests did not exit within 60 s after the last scan') }
-    elseif ($scanHost.Process.ExitCode -ne 0) { $failures.Add("HOST: RDCM.Tests exited $($scanHost.Process.ExitCode); see host-output.log") }
+    if (-not $scanHost.Process.WaitForExit(60000)) { $failures.Add('HOST: RDPlex.Tests did not exit within 60 s after the last scan') }
+    elseif ($scanHost.Process.ExitCode -ne 0) { $failures.Add("HOST: RDPlex.Tests exited $($scanHost.Process.ExitCode); see host-output.log") }
     $withErrors = @($surfaces | Where-Object { $_.errorCount -gt 0 } | ForEach-Object { "$($_.surface) ($($_.errorCount))" })
     if ($withErrors) { $failures.Add("AXE_ERRORS: $($withErrors -join ', '); triage them (summary.md, ACCESSIBILITY.md)") }
     if ($failures.Count -gt 0) { throw ($failures -join ' | ') }
@@ -234,7 +234,7 @@ finally {
     $summary | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $LogRoot 'summary.json') -Encoding utf8
 
     $markdown = @(
-        "## RDCM Axe.Windows scan: $($summary.result)"
+        "## RDPlex Axe.Windows scan: $($summary.result)"
         "Axe.Windows CLI $AxeVersion (SHA-256 ``$AxeSha256``). Image $($summary.imageOS) $($summary.imageVersion), $($summary.osVersion). " +
             "Run $($summary.runId) attempt $($summary.runAttempt), commit $($summary.commit)."
         if ($summary.Contains('error')) { ''; "Error: $($summary.error)" }

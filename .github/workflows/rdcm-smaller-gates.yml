@@ -1,4 +1,4 @@
-name: RDCM smaller gates (opt-in)
+name: RDPlex smaller gates (opt-in)
 
 # PLAN L8, on hosted runners only (each VM is discarded afterwards).
 # G8: mstsc itself saves .rdp files with RD Gateway settings (.github/scripts/New-RdcmGatewayFixtures.ps1). They are the
@@ -48,7 +48,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rdcm-mstsc-gateway-${{ github.run_id }}-${{ github.run_attempt }}
+          name: rdplex-mstsc-gateway-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/rdcm-mstsc-gateway/
           if-no-files-found: warn
           retention-days: 14
@@ -67,9 +67,9 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Build RDCM
+      - name: Build RDPlex
         run: dotnet build .\src\RDPlex\RDPlex.csproj -c Release --nologo
-      - name: Start RDCM and read its jump list registration
+      - name: Start RDPlex and read its jump list registration
         timeout-minutes: 5
         run: |
           ./.github/scripts/Test-RdcmJumpList.ps1 `
@@ -79,7 +79,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rdcm-jump-list-${{ github.run_id }}-${{ github.run_attempt }}
+          name: rdplex-jump-list-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/rdcm-jump-list/
           if-no-files-found: warn
           retention-days: 14

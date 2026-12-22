@@ -25,7 +25,7 @@ If you reserved the second name, the display name in `installer/msix/AppxManifes
 
 ## 3. Build the upload package
 
-1. In GitHub: **Actions > RDCM Microsoft Store package (MSIX) > Run workflow**, on `main` (or on the release tag's commit).
+1. In GitHub: **Actions > RDPlex Microsoft Store package (MSIX) > Run workflow**, on `main` (or on the release tag's commit).
 2. When it finishes, download the artifact `RDPlex-<version>-msix-store-upload`. It holds `RDPlex-<version>-win-x64-store.msix` and its `.sha256` (both named `RDCM-<version>-...` up to 2.4.0). If the file name ends in `-preview.msix`, the variables from step 2 weren't picked up, and Partner Center will reject it.
 3. The same run installs a test-signed copy on a disposable runner after the GitHub MSI, connects it to the runner's own Remote Desktop host, and checks the data copy, removal and reinstall. Its log should end with every MSIX check passed.
 
@@ -89,7 +89,7 @@ Skipped: 2.2.0 went live on 21 December 2026, after 2.5.0 was released, so the n
 2. **Add an Entra application** ([how](https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/overview-users-groups-azure-ad-applications)): **Account settings > User management > Microsoft Entra applications > Add Microsoft Entra application**. Give it the **Manager** role. Open it and add a new key: note the client ID and the key (the client secret). The key is shown only once.
 3. **Seller ID:** shown under **Account settings > Legal info**, on the **Developer** tab.
 4. **GitHub secrets** (**Settings > Secrets and variables > Actions > Secrets**): `AZURE_AD_TENANT_ID`, `AZURE_AD_APPLICATION_CLIENT_ID`, `AZURE_AD_APPLICATION_SECRET` and `SELLER_ID`. **Variable:** `STORE_PRODUCT_ID`, beside the three identity variables from step 2.
-5. Publish the next GitHub release, or run **Actions > RDCM Microsoft Store submission (optional) > Run workflow** with its tag. The job builds the package from that tag, turns the CLI's usage data collection off, and submits. Add release notes in Partner Center if you want them. Prereleases are skipped. This workflow hasn't run end to end yet, because it needs your account: watch its first run, and if `msstore publish` fails, submit the package attached to the run by hand and open an issue with the log.
+5. Publish the next GitHub release, or run **Actions > RDPlex Microsoft Store submission (optional) > Run workflow** with its tag. The job builds the package from that tag, turns the CLI's usage data collection off, and submits. Add release notes in Partner Center if you want them. Prereleases are skipped. This workflow hasn't run end to end yet, because it needs your account: watch its first run, and if `msstore publish` fails, submit the package attached to the run by hand and open an issue with the log.
 
 Keys expire. When the key does, add a new one and update `AZURE_AD_APPLICATION_SECRET`.
 

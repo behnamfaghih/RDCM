@@ -385,14 +385,14 @@ function Start-Rdcm([string] $Step, $Pkg) {
     $p = Start-Process -FilePath $Pkg.Exe -PassThru; $null = $p.Handle
     $script:apps.Add($p)   # tracked from launch, so cleanup always has this process object
     $shown = Wait-Until { $p.Refresh(); $p.HasExited -or $p.MainWindowHandle -ne 0 } 90
-    Check "${Step}: RDCM window shown within 90 s" ($shown -and -not $p.HasExited -and $p.MainWindowHandle -ne 0)
-    Check "${Step}: RDCM finished starting (input idle within 30 s)" ($p.WaitForInputIdle(30000))
+    Check "${Step}: app window shown within 90 s" ($shown -and -not $p.HasExited -and $p.MainWindowHandle -ne 0)
+    Check "${Step}: app finished starting (input idle within 30 s)" ($p.WaitForInputIdle(30000))
     $p
 }
 function Stop-Rdcm([string] $Step, $P) {
     [void]$P.CloseMainWindow()
     $closed = $P.WaitForExit(60000)
-    Check "${Step}: RDCM closed normally within 60 s" ($closed -and $P.ExitCode -eq 0) "exit $(if ($closed) { $P.ExitCode } else { 'none' })"
+    Check "${Step}: app closed normally within 60 s" ($closed -and $P.ExitCode -eq 0) "exit $(if ($closed) { $P.ExitCode } else { 'none' })"
 }
 function Get-ProfileList($P) {
     Find-Element ($UiaElement::FromHandle($P.MainWindowHandle)) 'Connection profiles' $CT::List
@@ -411,7 +411,7 @@ function Assert-ProfilesListed([string] $Step, $P) {
 function Assert-NoRdcmDialog([string] $Step, $P) {
     $extra = @(Get-OtherWindows $P.Id $P.MainWindowHandle)
     $detail = @($extra | ForEach-Object { "'$([RdcmResiduals.Native]::Title($_))' $(Save-WindowImage $_ 'rdcm-unexpected-window')" }) -join '; '
-    Check "${Step}: no RDCM dialog open" ($extra.Count -eq 0) $detail
+    Check "${Step}: no app dialog open" ($extra.Count -eq 0) $detail
 }
 
 # --- Installer windows: read, capture and answer each one as it opens ----------------------------------------------
@@ -597,7 +597,7 @@ try {
         $script:step = '6u'
         $uninstall = Start-Msi 'uninstall' "/x $($candidate.Code)" '/qn'
         Wait-Msi $uninstall 0
-        Check 'No RDCM product installed' (@($packages | Where-Object { $wi.ProductState($_.Code) -eq 5 }).Count -eq 0)
+        Check 'No RDPlex or RDCM product installed' (@($packages | Where-Object { $wi.ProductState($_.Code) -eq 5 }).Count -eq 0)
         Check 'Install folder removed' (-not (Test-Path -LiteralPath $installDir))
         Assert-Data 'Uninstall'
         Check 'Upgrade checkpoint kept by the uninstall' (@(Get-ChildItem -LiteralPath (Join-Path $recovery 'before-1.9.0') -Filter '*.json' -File).Count -eq 1)
@@ -691,7 +691,7 @@ finally {
         $outcome = if (@($rows | Where-Object Outcome -eq 'FAIL').Count) { 'FAIL' } elseif ($rows.Count) { 'PASS' } else { 'NOT RUN' }
         "| $id | $($StepTitles[$id]) | $outcome |"
     }
-    $summary = @("## RDCM installer residuals: $Scenario", '', '| Step | Work | Outcome |', '|---|---|---|') + @($steps) +
+    $summary = @("## RDPlex installer residuals: $Scenario", '', '| Step | Work | Outcome |', '|---|---|---|') + @($steps) +
         @('', '| Outcome | Step | Check | Detail |', '|---|---|---|---|') +
         @($results | Where-Object Outcome -ne 'PASS' | ForEach-Object { "| $($_.Outcome) | $($_.Step) | $($_.Check) | $($_.Detail -replace '\|', '/') |" }) +
         @('', 'Windows seen while msiexec ran (prompts.json, screenshots/):', '') +

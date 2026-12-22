@@ -1,4 +1,4 @@
-name: RDCM Microsoft Store package (MSIX)
+name: RDPlex Microsoft Store package (MSIX)
 
 # TD-12. Builds the unsigned Store upload package with the Windows SDK's MakePri and MakeAppx. Its identity comes from
 # the repository variables STORE_IDENTITY_NAME, STORE_PUBLISHER and STORE_PUBLISHER_DISPLAY_NAME (Partner Center's
@@ -153,7 +153,7 @@ jobs:
         if: always() && steps.lab.outcome != 'skipped'
         uses: actions/upload-artifact@v4
         with:
-          name: rdcm-msix-${{ github.run_id }}-${{ github.run_attempt }}
+          name: rdplex-msix-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/rdcm-msix-${{ github.run_id }}-${{ github.run_attempt }}/
           if-no-files-found: warn
           retention-days: 14
