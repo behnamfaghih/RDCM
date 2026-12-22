@@ -59,6 +59,7 @@ public static class MonitorLayout
 {
     public static IReadOnlyList<MonitorDescription> GetMonitors()
     {
+        if (Simulated is { } layout) return layout.Monitors;
         var monitors = new List<MonitorDescription>();
         EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (monitor, _, _, _) =>
         {
@@ -91,32 +92,6 @@ public static class MonitorLayout
             ? new Dpi((int)dpiX)
             : GetSystemDpi();
         return new MonitorDescription(info.Monitor.ToRectangle(), info.Work.ToRectangle(), dpi, (info.Flags & MonitorInfoPrimary) != 0);
-    }
-
-    /// <summary>
-    /// Centres a window without an owner on the monitor with the mouse pointer. WPF's CenterScreen sizes the window at the
-    /// DPI it was created at before moving it, so on a monitor with a different scale it can open too large and partly
-    /// off-screen. The window is moved to the monitor before it is shown (Windows then rescales it for that monitor's
-    /// DPI) and centred again once it has its final size.
-    /// </summary>
-    public static void CenterOnMonitorWithCursor(System.Windows.Window window)
-    {
-        window.WindowStartupLocation = System.Windows.WindowStartupLocation.Manual;
-        void Center()
-        {
-            var handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
-            if (handle == IntPtr.Zero || GetMonitorAtCursor() is not { } monitor || !GetWindowRect(handle, out var rect))
-            {
-                return;
-            }
-            var area = monitor.WorkArea;
-            var width = Math.Min(rect.Right - rect.Left, area.Width);
-            var height = Math.Min(rect.Bottom - rect.Top, area.Height);
-            SetWindowPos(handle, IntPtr.Zero, area.Left + (area.Width - width) / 2, area.Top + (area.Height - height) / 2, 0, 0,
-                SwpNoSize | SwpNoZOrder | SwpNoActivate);
-        }
-        window.SourceInitialized += (_, _) => Center();
-        window.Loaded += (_, _) => Center();
     }
 
     /// <summary>The system DPI: the primary monitor's DPI when the user signed in (what system-aware programs use).</summary>
@@ -166,14 +141,31 @@ public static class MonitorLayout
         }
     }
 
-    internal static void KeepInsideMonitorWorkArea(System.Windows.Window window)
+    /// <summary>The monitor that holds most of these bounds, or the nearest one when they are off every screen.</summary>
+    internal static MonitorDescription? MonitorNearest(Rectangle bounds)
     {
-        var handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
-        if (GetWorkAreaForWindow(handle) is not { } monitor || !GetWindowRect(handle, out var bounds))
-            return;
-        PositionAtTopCenter(window, monitor.WorkArea, new System.Windows.Point((bounds.Left + bounds.Right) / 2d, bounds.Top));
+        if (Simulated is { } layout)
+        {
+            return layout.Monitors.MaxBy(monitor => Rectangle.Intersect(monitor.Bounds, bounds) is var shared ? (long)shared.Width * shared.Height : 0);
+        }
+        var rect = new NativeRect { Left = bounds.Left, Top = bounds.Top, Right = bounds.Right, Bottom = bounds.Bottom };
+        return Describe(MonitorFromRect(ref rect, MonitorDefaultToNearest));
     }
 
+    /// <summary>A window's bounds in physical screen pixels.</summary>
+    internal static Rectangle GetBounds(IntPtr hwnd) => GetWindowRect(hwnd, out var rect) ? rect.ToRectangle() : Rectangle.Empty;
+
+    /// <summary>Moves a window without resizing or activating it. Windows changes its scale on the way when the monitor has another one.</summary>
+    internal static void Move(IntPtr hwnd, System.Drawing.Point position)
+    {
+        SetWindowPos(hwnd, IntPtr.Zero, position.X, position.Y, 0, 0, SwpNoSize | SwpNoZOrder | SwpNoActivate);
+        Simulated?.Moved(hwnd);
+    }
+
+    /// <summary>Checks only: another monitor layout than this machine's, and what Windows would do when a window moves in it.</summary>
+    internal static SimulatedMonitors? Simulated { get; set; }
+
+    internal sealed record SimulatedMonitors(IReadOnlyList<MonitorDescription> Monitors, Action<IntPtr> Moved);
 
     private const int MonitorDpiTypeEffective = 0;
     private const uint MonitorInfoPrimary = 1;
@@ -182,25 +174,6 @@ public static class MonitorLayout
     private const uint SwpNoSize = 0x0001;
     private const uint SwpNoZOrder = 0x0004;
     private const uint SwpNoActivate = 0x0010;
-
-    /// <summary>
-    /// Keeps a window no taller than the work area of the monitor it is on, in the window's own device-independent
-    /// units (SystemParameters.WorkArea describes only the primary monitor). Updated when the window moves to a monitor
-    /// with a different scale.
-    /// </summary>
-    public static void LimitHeightToMonitorWorkArea(System.Windows.Window window)
-    {
-        void Update()
-        {
-            var handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
-            if (GetWorkAreaForWindow(handle) is { } monitor)
-            {
-                window.MaxHeight = monitor.Dpi.ToLogical(monitor.WorkArea.Height);
-            }
-        }
-        window.SourceInitialized += (_, _) => Update();
-        window.DpiChanged += (_, _) => Update();
-    }
 
     private delegate bool MonitorEnumProc(IntPtr monitor, IntPtr hdc, IntPtr clip, IntPtr data);
 
@@ -232,6 +205,9 @@ public static class MonitorLayout
 
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromRect(ref NativeRect rect, uint flags);
 
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromPoint(NativePoint point, uint flags);

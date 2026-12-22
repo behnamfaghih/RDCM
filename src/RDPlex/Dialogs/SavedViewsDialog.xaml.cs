@@ -33,7 +33,7 @@ public partial class SavedViewsDialog : Window
         _tags = tags;
         InitializeComponent();
         ThemeManager.TrackWindow(this);
-        MonitorLayout.LimitHeightToMonitorWorkArea(this);
+        WindowPlacer.TrackDialog(this);
         UpdateList(selected);
         Loaded += (_, _) => FocusSelection();
     }

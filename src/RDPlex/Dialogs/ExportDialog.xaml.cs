@@ -24,7 +24,7 @@ public partial class ExportDialog : Window
     {
         InitializeComponent();
         ThemeManager.TrackWindow(this);
-        MonitorLayout.LimitHeightToMonitorWorkArea(this);
+        WindowPlacer.TrackDialog(this);
         _all = all;
         _selected = selected;
         AllOption.Content = $"_All connections ({all.Count})";

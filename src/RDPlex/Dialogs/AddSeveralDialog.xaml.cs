@@ -23,7 +23,7 @@ public partial class AddSeveralDialog : Window
     {
         InitializeComponent();
         ThemeManager.TrackWindow(this);
-        MonitorLayout.LimitHeightToMonitorWorkArea(this);
+        WindowPlacer.TrackDialog(this);
         GroupBox.ItemsSource = groups;
         GroupBox.Text = DefaultGroup;
         AutomationProperties.SetHelpText(ComputersBox, ComputersHelp.Text);

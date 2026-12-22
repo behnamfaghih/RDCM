@@ -24,12 +24,12 @@ public partial class MainWindow
         var preview = new Window
         {
             Owner = this, Title = "RDPlex demo · Simulated session", Content = view,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false,
+            ShowInTaskbar = false,
             Width = 960, Height = 540, MinWidth = 400, MinHeight = 320,
             Style = (Style)FindResource("AppWindowStyle")
         };
         ThemeManager.TrackWindow(preview);
-        MonitorLayout.LimitHeightToMonitorWorkArea(preview);
+        WindowPlacer.TrackDialog(preview);
         view.SetEnvironment(identity.Environment);
         view.SecurityButton.Visibility = view.AppControlsButton.Visibility = Visibility.Collapsed;
         view.FullScreenButton.Visibility = view.ReconnectButton.Visibility = Visibility.Collapsed;

@@ -21,7 +21,7 @@ public partial class TemplateEditorDialog : Window
     {
         InitializeComponent();
         ThemeManager.TrackWindow(this);
-        MonitorLayout.LimitHeightToMonitorWorkArea(this);
+        WindowPlacer.TrackDialog(this);
         Title = title;
         _existing = existing;
         _id = seed?.Id ?? Guid.NewGuid();

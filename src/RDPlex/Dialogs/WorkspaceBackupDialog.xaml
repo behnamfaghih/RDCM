@@ -1,8 +1,7 @@
 <Window x:Class="RDCM.WorkspaceBackupDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Create workspace backup" Width="530" Height="550" MinWidth="400" MinHeight="305"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Title="Create workspace backup" Width="530" Height="550" MinWidth="400" MinHeight="305" ShowInTaskbar="False"
         Style="{StaticResource AppWindowStyle}">
     <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions>

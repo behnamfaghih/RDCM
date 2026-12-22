@@ -19,7 +19,7 @@ public partial class TagManagerDialog : Window
         _change = change;
         InitializeComponent();
         ThemeManager.TrackWindow(this);
-        MonitorLayout.LimitHeightToMonitorWorkArea(this);
+        WindowPlacer.TrackDialog(this);
         UpdateTags();
         Loaded += (_, _) => FocusSelection();
     }

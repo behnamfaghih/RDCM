@@ -17,7 +17,7 @@ public partial class ConnectionCheckDialog : Window
     {
         InitializeComponent();
         ThemeManager.TrackWindow(this);
-        MonitorLayout.LimitHeightToMonitorWorkArea(this);
+        WindowPlacer.TrackDialog(this);
         _batch = new ConnectionCheckBatch(profiles, probe);
         Title = Heading.Text = profiles.Count == 1 ? "Check connection" : $"Check {profiles.Count} connections";
         ResultsList.ItemsSource = _batch.Rows;

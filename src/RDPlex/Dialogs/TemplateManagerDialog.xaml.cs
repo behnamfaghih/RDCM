@@ -24,7 +24,7 @@ public partial class TemplateManagerDialog : Window
         _selectedConnections = selectedConnections;
         InitializeComponent();
         ThemeManager.TrackWindow(this);
-        MonitorLayout.LimitHeightToMonitorWorkArea(this);
+        WindowPlacer.TrackDialog(this);
         ApplyTemplateButton.Visibility = selectedConnections > 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateList();
         Loaded += (_, _) =>
