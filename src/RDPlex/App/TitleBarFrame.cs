@@ -118,6 +118,8 @@ internal sealed class TitleBarFrame
 
     private IntPtr HitTest(IntPtr lParam)
     {
+        // The pointer can cross the window while it closes, when its content is already gone.
+        if (PresentationSource.FromVisual(_window) is null) return HtClient;
         var (x, y) = ((short)(lParam.ToInt64() & 0xFFFF), (short)((lParam.ToInt64() >> 16) & 0xFFFF));
         var point = _window.PointFromScreen(new System.Windows.Point(x, y));
         if (point.Y >= _height()) return HtClient;

@@ -28,7 +28,7 @@ internal static class MainWindowLayoutChecks
     [
         ("NewButton", "Create new connection profile"),
         ("CommandPaletteButton", "Open command palette"),
-        ("ListRemoveMenuItem", "Remove selected connection profile"),
+        ("ListRemoveMenuItem", "Remove selected profile"),
         ("ImportMenuItem", "Import connection profiles"),
         ("ExportMenuItem", "Export connection profiles"),
         ("RestoreProfilesMenuItem", "Restore connection profiles"),
@@ -234,7 +234,7 @@ internal static class MainWindowLayoutChecks
             Check(scroller.ExtentWidth > scroller.ViewportWidth + 1, $"16 tabs overflow the strip at 900 DIP {context}");
             var buttonBounds = Bounds(button, tabs);
             Check(button.IsVisible && button.IsEnabled && button.Focusable && button.IsTabStop,
-                $"the overflow button is visible, enabled and keyboard reachable {context}");
+                $"the overflow button is visible, enabled and keyboard reachable {context} (visible {button.IsVisible}, enabled {button.IsEnabled}, stop {button.IsTabStop}, scrollable {scroller.ScrollableWidth}, tabs {tabs.ActualWidth}, at {buttonBounds})");
             Check(WorkspaceTabCommands.ShowAllSessions.CanExecute(null, owner) && registry.Get("session.list").CanExecute(),
                 $"with tabs open the overflow command and session.list are both available {context}");
             Check(buttonBounds.Right <= tabs.ActualWidth + Tolerance && Bounds(scroller, tabs).Right <= buttonBounds.Left + Tolerance &&
@@ -346,8 +346,10 @@ internal static class MainWindowLayoutChecks
     {
         Idle(owner);
         var actual = new[] { "ShowAllButton", "ShowFavoritesButton", "ShowRecentButton" }
-            .Select(name => Find<RadioButton>(owner, name).Content as string).ToArray();
-        Check(actual.SequenceEqual([$"All · {all}", $"Favourites · {favourites}", $"Recent · {recent}"]),
+            .Select(name => Find<RadioButton>(owner, name)).Select(section => $"{section.Content}, {AutomationProperties.GetHelpText(section)}").ToArray();
+        string Counted(string label, int count) => $"{label}, {count} connection{(count == 1 ? "" : "s")}";
+        Check(actual.SequenceEqual([Counted("All connections", all), Counted("Favourites", favourites), Counted("Recent", recent)]) &&
+              new[] { "ShowAllButton", "ShowFavoritesButton", "ShowRecentButton" }.Select(name => UiAssist.GetDetail(Find<RadioButton>(owner, name))).SequenceEqual([$"{all}", $"{favourites}", $"{recent}"]),
             $"section counts {scenario}: {string.Join(", ", actual)}");
     }
 

@@ -227,8 +227,7 @@ internal static class ConnectionRecoveryChecks
                 .All(button => button.Focusable && KeyboardNavigation.GetIsTabStop(button)), "Each action is keyboard reachable.");
         Require(AutomationProperties.GetLiveSetting(view.RecoveryResults) == AutomationLiveSetting.Polite &&
                 AutomationProperties.GetLiveSetting(view.WaitingText) == AutomationLiveSetting.Polite, "Results and progress are announced politely.");
-        Require(view.RecoveryResults.ReadLocalValue(TextBlock.ForegroundProperty).GetType().Name == "ResourceReferenceExpression" &&
-                view.WaitingText.ReadLocalValue(TextBlock.ForegroundProperty).GetType().Name == "ResourceReferenceExpression",
+        Require(ReferenceEquals(view.RecoveryResults.Foreground, view.FindResource("PrimaryText")) && ReferenceEquals(view.WaitingText.Foreground, view.FindResource("SecondaryText")),
             "New text follows the theme, including High Contrast.");
 
         // Check connection: bounded, single, plain results; stale results are dropped.

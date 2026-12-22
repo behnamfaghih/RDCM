@@ -91,7 +91,7 @@ internal static class LayoutAuditMainWindow
         })];
         var store = new ProfileStore(Path.Combine(folder, "connections.json"));
         store.Save(profiles);
-        SavedView[] views = amount == Amount.Empty ? [] : [new(Guid.NewGuid(), text ? $"Everything in the {longName}" : "Production", "env:production", ConnectionListMode.All)];
+        SavedView[] views = amount == Amount.Empty ? [] : [new(Guid.NewGuid(), text ? longName[..76] : "Production", "env:production", ConnectionListMode.All)];
         new SavedViewStore(Path.Combine(folder, "savedviews.json")).Save(views);
         var settings = new AppSettingsStore(Path.Combine(folder, "settings.json"));
         settings.Save(new AppSettings

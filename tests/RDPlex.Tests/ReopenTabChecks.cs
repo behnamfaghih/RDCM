@@ -52,7 +52,7 @@ internal static class ReopenTabChecks
                 CloseAll(owner);
                 SendKey(list, Key.T);
                 Check(OpenNames(owner).SequenceEqual(["Synthetic 02"]), $"the last closed saved connection reopens first (open: {string.Join(", ", OpenNames(owner))})");
-                Check(status.Text.StartsWith("Synthetic 02 ", StringComparison.Ordinal), $"the status names the reopened connection (status: {status.Text})");
+                Check(status.Text.StartsWith("Synthetic 02: ", StringComparison.Ordinal), $"the status names the reopened connection (status: {status.Text})");
                 SendKey(list, Key.T);
                 Check(OpenNames(owner).SequenceEqual(["Synthetic 02", "Synthetic 01"]), $"then the one before it (open: {string.Join(", ", OpenNames(owner))})");
                 SendKey(list, Key.T);

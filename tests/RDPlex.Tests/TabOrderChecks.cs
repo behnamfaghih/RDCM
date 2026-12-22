@@ -468,7 +468,7 @@ internal static class TabOrderChecks
     private static string Order(MainWindow window, TabControl strip)
     {
         var tabs = string.Join(" ", window.Tabs.Select(tab => tab.Identity.Name));
-        var items = string.Join(" ", strip.Items.OfType<TabItem>().Select(item => ((WorkspaceTab)item.Tag).Identity.Name));
+        var items = string.Join(" ", strip.Items.OfType<TabItem>().Select(item => item.Tag).OfType<WorkspaceTab>().Select(tab => tab.Identity.Name));
         return tabs == items ? tabs : $"{tabs} (strip: {items})";
     }
 
