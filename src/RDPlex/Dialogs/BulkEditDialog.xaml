@@ -26,7 +26,7 @@
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                 <StackPanel>
                                     <Label x:Name="GroupLabel" Content="_Group" Target="{Binding ElementName=GroupBox}" />
-                                    <ComboBox x:Name="GroupBox" IsEditable="True" IsTextSearchEnabled="False" AutomationProperties.Name="Group"
+                                    <ComboBox x:Name="GroupBox" IsEditable="True" IsTextSearchEnabled="False" local:UiAssist.Placeholder="Keep current" AutomationProperties.Name="Group"
                                               AutomationProperties.LabeledBy="{Binding ElementName=GroupLabel}" />
                                     <TextBlock x:Name="GroupCurrent" Style="{StaticResource FieldHintText}" />
                                 </StackPanel>

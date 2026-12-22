@@ -728,7 +728,7 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
-                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource DisabledStrokeBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -781,7 +781,7 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
-                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource DisabledStrokeBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -885,7 +885,7 @@
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
-                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource DisabledStrokeBrush}" />
                 <Setter TargetName="Chevron" Property="Foreground" Value="{DynamicResource DisabledText}" />
             </Trigger>
         </ControlTemplate.Triggers>
@@ -903,6 +903,8 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="32" />
                 </Grid.ColumnDefinitions>
+                <TextBlock x:Name="Placeholder" Text="{TemplateBinding local:UiAssist.Placeholder}" Foreground="{DynamicResource TertiaryText}"
+                           Margin="10,0,4,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" Visibility="Collapsed" />
                 <TextBox x:Name="PART_EditableTextBox"
                          Style="{StaticResource ComboBoxEditableTextBox}"
                          Margin="{TemplateBinding Padding}"
@@ -944,11 +946,15 @@
                 <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource ErrorBrush}" />
                 <Setter TargetName="FocusLine" Property="Background" Value="{DynamicResource ErrorBrush}" />
             </Trigger>
+            <Trigger Property="Text" Value="">
+                <Setter TargetName="Placeholder" Property="Visibility" Value="Visible" />
+            </Trigger>
             <Trigger Property="HasItems" Value="False">
                 <Setter TargetName="Chevron" Property="Visibility" Value="Collapsed" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
+                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource DisabledStrokeBrush}" />
             </Trigger>
         </ControlTemplate.Triggers>
     </ControlTemplate>

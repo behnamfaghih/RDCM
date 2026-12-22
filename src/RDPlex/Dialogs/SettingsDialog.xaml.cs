@@ -47,6 +47,7 @@ public partial class SettingsDialog : Window
         _setConfirmProduction = setConfirmProduction;
         _setReopenSessions = setReopenSessions;
         InitializeComponent();
+        VersionText.Text = typeof(SettingsDialog).Assembly.GetName().Version?.ToString(3) ?? "";
         ThemeManager.TrackWindow(this);
         WindowPlacer.TrackDialog(this);
         _pages = new PageNavigator(this, PageList, PageScroller, AppearancePage, ConnectionsPage, HelpPage);

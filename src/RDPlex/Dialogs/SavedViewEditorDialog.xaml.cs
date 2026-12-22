@@ -35,7 +35,7 @@ public partial class SavedViewEditorDialog : Window
     private void Mode_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (ViewSortText is not null && ViewModeBox.SelectedValue is ConnectionListMode mode)
-            ViewSortText.Text = $"Sort: {(_seed with { Mode = mode }).SortLabel}";
+            ViewSortText.Text = $"Order: {(_seed with { Mode = mode }).SortLabel}";
     }
 
     private void Filters_Click(object sender, RoutedEventArgs e)

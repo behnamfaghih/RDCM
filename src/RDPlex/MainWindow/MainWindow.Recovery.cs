@@ -320,6 +320,12 @@ public partial class MainWindow
         view.ShowRecovery(tab.Recovery.Results, waiting, tab.Recovery.Check is not null, EditUnavailableReason(tab), announce,
             canWake: RecoveryWake(tab) is not null, tab.Recovery.Checked,
             _settings.RecentConnections.FirstOrDefault(recent => recent.ProfileId == tab.Identity.ProfileId)?.LastConnected);
+        // The status bar follows the page, but never replaces a message about something else.
+        if (WorkspaceTabs.SelectedItem == tab.Container && tab.Snapshot is { State: RdpSessionState.Failed } snapshot &&
+            StatusText.Text.StartsWith($"{SessionLabel(tab)}: ", StringComparison.Ordinal))
+        {
+            StatusText.Text = $"{SessionLabel(tab)}: {PublicStatus(tab, snapshot)}";
+        }
     }
 
     /// <summary>Cancel check: ends a standalone check at once, says so, and ignores its answer.</summary>
@@ -393,6 +399,7 @@ public partial class MainWindow
     /// <summary>Refreshes the elapsed time once a second while any tab is waiting.</summary>
     private void UpdateRecoveryTimer()
     {
+        UpdateSessionSummary();
         var waiting = Tabs.Any(tab => tab.Recovery.Wait is not null);
         if (!waiting)
         {

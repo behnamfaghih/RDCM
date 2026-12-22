@@ -46,11 +46,14 @@ public partial class MainWindow
     {
         var open = Tabs.Count(tab => tab.Snapshot?.State != RdpSessionState.Disposed);
         var connected = Tabs.Count(tab => !tab.PendingClose && tab.Snapshot?.State == RdpSessionState.Connected);
-        var failed = Tabs.Count(tab => !tab.PendingClose && tab.Snapshot?.State == RdpSessionState.Failed);
+        // One that waits for its computer connects by itself, so it isn't counted as failed.
+        var waiting = Tabs.Count(tab => !tab.PendingClose && tab.Recovery.Wait is not null);
+        var failed = Tabs.Count(tab => !tab.PendingClose && tab.Snapshot?.State == RdpSessionState.Failed && tab.Recovery.Wait is null);
         var current = CurrentTab is { PendingClose: false } tab ? SessionDuration(tab) : null;
         SessionSummaryText.Text = open == 0
             ? "No open sessions"
             : $"{open} session{(open == 1 ? "" : "s")} · {connected} connected" +
+              (waiting > 0 ? $" · {waiting} waiting" : "") +
               (failed > 0 ? $" · {failed} failed" : "") +
               (current is { } duration ? $" · current tab connected for {FormatDuration(duration)}" : "");
         // Never started again once the window has closed (it no longer has a presentation source).

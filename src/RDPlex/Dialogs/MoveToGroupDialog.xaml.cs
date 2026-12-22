@@ -24,7 +24,7 @@ public partial class MoveToGroupDialog : Window
         GroupBox.ItemsSource = groups;
         var current = selected.Select(profile => profile.Group).Distinct(StringComparer.Ordinal).Take(2).ToArray();
         GroupCurrent.Text = (current.Length == 1 ? $"Now in {Quote(current[0])}. " : "They are in different groups now. ") +
-            "Choose a group or type a new one. Use / for a group inside another, such as Production/Web.";
+            "Use / for a group inside another, such as Production/Web.";
         AutomationProperties.SetHelpText(GroupBox, GroupCurrent.Text);
         Loaded += (_, _) => GroupBox.Focus();
     }

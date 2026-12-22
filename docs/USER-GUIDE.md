@@ -116,7 +116,7 @@ RDPlex only sends the packet; whether the computer wakes is up to the computer:
 - The packet must reach the computer's network. By default it goes to 255.255.255.255 on UDP port 9, which reaches only the network this PC is on. For a computer on another subnet, enter that network's broadcast address in **Broadcast address**, such as `192.0.2.255`; the routers in between must forward it (a directed broadcast), which many don't by default. On a PC with several network adapters or a VPN, entering the network's own broadcast address also chooses the right adapter. Add `:port` only for a port other than 9, such as `192.0.2.255:7`.
 - A packet doesn't cross an RD Gateway. For a connection through one, **Wake** still sends the packet on this PC's network, but the failure panel doesn't offer **Wake and reconnect**, because waiting would contact the computer directly.
 
-Sending needs no administrator rights or firewall change. SecureOn passwords aren't supported, as RDPlex stores no passwords. If the packet can't be sent, for example without a network connection, RDPlex says so and doesn't wait.
+Sending needs no administrator rights or firewall change. SecureOn passwords aren't supported, as RDPlex never stores passwords. If the packet can't be sent, for example without a network connection, RDPlex says so and doesn't wait.
 
 Wake-on-LAN is saved as the connection's `WakeOnLan` field only when set. The first save with it keeps the connections file as it was as the **Before 2.5.0 connection changes** recovery point. RDCM 2.0 to 2.4.0 keep a copy of a connections file with this field aside as a newer file and drop the field when they save; 1.5.3 and older drop it when they save. JSON exports and workspace backups (profiles schema 4, which RDCM 2.4.0 and older refuse rather than restore without it) carry it. The CSV inventory, `.rdp` files, templates and bulk edit don't.
 
@@ -130,7 +130,7 @@ Open **Go to… > Check workspace…** to find duplicates, untidy groups, unused
 
 ## Workspace backup
 
-Use **Back up workspace…** in the **…** menu on Home or **Create workspace backup…** in **Go to…** to save one verified `.rdcmbackup` file. It includes connections, connection templates, Saved Views, Favourites, and portable preferences. Connection Notes are off each time and can be included in the review. Without a passphrase, the backup holds sensitive configuration in plaintext; **Protect with a passphrase** encrypts it ([passphrase](workspace-backup.md#passphrase)). Keep it private either way.
+Use **Back up workspace…** in the **…** menu on Home or in **Go to…** to save one verified `.rdcmbackup` file. It includes connections, connection templates, Saved Views, Favourites, and portable preferences. Connection Notes are off each time and can be included in the review. Without a passphrase, the backup holds sensitive configuration in plaintext; **Protect with a passphrase** encrypts it ([passphrase](workspace-backup.md#passphrase)). Keep it private either way.
 
 To encrypt the backup, select **Protect with a passphrase** in the review and type the same passphrase in **Passphrase** and **Confirm passphrase**. It's off each time. The whole file is then encrypted (AES-256-GCM), and nobody can open it without the passphrase. The passphrase isn't saved anywhere, so **a forgotten passphrase can't be recovered**, and neither can the backup. Keep the passphrase somewhere safe, apart from the backup. A wrong passphrase and a backup changed or damaged since it was made look the same, so both get one message. Versions 2.4 and earlier can't open an encrypted backup; they report that it couldn't be verified.
 
@@ -251,7 +251,7 @@ Keyboard shortcuts (press `F1` for the full list, generated from the same comman
 - `Ctrl+Shift+T`: Reopen the last closed session tab (saved connections only, the last 10 since RDPlex started; Quick Connect tabs aren't kept)
 - `Ctrl+Tab` / `Ctrl+Shift+Tab`: Next / previous session tab
 - `Ctrl+1` … `Ctrl+9`: Go to session tab 1–9
-- `Ctrl+Shift+Page Up` / `Ctrl+Shift+Page Down`: Move the current session tab one place left / right. The tab's menu has **Move left** and **Move right**, and you can drag a tab's header onto another tab in the strip. The session isn't touched, and the status bar says the new position. The order isn't saved
+- `Ctrl+Shift+Page Up` / `Ctrl+Shift+Page Down`: Move the current session tab one place left / right. The tab's menu has **Move tab left** and **Move tab right**, and you can drag a tab's header onto another tab in the strip. The session isn't touched, and the status bar says the new position. The order isn't saved
 - `F2`: Edit selected connection
 - `Ctrl+D`: Add or remove the selected connection from favourites
 - `Ctrl+C` (outside text fields): Copy the selected connections' addresses, one per line (the port only when it isn't 3389)

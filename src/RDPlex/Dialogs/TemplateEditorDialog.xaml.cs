@@ -62,7 +62,14 @@ public partial class TemplateEditorDialog : Window
 
     private void UpdatePages()
     {
-        _pages.Pages[1].IsInUse = ReadDisplay() is not null;
+        var setsDisplay = ReadDisplay() is not null;
+        _pages.Pages[1].IsInUse = setsDisplay;
+        var note = setsDisplay ? "This template sets all five of these." : "Connections keep their own display settings. A change here sets all five.";
+        if (DisplayNote.Text != note)
+        {
+            DisplayNote.Text = note;
+            UIElementAutomationPeer.FromElement(DisplayNote)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        }
         _pages.Pages[2].IsInUse = ReadResources() != RdpLocalResources.Defaults;
     }
 
@@ -83,7 +90,7 @@ public partial class TemplateEditorDialog : Window
 
     private void SetResourcePreferences(RdpLocalResources preferences)
     {
-        var choices = Enum.GetValues<RedirectionPreference>();
+        BulkResourceChoice[] choices = [new(RedirectionPreference.Default, "Not set"), new(RedirectionPreference.Allow, "Allow"), new(RedirectionPreference.Block, "Block")];
         foreach (var (box, selection) in new[]
         {
             (TemplateClipboardBox, preferences.Clipboard), (TemplateDrivesBox, preferences.Drives),
@@ -91,7 +98,7 @@ public partial class TemplateEditorDialog : Window
         })
         {
             box.ItemsSource = choices;
-            box.SelectedItem = selection;
+            box.SelectedItem = choices.FirstOrDefault(choice => choice.Value == selection);
         }
     }
 
@@ -126,7 +133,7 @@ public partial class TemplateEditorDialog : Window
     }
 
     private static RedirectionPreference ReadPreference(Selector box) =>
-        box.SelectedItem is RedirectionPreference choice ? choice : (RedirectionPreference)(-1);
+        box.SelectedItem is BulkResourceChoice { Value: { } choice } ? choice : (RedirectionPreference)(-1);
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {

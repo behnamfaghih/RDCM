@@ -7,14 +7,14 @@
     <!-- Named elements and handlers must match TemplateEditorDialog.xaml.cs; RDPlex.Tests compares them with the compiled class. -->
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <DockPanel Margin="24,18,24,16">
+        <DockPanel Margin="24,16,24,12">
             <Border Width="48" Height="48" CornerRadius="10" Background="{DynamicResource AccentButtonBackground}" Margin="0,0,16,0">
                 <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE8A5;" FontSize="22" Foreground="{DynamicResource AccentForeground}" HorizontalAlignment="Center" />
             </Border>
             <StackPanel VerticalAlignment="Center">
                 <TextBlock x:Name="TemplateHeading" Style="{StaticResource TitleText}" TextTrimming="CharacterEllipsis"
                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.HeadingLevel="Level1" />
-                <TextBlock Text="Fills in new connections, or adds its values to the ones you select." Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                <TextBlock Text="Fills in new connections, or adds its values to the ones you select." Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,4,0,0" />
             </StackPanel>
         </DockPanel>
         <Grid Grid.Row="1" Margin="12,0,0,0">
@@ -25,7 +25,7 @@
                 <local:PageItem Content="Devices" Icon="&#xE772;" />
             </ListBox>
             <ScrollViewer x:Name="PageScroller" Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False">
-                <Grid Margin="0,0,24,16">
+                <Grid Margin="0,0,24,8">
                     <Border x:Name="TemplatePage" Style="{StaticResource Card}" VerticalAlignment="Top">
                         <StackPanel>
                             <Grid>
@@ -61,6 +61,8 @@
                         </StackPanel>
                     </Border>
                     <StackPanel x:Name="DisplayPage">
+                        <!-- The five are one setting: a template has none of them or all. -->
+                        <TextBlock x:Name="DisplayNote" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite" />
                         <local:SettingRow Icon="&#xE799;" Title="R_esolution" Description="Follows the tab, or stays at one size">
                             <ComboBox x:Name="TemplateResolutionBox" MinWidth="180" DisplayMemberPath="Label" AutomationProperties.Name="Template resolution for new tabs" />
                         </local:SettingRow>
@@ -76,7 +78,6 @@
                         <local:SettingRow Icon="&#xE765;" Title="_Windows key combinations" Description="Where Alt+Tab and similar keys go">
                             <local:SegmentedList x:Name="TemplateWindowsKeysBox" DisplayMemberPath="Label" AutomationProperties.Name="Template Windows key combinations" />
                         </local:SettingRow>
-                        <TextBlock Text="At the defaults, connections keep their own display settings. One change copies all five." Style="{StaticResource FieldHintText}" />
                     </StackPanel>
                     <StackPanel x:Name="DevicesPage">
                         <local:SettingRow Icon="&#xE77F;" Title="Clipboard" Description="Copy and paste between the computers">
@@ -91,7 +92,7 @@
                         <local:SettingRow Icon="&#xE720;" Title="Microphone" Description="Use this PC's microphone in the session">
                             <local:SegmentedList x:Name="TemplateMicrophoneBox" AutomationProperties.Name="Template microphone redirection" />
                         </local:SettingRow>
-                        <TextBlock Text="Default leaves the connection's own choice as it is." Style="{StaticResource FieldHintText}" />
+                        <TextBlock Text="Not set leaves the connection's own choice as it is." Style="{StaticResource FieldHintText}" />
                     </StackPanel>
                 </Grid>
             </ScrollViewer>

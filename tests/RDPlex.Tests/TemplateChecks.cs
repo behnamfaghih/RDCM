@@ -321,7 +321,7 @@ internal static class TemplateChecks
                 {
                     Check(AutomationProperties.GetName(Find<FrameworkElement>(editor, name)).Length > 0, $"{name} is named for UI Automation");
                 }
-                Check(Find<Selector>(editor, "TemplateClipboardBox").SelectedItem is RedirectionPreference.Default &&
+                Check(Find<Selector>(editor, "TemplateClipboardBox").SelectedItem is BulkResourceChoice { Value: RedirectionPreference.Default } &&
                       Equals(Find<ComboBox>(editor, "TemplateResolutionBox").SelectedItem, RemoteDisplayOptions.Resolutions[0]) &&
                       Equals(Find<Selector>(editor, "TemplateEnvironmentBox").SelectedItem, "None"),
                     "a new template starts with the defaults");
@@ -334,7 +334,7 @@ internal static class TemplateChecks
                 var tags = Find<TagField>(editor, "TemplateTagsField");
                 Check(AutomationProperties.GetName(tags.Input) == "Template tags", "the tag field is named for UI Automation");
                 tags.Input.Text = "web; db";
-                Find<Selector>(editor, "TemplateClipboardBox").SelectedItem = RedirectionPreference.Block;
+                Find<Selector>(editor, "TemplateClipboardBox").SelectedIndex = 2; // Block
                 Find<ComboBox>(editor, "TemplateResolutionBox").SelectedItem = RemoteDisplayOptions.Resolutions.Single(item => item.Width == 1280);
                 Find<CheckBox>(editor, "TemplateFullScreenBox").IsChecked = true;
                 Click(editor, "TemplateSaveButton");

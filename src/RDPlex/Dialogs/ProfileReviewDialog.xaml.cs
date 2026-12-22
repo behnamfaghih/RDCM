@@ -69,8 +69,8 @@ public partial class ProfileReviewDialog : Window
         Title = restore ? "Restore connections" : "Review connection import";
         DescriptionText.Text = restore
             ? "RDPlex saves your current connections before restoring. Removed connections leave Favourites and Recent. Open sessions stay connected."
-            : "RDPlex saves a recovery point before adding eligible connections.";
-        ApplyButton.Content = restore ? "_Restore connections" : "_Apply import";
+            : "RDPlex saves a recovery point first, then adds these connections. Those marked Skip are left out.";
+        ApplyButton.Content = restore ? "_Restore connections" : "_Add connections";
         Loaded += (_, _) => CancelButton.Focus();
     }
 

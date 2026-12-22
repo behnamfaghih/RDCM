@@ -17,19 +17,26 @@ public partial class TemplateManagerDialog : Window
     /// <summary>A8: the template chosen with Apply to selected; the owner reviews it before anything changes.</summary>
     public ConnectionTemplate? ApplyRequested { get; private set; }
 
-    /// <param name="selectedConnections">Connections selected in the main window; with any, Apply to selected is offered.</param>
+    /// <param name="selectedConnections">The names of the connections selected in the main window; with any, Apply to selected is offered.</param>
     /// <param name="connections">The saved connections, whose groups and tags the editor offers.</param>
-    public TemplateManagerDialog(TemplateStore store, IReadOnlyList<ConnectionTemplate> templates, int selectedConnections = 0,
+    public TemplateManagerDialog(TemplateStore store, IReadOnlyList<ConnectionTemplate> templates, IReadOnlyList<string>? selectedConnections = null,
         IReadOnlyList<ConnectionProfile>? connections = null)
     {
         _connections = connections ?? [];
         _store = store;
         _templates = templates;
-        _selectedConnections = selectedConnections;
+        _selectedConnections = selectedConnections?.Count ?? 0;
         InitializeComponent();
         ThemeManager.TrackWindow(this);
         WindowPlacer.TrackDialog(this);
-        ApplyTemplateButton.Visibility = selectedConnections > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ApplyTemplateButton.Visibility = _selectedConnections > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ApplyTarget.Text = selectedConnections switch
+        {
+            null or [] => "",
+            [var only] => $"Selected: {only}",
+            [var first, var second] => $"Selected: {first} and {second}",
+            [var first, var second, ..] => $"Selected: {first}, {second} and {selectedConnections.Count - 2} more"
+        };
         UpdateList();
         Loaded += (_, _) =>
         {

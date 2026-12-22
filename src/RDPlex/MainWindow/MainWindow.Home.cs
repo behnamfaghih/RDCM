@@ -34,7 +34,7 @@ public sealed record HomeGroup(string Path, string Name, int Depth, int Count)
 public partial class MainWindow
 {
     /// <summary>Three pinned views and half of the next, which shows that there are more.</summary>
-    private const double PinnedPaneHeight = 112;
+    private const double PinnedPaneHeight = 133;
     private const double FavouritesMinHeight = 520;
     private const double TwoCardRowsMinHeight = 800;
     private const double StackedHomeMaxWidth = 920;

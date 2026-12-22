@@ -103,8 +103,8 @@ internal static class TabOrderChecks
             menu.PlacementTarget = alpha.Container;
             menu.IsOpen = true;
             Idle(window);
-            var moveLeft = menu.Items.OfType<MenuItem>().Single(item => AccessText(item) == "Move left");
-            var moveRight = menu.Items.OfType<MenuItem>().Single(item => AccessText(item) == "Move right");
+            var moveLeft = menu.Items.OfType<MenuItem>().Single(item => AccessText(item) == "Move tab left");
+            var moveRight = menu.Items.OfType<MenuItem>().Single(item => AccessText(item) == "Move tab right");
             Require(moveLeft.IsEnabled && moveRight.IsEnabled && Equals(moveLeft.InputGestureText, "Ctrl+Shift+Page Up") &&
                     Equals(moveRight.InputGestureText, "Ctrl+Shift+Page Down"),
                 "The tab menu has Move left and Move right with their shortcuts.");
@@ -161,7 +161,7 @@ internal static class TabOrderChecks
             left.Execute();
             var quickStatus = status.Text;
             var quickNames = quick.Container.ContextMenu.Items.OfType<MenuItem>()
-                .Where(item => AccessText(item) is "Move left" or "Move right")
+                .Where(item => AccessText(item) is "Move tab left" or "Move tab right")
                 .Select(item => System.Windows.Automation.AutomationProperties.GetName(item)).ToArray();
             Require(quickStatus == "Moved Private Quick Connect 1 to position 3 of 4." &&
                     quickNames.SequenceEqual(["Move Private Quick Connect 1 tab left", "Move Private Quick Connect 1 tab right"]),

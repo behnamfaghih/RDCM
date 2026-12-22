@@ -44,7 +44,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "connection.quick", Title = "Quick Connect…", Category = ConnectionsCategory, Icon = "\uE768",
+            Id = "connection.quick", Title = "Quick Connect…", Category = ConnectionsCategory, Icon = "\uE945",
             Shortcut = new(Key.N, ModifierKeys.Control | ModifierKeys.Shift), AllowInTextInput = false,
             Keywords = "temporary private unsaved connection", Execute = ShowQuickConnect
         });
@@ -62,7 +62,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "connection.connect", Title = "Connect to selected connection", Category = ConnectionsCategory,
+            Id = "connection.connect", Title = "Connect to selected connection", ReferenceTitle = "Connect", Category = ConnectionsCategory,
             Icon = "\uE768", Shortcut = new(Key.Enter, ModifierKeys.Control), ShortcutText = "Enter or Ctrl+Enter",
             ShowInPalette = false, CanExecute = () => SelectedProfile is not null,
             UnavailableReason = SingleSelectionReason, MultiSelection = MultiSelectionBehaviour.SingleOnly,
@@ -70,7 +70,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "connection.connectselected", Title = "Connect to selected connections", Category = ConnectionsCategory,
+            Id = "connection.connectselected", Title = "Connect to selected connections", ReferenceTitle = "Connect to all selected", Category = ConnectionsCategory,
             Icon = "\uE768", Shortcut = new(Key.Enter, ModifierKeys.Control | ModifierKeys.Shift),
             Keywords = "open all several many tabs bulk", CanExecute = () => SelectedProfiles.Count > 0,
             UnavailableReason = () => ProfileSelection.AllSelectedReason(SelectedProfiles.Count),
@@ -78,7 +78,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "connection.edit", Title = "Edit selected connection…", Category = ConnectionsCategory, Icon = "\uE70F",
+            Id = "connection.edit", Title = "Edit selected connection…", ReferenceTitle = "Edit", Category = ConnectionsCategory, Icon = "\uE70F",
             Shortcut = new(Key.F2), Keywords = "change rename properties",
             UnavailableReason = SingleSelectionReason, MultiSelection = MultiSelectionBehaviour.SingleOnly,
             CanExecute = () => SelectedProfile is not null, Execute = () => Edit_Click(this, new RoutedEventArgs())
@@ -109,7 +109,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "connection.copyaddress", Title = "Copy address of selected connections", Category = ConnectionsCategory,
+            Id = "connection.copyaddress", Title = "Copy address of selected connections", ReferenceTitle = "Copy address", Category = ConnectionsCategory,
             Icon = "\uE8C8", Shortcut = new(Key.C, ModifierKeys.Control), AllowInTextInput = false,
             Keywords = "copy clipboard host port computer name address paste",
             MultiSelection = MultiSelectionBehaviour.AllSelected,
@@ -135,7 +135,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "connection.favorite", Title = "Add or remove selected connection from favourites",
+            Id = "connection.favorite", Title = "Add or remove selected connection from favourites", ReferenceTitle = "Add or remove favourite",
             Category = ConnectionsCategory, Icon = "\uE734", Shortcut = new(Key.D, ModifierKeys.Control),
             Keywords = "star pin favorite", CanExecute = () => SelectedProfile is not null,
             UnavailableReason = SingleSelectionReason, MultiSelection = MultiSelectionBehaviour.SingleOnly,
@@ -143,7 +143,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "connection.remove", Title = "Remove selected connection…", Category = ConnectionsCategory,
+            Id = "connection.remove", Title = "Remove selected connection…", ReferenceTitle = "Remove", Category = ConnectionsCategory,
             Icon = "\uE74D", Shortcut = new(Key.Delete), AllowInTextInput = false, Keywords = "delete bulk multiple",
             MultiSelection = MultiSelectionBehaviour.AllSelected,
             CanExecute = () => SelectedProfiles.Count > 0, Execute = () => Remove_Click(this, new RoutedEventArgs())
@@ -167,38 +167,38 @@ public partial class MainWindow
         _commands.Add(new AppCommand
         {
             // A20: text fields keep their own Ctrl+Z; elsewhere it undoes the last profile change while the file still matches.
-            Id = "connection.undo", Title = "Undo last connection change", Category = ConnectionsCategory, Icon = "",
+            Id = "connection.undo", Title = "Undo last connection change", ReferenceTitle = "Undo last change", Category = ConnectionsCategory, Icon = "",
             Shortcut = new(Key.Z, ModifierKeys.Control), AllowInTextInput = false, Keywords = "revert back restore mistake",
             CanExecute = () => _undo is not null, Execute = UndoLastProfileChange
         });
         _commands.Add(new AppCommand
         {
-            Id = "workspace.backup", Title = "Create workspace backup…", Category = ConnectionsCategory, Icon = "\uE74E",
+            Id = "workspace.backup", Title = "Back up workspace…", Category = ConnectionsCategory, Icon = "\uE74E",
             Keywords = "export portable configuration", ShowInReference = false, Execute = () => ShowWorkspaceBackup()
         });
         _commands.Add(new AppCommand
         {
-            Id = "connection.clearsearch", Title = "Clear connection search", Category = ConnectionsCategory,
+            Id = "connection.clearsearch", Title = "Clear connection search", ReferenceTitle = "Clear search", Category = ConnectionsCategory,
             ShortcutText = "Esc", ShowInPalette = false
         });
 
         // Sessions
         _commands.Add(new AppCommand
         {
-            Id = "session.next", Title = "Next session tab", Category = SessionsCategory, Icon = "\uE76C",
+            Id = "session.next", Title = "Next session tab", ReferenceTitle = "Next tab", Category = SessionsCategory, Icon = "\uE76C",
             Shortcut = new(Key.Tab, ModifierKeys.Control), CanExecute = () => Tabs.Count > (CurrentTab is null ? 0 : 1),
             Execute = () => SelectTabByOffset(1)
         });
         _commands.Add(new AppCommand
         {
-            Id = "session.previous", Title = "Previous session tab", Category = SessionsCategory, Icon = "\uE76B",
+            Id = "session.previous", Title = "Previous session tab", ReferenceTitle = "Previous tab", Category = SessionsCategory, Icon = "\uE76B",
             Shortcut = new(Key.Tab, ModifierKeys.Control | ModifierKeys.Shift), CanExecute = () => Tabs.Count > (CurrentTab is null ? 0 : 1),
             Execute = () => SelectTabByOffset(-1)
         });
         // B12: move the current tab one place; the session stays as it is.
         _commands.Add(new AppCommand
         {
-            Id = "session.moveleft", Title = "Move session tab left", Category = SessionsCategory, Icon = "\uE76B",
+            Id = "session.moveleft", Title = "Move session tab left", ReferenceTitle = "Move tab left", Category = SessionsCategory, Icon = "\uE76B",
             ActsOnCurrentSession = true,
             Shortcut = new(Key.PageUp, ModifierKeys.Control | ModifierKeys.Shift), Keywords = "reorder order position drag",
             CanExecute = () => CurrentTab is { } tab && Tabs.IndexOf(tab) > 0,
@@ -206,7 +206,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "session.moveright", Title = "Move session tab right", Category = SessionsCategory, Icon = "\uE76C",
+            Id = "session.moveright", Title = "Move session tab right", ReferenceTitle = "Move tab right", Category = SessionsCategory, Icon = "\uE76C",
             ActsOnCurrentSession = true,
             Shortcut = new(Key.PageDown, ModifierKeys.Control | ModifierKeys.Shift), Keywords = "reorder order position drag",
             CanExecute = () => CurrentTab is { } tab && Tabs.IndexOf(tab) is var index && index >= 0 && index < Tabs.Count - 1,
@@ -229,7 +229,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "session.goto", Title = "Go to session tab 1 to 9", Category = SessionsCategory,
+            Id = "session.goto", Title = "Go to session tab 1 to 9", ReferenceTitle = "Go to tab 1 to 9", Category = SessionsCategory,
             ShortcutText = "Ctrl+1…9", ShowInPalette = false
         });
         for (var number = 1; number <= 9; number++)
@@ -259,7 +259,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "session.reopen", Title = "Reopen closed session tab", Category = SessionsCategory, Icon = "\uE7A7",
+            Id = "session.reopen", Title = "Reopen closed session tab", ReferenceTitle = "Reopen closed tab", Category = SessionsCategory, Icon = "\uE7A7",
             Shortcut = new(Key.T, ModifierKeys.Control | ModifierKeys.Shift),
             Keywords = "undo close restore recently closed tab again",
             CanExecute = () => NextClosedProfile() is not null, Execute = ReopenClosedTab
@@ -296,7 +296,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "session.close", Title = "Close current session tab", Category = SessionsCategory, Icon = "\uE711",
+            Id = "session.close", Title = "Close current session tab", ReferenceTitle = "Close tab", Category = SessionsCategory, Icon = "\uE711",
             ActsOnCurrentSession = true,
             Shortcut = new(Key.W, ModifierKeys.Control), CanExecute = () => CurrentTab is not null,
             Execute = () => CloseTab(CurrentTab!, confirm: true)
@@ -305,12 +305,12 @@ public partial class MainWindow
         // Reference only (B4): the Remote Desktop control handles these keys and reports them; RDCM never routes them.
         _commands.Add(new AppCommand
         {
-            Id = "session.release.left", Title = "From a windowed remote desktop, move focus to the connection list",
+            Id = "session.release.left", Title = "From a windowed remote desktop, move focus to the connection list", ReferenceTitle = "Go to connection list",
             Category = SessionsCategory, ShortcutText = SessionFocusRelease.LeftKeys, ShowInPalette = false
         });
         _commands.Add(new AppCommand
         {
-            Id = "session.release.right", Title = "From a windowed remote desktop, move focus to the session tab",
+            Id = "session.release.right", Title = "From a windowed remote desktop, move focus to the session tab", ReferenceTitle = "Go to session tab",
             Category = SessionsCategory, ShortcutText = SessionFocusRelease.RightKeys, ShowInPalette = false
         });
 
@@ -349,7 +349,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "view.sidebar", Title = "Show or hide the connection list", Category = ViewCategory, Icon = "\uE90C",
+            Id = "view.sidebar", Title = "Show or hide the connection list", ReferenceTitle = "Show or hide the list", Category = ViewCategory, Icon = "\uE90C",
             Shortcut = new(Key.B, ModifierKeys.Control), Keywords = "panel toggle",
             CanExecute = () => !_onHome, UnavailableReason = () => _onHome ? "Home always shows the connections." : null,
             Execute = () => SetSidebarCollapsed(ProfileSidebar.Visibility == Visibility.Visible)
@@ -786,6 +786,7 @@ public partial class MainWindow
             var subtitle = string.IsNullOrWhiteSpace(profile.Username)
                 ? $"{address} · {profile.Group}"
                 : $"{address} · {profile.Username} · {profile.Group}";
+            string[] details = [address, string.Join(" / ", GroupPath.Segments(profile.Group)), profile.Username];
             var target = profile;
             // C8: the one selected connection's own entry (Connect) is the first of its actions.
             var isSelected = context is { ProfileIds: [var only] } && only == profile.Id;
@@ -802,6 +803,7 @@ public partial class MainWindow
                 IsSuggested: isSelected || recent.Contains(profile.Id) || _favoriteIds.Contains(profile.Id))
             {
                 SearchProfile = profile,
+                Details = [.. details.Where(detail => !string.IsNullOrWhiteSpace(detail))],
                 IsFavourite = _favoriteIds.Contains(profile.Id),
                 IsRecent = _recentRanks.ContainsKey(profile.Id),
                 IsContextAction = isSelected

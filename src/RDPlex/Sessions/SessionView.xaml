@@ -61,7 +61,7 @@
                                 local:UiAssist.Icon="&#xE73F;" Content="Move back to tabs" MinHeight="{DynamicResource IconButtonSize}" Margin="0,0,4,0"
                                 ToolTip="Move this session back to a tab in the main window" />
                     </Border>
-                    <ToggleButton x:Name="DisplayButton" Style="{StaticResource IconToggleButton}" Width="{DynamicResource IconButtonSize}" Height="{DynamicResource IconButtonSize}" local:UiAssist.Icon="&#xE7F4;"
+                    <ToggleButton x:Name="DisplayButton" Style="{StaticResource IconToggleButton}" Width="{DynamicResource IconButtonSize}" Height="{DynamicResource IconButtonSize}" local:UiAssist.Icon="&#xE799;"
                                   ToolTip="Remote display: resolution and scale" AutomationProperties.Name="Remote display"
                                   AutomationProperties.HelpText="Opens the resolution and scale of this remote session" />
                     <Button x:Name="SecurityButton" Style="{StaticResource SubtleButton}" MinWidth="{DynamicResource IconButtonSize}" MinHeight="{DynamicResource IconButtonSize}" Margin="4,0,0,0"

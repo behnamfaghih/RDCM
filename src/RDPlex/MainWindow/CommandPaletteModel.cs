@@ -26,9 +26,14 @@ public sealed record PaletteItem(
     public bool IsRecent { get; init; }
     /// <summary>C8: a command that acts on Go to…'s current item (the selected connections or the current session).</summary>
     public bool IsContextAction { get; init; }
-    public string AutomationName => string.IsNullOrWhiteSpace(Subtitle)
-        ? $"{Title}, {Label}"
-        : $"{Title}, {Subtitle}, {Label}";
+    /// <summary>A connection's address, group and user name, the most useful first; the row shows those that fit whole.</summary>
+    public IReadOnlyList<string> Details { get; init; } = [];
+    /// <summary>The saved connection's environment, which is said before Enter opens it.</summary>
+    public string? Environment => SearchProfile?.Environment;
+    public string AutomationName => string.Join(", ", new[]
+    {
+        Title, string.IsNullOrWhiteSpace(Environment) ? null : $"{Environment} environment", Subtitle, Label
+    }.Where(part => !string.IsNullOrWhiteSpace(part)));
 
     /// <summary>The shortcut split into keys for keycap display, for example ["Ctrl", "Shift", "P"].</summary>
     public IReadOnlyList<string> ShortcutKeys => Shortcut is null ? [] : Shortcut.Split('+');

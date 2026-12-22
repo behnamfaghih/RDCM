@@ -32,7 +32,7 @@ internal static class MainWindowLayoutChecks
         ("ImportMenuItem", "Import connections"),
         ("ExportMenuItem", "Export connections"),
         ("RestoreProfilesMenuItem", "Restore connections"),
-        ("WorkspaceBackupMenuItem", "Create workspace backup")
+        ("WorkspaceBackupMenuItem", "Back up workspace")
     ];
 
     // The More menu: everything that adds, looks after or moves connections. What acts on one connection is on its row.

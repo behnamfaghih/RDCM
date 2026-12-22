@@ -38,11 +38,11 @@
     <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="10,10,10,8">
             <Button x:Name="SessionsModeButton" DockPanel.Dock="Right" KeyboardNavigation.TabIndex="2"
-                    Content="Sessions" Style="{StaticResource SubtleButton}" Margin="8,0,0,0" MinHeight="34"
+                    Content="Sessions" Margin="8,0,0,0" MinHeight="34"
                     Click="SessionsMode_Click" />
             <!-- C8: only the actions for Go to…'s current item; named for that item. Left of Sessions, and before it in Tab order. -->
             <Button x:Name="ActionsModeButton" DockPanel.Dock="Right" KeyboardNavigation.TabIndex="1"
-                    Content="Actions" Style="{StaticResource SubtleButton}" Margin="8,0,0,0" MinHeight="34"
+                    Content="Actions" Margin="8,0,0,0" MinHeight="34"
                     Visibility="Collapsed" Click="ActionsMode_Click" />
             <TextBox x:Name="QueryBox" KeyboardNavigation.TabIndex="0" MinHeight="34" Padding="8,0,8,0"
                      local:UiAssist.Icon="&#xE721;"
@@ -96,8 +96,10 @@
                             <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis"
                                        MaxWidth="300" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="2" Text="{Binding Subtitle}" Style="{StaticResource CaptionText}"
-                                       TextTrimming="CharacterEllipsis" Margin="10,0,8,0" VerticalAlignment="Center" />
+                                       TextTrimming="CharacterEllipsis" Margin="10,0,8,0" VerticalAlignment="Center" x:Name="SubtitleLine" />
+                            <local:WholeDetails x:Name="DetailsLine" Grid.Column="2" Parts="{Binding Details}" Margin="10,0,8,0" VerticalAlignment="Center" Visibility="Collapsed" />
                             <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                <local:EnvironmentBadge Environment="{Binding Environment}" Margin="0,0,12,0" />
                                 <ItemsControl ItemsSource="{Binding ShortcutKeys}" Focusable="False" Margin="0,0,6,0">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
@@ -116,6 +118,12 @@
                                            Foreground="{DynamicResource TertiaryText}" VerticalAlignment="Center" />
                             </StackPanel>
                         </Grid>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Kind}" Value="{x:Static local:PaletteItemKind.Connection}">
+                                <Setter TargetName="SubtitleLine" Property="Visibility" Value="Collapsed" />
+                                <Setter TargetName="DetailsLine" Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>

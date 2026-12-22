@@ -53,7 +53,7 @@ Text inputs and combo boxes therefore rely on a background difference of about 1
 | **Confirmations** (`ChoiceDialog`) | Icon by kind, message, optional **Show details**, primary first, default focus | Heading uses Subtitle 16 while other dialogs use Title 20; button widths vary (72–137 px across dialogs) | C9 |
 | **Management dialogs** (saved views, tags, templates) | Lists with names and summaries; live status text | Up to five actions plus Done crowd the footer of the Saved views dialog | C9 |
 | **Context menus** | Separate HWNDs, so they appear above sessions; the tab menu shows icons and shortcuts | Order differs from the palette's categories | C9 |
-| **Status bar** | Session summary; the persistent "RDPlex saves no passwords" promise; background session failures announced | Messages vanish with no action attached; the session summary isn't clickable | C7, A20 |
+| **Status bar** | Session summary; the persistent "RDPlex never stores passwords" promise; background session failures announced | Messages vanish with no action attached; the session summary isn't clickable | C7, A20 |
 
 ## Cross-cutting evaluation
 

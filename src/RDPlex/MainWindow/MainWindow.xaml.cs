@@ -53,7 +53,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _templateStore = new TemplateStore(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(store.FilePath))!, "templates.json"));
         _savedViewStore = new SavedViewStore(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(store.FilePath))!, "savedviews.json"));
         InitializeComponent();
-        StorageNote.ToolTip = $"Connections are stored locally in {DataLocation.DisplayFolder}. RDPlex never saves passwords: " +
+        StorageNote.ToolTip = $"Connections are stored locally in {DataLocation.DisplayFolder}. RDPlex never stores passwords: " +
             "Windows signs you in, and Windows may remember the sign-in in Credential Manager.";
         ThemeManager.TrackWindow(this);
         LoadSettings();
@@ -1275,7 +1275,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         var menu = new System.Windows.Controls.ContextMenu();
         var focus = CreateMenuItem("Focus remote desktop", $"Focus {tab.Identity.Name} remote desktop",
-            "\uE7F4", null, (_, _) => tab.Session.FocusRemoteDesktop());
+            "\uE8B0", null, (_, _) => tab.Session.FocusRemoteDesktop());
         var fullScreen = CreateMenuItem("Full screen", $"Show {SessionLabel(tab)} session full screen",
             "\uE740", null, (_, _) => EnterFullScreen(tab));
         ToolTipService.SetShowOnDisabled(fullScreen, true);
@@ -1297,9 +1297,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             menu.Items.Add(saveAs);
         }
         // B12: move the tab within the strip.
-        var moveLeft = CreateMenuItem("Move left", $"Move {SessionLabel(tab)} tab left", "\uE76B", _commands.Get("session.moveleft").DisplayShortcut,
+        var moveLeft = CreateMenuItem("Move tab left", $"Move {SessionLabel(tab)} tab left", "\uE76B", _commands.Get("session.moveleft").DisplayShortcut,
             (_, _) => MoveTab(tab, Tabs.IndexOf(tab) - 1));
-        var moveRight = CreateMenuItem("Move right", $"Move {SessionLabel(tab)} tab right", "\uE76C", _commands.Get("session.moveright").DisplayShortcut,
+        var moveRight = CreateMenuItem("Move tab right", $"Move {SessionLabel(tab)} tab right", "\uE76C", _commands.Get("session.moveright").DisplayShortcut,
             (_, _) => MoveTab(tab, Tabs.IndexOf(tab) + 1));
         // B16: the session in a window of its own, and back.
         var newWindow = CreateMenuItem("Move to new window", $"Move {SessionLabel(tab)} to a new window", "\uE8A7", null,
@@ -1366,7 +1366,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         tab.Identity.IsTransient ? SessionIndicator.Describe(SessionIndicator.For(snapshot.State))
         // In the words of the session's own panel; what Windows reported can be several lines long.
         : snapshot is { State: RdpSessionState.Failed, Failure: { } failure }
-            ? RdpFailureClassifier.Describe(failure.Category, snapshot.EndReason, snapshot.Identity.Port).Title
+            // A check or a wait changes the page's title, and the two always say the same.
+            ? tab.View?.StateTitle.Text ?? RdpFailureClassifier.Describe(failure.Category, snapshot.EndReason, snapshot.Identity.Port).Title
         : snapshot.Message;
 
     private static System.Windows.Controls.MenuItem CreateMenuItem(

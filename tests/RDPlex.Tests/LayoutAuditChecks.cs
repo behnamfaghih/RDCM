@@ -675,7 +675,7 @@ internal static class LayoutAuditChecks
                 }
                 // A form fits without scrolling at its default size up to 175%; a list of unknown length may scroll. With
                 // Windows' largest text a form may need more than the screen has.
-                var pagesMustFit = formMustFit && size == "default" && dpi <= 168 && amount != Amount.Long && !LongResults.Contains(name) && TextScale.Factor == 1;
+                var pagesMustFit = formMustFit && size == "default" && dpi <= 168 && amount != Amount.Long && TextScale.Factor == 1;
                 var before = new Size(window.ActualWidth, window.ActualHeight);
                 Check(fixedSize || (Math.Abs(before.Width - window.Width) <= 1 && Math.Abs(before.Height - window.Height) <= 1 &&
                       (size != "largest" || (before.Width >= screenWidth - 1 && before.Height >= screenHeight - 1))),
@@ -731,9 +731,6 @@ internal static class LayoutAuditChecks
         return true;
     }
 
-    /// <summary>Long results: their length is unknown, so they scroll while their summary and buttons stay in view.</summary>
-    private static readonly string[] LongResults = ["Keyboard shortcuts", "Connection security"];
-
     internal static (string Name, Func<Window> Create)[] Surfaces(string folder, Amount amount)
     {
         if (amount == Amount.Typical) return DialogTemplateChecks.Dialogs(folder);
@@ -779,7 +776,7 @@ internal static class LayoutAuditChecks
             ("Filters", () => new SearchFiltersDialog(groups, [])),
             ("Manage tags", () => new TagManagerDialog(some, (_, _) => false)),
             ("Template editor", () => new TemplateEditorDialog("New template", templates)),
-            ("Templates", () => new TemplateManagerDialog(new TemplateStore(Path.Combine(folder, $"templates-{amount}.json")), templates, text ? 12 : 0))
+            ("Templates", () => new TemplateManagerDialog(new TemplateStore(Path.Combine(folder, $"templates-{amount}.json")), templates, text ? [.. some.Select(profile => profile.Name)] : null))
         ];
     }
 

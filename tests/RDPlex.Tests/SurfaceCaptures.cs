@@ -132,7 +132,7 @@ internal static class SurfaceCaptures
         var typical = DialogTemplateChecks.Dialogs(folder).ToDictionary(item => item.Name, item => item.Create);
         return
         [
-            ("Message", () => ChoiceDialog.CreateMessage("Couldn't save connections", "Another program is using the connections file. Close it and try again. Nothing was lost.",
+            ("Message", () => ChoiceDialog.CreateMessage("Couldn't save connections", "Your change wasn't saved because the connections file couldn't be written. Check that the file isn't open elsewhere and that the disk has space.",
                 ChoiceDialogKind.Warning, "connections.json is open in another program.")),
             ("Confirmation", () => new ChoiceDialog("Save changes to “SQL 01”?", "It has an open session to sql01.syd.example.com. Save keeps that session as it is; Save and reconnect uses the new settings now.",
                 [new("Save", "Save, and keep the open session unchanged", true), new("Save and reconnect", "Save and reconnect with the new settings"), new("Cancel", "Cancel the change")])),
@@ -158,7 +158,7 @@ internal static class SurfaceCaptures
             ("Manage tags", () => new TagManagerDialog(profiles, (_, _) => false)),
             ("Template editor", () => new TemplateEditorDialog("Edit template", templates, templates[0], profiles)),
             ("Template editor, Development", () => new TemplateEditorDialog("Edit template", templates, templates.Single(item => item.Environment == "Development"))),
-            ("Templates", () => new TemplateManagerDialog(new TemplateStore(Path.Combine(folder, "templates.json")), templates, 1))
+            ("Templates", () => new TemplateManagerDialog(new TemplateStore(Path.Combine(folder, "templates.json")), templates, [sql.Name]))
         ];
     }
 
@@ -218,8 +218,8 @@ internal static class SurfaceCaptures
         {
             Shoot(seeded, $"Workspace backup - {state}", 1280, 800, window =>
             {
-                // Nothing is written: the picture needs only what the window says afterwards.
-                var dialog = new WorkspaceBackupDialog(window.CaptureWorkspaceBackup, _ => Path.Combine(seeded, "backup.rdcmbackup"), (_, _, _, _, _, _, _) => export()) { Owner = window, ShowActivated = false };
+                // Nothing is written: the picture needs only what the window says afterwards, about an invented place.
+                var dialog = new WorkspaceBackupDialog(window.CaptureWorkspaceBackup, _ => @"D:\Backups\RDPlex workspace.rdcmbackup", (_, _, _, _, _, _, _) => export()) { Owner = window, ShowActivated = false };
                 dialog.Show();
                 var status = (TextBlock)dialog.FindName("BackupStatus");
                 for (var wait = 0; wait < 50 && ((UIElement)dialog.FindName("Review")).Visibility != Visibility.Visible; wait++) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
@@ -290,6 +290,8 @@ internal static class SurfaceCaptures
                 ((CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(window)!).Get("session.newwindow").Execute();
                 Settle(window);
                 var separate = window.Tabs[^1].SeparateWindow!;
+                // A part outside the screen isn't always drawn, so the largest starts where the main window does.
+                if (width > separate.MinWidth) (separate.Left, separate.Top) = (window.Left, window.Top);
                 if (width > 0) (separate.Width, separate.Height) = (Math.Max(width, separate.MinWidth), Math.Max(height, separate.MinHeight));
                 return separate;
             });

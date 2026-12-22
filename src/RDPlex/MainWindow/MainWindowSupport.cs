@@ -29,7 +29,7 @@ public partial class MainWindow
         try
         {
             var store = new TemplateStore(_templateStore.WorkspaceFilePath);
-            var dialog = new TemplateManagerDialog(store, store.Load(), selected.Count, Profiles) { Owner = DialogOwner };
+            var dialog = new TemplateManagerDialog(store, store.Load(), [.. selected.Select(profile => profile.Name)], Profiles) { Owner = DialogOwner };
             dialog.ShowDialog();
             apply = dialog.ApplyRequested;
         }

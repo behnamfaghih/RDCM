@@ -39,7 +39,7 @@ internal static partial class WorkspaceBackupChecks
             if (monitor.Dpi.Value == 168) ApplyBackupHighContrast();
             // C2: Back up workspace is in the More menu, which keeps the old accessible name.
             var menuItem = Find<MenuItem>(owner, "WorkspaceBackupMenuItem");
-            Require(new MenuItemAutomationPeer(menuItem).GetName() == "Create workspace backup");
+            Require(new MenuItemAutomationPeer(menuItem).GetName() == "Back up workspace");
             var more = Find<Button>(owner, "MoreButton");
             var create = Find<Button>(owner, "NewButton");
             Require(more.TranslatePoint(new System.Windows.Point(more.ActualWidth, 0), owner).X <=

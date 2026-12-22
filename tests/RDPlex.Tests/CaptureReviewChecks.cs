@@ -151,7 +151,7 @@ internal static class CaptureReviewChecks
             // Connection security never states a setting as if it were a result, and says that a failed check can be passed over.
             var identity = new SessionIdentity(Guid.NewGuid(), Guid.NewGuid(), "Payments database", "payments-database-01.example.test", 3389, "", "");
             var security = SecurityDetails.For(SecurityChecks.Usual(identity)).ToDictionary(row => row.Name);
-            Expect(security["Computer's identity"] is { Value: "Not required." } check && check.Explanation.Contains("you can still connect", StringComparison.Ordinal), $"the identity row says that you can still connect ({security["Computer's identity"].Description})");
+            Expect(security["Computer's identity"] is { Value: "You're asked when it can't be proved." } check && check.Explanation.Contains("You can still connect", StringComparison.Ordinal), $"the identity row says that you can still connect ({security["Computer's identity"].Description})");
             Expect(security["Network Level Authentication"] is { Value: "Requested." } nla && nla.Explanation.Contains("Whether the connection used it", StringComparison.Ordinal), $"Network Level Authentication is what was asked for ({security["Network Level Authentication"].Description})");
             Expect(security.TryGetValue("Reported identity method", out var method) && method.Explanation.Contains("doesn't say whether the computer proved its identity", StringComparison.Ordinal), $"the reported method isn't called proof ({string.Join(", ", security.Keys)})");
 
@@ -183,7 +183,7 @@ internal static class CaptureReviewChecks
                 Expect(groups.SequenceEqual(["Melbourne", "Sydney", "Sydney/Production"]), $"the editor offers the groups in use ({string.Join(", ", groups)})");
                 var display = (FrameworkElement)editor.FindName("DisplayPage");
                 var words = LogicalTexts(display).ToArray();
-                Expect(!words.Any(text => text.Contains("keeps each connection's own", StringComparison.Ordinal)) && words.Any(text => text.Contains("One change copies all five", StringComparison.Ordinal)),
+                Expect(!words.Any(text => text.Contains("keeps each connection's own", StringComparison.Ordinal)) && words.Any(text => text.Contains("A change here sets all five", StringComparison.Ordinal)),
                     $"Display says that its values are copied together ({string.Join(" | ", words)})");
                 editor.Close();
             });

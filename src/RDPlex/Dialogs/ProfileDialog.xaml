@@ -211,7 +211,7 @@
                         <Border Style="{StaticResource Card}" Margin="0,0,0,4">
                             <StackPanel>
                                 <TextBlock Text="Wake-on-LAN" Style="{StaticResource BodyStrongText}" AutomationProperties.HeadingLevel="Level2" />
-                                <TextBlock Text="Wake starts a sleeping computer, when Wake-on-LAN is turned on in its network card and firmware."
+                                <TextBlock Text="Lets RDPlex wake this computer, when Wake-on-LAN is turned on in its network card and firmware."
                                            Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,4,0,16" />
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -232,7 +232,7 @@
                                         <TextBox x:Name="WakeBroadcastBox" AutomationProperties.Name="Broadcast address (optional)"
                                                  ToolTip="Needed only for another subnet, or when this PC has several network adapters: the computer's network broadcast address, such as 192.0.2.255."
                                                  AutomationProperties.HelpText="Optional. Where the wake-up packet goes: an IPv4 address, with :port only if it isn't 9. Empty sends to 255.255.255.255, which reaches only the network this PC is on; for another subnet, or a PC with several network adapters, enter the computer's network broadcast address, such as 192.0.2.255."
-                                                 local:UiAssist.Placeholder="Optional, 255.255.255.255 when empty" />
+                                                 local:UiAssist.Placeholder="255.255.255.255" />
                                         <TextBlock x:Name="WakeBroadcastError" Style="{StaticResource FieldErrorText}" />
                                     </StackPanel>
                                 </Grid>
@@ -246,7 +246,7 @@
                         </local:SettingRow>
                         <TextBlock x:Name="ReconnectAttemptsError" Style="{StaticResource FieldErrorText}" Margin="0,2,0,6" />
                         <!-- B7: as mstsc /admin, set before each connection. -->
-                        <local:SettingRow Icon="&#xE7EF;" Title="Connect to the administrative _session" Description="For administering the computer: the /admin session">
+                        <local:SettingRow Icon="&#xE7EF;" Title="Connect to the administrative _session" Description="Signs in as mstsc /admin does">
                             <CheckBox x:Name="AdminSessionBox" Style="{StaticResource Switch}" AutomationProperties.Name="Connect to the administrative session"
                                       AutomationProperties.HelpText="As mstsc /admin: a session for administering the remote computer, outside Remote Desktop Services licensing and load balancing. The remote computer decides who may use it." />
                         </local:SettingRow>
@@ -279,7 +279,7 @@
                             ToolTip="Save and open a session (Ctrl+Enter)" AutomationProperties.Name="Save and connect" />
                 </StackPanel>
                 <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE72E;" FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource SecondaryText}" Margin="0,0,8,0" />
-                <TextBlock Text="Windows handles the sign-in. RDPlex stores no passwords." Style="{StaticResource CaptionText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" />
+                <TextBlock Text="Windows handles the sign-in. RDPlex never stores passwords." Style="{StaticResource CaptionText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" />
             </DockPanel>
         </Border>
     </Grid>

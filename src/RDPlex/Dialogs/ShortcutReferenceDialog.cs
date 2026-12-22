@@ -15,8 +15,8 @@ public sealed class ShortcutReferenceDialog : Window
     {
         Title = "Keyboard shortcuts";
         Style = (Style)Application.Current.FindResource("AppWindowStyle");
-        Width = 860;
-        Height = 640;
+        Width = 1060;
+        Height = 568;
         MinWidth = 420;
         MinHeight = 320;
         ShowInTaskbar = false;
@@ -94,7 +94,7 @@ public sealed class ShortcutReferenceDialog : Window
         AutomationProperties.SetHeadingLevel(header, AutomationHeadingLevel.Level2);
         category.Children.Add(header);
         var rows = new StackPanel();
-        foreach (var command in commands) rows.Children.Add(CreateRow(command.Title.TrimEnd('…'), command.DisplayShortcut!));
+        foreach (var command in commands) rows.Children.Add(CreateRow(command));
         category.Children.Add(new Border
         {
             Style = (Style)Application.Current.FindResource("Card"), Padding = new Thickness(20, 8, 16, 8), Child = rows
@@ -112,12 +112,13 @@ public sealed class ShortcutReferenceDialog : Window
         return category;
     }
 
-    private static Grid CreateRow(string title, string shortcut)
+    private static Grid CreateRow(AppCommand command)
     {
-        var row = new Grid { Margin = new Thickness(0, 5, 0, 5) };
+        var (title, shortcut) = (command.Title.TrimEnd('…'), command.DisplayShortcut!);
+        var row = new Grid { Margin = new Thickness(0, 4, 0, 4) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var label = new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        var label = new TextBlock { Text = command.ReferenceTitle ?? title, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(label);
         var keys = new DecorativePanel { Orientation = Orientation.Horizontal, Margin = new Thickness(16, 0, 0, 0) };
         Grid.SetColumn(keys, 1);
@@ -143,47 +144,53 @@ public sealed class ShortcutReferenceDialog : Window
                 });
             }
         }
-        // Screen readers announce each row as one phrase, for example "Command palette: Ctrl+Shift+P".
+        // Screen readers announce each row as one phrase that says it all, for example "Next session tab: Ctrl+Tab".
         AutomationProperties.SetName(label, $"{title}: {shortcut}");
         row.Children.Add(keys);
         return row;
     }
 
-    /// <summary>The categories in one column, or in two where both are wide enough to read; the second starts at about half the height.</summary>
+    /// <summary>The categories in up to three columns that are wide enough to read, in their order and about equally tall.</summary>
     private sealed class CategoryPanel : System.Windows.Controls.Panel
     {
         private const double Gap = 24;
-        private const double NarrowestColumn = 360;
-        private int _firstOfSecond;
-
-        private double ColumnWidth(double width)
-        {
-            var half = (width - Gap) / 2;
-            return InternalChildren.Count > 1 && half >= NarrowestColumn * TextScale.WindowFactor ? half : width;
-        }
+        private const double NarrowestColumn = 312;
+        private const int MostColumns = 3;
+        private int[] _columnOf = [];
+        private double _columnWidth;
 
         protected override System.Windows.Size MeasureOverride(System.Windows.Size available)
         {
-            var column = ColumnWidth(available.Width);
-            foreach (UIElement child in InternalChildren) child.Measure(new System.Windows.Size(column, double.PositiveInfinity));
+            var columns = Math.Clamp((int)((available.Width + Gap) / (NarrowestColumn * TextScale.WindowFactor + Gap)), 1, Math.Clamp(InternalChildren.Count, 1, MostColumns));
+            _columnWidth = (available.Width - (columns - 1) * Gap) / columns;
+            foreach (UIElement child in InternalChildren) child.Measure(new System.Windows.Size(_columnWidth, double.PositiveInfinity));
             var heights = InternalChildren.Cast<UIElement>().Select(child => child.DesiredSize.Height).ToArray();
-            _firstOfSecond = column == available.Width ? heights.Length
-                : Enumerable.Range(1, heights.Length - 1).MinBy(first => Math.Max(heights[..first].Sum(), heights[first..].Sum()));
-            return new System.Windows.Size(available.Width, Math.Max(heights[.._firstOfSecond].Sum(), heights[_firstOfSecond..].Sum()));
+            _columnOf = Arrangements(heights.Length, columns).MinBy(columnOf => Tallest(heights, columnOf)) ?? [];
+            return new System.Windows.Size(available.Width, Tallest(heights, _columnOf));
         }
 
         protected override System.Windows.Size ArrangeOverride(System.Windows.Size final)
         {
-            var column = ColumnWidth(final.Width);
-            var top = 0d;
+            var tops = new double[MostColumns];
             for (var index = 0; index < InternalChildren.Count; index++)
             {
-                if (index == _firstOfSecond) top = 0;
-                var child = InternalChildren[index];
-                child.Arrange(new Rect(index < _firstOfSecond ? 0 : column + Gap, top, column, child.DesiredSize.Height));
-                top += child.DesiredSize.Height;
+                var (child, column) = (InternalChildren[index], _columnOf[index]);
+                child.Arrange(new Rect(column * (_columnWidth + Gap), tops[column], _columnWidth, child.DesiredSize.Height));
+                tops[column] += child.DesiredSize.Height;
             }
             return final;
+        }
+
+        private static double Tallest(double[] heights, int[] columnOf) =>
+            heights.Select((height, index) => (Height: height, Column: columnOf[index])).GroupBy(item => item.Column).Select(column => column.Sum(item => item.Height)).DefaultIfEmpty().Max();
+
+        /// <summary>Every way to put the categories, in their order, into the columns.</summary>
+        private static IEnumerable<int[]> Arrangements(int count, int columns)
+        {
+            IEnumerable<int[]> found = [[]];
+            for (var index = 0; index < count; index++)
+                found = found.SelectMany(columnOf => Enumerable.Range(columnOf.LastOrDefault(), columns - columnOf.LastOrDefault()).Take(2), (columnOf, column) => columnOf.Append(column).ToArray());
+            return found.Where(columnOf => columnOf.Length == 0 || columnOf[0] == 0);
         }
     }
 

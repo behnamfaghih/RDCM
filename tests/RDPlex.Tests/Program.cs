@@ -457,6 +457,10 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         CaptureReviewChecks.Dialogs);
     Run("Capture review templates: the editor offers the groups in use and says that Display is copied as a whole", CaptureReviewChecks.Templates);
     Run("Capture review home: one icon for a command, the bar on a chosen row, counts in one column, and more room for the names of narrow tabs", CaptureReviewChecks.Home);
+    Run("Second review status bar: it says what the session's page says, and a session that waits isn't counted as failed", SecondReviewChecks.StatusBar);
+    Run("Second review lists: Go to shows details whole and the environment, and a few pinned views need no scroll bar", SecondReviewChecks.Lists);
+    Run("Second review dialogs: each says which connection, what empty means and what will change, in words with one meaning", SecondReviewChecks.Dialogs);
+    Run("Second review backup: notes are named as left out while they are, and the result says where the file is", SecondReviewChecks.Backup);
     Run("workspace backup: a cancelled backup goes back to its review with everything still chosen", WorkspaceBackupChecks.CancelledGoesBack);
     Run("S14 shortcut reference: the named list takes focus, Page Down and Page Up scroll it and Tab reaches Close",
         DialogTemplateChecks.ShortcutPaging);

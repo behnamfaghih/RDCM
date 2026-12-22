@@ -29,12 +29,13 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 - Help is one short line under the field. Anything longer is a tooltip.
 - A setting is a row: name, one short line, and the control at the right. On or off is a switch; two or three choices are a segmented control; more are a list.
 - Tags are chips inside their field.
-- An example in an empty field starts with "e.g.", so it doesn't look like a value. A value that's used when the field stays empty stands alone, as "3389" does.
+- An example in an empty field starts with "e.g.", so it doesn't look like a value. A value that's used when the field stays empty stands alone, as "3389" does. When empty means something else, the field says that: "Any group" in a filter, "Keep current" when several connections are edited together.
+- When a choice can also be left out, as in a template, leaving it out is called "Not set", not "Default".
 - An error is under its field, in words, and says how to put it right. Its page is opened, and every page with a problem is marked.
 
 ## Buttons
 
-- **One filled button on a screen:** the thing most people came to do. On Home that's **New connection**; **Connect** is on the row itself, outlined. A question about something risky fills none, and neither does a window that is only read: its **Close** is an ordinary button. A message with one button may fill it.
+- **One filled button on a screen:** the thing most people came to do. On Home that's **New connection**; **Connect** is on the row itself, outlined. A question about something risky fills none, and neither does a window that is only read: its **Close** is an ordinary button. A message with one button may fill it. The connection editor fills **Save and connect** and has a plain **Save** beside it, for a new connection and an existing one: most people open it on their way to that computer.
 - When a check has found the reason, the filled button follows it: a computer name that isn't found makes **Edit connection** the next step, not **Try again**.
 - A dialog has one footer: one row, one height, 8 between buttons, at the right. Cancel comes first and the main action last. The footer never wraps, stretches or scrolls.
 - A button that acts on a list, or on the item chosen in it, is with the list, not in the footer.
@@ -53,15 +54,17 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 ## Dialogs
 
 - A dialog keeps one size on all its pages, and opens wholly inside one monitor's work area, over the window that opened it (`WindowPlacer`).
-- Nothing scrolls at the default size at 100% to 175%. On a small screen or with large text only the content scrolls; the title and the footer stay.
+- Nothing scrolls at the default size at 100% to 175%, except a list whose length isn't known. On a small screen or with large text only the content scrolls; the title and the footer stay.
+- A dialog about one connection, or about the chosen ones, names them.
 - Esc cancels. Enter runs the main action, except in the connection editor: there it saves, as it always has, and Ctrl+Enter saves and connects. Focus starts on the first thing to fill in, or on the safe choice of a warning.
-- One size per kind: a question 440–480 wide, a short task 480–520, a list or a result 600–780, pages 820–964.
+- One size per kind: a question 440–480 wide, a short task 480–520, a list or a result 600–780, pages 820–964, the shortcut reference 1060.
 
 ## Colour
 
 - Blue is for the one main action, selection and focus, and for the dot beside "Development".
 - A red, amber or purple dot names an environment (Production, Staging, Test) and nothing else. Development's dot is blue. **The word is always beside the colour.**
 - A problem has a warning sign as well as its colour. Nothing is told by colour alone.
+- A field that can't be used has a fainter border and text; in High Contrast both are Windows' own colour for that.
 - High Contrast uses Windows' own colours, and Windows' own title bar. Everything in a chosen row uses the selection's pair of colours: a template that paints the selection sets `UiAssist.IsOnSelection` on the part that holds the content. The command or choice that the keyboard is on, in a menu or a drop-down list, is drawn the same way, because the hover colour can be the window's own.
 
 ## Icons
@@ -79,6 +82,8 @@ Say what belongs here in one sentence and offer the one thing that fills it. An 
 - A button may leave out the word that its page's title already says: **Duplicate** in Templates, **Duplicate selected connection…** in Go to….
 - A window that has nothing left to confirm ends with **Close**, not "Done".
 - Say it once: a list of changes names each connection by its address, group and tags, not by the same sentence on every row.
+- The status bar and the page of a session say the same thing in the same words.
+- A page with nothing to report says so once, as an empty state, not as a list of "Unknown".
 - Say what happened, then what to do. No codes in the first sentence, no blame, no "please", no exclamation marks.
 
 ## Which pattern each screen uses
@@ -97,11 +102,11 @@ Say what belongs here in one sentence and offer the one thing that fills it. An 
 | Quick Connect, move to group, export, filters, saved view | One compact page | A short task |
 | Add several connections | One page whose list takes the space | The length of the list isn't known |
 | Import review, restore, connection check, workspace check | A list that scrolls, with its summary and buttons fixed | The length of the result isn't known |
-| Security details | Names at the left, plain sentences at the right, under a fixed title | Read, not filled in |
-| Keyboard shortcuts | Two columns of cards, one when the window is narrow | Looked up at a glance, and next to the window it's about |
-| Workspace backup | One page that says what is included, then its result in the same place. Cancelling goes back to that page | One decision, and it can take a while |
+| Security details | Names at the left, plain sentences at the right, under a title that names the connection | Read, not filled in |
+| Keyboard shortcuts | Three columns of cards, fewer when the window is narrow | Looked up at a glance, and next to the window it's about |
+| Workspace backup | One page that says what is included and what isn't, then its result in the same place, with the file and its folder. Cancelling goes back to that page | One decision, and it can take a while |
 | Questions and warnings | One sentence, one explanation, two or three buttons | Read in a second |
-| Go to… | Search with results | The keyboard way to everything |
+| Go to… | Search with results. A connection has its environment beside it, and only the details that fit whole | The keyboard way to everything |
 
 ## Checking a change
 

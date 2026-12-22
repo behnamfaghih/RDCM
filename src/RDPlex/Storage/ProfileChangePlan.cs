@@ -892,15 +892,15 @@ public sealed class ProfileChangePlan
             DescribeWakeOnLan(previous.WakeOnLan, saved.WakeOnLan);
         var fields = new[]
         {
-            previous.Name != saved.Name ? $"name (was {PreviewLabel(previous.Name)})" : null,
-            previous.Host != saved.Host || previous.Port != saved.Port ? $"address ({previous.Address} → {saved.Address})" : null,
+            previous.Name != saved.Name ? $"name from “{PreviewLabel(previous.Name)}” to “{PreviewLabel(saved.Name)}”" : null,
+            previous.Host != saved.Host || previous.Port != saved.Port ? $"address from {previous.Address} to {saved.Address}" : null,
             previous.Username != saved.Username ? "username" : null,
             DisplayGroup(previous.Group) != DisplayGroup(saved.Group) ? "group" : null,
             previous.Notes != saved.Notes ? "notes" : null
         }.OfType<string>().ToArray();
         return fields.Length == 0
             ? (metadataChanges.Length == 0 ? null : metadataChanges.TrimStart())
-            : $"Restore {string.Join(", ", fields)} from the recovery point.{metadataChanges}";
+            : $"Change {string.Join(", ", fields)}.{metadataChanges}";
     }
 
     private static string DescribeTags(IReadOnlyList<string>? tags, IReadOnlyList<string>? previous = null, bool compare = false)

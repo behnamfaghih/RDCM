@@ -37,8 +37,8 @@ public partial class BulkEditDialog : Window
         GroupBox.ItemsSource = groups.Select(group => group.Trim()).Where(group => group.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).ToArray();
         GroupCurrent.Text = shared.Group is { } group
-            ? $"All are in {Quote(group)}. Leave blank to keep it."
-            : "Groups are mixed. Leave blank to keep each connection's group.";
+            ? $"All are in {Quote(group)}."
+            : "Groups are mixed.";
         UsernameCurrent.Text = shared.Username switch
         {
             null => "Usernames are mixed. They stay as they are unless you change them.",
@@ -49,7 +49,7 @@ public partial class BulkEditDialog : Window
             (shared.AnyTags.Count > shared.CommonTags.Count
                 ? $" On some: {Join(shared.AnyTags.Where(tag => !ProfileTags.Contains(shared.CommonTags, tag)))}."
                 : "");
-        AutomationProperties.SetHelpText(GroupBox, GroupCurrent.Text);
+        AutomationProperties.SetHelpText(GroupBox, $"{GroupCurrent.Text} Leave empty to keep each connection's group.");
         AutomationProperties.SetHelpText(ChangeUsername, UsernameCurrent.Text);
         RemoveTagsField.MaxTags = int.MaxValue;
         UiAssist.SetPlaceholder(RemoveTagsField.Input, "Tag to remove");

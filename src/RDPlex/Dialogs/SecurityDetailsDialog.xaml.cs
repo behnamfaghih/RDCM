@@ -13,9 +13,17 @@ public partial class SecurityDetailsDialog : Window
         InitializeComponent();
         ThemeManager.TrackWindow(this);
         WindowPlacer.TrackDialog(this);
-        ScopeText.Text = SecurityDetails.IsUnreported(snapshot)
-            ? "Remote Desktop hasn't reported anything for this attempt yet. Open this again when the session is connected."
-            : "As read for this connection attempt. RDPlex reads Windows' policies again for each new attempt.";
+        // As in the session's tab, a Quick Connect session isn't named by its address.
+        var connection = snapshot.Identity.IsTransient ? "This Quick Connect session" : $"{snapshot.Identity.Name} ({snapshot.Identity.Address})";
+        if (SecurityDetails.IsUnreported(snapshot))
+        {
+            ScopeText.Text = connection;
+            DetailsCard.Visibility = Visibility.Collapsed;
+            NothingReported.Visibility = Visibility.Visible;
+            Loaded += (_, _) => CloseButton.Focus();
+            return;
+        }
+        ScopeText.Text = $"{connection}, as read for this connection attempt.";
         DetailsRows.ItemsSource = SecurityDetails.For(snapshot);
         Loaded += (_, _) => DetailsScroll.Focus();
     }
@@ -64,23 +72,27 @@ public static class SecurityDetails
             ServerAuthenticationMode.Required =>
                 ("Required.", "Remote Desktop connects only when the computer proves its identity."),
             ServerAuthenticationMode.WarnIfUnverified =>
-                ("Not required.", "When the computer can't prove its identity, you're asked, and you can still connect."),
+                ("You're asked when it can't be proved.", "You can still connect then."),
             _ => ("Unknown.", "RDPlex couldn't confirm whether the computer's identity is checked.")
         };
-        var policy = identity?.PolicyState switch
+        var policyNote = identity?.PolicyState switch
         {
-            PolicyReadState.Configured => $"{Describe(identity.PolicySetting)}, set by your organization",
-            PolicyReadState.NotConfigured => "not set",
-            PolicyReadState.Invalid => "set to a value RDPlex doesn't know",
-            _ => "unknown"
+            PolicyReadState.Unreadable => " Whether a Windows policy is set couldn't be read.",
+            PolicyReadState.Invalid => " A Windows policy is set to a value RDPlex doesn't know.",
+            _ => ""
         };
-        var source = identity?.Source switch
+        var decidedBy = identity?.Source switch
         {
-            ServerAuthenticationSource.MachinePolicy when identity.Effective is null => "A Windows policy, but its effect couldn't be confirmed.",
-            ServerAuthenticationSource.MachinePolicy => "A Windows policy.",
-            ServerAuthenticationSource.Application => "RDPlex.",
-            _ => "Unknown."
+            ServerAuthenticationSource.MachinePolicy when identity.Effective is null =>
+                $"A Windows policy says to {Describe(identity.PolicySetting)}, but its effect couldn't be confirmed.",
+            // The policy's effect is told with its warning.
+            ServerAuthenticationSource.MachinePolicy when identity.Effective == ServerAuthenticationMode.Off => "",
+            ServerAuthenticationSource.MachinePolicy => "A Windows policy decides this.",
+            ServerAuthenticationSource.Application => "RDPlex decides this; no Windows policy is set.",
+            _ => $"What decides this isn't known.{policyNote}"
         };
+        var settingsDiffer = identity?.ControlSetting is { } control && control != identity.Requested
+            ? $"RDPlex asked Remote Desktop to {Describe(identity.Requested)}, and its setting is to {Describe(control)}." : "";
         var proof = settings?.AuthenticationType switch
         {
             RdpAuthenticationType.None => "None reported.",
@@ -89,30 +101,29 @@ public static class SecurityDetails
             RdpAuthenticationType.CertificateAndKerberos => "A certificate and Kerberos.",
             _ => "Unknown."
         };
+        var saved = DescribePolicy(native?.Policy.SavedDelegation);
+        var own = DescribePolicy(native?.Policy.DefaultDelegation);
         var rows = new List<SecurityDetailRow>
         {
-            new("Computer's identity", checking, meaning),
-            new("Decided by", source, $"RDPlex's request: {Describe(identity?.Requested ?? ServerAuthentication.RequestedMode)}. " +
-                $"Remote Desktop's setting: {Describe(identity?.ControlSetting)}. Windows policy: {policy}."),
-            new("Reported identity method", proof, "What Remote Desktop reports about this attempt. It doesn't say whether the computer proved its identity."),
-            new("Network Level Authentication", $"{Asked(native?.CredSspSetting)}.", "RDPlex always asks for it. Whether the connection used it, or the computer requires it, isn't reported."),
-            new("Credential delegation", $"Saved sign-ins: {DescribePolicy(native?.Policy.SavedDelegation)}. " +
-                $"This PC's sign-in: {DescribePolicy(native?.Policy.DefaultDelegation)}.",
-                "What this PC's policies say about passing on a sign-in. Whether they allow this computer couldn't be confirmed."),
+            new("Computer's identity", checking, string.Join(' ', new[] { meaning, decidedBy, settingsDiffer }.Where(text => text.Length > 0))),
+            new("Reported identity method", proof, "It doesn't say whether the computer proved its identity."),
+            new("Network Level Authentication", $"{Asked(native?.CredSspSetting)}.", "Whether the connection used it, or the computer requires it, isn't reported."),
+            new("Passing on a sign-in", saved == own ? $"{saved}." : $"Saved sign-ins: {saved}. This PC's sign-in: {own}.",
+                "Windows' credential delegation policies. Whether they allow this computer isn't known."),
             new("Password saving policy", $"{DescribePolicy(native?.Policy.PasswordSaving)}.", (native is null ? "" :
                 EmbeddedRdpControl.CredentialSavingAllowed(native.Policy.PasswordSaving)
                     ? "Windows may offer to remember the sign-in; remove it in Windows Credential Manager. "
-                    : "Windows won't offer to remember the sign-in. ") + "RDPlex does not save passwords.")
+                    : "Windows won't offer to remember the sign-in. ") + "RDPlex never stores passwords.")
         };
         if (native is null || native.Resources.Count == 0)
         {
-            rows.Add(new("Local resources", "Unknown.", "Remote Desktop hasn't confirmed what this attempt shares."));
+            rows.Add(new("Shared with the session", "Unknown.", "Remote Desktop hasn't confirmed what this attempt shares."));
         }
         else
         {
-            rows.AddRange(native.Resources.Select(resource => new SecurityDetailRow(resource.Name, $"{resource.DescribeControl()}.",
-                $"RDPlex asked for {resource.Requested}." + (resource.RequestAccepted ? "" : " The change couldn't be confirmed."))));
-            rows.Add(new("Remote computer", "It may allow less than this PC offers."));
+            var unconfirmed = native.Resources.Where(resource => !resource.RequestAccepted).Select(resource => resource.Name).ToArray();
+            rows.Add(new("Shared with the session", string.Join(" · ", native.Resources.Select(resource => $"{resource.Name}: {resource.DescribeControl()}")),
+                (unconfirmed.Length == 0 ? "" : $"What RDPlex asked for couldn't be confirmed for {string.Join(", ", unconfirmed)}. ") + "The remote computer may allow less."));
         }
         return rows;
     }
@@ -122,7 +133,7 @@ public static class SecurityDetails
         ServerAuthenticationMode.Off => "connect without proof",
         ServerAuthenticationMode.Required => "connect only with proof",
         ServerAuthenticationMode.WarnIfUnverified => "ask when there's no proof",
-        _ => "unknown"
+        _ => "do something it doesn't name"
     };
 
     /// <summary>As the diagnostic report writes it.</summary>

@@ -58,6 +58,8 @@
     <SolidColorBrush x:Key="IconBackground" Color="#263655" />
     <!-- Resting boundary of text boxes, drop-downs and search fields: at least 3:1 against adjacent surfaces -->
     <SolidColorBrush x:Key="InputStrokeBrush" Color="#7F8898" />
+    <!-- The border of a field that can't be used: faint, or Windows' own colour for that in High Contrast. -->
+    <SolidColorBrush x:Key="DisabledStrokeBrush" Color="#2D323C" />
     <!-- Keyboard focus ring -->
     <SolidColorBrush x:Key="FocusStrokeBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="FocusInnerBrush" Color="Transparent" />

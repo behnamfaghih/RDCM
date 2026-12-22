@@ -28,6 +28,7 @@ public partial class WorkspaceBackupDialog : Window
             WorkspaceBackupArchive.Export(path, snapshot, notes, token, progress, beginPublication: beginPublication, passphrase: passphrase));
         InitializeComponent();
         _plaintextNotice = PlaintextWarning.Text;
+        ShowExcluded();
         ThemeManager.TrackWindow(this);
         WindowPlacer.TrackDialog(this);
         Loaded += Prepare;
@@ -49,7 +50,7 @@ public partial class WorkspaceBackupDialog : Window
             _snapshot = snapshot;
             BackupCounts.Text = string.Join(" · ", Count(snapshot.Profiles.Length, "connection"), Count(snapshot.Templates.Templates.Length, "template"),
                 Count(snapshot.SavedViews.Views.Length, "saved view"), Count(snapshot.Preferences.FavoriteProfileIds.Length, "favourite"));
-            ShowReview("Everything as it was when this window opened.");
+            ShowReview("Your workspace as it was when this window opened.");
             FocusManager.SetFocusedElement(this, BackupCounts);
             BackupCounts.Focus();
         }
@@ -121,6 +122,9 @@ public partial class WorkspaceBackupDialog : Window
         try
         {
             await Task.Run(() => _export(destination, snapshot, notes, passphrase, operation.Token, progress, operation.TryBeginPublication));
+            BackupHeading.Text = "Backup created";
+            SavedPlace.Text = $"{System.IO.Path.GetFileName(destination)}{Environment.NewLine}{System.IO.Path.GetDirectoryName(destination)}";
+            SavedPlace.Visibility = Visibility.Visible;
             Finish(passphrase is null ? "Workspace backup created and verified." : "Encrypted workspace backup created and verified.");
         }
         // Everything chosen is still there, so another try starts from it.
@@ -213,6 +217,7 @@ public partial class WorkspaceBackupDialog : Window
         WorkingState.Visibility = reviewing ? Visibility.Collapsed : Visibility.Visible;
         (reviewing ? WorkingStatus : ReviewStatus).Child = null;
         (reviewing ? ReviewStatus : WorkingStatus).Child = BackupStatus;
+        BackupStatus.SetResourceReference(System.Windows.Controls.TextBlock.FontSizeProperty, reviewing ? "FontSizeCaption" : "FontSizeBody");
         BackupStatus.TextAlignment = reviewing ? TextAlignment.Left : TextAlignment.Center;
         BackupStatus.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, reviewing ? "SecondaryText" : "PrimaryText");
     }
@@ -241,9 +246,16 @@ public partial class WorkspaceBackupDialog : Window
     private void NotesChanged(object sender, RoutedEventArgs e)
     {
         if (NotesWarning is null) return;
+        ShowExcluded();
         NotesWarning.Visibility = IncludeNotes.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         if (NotesWarning.IsVisible)
             UIElementAutomationPeer.CreatePeerForElement(NotesWarning)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
+    private void ShowExcluded()
+    {
+        ExcludedData.Text = $"{(IncludeNotes.IsChecked == true ? "Passwords" : "Notes, passwords")} and stored credentials, recent history, open sessions, window placement and recovery history.";
+        System.Windows.Automation.AutomationProperties.SetName(ExcludedData, $"Not included. {ExcludedData.Text}");
     }
 
     private void PassphraseChanged(object sender, RoutedEventArgs e)

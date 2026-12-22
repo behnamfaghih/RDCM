@@ -73,6 +73,41 @@ public sealed class CardPanel : Panel
     private static double CardWidth(double width) => Math.Max(0, (width - (Columns(width) - 1) * Gap) / Columns(width));
 }
 
+/// <summary>One line of details, the most useful first: each shows whole or not at all.</summary>
+public sealed class WholeDetails : Decorator
+{
+    public static readonly DependencyProperty PartsProperty = DependencyProperty.Register(
+        nameof(Parts), typeof(IReadOnlyList<string>), typeof(WholeDetails), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsMeasure));
+
+    private readonly TextBlock _line = new() { VerticalAlignment = VerticalAlignment.Center };
+
+    public WholeDetails()
+    {
+        _line.SetResourceReference(StyleProperty, "CaptionText");
+        Child = _line;
+    }
+
+    public IReadOnlyList<string>? Parts
+    {
+        get => (IReadOnlyList<string>?)GetValue(PartsProperty);
+        set => SetValue(PartsProperty, value);
+    }
+
+    protected override Size MeasureOverride(Size available)
+    {
+        var shown = "";
+        foreach (var part in Parts ?? [])
+        {
+            _line.Text = shown.Length == 0 ? part : $"{shown} · {part}";
+            _line.Measure(new Size(double.PositiveInfinity, available.Height));
+            if (_line.DesiredSize.Width <= available.Width) shown = _line.Text;
+        }
+        _line.Text = shown;
+        _line.Measure(new Size(double.PositiveInfinity, available.Height));
+        return _line.DesiredSize;
+    }
+}
+
 /// <summary>
 /// One line: a name, a detail such as its address and, in a compact row, its environment. The environment is always whole,
 /// the name takes what it needs of the rest, and the detail shows only when all of it fits after the name.
