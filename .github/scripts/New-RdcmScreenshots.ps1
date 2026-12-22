@@ -23,7 +23,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 $runner = Join-Path $repoRoot "tests\RDPlex.Tests\bin\$Configuration\net10.0-windows\RDPlex.Tests.exe"
-if (-not (Test-Path -LiteralPath $runner)) { throw "Build RDCM.Tests ($Configuration) first: $runner is missing." }
+if (-not (Test-Path -LiteralPath $runner)) { throw "Build RDPlex.Tests ($Configuration) first: $runner is missing." }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 $log = Join-Path $OutDir 'screenshots.log'

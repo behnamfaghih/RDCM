@@ -155,7 +155,7 @@ public static class RdcmLabWindows
 
 $result = [ordered]@{ name = $Name; route = $Route; labHost = $LabHost; gatewayHost = $(if ($Route -eq 'Gateway') { $GatewayHost } else { $null }); gatewayCredsSource = $GatewayCredsSource; gatewayCredSharing = $GatewayCredSharing }
 $form = New-Object System.Windows.Forms.Form
-$form.Text = "RDCM gateway lab ($Route)"
+$form.Text = "RDPlex gateway lab ($Route)"
 $form.Width = 1100
 $form.Height = 800
 $rdp = New-Object RdcmLabRdp

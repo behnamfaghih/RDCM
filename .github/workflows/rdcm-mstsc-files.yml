@@ -1,4 +1,4 @@
-name: RDCM .rdp files in Remote Desktop Connection (opt-in)
+name: RDPlex .rdp files in Remote Desktop Connection (opt-in)
 
 # A10: a disposable GitHub-hosted Windows Server runner becomes its own Remote Desktop host and RD Gateway, as in the
 # RD Gateway lab (Initialize-RdcmLiveLab.ps1 with a throwaway account whose sign-in Windows keeps in Credential Manager,
@@ -51,13 +51,13 @@ jobs:
         shell: powershell
         run: ./.github/scripts/Initialize-RdcmGatewayLab.ps1 -LogRoot $env:LAB_LOG -ConfirmDisposableRunner
 
-      - name: Export the lab's connections with RDCM
+      - name: Export the lab's connections with RDPlex
         shell: pwsh
         run: |
           & .\tests\RDPlex.Tests\bin\Release\net10.0-windows\RDPlex.Tests.exe --mstsc-files (Join-Path $env:LAB_LOG 'files')
           exit $LASTEXITCODE
 
-      - name: Open RDCM's files in Remote Desktop Connection
+      - name: Open RDPlex's files in Remote Desktop Connection
         timeout-minutes: 20
         shell: powershell
         run: ./.github/scripts/Test-RdcmMstscFiles.ps1 -LogRoot $env:LAB_LOG -Folder (Join-Path $env:LAB_LOG 'files') -ConfirmDisposableRunner
@@ -66,6 +66,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rdcm-mstsc-files-${{ github.run_id }}-${{ github.run_attempt }}
+          name: rdplex-mstsc-files-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ env.LAB_LOG }}
           if-no-files-found: warn

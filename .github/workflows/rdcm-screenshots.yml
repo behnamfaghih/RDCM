@@ -1,4 +1,4 @@
-name: RDCM screenshots (manual)
+name: RDPlex screenshots (manual)
 
 # Captures the README screenshots and docs/social-preview.png on a disposable GitHub-hosted runner
 # (.github/scripts/New-RdcmScreenshots.ps1, host: RDCM.Tests --screenshots): RDCM's real window with the fictional demo data
@@ -45,7 +45,7 @@ jobs:
       - name: Set the display to 1920x1080 at 100 %
         run: ./.github/scripts/Set-RdcmDisplayScale.ps1 -Percent 100 -Width 1920 -Height 1080
 
-      - name: Capture RDCM's windows
+      - name: Capture RDPlex's windows
         timeout-minutes: 15
         env:
           SIZE: ${{ inputs.size }}
@@ -55,7 +55,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rdcm-screenshots-${{ github.run_id }}-${{ github.run_attempt }}
+          name: rdplex-screenshots-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/rdcm-screenshots/
           if-no-files-found: warn
           retention-days: 14
