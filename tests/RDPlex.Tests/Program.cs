@@ -409,7 +409,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("S11 status action: one named action, private labels in the message, tooltip and live region, removed when the message changes",
         MainWindowLayoutChecks.StatusAction);
     Run("S12 editor sections: level 2 headings, a named section list, Shift+Tab and Enter reach every section, focus follows, and General fits a 100% 720p work area on each monitor scale",
-        EditorSectionChecks.SectionsAndHeadings);
+        EditorSectionChecks.PagesAndKeyboard);
     Run("S12 editor validation: errors still focus their field across sections, and unsaved changes still ask before closing",
         EditorSectionChecks.ValidationAndUnsavedChanges);
     Run("A14 notes keyboard: Enter adds a line in Notes, Tab leaves it, validation and unsaved changes are unchanged, lines save and reload, and Ctrl+Enter saves and connects once",

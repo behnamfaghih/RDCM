@@ -20,7 +20,7 @@
             </ListBox>
             <ScrollViewer x:Name="PageScroller" Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False">
                 <Grid Margin="0,0,24,16">
-                    <Border x:Name="DetailsPage" Style="{StaticResource Card}">
+                    <Border x:Name="DetailsPage" Style="{StaticResource Card}" VerticalAlignment="Top">
                         <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
@@ -31,7 +31,7 @@
                                     <TextBlock x:Name="GroupCurrent" Style="{StaticResource FieldHintText}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <CheckBox x:Name="ChangeUsername" Content="Change _username" FontWeight="SemiBold" Margin="0,0,0,8"
+                                    <CheckBox x:Name="ChangeUsername" Content="Change _username" Style="{StaticResource FieldCheckBox}"
                                               Checked="ChangeUsername_Changed" Unchecked="ChangeUsername_Changed" AutomationProperties.Name="Change username" />
                                     <TextBox x:Name="UsernameBox" IsEnabled="False" AutomationProperties.Name="Username for the selected connections"
                                              AutomationProperties.HelpText="Leave empty to clear the username. RDPlex never stores passwords." />

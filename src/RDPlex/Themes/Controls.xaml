@@ -39,7 +39,6 @@
         <Setter Property="FontSize" Value="{DynamicResource FontSizeBody}" />
         <Setter Property="Background" Value="{DynamicResource WindowBackground}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
-        <Setter Property="Icon" Value="pack://application:,,,/RDPlex;component/Assets/RDCM.ico" />
         <Setter Property="UseLayoutRounding" Value="True" />
         <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
     </Style>
@@ -386,6 +385,12 @@
         </Setter>
     </Style>
 
+    <!-- A check box that turns the field below it on: it reads as that field's label. -->
+    <Style x:Key="FieldCheckBox" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+
     <!-- On or off: a check box drawn as a switch, for a setting row. The row's name is its label. -->
     <Style x:Key="Switch" TargetType="CheckBox">
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
@@ -409,6 +414,7 @@
                             <Setter TargetName="Knob" Property="Background" Value="{DynamicResource AccentForeground}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Track" Property="Background" Value="{DynamicResource ControlBackground}" />
                             <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
                             <Setter TargetName="Knob" Property="Background" Value="{DynamicResource DisabledText}" />
                         </Trigger>
@@ -1316,51 +1322,53 @@
         </Setter>
     </Style>
 
+    <ControlTemplate x:Key="TagInputTemplate" TargetType="ComboBox">
+        <Grid x:Name="Root" Background="{StaticResource TransparentBrush}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="24" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="Placeholder" Text="{TemplateBinding local:UiAssist.Placeholder}" Foreground="{DynamicResource TertiaryText}"
+                       Margin="6,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed" />
+            <TextBox x:Name="PART_EditableTextBox" Style="{StaticResource ComboBoxEditableTextBox}" Margin="4,0,0,0"
+                     Foreground="{TemplateBinding Foreground}"
+                     AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}"
+                     AutomationProperties.LabeledBy="{TemplateBinding AutomationProperties.LabeledBy}"
+                     AutomationProperties.HelpText="{TemplateBinding AutomationProperties.HelpText}" />
+            <ToggleButton x:Name="Toggle" Grid.Column="1" Style="{StaticResource ComboBoxToggle}"
+                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" />
+            <TextBlock x:Name="Chevron" Grid.Column="1" Text="&#xE70D;" Style="{StaticResource IconGlyph}" FontSize="10"
+                       HorizontalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource SecondaryText}" />
+            <Popup x:Name="PART_Popup" AllowsTransparency="True" Placement="Bottom" HorizontalOffset="-8" Focusable="False"
+                   PopupAnimation="{DynamicResource MotionPopupAnimation}"
+                   IsOpen="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}}">
+                <ContentControl Template="{StaticResource ComboBoxPopupContent}" Focusable="False" MinWidth="200"
+                                MaxHeight="{TemplateBinding MaxDropDownHeight}" TextElement.Foreground="{DynamicResource PrimaryText}">
+                    <ScrollViewer SnapsToDevicePixels="True" CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}">
+                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                    </ScrollViewer>
+                </ContentControl>
+            </Popup>
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="Text" Value="">
+                <Setter TargetName="Placeholder" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="HasItems" Value="False">
+                <Setter TargetName="Chevron" Property="Visibility" Value="Collapsed" />
+                <Setter TargetName="Toggle" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <!-- The combo box style gives an editable box its template in a trigger, which a setter can't replace; this trigger can. -->
     <Style x:Key="TagInput" TargetType="ComboBox" BasedOn="{StaticResource VirtualizedFilterPicker}">
         <Setter Property="MinHeight" Value="26" />
-        <Setter Property="IsTabStop" Value="False" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="ComboBox">
-                    <Grid x:Name="Root" Background="{StaticResource TransparentBrush}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="24" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="Placeholder" Text="{TemplateBinding local:UiAssist.Placeholder}" Foreground="{DynamicResource TertiaryText}"
-                                   Margin="6,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed" />
-                        <TextBox x:Name="PART_EditableTextBox" Style="{StaticResource ComboBoxEditableTextBox}" Margin="4,0,0,0"
-                                 Foreground="{TemplateBinding Foreground}"
-                                 AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}"
-                                 AutomationProperties.LabeledBy="{TemplateBinding AutomationProperties.LabeledBy}"
-                                 AutomationProperties.HelpText="{TemplateBinding AutomationProperties.HelpText}" />
-                        <ToggleButton x:Name="Toggle" Grid.Column="1" Style="{StaticResource ComboBoxToggle}"
-                                      IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" />
-                        <TextBlock x:Name="Chevron" Grid.Column="1" Text="&#xE70D;" Style="{StaticResource IconGlyph}" FontSize="10"
-                                   HorizontalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource SecondaryText}" />
-                        <Popup x:Name="PART_Popup" AllowsTransparency="True" Placement="Bottom" HorizontalOffset="-8" Focusable="False"
-                               PopupAnimation="{DynamicResource MotionPopupAnimation}"
-                               IsOpen="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}}">
-                            <ContentControl Template="{StaticResource ComboBoxPopupContent}" Focusable="False" MinWidth="200"
-                                            MaxHeight="{TemplateBinding MaxDropDownHeight}" TextElement.Foreground="{DynamicResource PrimaryText}">
-                                <ScrollViewer SnapsToDevicePixels="True" CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}">
-                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
-                                </ScrollViewer>
-                            </ContentControl>
-                        </Popup>
-                    </Grid>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="Text" Value="">
-                            <Setter TargetName="Placeholder" Property="Visibility" Value="Visible" />
-                        </Trigger>
-                        <Trigger Property="HasItems" Value="False">
-                            <Setter TargetName="Chevron" Property="Visibility" Value="Collapsed" />
-                            <Setter TargetName="Toggle" Property="Visibility" Value="Collapsed" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsEditable" Value="True">
+                <Setter Property="Template" Value="{StaticResource TagInputTemplate}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <!-- Collapsible group header used by grouped lists -->

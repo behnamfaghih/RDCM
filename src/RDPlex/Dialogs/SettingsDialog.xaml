@@ -21,12 +21,12 @@
             <ScrollViewer x:Name="PageScroller" Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False">
                 <Grid Margin="0,0,24,16">
                     <StackPanel x:Name="AppearancePage">
-                        <local:SettingRow Icon="&#xE793;" Title="_Theme" Description="System follows the Windows app mode. A Windows contrast theme always comes first.">
+                        <local:SettingRow Icon="&#xE793;" Title="_Theme" Description="System follows the Windows app mode">
                             <local:SegmentedList x:Name="ThemeBox" DisplayMemberPath="Label" SelectedValuePath="Value" AutomationProperties.Name="Theme"
                                                  AutomationProperties.HelpText="System follows the Windows app mode. A Windows contrast theme always takes precedence."
                                                  SelectionChanged="Theme_SelectionChanged" />
                         </local:SettingRow>
-                        <local:SettingRow Icon="&#xE8FD;" Title="Connection list _density" Description="Compact shows one line for each connection, so about twice as many fit.">
+                        <local:SettingRow Icon="&#xE8FD;" Title="Connection list _density" Description="Compact fits about twice as many">
                             <local:SegmentedList x:Name="DensityBox" DisplayMemberPath="Label" SelectedValuePath="Value" AutomationProperties.Name="Connection list density"
                                                  AutomationProperties.HelpText="Compact shows one line per connection, so about twice as many fit."
                                                  SelectionChanged="Density_SelectionChanged" />
@@ -39,7 +39,7 @@
                                       Checked="ConfirmProduction_Changed" Unchecked="ConfirmProduction_Changed" />
                         </local:SettingRow>
                         <local:SettingRow x:Name="ReopenSessionsRow" Icon="&#xE895;" Title="_Reopen my sessions when RDPlex starts"
-                                          Description="Reconnects the saved connections that had tabs, up to 20. Quick Connect sessions aren't reopened.">
+                                          Description="Up to 20 saved connections, never Quick Connect">
                             <CheckBox x:Name="ReopenSessionsBox" Style="{StaticResource Switch}" AutomationProperties.Name="Reopen my sessions when RDPlex starts"
                                       AutomationProperties.HelpText="Off by default. When RDPlex starts, it reconnects the saved connections that had tabs when it last closed, up to 20. Quick Connect sessions aren't reopened, and RDPlex still asks before connecting to Production."
                                       Checked="ReopenSessions_Changed" Unchecked="ReopenSessions_Changed" />
@@ -50,7 +50,7 @@
                             <Button x:Name="ShortcutsButton" Content="Show _keyboard shortcuts" Click="Shortcuts_Click" ToolTip="Show keyboard shortcuts (F1)"
                                     AutomationProperties.Name="Show keyboard shortcuts" AutomationProperties.AcceleratorKey="F1" />
                         </local:SettingRow>
-                        <local:SettingRow Icon="&#xE9D9;" Title="Keep a diagnostic _log" Description="Errors and connection events, on this PC only. No passwords, names or addresses.">
+                        <local:SettingRow Icon="&#xE9D9;" Title="Keep a diagnostic _log" Description="On this PC only, without names, addresses or passwords">
                             <CheckBox x:Name="DiagnosticLogBox" Style="{StaticResource Switch}" AutomationProperties.Name="Keep a diagnostic log"
                                       ToolTip="Off by default. Two files of up to 512 KB each."
                                       AutomationProperties.HelpText="Off by default. Records errors and connection events on this PC only, without passwords, connection names, host names or user names. Two files of up to 512 KB each."

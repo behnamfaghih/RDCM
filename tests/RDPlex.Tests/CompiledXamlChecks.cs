@@ -70,7 +70,7 @@ internal static class CompiledXamlChecks
         var findings = Compare(XDocument.Parse(stale), typeof(SettingsDialog));
         Require(findings.Any(f => f.Contains("x:Name SyntheticConfirmBox")), "an element named only in the markup wasn't reported");
         Require(findings.Count(f => f.Contains("SyntheticConfirm_Changed")) == 2, "both missing handlers weren't reported");
-        Require(findings.Any(f => f.Contains("x:Name ThemeBox") && f.Contains("ComboBox")), "a changed element type wasn't reported");
+        Require(findings.Any(f => f.Contains("x:Name ThemeBox") && f.Contains("SegmentedList")), "a changed element type wasn't reported");
         Require(findings.Any(f => f.Contains("field DensityBox")), "a compiled field missing from the markup wasn't reported");
         Require(!findings.Any(f => f.Contains("ShortcutsButton") || f.Contains("Shortcuts_Click")), "a matching element or handler was reported");
         Require(!findings.Any(f => f.Contains("SyntheticTemplatePart")), "a template part, which has no field, was reported");

@@ -10,6 +10,7 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using RDCM;
 
@@ -226,20 +227,19 @@ internal static class DisplayPreferenceChecks
             list.SelectedItem = window.Profiles.Single(item => item.Id == withDisplay.Id);
             Modal<ProfileDialog>(window, commands.Get("connection.edit").Execute, dialog =>
             {
-                var expander = (Expander)dialog.FindName("DisplayExpander");
+                var pages = (ListBox)dialog.FindName("PageList");
                 var resolution = (ComboBox)dialog.FindName("DisplayResolution");
                 var scale = (ComboBox)dialog.FindName("DisplayScale");
                 var fullScreen = (CheckBox)dialog.FindName("DisplayStartFullScreen");
-                expander.IsExpanded = true;
+                Require(((PageItem)pages.Items[2]).IsInUse, "Saved preferences mark the Display page.");
+                pages.SelectedIndex = 2;
                 Idle(dialog);
-                Require(AutomationProperties.GetName(expander) == "Display preferences for new tabs" &&
-                        new ComboBoxAutomationPeer(resolution).GetName() == "Resolution for new tabs" &&
+                Require(new ComboBoxAutomationPeer(resolution).GetName() == "Resolution for new tabs" &&
                         new ComboBoxAutomationPeer(scale).GetName() == "DPI scale for new tabs" &&
                         new CheckBoxAutomationPeer(fullScreen).GetName() == "Start in full screen" &&
                         AutomationProperties.GetHelpText(fullScreen).Contains("Ctrl+Alt+Break", StringComparison.Ordinal),
-                    "The section and its controls are named, and full screen says how to leave it.");
-                var labels = Descendants<Label>(dialog).Select(label => label.Target).ToArray();
-                Require(labels.Contains(resolution) && labels.Contains(scale), "Each picker has a label with an access key.");
+                    "The controls are named, and full screen says how to leave it.");
+                Require(PageNavigator.AccessKeyTarget(dialog, 'E') == resolution && PageNavigator.AccessKeyTarget(dialog, 'D') == scale, "Each picker has a title with an access key.");
                 Require(new Control[] { resolution, scale, fullScreen }.All(control => control.Focusable && control.IsTabStop),
                     "Every control is keyboard reachable.");
                 Require(ReferenceEquals(resolution.SelectedItem, FullHd) && ReferenceEquals(scale.SelectedItem, OneFifty) &&
@@ -352,18 +352,17 @@ internal static class DisplayPreferenceChecks
             list.SelectedItem = window.Profiles.Single(item => item.Id == local.Id);
             Modal<ProfileDialog>(window, commands.Get("connection.edit").Execute, dialog =>
             {
-                ((Expander)dialog.FindName("DisplayExpander")).IsExpanded = true;
+                ((ListBox)dialog.FindName("PageList")).SelectedIndex = 2;
                 Idle(dialog);
-                var keys = (ComboBox)dialog.FindName("DisplayWindowsKeys");
-                Require(new ComboBoxAutomationPeer(keys).GetName() == "Windows key combinations" &&
+                var keys = (Selector)dialog.FindName("DisplayWindowsKeys");
+                Require(UIElementAutomationPeer.CreatePeerForElement(keys).GetName() == "Windows key combinations" &&
                         AutomationProperties.GetHelpText(keys).Contains("Alt+Tab", StringComparison.Ordinal) &&
-                        Descendants<Label>(dialog).Any(label => label.Target == keys && Equals(label.Content, "_Windows key combinations")) &&
-                        keys.Focusable && keys.IsTabStop,
+                        PageNavigator.AccessKeyTarget(dialog, 'W') == keys && keys.Focusable,
                     "The picker is named, explained, labelled with an access key and keyboard reachable.");
-                Require(DialogTemplateChecks.SelectedName(keys) == "On this computer", $"Screen readers hear the choice ({DialogTemplateChecks.SelectedName(keys)}).");
+                Require(DialogTemplateChecks.SelectedName(keys) == "This computer", $"Screen readers hear the choice ({DialogTemplateChecks.SelectedName(keys)}).");
                 Require(AutomationProperties.GetHelpText(keys).Contains("Release keyboard", StringComparison.Ordinal), "The help names the way back to RDPlex.");
-                Require(keys.SelectedItem is WindowsKeyChoice { Target: WindowsKeyTarget.Local, Label: "On this computer" } &&
-                        keys.Items.Cast<WindowsKeyChoice>().Select(item => item.Label).SequenceEqual(["Only in full screen", "On the remote computer", "On this computer"]),
+                Require(keys.SelectedItem is WindowsKeyChoice { Target: WindowsKeyTarget.Local, Label: "This computer" } &&
+                        keys.Items.Cast<WindowsKeyChoice>().Select(item => item.Label).SequenceEqual(["Full screen only", "Remote computer", "This computer"]),
                     "The saved choice is selected from mstsc's three.");
                 keys.SelectedItem = RemoteDisplayOptions.WindowsKeyChoices.Single(item => item.Target == WindowsKeyTarget.Remote);
                 Invoke((Button)dialog.FindName("SaveProfileButton"));
@@ -374,8 +373,8 @@ internal static class DisplayPreferenceChecks
             list.SelectedItem = window.Profiles.Single(item => item.Id == future.Id);
             Modal<ProfileDialog>(window, commands.Get("connection.edit").Execute, dialog =>
             {
-                Require(((ComboBox)dialog.FindName("DisplayWindowsKeys")).SelectedItem is WindowsKeyChoice { Target: (WindowsKeyTarget)7 } shown &&
-                        shown.Label == "Set by a later version (saved)", "A choice this version doesn't offer is shown as saved.");
+                Require(((Selector)dialog.FindName("DisplayWindowsKeys")).SelectedItem is WindowsKeyChoice { Target: (WindowsKeyTarget)7 } shown &&
+                        shown.Label == "Other (saved)", "A choice this version doesn't offer is shown as saved.");
                 ((TextBox)dialog.FindName("NotesBox")).Text = "Kept";
                 Invoke((Button)dialog.FindName("SaveProfileButton"));
             });
@@ -384,7 +383,7 @@ internal static class DisplayPreferenceChecks
             list.SelectedItem = window.Profiles.Single(item => item.Id == local.Id);
             Modal<ProfileDialog>(window, commands.Get("connection.edit").Execute, dialog =>
             {
-                ((ComboBox)dialog.FindName("DisplayWindowsKeys")).SelectedItem = RemoteDisplayOptions.WindowsKeyChoices[0];
+                ((Selector)dialog.FindName("DisplayWindowsKeys")).SelectedItem = RemoteDisplayOptions.WindowsKeyChoices[0];
                 Invoke((Button)dialog.FindName("SaveProfileButton"));
             });
             Require(fixture.Profiles.Load().Single(item => item.Id == local.Id).Display is null, "Choosing the default removes the member.");
@@ -394,10 +393,10 @@ internal static class DisplayPreferenceChecks
             var editor = new TemplateEditorDialog("Edit template", [template], template) { Owner = window, ShowInTaskbar = false };
             Modal<TemplateEditorDialog>(window, () => editor.ShowDialog(), dialog =>
             {
-                var keys = (ComboBox)dialog.FindName("TemplateWindowsKeysBox");
+                var keys = (Selector)dialog.FindName("TemplateWindowsKeysBox");
                 Require(keys.SelectedItem is WindowsKeyChoice { Target: WindowsKeyTarget.Remote } &&
-                        new ComboBoxAutomationPeer(keys).GetName() == "Template Windows key combinations" &&
-                        Descendants<Label>(dialog).Any(label => label.Target == keys),
+                        UIElementAutomationPeer.CreatePeerForElement(keys).GetName() == "Template Windows key combinations" &&
+                        PageNavigator.AccessKeyTarget(dialog, 'W') == keys,
                     "The template editor shows the saved choice, named and labelled.");
                 keys.SelectedItem = RemoteDisplayOptions.WindowsKeyChoices.Single(item => item.Target == WindowsKeyTarget.Local);
                 Invoke((Button)dialog.FindName("TemplateSaveButton"));
@@ -468,19 +467,18 @@ internal static class DisplayPreferenceChecks
             list.SelectedItem = window.Profiles.Single(item => item.Id == all.Id);
             Modal<ProfileDialog>(window, commands.Get("connection.edit").Execute, dialog =>
             {
-                ((Expander)dialog.FindName("DisplayExpander")).IsExpanded = true;
+                ((ListBox)dialog.FindName("PageList")).SelectedIndex = 2;
                 Idle(dialog);
-                var monitors = (ComboBox)dialog.FindName("DisplayMonitors");
-                Require(new ComboBoxAutomationPeer(monitors).GetName() == "Full screen monitors" &&
+                var monitors = (Selector)dialog.FindName("DisplayMonitors");
+                Require(UIElementAutomationPeer.CreatePeerForElement(monitors).GetName() == "Full screen monitors" &&
                         AutomationProperties.GetHelpText(monitors).Contains("every monitor", StringComparison.Ordinal) &&
-                        Descendants<Label>(dialog).Any(label => label.Target == monitors && Equals(label.Content, "Fu_ll screen monitors")) &&
-                        monitors.Focusable && monitors.IsTabStop,
+                        PageNavigator.AccessKeyTarget(dialog, 'L') == monitors && monitors.Focusable,
                     "The picker is named, explained, labelled with an access key and keyboard reachable.");
                 Require(DialogTemplateChecks.SelectedName(monitors) == "All monitors", $"Screen readers hear the choice ({DialogTemplateChecks.SelectedName(monitors)}).");
-                Require(monitors.Items.Cast<MonitorChoice>().Select(item => item.Label).SequenceEqual(["The monitor RDPlex is on", "All monitors"]),
+                Require(monitors.Items.Cast<MonitorChoice>().Select(item => item.Label).SequenceEqual(["One monitor", "All monitors"]),
                     "The two choices are offered, the default first.");
                 monitors.SelectedItem = RemoteDisplayOptions.MonitorChoices[0];
-                ((ComboBox)dialog.FindName("DisplayWindowsKeys")).SelectedItem =
+                ((Selector)dialog.FindName("DisplayWindowsKeys")).SelectedItem =
                     RemoteDisplayOptions.WindowsKeyChoices.Single(item => item.Target == WindowsKeyTarget.Remote);
                 Invoke((Button)dialog.FindName("SaveProfileButton"));
             });
@@ -490,8 +488,8 @@ internal static class DisplayPreferenceChecks
             list.SelectedItem = window.Profiles.Single(item => item.Id == future.Id);
             Modal<ProfileDialog>(window, commands.Get("connection.edit").Execute, dialog =>
             {
-                Require(((ComboBox)dialog.FindName("DisplayMonitors")).SelectedItem is MonitorChoice { Monitors: (FullScreenMonitors)7 } shown &&
-                        shown.Label == "Set by a later version (saved)", "A choice this version doesn't offer is shown as saved.");
+                Require(((Selector)dialog.FindName("DisplayMonitors")).SelectedItem is MonitorChoice { Monitors: (FullScreenMonitors)7 } shown &&
+                        shown.Label == "Other (saved)", "A choice this version doesn't offer is shown as saved.");
                 ((TextBox)dialog.FindName("NotesBox")).Text = "Kept";
                 Invoke((Button)dialog.FindName("SaveProfileButton"));
             });
@@ -500,7 +498,7 @@ internal static class DisplayPreferenceChecks
             list.SelectedItem = window.Profiles.Single(item => item.Id == plain.Id);
             Modal<ProfileDialog>(window, commands.Get("connection.edit").Execute, dialog =>
             {
-                ((ComboBox)dialog.FindName("DisplayMonitors")).SelectedItem = RemoteDisplayOptions.MonitorChoices[1];
+                ((Selector)dialog.FindName("DisplayMonitors")).SelectedItem = RemoteDisplayOptions.MonitorChoices[1];
                 Invoke((Button)dialog.FindName("SaveProfileButton"));
             });
             Require(fixture.Profiles.Load().Single(item => item.Id == plain.Id).Display == new ProfileDisplay { Monitors = FullScreenMonitors.All },
@@ -511,10 +509,10 @@ internal static class DisplayPreferenceChecks
             var editor = new TemplateEditorDialog("Edit template", [template], template) { Owner = window, ShowInTaskbar = false };
             Modal<TemplateEditorDialog>(window, () => editor.ShowDialog(), dialog =>
             {
-                var monitors = (ComboBox)dialog.FindName("TemplateMonitorsBox");
+                var monitors = (Selector)dialog.FindName("TemplateMonitorsBox");
                 Require(monitors.SelectedItem is MonitorChoice { Monitors: FullScreenMonitors.All } &&
-                        new ComboBoxAutomationPeer(monitors).GetName() == "Template full screen monitors" &&
-                        Descendants<Label>(dialog).Any(label => label.Target == monitors && Equals(label.Content, "Fu_ll screen monitors")),
+                        UIElementAutomationPeer.CreatePeerForElement(monitors).GetName() == "Template full screen monitors" &&
+                        PageNavigator.AccessKeyTarget(dialog, 'L') == monitors,
                     "The template editor shows the saved choice, named and labelled.");
                 monitors.SelectedItem = RemoteDisplayOptions.MonitorChoices[0];
                 Invoke((Button)dialog.FindName("TemplateSaveButton"));

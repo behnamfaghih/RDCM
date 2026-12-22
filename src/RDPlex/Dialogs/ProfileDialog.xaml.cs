@@ -237,6 +237,7 @@ public partial class ProfileDialog : Window
             item.Click += (_, _) => UseTemplate(template);
             menu.Items.Add(item);
         }
+        TemplateButton.ContextMenu = menu;
         menu.IsOpen = true;
     }
 

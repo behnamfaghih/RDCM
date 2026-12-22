@@ -80,20 +80,18 @@ internal static class DiscoveryDesktopChecks
                 list.SelectedItem = window.Profiles.Single(item => item.Id == profile.Id);
                 Modal<ProfileDialog>(window, commands.Get("connection.duplicate").Execute, dialog =>
                 {
-                    Find<Expander>(dialog, "TagsExpander").IsExpanded = true;
+                    var tags = Find<TagField>(dialog, "TagsField");
                     Idle(dialog);
-                    var assigned = Find<ListBox>(dialog, "AssignedTags");
-                    Check(assigned.Items.Cast<string>().SequenceEqual(["SQL"]), "duplicate inherits tags");
-                    var tag = Find<ComboBox>(dialog, "TagBox");
-                    Check(new ComboBoxAutomationPeer(tag).GetName() == "Type a tag to add" && tag.Items.Count == 1, "tag editor automation");
-                    var input = (TextBox)tag.Template.FindName("PART_EditableTextBox", tag);
-                    Check(new TextBoxAutomationPeer(input).GetName() == "Type a tag to add", "editable tag field announces its label");
-                    tag.Text = "Production";
-                    Invoke(Find<Button>(dialog, "AddTagButton"));
-                    Check(assigned.Items.Count == 2, "add typed tag");
-                    assigned.SelectedItem = "SQL";
-                    Press(assigned, Key.Delete);
-                    Check(assigned.Items.Cast<string>().SequenceEqual(["Production"]), "keyboard remove");
+                    Check(tags.Tags.SequenceEqual(["SQL"]), "duplicate inherits tags");
+                    Check(UIElementAutomationPeer.CreatePeerForElement(tags.Input).GetName() == "Tags" && tags.Input.Items.Count == 1, "tag editor automation");
+                    var input = (TextBox)tags.Input.Template.FindName("PART_EditableTextBox", tags.Input);
+                    Check(new TextBoxAutomationPeer(input).GetName() == "Tags", "editable tag field announces its label");
+                    tags.Input.Text = "Production";
+                    Check(tags.HandleInputKey(Key.Enter, ModifierKeys.None) && tags.Tags.SequenceEqual(["Production", "SQL"]), "add typed tag");
+                    var chip = tags.Chips.Last();
+                    chip.Focus();
+                    Press(chip, Key.Delete);
+                    Check(tags.Tags.SequenceEqual(["Production"]), "keyboard remove");
                     Invoke(Find<Button>(dialog, "SaveProfileButton"));
                 });
                 Check(fixture.Profiles.Load().Count == 3, "duplicate saved");
@@ -102,11 +100,10 @@ internal static class DiscoveryDesktopChecks
                 list.SelectedItem = window.Profiles.Single(item => item.Id == profile.Id);
                 Modal<ProfileDialog>(window, commands.Get("connection.edit").Execute, dialog =>
                 {
-                    Find<Expander>(dialog, "TagsExpander").IsExpanded = true;
+                    var tags = Find<TagField>(dialog, "TagsField");
                     Idle(dialog);
-                    var tag = Find<ComboBox>(dialog, "TagBox");
-                    tag.SelectedItem = "Production";
-                    Invoke(Find<Button>(dialog, "AddTagButton"));
+                    // A suggestion chosen but not added with Enter is still added when the form is saved.
+                    tags.Input.SelectedItem = "Production";
                     Invoke(Find<Button>(dialog, "SaveProfileButton"));
                 });
                 var edited = fixture.Profiles.Load().Single(item => item.Id == profile.Id);
@@ -181,67 +178,47 @@ internal static class DiscoveryDesktopChecks
                 Find<ListBox>(owner, "ConnectionsList").SelectedItem = owner.Profiles[0];
                 Modal<ProfileDialog>(owner, Commands(owner).Get("connection.edit").Execute, editor =>
                 {
-                    var expand = Find<Expander>(editor, "TagsExpander");
-                    TabUntil(() => expand.IsKeyboardFocusWithin, FocusNavigationDirection.Next, "reach tags by Tab");
-                    expand.IsExpanded = true;
-                    Idle(editor);
-
-                    var picker = Find<ComboBox>(editor, "TagBox");
-                    var label = Find<Label>(editor, "TagInputLabel");
-                    var input = (TextBox)picker.Template.FindName("PART_EditableTextBox", picker);
+                    var tags = Find<TagField>(editor, "TagsField");
+                    var input = (TextBox)tags.Input.Template.FindName("PART_EditableTextBox", tags.Input);
+                    TabUntil(() => input.IsKeyboardFocused, FocusNavigationDirection.Next, "reach the tag field by Tab");
                     var editPeer = new TextBoxAutomationPeer(input);
-                    // The label has a peer only after a UI Automation client visits it, so the field carries its own name.
-                    Check(System.Windows.Automation.AutomationProperties.GetName(input) == "Type a tag to add", "field name does not depend on the label's peer");
-                    Check(editPeer.GetName() == "Type a tag to add" && editPeer.GetAutomationControlType() == AutomationControlType.Edit &&
-                        editPeer.IsControlElement() && editPeer.IsContentElement(), "field name and edit semantics in both UIA views");
+                    Check(System.Windows.Automation.AutomationProperties.GetName(input) == "Tags" && editPeer.GetName() == "Tags" &&
+                        editPeer.GetAutomationControlType() == AutomationControlType.Edit && editPeer.IsControlElement() && editPeer.IsContentElement(),
+                        "field name and edit semantics in both UIA views");
                     Check(editPeer.GetPattern(PatternInterface.Value) is IValueProvider, "field has an editable Value pattern");
                     var value = (IValueProvider)editPeer.GetPattern(PatternInterface.Value);
-                    Check(Keyboard.FocusedElement is UIElement expanderStop &&
-                        expanderStop.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)) && input.IsKeyboardFocused,
-                        "the first Tab inside Tags reaches the edit before Add");
                     value.SetValue("Lab");
-                    Check(value.Value == "Lab" && editPeer.GetName() == "Type a tag to add" && !editPeer.IsOffscreen(),
-                        "typed value remains distinct from the visible name");
+                    Check(value.Value == "Lab" && editPeer.GetName() == "Tags" && !editPeer.IsOffscreen(), "typed value remains distinct from the visible name");
                     value.SetValue("");
-                    // WPF resolves LabeledBy only to a peer that already exists; a client creates the label's peer as it walks the tree.
-                    VisitAutomationTree(UIElementAutomationPeer.CreatePeerForElement(editor));
-                    Check(ReferenceEquals(System.Windows.Automation.AutomationProperties.GetLabeledBy(input), label) &&
-                        editPeer.GetLabeledBy()?.GetName() == "Type a tag to add", "visible label associated with the editable template part");
-                    Check(((FrameworkElement)picker.Template.FindName("FocusLine", picker)).Visibility == Visibility.Visible,
-                        "the editable picker shows its focus indicator");
+                    Check(tags.Chips.All(chip => !chip.IsTabStop) && input.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)) && !tags.IsKeyboardFocusWithin,
+                        "the tags are one Tab stop: the next Tab leaves the field");
+                    input.Focus();
 
-                    var add = Find<Button>(editor, "AddTagButton");
-                    Check(input.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)) && add.IsKeyboardFocused,
-                        "the next Tab after the edit reaches Add");
-
-                    var list = Find<ListBox>(editor, "AssignedTags");
-                    var remove = Find<Button>(editor, "RemoveTagButton");
-                    var removePeer = new ButtonAutomationPeer(remove);
-                    TabUntil(() => list.IsKeyboardFocusWithin, FocusNavigationDirection.Next, "reach assigned tags by Tab");
-                    list.SelectedItem = "Production";
-                    TabUntil(() => remove.IsKeyboardFocused, FocusNavigationDirection.Next, "reach Remove by Tab");
-                    Check(removePeer.GetName() == "Remove tag Production" &&
-                        removePeer.GetAutomationControlType() == AutomationControlType.Button &&
-                        removePeer.GetPattern(PatternInterface.Invoke) is IInvokeProvider &&
-                        !removePeer.IsOffscreen() && remove.FocusVisualStyle is not null,
-                        "Production removal exposes a visible Button and Invoke");
-                    TabUntil(() => list.IsKeyboardFocusWithin, FocusNavigationDirection.Previous, "return to the tag list");
-                    list.SelectedItem = "SQL";
-                    TabUntil(() => remove.IsKeyboardFocused, FocusNavigationDirection.Next, "reach Remove for SQL");
-                    Check(removePeer.GetName() == "Remove tag SQL", "Remove names distinguish both selected targets");
-                    Invoke(remove);
-                    var feedback = Find<TextBlock>(editor, "TagStatus");
-                    Check(list.Items.Count == 1 && list.SelectedItem as string == "Production" &&
-                        list.IsKeyboardFocusWithin && feedback.Text == "Removed SQL.", "focus and status after removing SQL");
-                    Press(list, Key.Delete);
-                    Check(list.Items.Count == 0 && picker.IsKeyboardFocusWithin && !remove.IsEnabled &&
-                        feedback.Text.Contains("No tags assigned."), "focus and status after removing the last tag");
-                    Invoke(add);
-                    Check(picker.IsKeyboardFocusWithin && feedback.Text == ProfileTags.Limits, "invalid input returns to the labeled edit");
+                    // Left goes from the empty text to the tags; each says what pressing it does.
+                    Check(tags.HandleInputKey(Key.Left, ModifierKeys.None), "Left in the empty field goes to the tags");
+                    var chip = Keyboard.FocusedElement as Button;
+                    var chipPeer = new ButtonAutomationPeer(chip!);
+                    Check(ReferenceEquals(chip, tags.Chips.Last()) && chipPeer.GetName() == "Remove tag SQL" && chipPeer.GetPattern(PatternInterface.Invoke) is IInvokeProvider &&
+                        !chipPeer.IsOffscreen() && chip!.FocusVisualStyle is not null, "the last tag has focus, a visible focus ring, and names its removal");
+                    Press(chip!, Key.Left);
+                    Check((Keyboard.FocusedElement as Button)?.Content as string == "Production", "Left moves to the tag before");
+                    Press((FrameworkElement)Keyboard.FocusedElement, Key.Right);
+                    Press((FrameworkElement)Keyboard.FocusedElement, Key.Right);
+                    Check(input.IsKeyboardFocusWithin || tags.Input.IsKeyboardFocusWithin, "Right after the last tag returns to the text");
+                    Check(tags.HandleInputKey(Key.Left, ModifierKeys.None), "back to the tags");
+                    Invoke((Button)Keyboard.FocusedElement);
+                    Check(tags.Tags.SequenceEqual(["Production"]) && tags.IsKeyboardFocusWithin, "pressing a tag removes it and keeps focus in the field");
+                    tags.Input.Focus();
+                    Check(tags.HandleInputKey(Key.Back, ModifierKeys.None) && tags.Tags.Count == 0 && tags.Input.IsKeyboardFocusWithin,
+                        "Backspace removes the last tag and keeps focus in the text");
+                    tags.Input.Text = new string('x', 200);
+                    Check(tags.HandleInputKey(Key.Enter, ModifierKeys.None) && tags.Error == ProfileTags.Limits && tags.Input.IsKeyboardFocusWithin,
+                        "a tag that can't be used says why and keeps focus");
+                    tags.Input.Text = "";
 
                     Modal<ChoiceDialog>(editor, () => Invoke(FindButton(editor, "Cancel")), confirm =>
                         Invoke(FindButton(confirm, "Keep editing")));
-                    Check(editor.IsVisible && list.Items.Count == 0, "cancel preserves the current unsaved edit when the user keeps editing");
+                    Check(editor.IsVisible && tags.Tags.Count == 0, "cancel preserves the current unsaved edit when the user keeps editing");
                     Modal<ChoiceDialog>(editor, editor.Close, confirm => Invoke(FindButton(confirm, "Discard changes")));
                 });
                 Check(fixture.Profiles.Load().Single().Tags!.SequenceEqual(["Production", "SQL"]),
@@ -344,9 +321,8 @@ internal static class DiscoveryDesktopChecks
                 Modal<ProfileDialog>(window, Commands(window).Get("connection.new").Execute, editor =>
                 {
                     editorMs = clock.Elapsed.TotalMilliseconds;
-                    Find<Expander>(editor, "TagsExpander").IsExpanded = true;
                     Idle(editor);
-                    var tagBox = Find<ComboBox>(editor, "TagBox");
+                    var tagBox = Find<TagField>(editor, "TagsField").Input;
                     Check(tagBox.Items.Count == (tagsPerProfile == 0 ? 0 : unique), "tag catalogue");
                     clock.Restart();
                     tagBox.Text = "Tag 00";

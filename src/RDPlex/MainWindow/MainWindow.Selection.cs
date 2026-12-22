@@ -435,7 +435,7 @@ public partial class MainWindow
         var changed = plan.ChangedIds.ToHashSet();
         if (plan.Kind == ProfileChangeKind.BulkRemove)
         {
-            // Open sessions stay connected, as with Remove; keep sessions. Favourites and Recent drop the removed profiles.
+            // Open sessions stay connected, as with Remove. Favourites and Recent drop the removed profiles.
             _profiles.ReplaceAll(Profiles.Where(profile => !changed.Contains(profile.Id)).ToArray());
             if (_favoriteIds.Overlaps(changed))
             {
@@ -464,7 +464,7 @@ public partial class MainWindow
                 // plan.After was protected once above; protecting each copy would rebuild the whole redactor per profile.
                 CopyProfile(updated, current);
                 if (!connectionChanged) continue;
-                // As the editor's Save; keep session: open sessions keep their settings and offer a reconnect.
+                // As the editor's Save: open sessions keep their settings and offer a reconnect.
                 foreach (var tab in Tabs.Where(tab => tab.Identity.ProfileId == current.Id && tab.Session is { HasActiveSession: true }))
                 {
                     tab.ProfileChanged = true;

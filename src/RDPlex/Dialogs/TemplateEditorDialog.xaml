@@ -26,7 +26,7 @@
             </ListBox>
             <ScrollViewer x:Name="PageScroller" Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False">
                 <Grid Margin="0,0,24,16">
-                    <Border x:Name="TemplatePage" Style="{StaticResource Card}">
+                    <Border x:Name="TemplatePage" Style="{StaticResource Card}" VerticalAlignment="Top">
                         <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="96" /></Grid.ColumnDefinitions>

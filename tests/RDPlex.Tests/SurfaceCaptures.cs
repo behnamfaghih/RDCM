@@ -130,8 +130,8 @@ internal static class SurfaceCaptures
         [
             ("Message", () => ChoiceDialog.CreateMessage("Couldn't save connections", "Another program is using the connections file. Close it and try again. Nothing was lost.",
                 ChoiceDialogKind.Warning, "connections.json is open in another program.")),
-            ("Confirmation", () => new ChoiceDialog("Save changes to SQL 01?", "SQL 01 is connected. The new settings take effect the next time it connects.",
-                [new("Save; keep session", "Save and keep the session", true), new("Save & reconnect", "Save and reconnect"), new("Cancel", "Cancel the change")])),
+            ("Confirmation", () => new ChoiceDialog("Save changes to “SQL 01”?", "It has an open session to sql01.syd.example.com. Save keeps that session as it is; Save and reconnect uses the new settings now.",
+                [new("Save", "Save, and keep the open session unchanged", true), new("Save and reconnect", "Save and reconnect with the new settings"), new("Cancel", "Cancel the change")])),
             ("Keyboard shortcuts", () => Shortcuts(folder)),
             ("Settings", typical["Settings"]),
             ("Quick Connect", typical["Quick Connect"]),
@@ -139,20 +139,39 @@ internal static class SurfaceCaptures
             ("New connection", () => new ProfileDialog(existingProfiles: profiles, templates: templates)),
             ("Edit selected connections", () => new BulkEditDialog(some, groups)),
             ("Move to group", () => new MoveToGroupDialog(some, GroupPath.Tree(groups))),
-            ("Check connections", typical["Check connections"]),
+            ("Check connections", () => new ConnectionCheckDialog([.. some, .. profiles.Skip(8).Take(3)], new DemoProbe())),
             ("Add several connections", () => new AddSeveralDialog(GroupPath.Tree(groups))),
             ("Export connections", () => new ExportDialog(profiles, some)),
             ("Review import", () => new ProfileReviewDialog(ProfileChangePlan.Import([], profiles))),
-            ("Restore profiles", typical["Restore profiles"]),
+            ("Restore profiles", () => new ProfileReviewDialog(
+                [.. Enumerable.Range(0, 3).Select(index => new ProfileRecoveryPoint("demo", new DateTimeOffset(2026, 12, 18 - 3 * index, 16, 42 - 11 * index, 7, TimeSpan.Zero)))],
+                _ => ProfileChangePlan.Restore(profiles, Earlier()))),
             ("Saved views", () => new SavedViewsDialog(new SavedViewStore(Path.Combine(folder, "views.json")), views, "", ConnectionListMode.All, views[0].Id, groups, tags, [])),
             ("Saved view editor", () => new SavedViewEditorDialog("Edit saved view", views[1], views, groups, tags)),
             ("Filters", () => new SearchFiltersDialog(groups, tags)),
-            ("Connection security", typical["Connection security"]),
+            ("Connection security", () => new SecurityDetailsDialog(new RdpSessionSnapshot(1, RdpSessionState.Connected, RdpEndReason.None, "Connected", null, SessionIdentity.Capture(sql), null))),
             ("Manage tags", () => new TagManagerDialog(profiles, (_, _) => false)),
             ("Template editor", () => new TemplateEditorDialog("Edit template", templates, templates[0])),
             ("Templates", () => new TemplateManagerDialog(new TemplateStore(Path.Combine(folder, "templates.json")), templates, 1)),
-            ("Workspace backup", typical["Workspace backup"])
+            ("Workspace backup - preparing", typical["Workspace backup"])
         ];
+    }
+
+    /// <summary>The demo connections as an earlier recovery point has them: two not added yet, one with its old name.</summary>
+    private static ConnectionProfile[] Earlier()
+    {
+        var profiles = DemoProfiles();
+        profiles.Single(profile => profile.Name == "File server").Name = "File server (old)";
+        return profiles[2..];
+    }
+
+    /// <summary>Answers at once as a branch with one computer off would; nothing is sent to any address.</summary>
+    private sealed class DemoProbe : IReachabilityProbe
+    {
+        public Task<ReachabilityResult> CheckAsync(string host, int port, TimeSpan timeout, CancellationToken cancellation) => Task.FromResult(
+            host.Contains("02", StringComparison.Ordinal) ? new ReachabilityResult(NameCheck.Resolved, PortCheck.TimedOut)
+            : host.Contains("app", StringComparison.Ordinal) ? new ReachabilityResult(NameCheck.NotFound, PortCheck.NotChecked)
+            : new ReachabilityResult(char.IsDigit(host[0]) ? NameCheck.Literal : NameCheck.Resolved, PortCheck.Open));
     }
 
     private static Window Shortcuts(string folder)
@@ -170,7 +189,7 @@ internal static class SurfaceCaptures
 
     private static void MainWindows(string folder)
     {
-        if (_only.Length > 0 && !new[] { "main", "session window", "go to" }.Any(_only.ToLowerInvariant().Contains)) return;
+        if (_only.Length > 0 && !new[] { "main", "session window", "go to", "workspace backup" }.Any(_only.ToLowerInvariant().Contains)) return;
         var empty = Directory.CreateDirectory(Path.Combine(folder, "empty")).FullName;
         Shoot(empty, "Main window - no connections", 1280, 800, _ => null);
 
@@ -180,6 +199,13 @@ internal static class SurfaceCaptures
         Shoot(seeded, "Main window - smallest", 1, 1, window => { Select(window, "SQL 01"); return null; });
         Shoot(seeded, "Main window - several selected", 1280, 800, window => { Select(window, "SQL 01", "Web 01", "File server"); return null; });
         Shoot(seeded, "Main window - search", 1280, 800, window => { ((TextBox)window.FindName("SearchBox")).Text = "tag:web syd"; return null; });
+        Shoot(seeded, "Workspace backup", 1280, 800, window =>
+        {
+            var dialog = new WorkspaceBackupDialog(window.CaptureWorkspaceBackup) { Owner = window, ShowActivated = false };
+            dialog.Show();
+            for (var wait = 0; wait < 50 && ((UIElement)dialog.FindName("Review")).Visibility != Visibility.Visible; wait++) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
+            return dialog;
+        });
         Shoot(seeded, "Go to", 1280, 800, window =>
         {
             Invoke(window, "ShowCommandPalette", [typeof(string), typeof(bool)], "", false);

@@ -250,7 +250,6 @@ internal static class ProductivityChecks
         // Reopen through the normal New connection command, using a fresh store instance.
         var window = new MainWindow(profiles, settings) { ShowInTaskbar = false, ShowActivated = false };
         string? templatePreview = null;
-        string? overridePreview = null;
         try
         {
             window.Show();
@@ -259,18 +258,16 @@ internal static class ProductivityChecks
             Check(commands.Get("connection.templates").ShowInPalette);
             WithModal<ProfileDialog>(window, commands.Get("connection.new").Execute, dialog =>
             {
-                Control<ComboBox>(dialog, "ProfileTemplateBox").SelectedIndex = 0;
-                Click(dialog, "CopyTemplateButton");
-                var preview = Control<TextBlock>(dialog, "ProfileTemplateValues");
-                templatePreview = preview.Text;
+                var menu = OpenTemplates(dialog);
+                Click(menu.Items.OfType<MenuItem>().Single());
+                var status = Control<TextBlock>(dialog, "TemplateStatus");
+                templatePreview = status.Text;
                 Control<TextBox>(dialog, "NameBox").Text = "Synthetic connection";
                 Control<TextBox>(dialog, "HostBox").Text = "synthetic.example.com";
                 Control<TextBox>(dialog, "PortBox").Text = "3396";
-                overridePreview = preview.Text;
                 Click(dialog, "SaveProfileButton");
             });
-            Check(templatePreview!.Contains("3395 · Template") && templatePreview.Contains("Synthetic group · Template"));
-            Check(overridePreview!.Contains("3396 · Profile"));
+            Check(templatePreview == "From Synthetic defaults: port 3395, group Synthetic group");
             var saved = profiles.Load().Single();
             Check(saved.Port == 3396 && saved.Group == "Synthetic group");
             var profileBytes = File.ReadAllBytes(profiles.FilePath);
@@ -337,14 +334,14 @@ internal static class ProductivityChecks
                     WithModal<ProfileDialog>(window, commands.Get("connection.new").Execute, dialog =>
                     {
                         editorMs = clock.Elapsed.TotalMilliseconds;
-                        var selector = Control<ComboBox>(dialog, "ProfileTemplateBox");
-                        Check(selector.Items.Count == count);
+                        Check(Control<Button>(dialog, "TemplateButton").IsVisible == count > 0);
                         if (count > 0)
                         {
                             clock.Restart();
-                            selector.SelectedIndex = count - 1;
-                            Click(dialog, "CopyTemplateButton");
-                            Check(Control<TextBlock>(dialog, "ProfileTemplateValues").Text.Contains("3390 · Template"));
+                            var menu = OpenTemplates(dialog);
+                            Check(menu.Items.Count == count);
+                            Click(menu.Items.OfType<MenuItem>().Last());
+                            Check(Control<TextBlock>(dialog, "TemplateStatus").Text.Contains("port 3390", StringComparison.Ordinal));
                             copyMs = clock.Elapsed.TotalMilliseconds;
                             Control<TextBox>(dialog, "PortBox").Text = "3389";
                             Control<ComboBox>(dialog, "GroupBox").Text = "General";
@@ -403,6 +400,18 @@ internal static class ProductivityChecks
     }
 
     private static T Control<T>(FrameworkElement element, string name) where T : FrameworkElement => (T)element.FindName(name);
+
+    private static ContextMenu OpenTemplates(ProfileDialog dialog)
+    {
+        Click(dialog, "TemplateButton");
+        return Control<Button>(dialog, "TemplateButton").ContextMenu ?? throw new InvalidOperationException("The template menu didn't open.");
+    }
+
+    private static void Click(MenuItem item)
+    {
+        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, item));
+        if (item.Parent is ContextMenu menu) menu.IsOpen = false;
+    }
 
     private static void Click(Window window, string name) =>
         Control<Button>(window, name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

@@ -442,7 +442,7 @@ internal static class LayoutAuditChecks
             ("Message", () => ChoiceDialog.CreateMessage(text ? $"{longName} couldn't be opened because its settings changed" : "Done", message,
                 ChoiceDialogKind.Error, text ? string.Join(Environment.NewLine, Enumerable.Repeat(message, 5)) : null)),
             ("Confirmation", () => new ChoiceDialog(text ? $"Save changes to {longName}?" : "Save?", message,
-                [new("Save; keep session", "Save and keep the session", true), new("Save & reconnect", "Save and reconnect"), new("Cancel", "Cancel the change")])),
+                [new("Save", "Save, and keep the open session unchanged", true), new("Save and reconnect", "Save and reconnect with the new settings"), new("Cancel", "Cancel the change")])),
             ("Quick Connect", () => new QuickConnectDialog()),
             ("Connection editor", () => new ProfileDialog(text ? one : null, profiles, templates: text ? null : templates)),
             ("Edit selected connections", () => new BulkEditDialog(some, groups)),

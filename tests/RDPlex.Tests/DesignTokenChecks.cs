@@ -26,14 +26,14 @@ using SystemColors = System.Windows.SystemColors;
 internal static class DesignTokenChecks
 {
     private static readonly string[] Surfaces =
-        ["WindowBackground", "PanelBackground", "HeaderBackground", "ControlBackground", "PopupBackground"];
+        ["WindowBackground", "PanelBackground", "CardBackground", "HeaderBackground", "ControlBackground", "PopupBackground"];
 
     private static readonly string[] Environments = ["Production", "Staging", "Test", "Development"];
 
     private static readonly (double Size, FontWeight Weight)[] TypeRamp =
     [
-        (12, FontWeights.Normal), (13, FontWeights.Normal), (13, FontWeights.SemiBold),
-        (16, FontWeights.SemiBold), (20, FontWeights.SemiBold), (28, FontWeights.SemiBold)
+        (12, FontWeights.Normal), (14, FontWeights.Normal), (14, FontWeights.SemiBold),
+        (18, FontWeights.SemiBold), (22, FontWeights.SemiBold), (28, FontWeights.SemiBold)
     ];
 
     private static readonly HashSet<string> ColourProperties = new(StringComparer.Ordinal)
@@ -88,11 +88,11 @@ internal static class DesignTokenChecks
         (string Key, object Value)[] tokens =
         [
             ("Space1", 4d), ("Space2", 8d), ("Space3", 12d), ("Space4", 16d), ("Space5", 24d), ("Space6", 32d),
-            ("ControlHeight", 32d), ("ControlHeightCompact", 28d), ("CommandBarHeight", 44d), ("TabHeight", 36d),
-            ("StatusBarHeight", 28d), ("RowHeight", 44d), ("RowHeightCompact", 28d), ("DialogMinButtonWidth", 96d),
-            ("FontSizeCaption", 12d), ("FontSizeBody", 13d), ("FontSizeSubtitle", 16d), ("FontSizeTitle", 20d),
+            ("ControlHeight", 36d), ("ControlHeightCompact", 32d), ("CommandBarHeight", 48d), ("TabHeight", 38d),
+            ("StatusBarHeight", 28d), ("RowHeight", 52d), ("RowHeightCompact", 32d), ("DialogMinButtonWidth", 96d),
+            ("FontSizeCaption", 12d), ("FontSizeBody", 14d), ("FontSizeSubtitle", 18d), ("FontSizeTitle", 22d),
             ("FontSizeDisplay", 28d), ("FocusStrokeThickness", 2d),
-            ("ControlCornerRadius", new CornerRadius(4)), ("OverlayCornerRadius", new CornerRadius(8)),
+            ("ControlCornerRadius", new CornerRadius(6)), ("OverlayCornerRadius", new CornerRadius(8)),
             ("ElevationStrokeThickness", new Thickness(1))
         ];
         foreach (var (key, value) in tokens)
@@ -112,9 +112,9 @@ internal static class DesignTokenChecks
 
         (string Key, double Size, FontWeight Weight, string Font)[] ramp =
         [
-            ("CaptionText", 12, FontWeights.Normal, "UiFont"), ("BodyText", 13, FontWeights.Normal, "UiFont"),
-            ("BodyStrongText", 13, FontWeights.SemiBold, "UiFont"), ("SubtitleText", 16, FontWeights.SemiBold, "UiFont"),
-            ("TitleText", 20, FontWeights.SemiBold, "DisplayFont"), ("DisplayText", 28, FontWeights.SemiBold, "DisplayFont")
+            ("CaptionText", 12, FontWeights.Normal, "UiFont"), ("BodyText", 14, FontWeights.Normal, "UiFont"),
+            ("BodyStrongText", 14, FontWeights.SemiBold, "UiFont"), ("SubtitleText", 18, FontWeights.SemiBold, "UiFont"),
+            ("TitleText", 22, FontWeights.SemiBold, "DisplayFont"), ("DisplayText", 28, FontWeights.SemiBold, "DisplayFont")
         ];
         foreach (var (key, size, weight, font) in ramp)
         {
@@ -212,25 +212,27 @@ internal static class DesignTokenChecks
             {
                 RequireContrast(palette, "TertiaryText", surface, 4.5, theme);
             }
-            foreach (var surface in new[] { "WindowBackground", "PanelBackground" })
+            foreach (var surface in new[] { "WindowBackground", "PanelBackground", "CardBackground", "SurfaceBackground" })
             {
                 foreach (var text in new[] { "AccentText", "ErrorBrush", "WarningBrush", "SuccessBrush" })
                 {
                     RequireContrast(palette, text, surface, 4.5, theme);
                 }
+                // The environment is a dot and its name, beside other text on any of these surfaces.
                 foreach (var environment in Environments)
                 {
                     RequireContrast(palette, $"Environment{environment}Brush", surface, 3, theme);
+                    RequireContrast(palette, $"Environment{environment}TextBrush", surface, 4.5, theme);
                 }
             }
             RequireContrast(palette, "AccentForeground", "AccentButtonBackground", 4.5, theme);
             RequireContrast(palette, "SelectedText", "SelectedBackground", 4.5, theme);
             // A19: a search match is bold text on its own background.
             RequireContrast(palette, "SearchMatchText", "SearchMatchBackground", 4.5, theme);
-            foreach (var environment in Environments)
-            {
-                RequireContrast(palette, $"Environment{environment}TextBrush", $"Environment{environment}Brush", 4.5, theme);
-            }
+            RequireContrast(palette, "SecondaryText", "TrackBackground", 4.5, theme);
+            RequireContrast(palette, "SegmentText", "SegmentBackground", 4.5, theme);
+            RequireContrast(palette, "ChipText", "ChipBackground", 4.5, theme);
+            RequireContrast(palette, "SelectedText", "PanelHover", 4.5, theme);
         }
 
         var contrast = ThemeManager.GetPalette("HighContrast");
@@ -240,9 +242,9 @@ internal static class DesignTokenChecks
             "High Contrast search matches should use Highlight and HighlightText");
         foreach (var environment in Environments)
         {
-            Require(contrast[$"Environment{environment}Brush"] == SystemColors.WindowColor &&
+            Require(contrast[$"Environment{environment}Brush"] == SystemColors.WindowTextColor &&
                 contrast[$"Environment{environment}TextBrush"] == SystemColors.WindowTextColor,
-                $"High Contrast {environment} badges should be WindowText on Window");
+                $"High Contrast {environment} dots and names should be WindowText");
         }
     }
 
@@ -268,7 +270,7 @@ internal static class DesignTokenChecks
                 var palette = ActivePalette(theme);
                 foreach (var (name, control) in new (string, Control)[] { ("TextBox", text), ("ComboBox", choice), ("editable ComboBox", editable) })
                 {
-                    Require(control.MinHeight == 32, $"{name} should use the 32 px ControlHeight token");
+                    Require(control.MinHeight == 36, $"{name} should use the 36 px ControlHeight token");
                     RequireBoundary(control, palette, $"{theme} {name}");
                     strokes[theme] = ((SolidColorBrush)((Border)control.Template.FindName("Chrome", control)).BorderBrush).Color;
                 }
@@ -424,18 +426,23 @@ internal static class DesignTokenChecks
                     editor.Show();
                     Pump(editor);
                     var heading = (TextBlock)editor.FindName("HeadingText");
-                    Require(heading.FontSize == 20 && heading.FontWeight == FontWeights.SemiBold && heading.FontFamily.Source == display,
+                    Require(heading.FontSize == 22 && heading.FontWeight == FontWeights.SemiBold && heading.FontFamily.Source == display,
                         "the editor heading should use TitleText");
-                    foreach (var (expanderName, header) in new[] { ("TagsExpander", "Tags"), ("LocalResourcesExpander", "Local resources") })
+                    // Every page, with each setting's title readable on its card.
+                    var pages = (ListBox)editor.FindName("PageList");
+                    for (var page = 0; page < pages.Items.Count; page++)
                     {
-                        var expander = (Expander)editor.FindName(expanderName);
-                        var label = Descendants(expander).OfType<TextBlock>().FirstOrDefault(block => block.Text == header);
-                        Require(label is not null, $"{theme}: the {header} section heading wasn't rendered");
-                        var colour = ((SolidColorBrush)label!.Foreground).Color;
-                        Require(colour == palette["PrimaryText"] && Ratio(colour, palette["WindowBackground"]) >= 4.5,
-                            $"{theme}: the {header} section heading isn't PrimaryText at 4.5:1 or more");
+                        pages.SelectedIndex = page;
+                        Pump(editor);
+                        foreach (var row in Descendants(editor).OfType<SettingRow>().Where(row => row.IsVisible))
+                        {
+                            var title = Descendants(row).OfType<AccessText>().Concat<FrameworkElement>(Descendants(row).OfType<TextBlock>()).First(item => item.IsVisible);
+                            var colour = ((SolidColorBrush)System.Windows.Documents.TextElement.GetForeground(title)).Color;
+                            Require(colour == palette["PrimaryText"] && Ratio(colour, palette["CardBackground"]) >= 4.5,
+                                $"{theme}: the title of {row.Title} isn't PrimaryText at 4.5:1 or more");
+                        }
+                        RequireRamp(editor, $"{theme} connection editor, page {page + 1}");
                     }
-                    RequireRamp(editor, $"{theme} connection editor");
                 }
                 finally
                 {
@@ -450,7 +457,7 @@ internal static class DesignTokenChecks
     }
 
     /// <summary>
-    /// Real Settings and Filters dialogs: each check box caption's rendered text takes PrimaryText (4.5:1 or more on the
+    /// Real Export and Filters dialogs: each option's and check box caption's rendered text takes PrimaryText (4.5:1 or more on the
     /// surface behind it) rather than the Windows ControlText default, follows a theme change while the dialog is open,
     /// and still shows DisabledText when the option is unavailable.
     /// </summary>
@@ -458,7 +465,6 @@ internal static class DesignTokenChecks
     {
         // The caption comparison below must discount only the single access-key marker; prove that first.
         AccessKeyCaptionParser();
-        var settings = Place(new SettingsDialog("System", false, _ => { }, _ => { }, _ => { }, setConfirmProduction: _ => { }));
         var filters = Place(new SearchFiltersDialog(["Synthetic"], ["web"]));
         var synthetic = new ConnectionProfile { Name = "Synthetic", Host = "synthetic.example.test", Group = "Synthetic" };
         var export = Place(new ExportDialog([synthetic], [synthetic]));
@@ -466,22 +472,18 @@ internal static class DesignTokenChecks
         {
             (export, "SelectedOption", "Selected connections (1)"),
             (export, "CsvOption", "Spreadsheet inventory (.csv)"),
-            (settings, "ConfirmProductionBox", "Ask before connecting to Production"),
-            (settings, "DiagnosticLogBox", "Keep a diagnostic log"),
             (filters, "FilterFavourites", "Favourites only"),
             (filters, "FilterRecent", "Recently connected only")
         };
         try
         {
             ThemeManager.Apply("Light");
-            settings.Show();
             filters.Show();
             export.Show();
             // Dark, then Light and Dark again, all while both dialogs stay open.
             foreach (var theme in new[] { "Dark", "Light", "Dark" })
             {
                 ThemeManager.Apply(theme);
-                Pump(settings);
                 Pump(filters);
                 Pump(export);
                 var palette = ActivePalette(theme);
@@ -504,7 +506,6 @@ internal static class DesignTokenChecks
         }
         finally
         {
-            settings.Close();
             filters.Close();
             export.Close();
             ThemeManager.Apply("System");

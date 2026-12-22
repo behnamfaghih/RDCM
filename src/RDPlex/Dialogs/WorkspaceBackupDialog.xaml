@@ -12,8 +12,18 @@
         </Grid.RowDefinitions>
         <StackPanel Margin="24,20,24,16">
             <TextBlock Text="Create workspace backup" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
-            <TextBlock x:Name="BackupStatus" Text="Preparing workspace…" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,4,0,0"
-                       AutomationProperties.LiveSetting="Polite" />
+            <Border x:Name="ReviewStatus" Margin="0,4,0,0" />
+        </StackPanel>
+
+        <!-- Before and after the review: what is happening, in the middle. The status moves to the header for the review. -->
+        <StackPanel x:Name="WorkingState" Grid.Row="1" Width="320" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,32">
+            <local:Glyph x:Name="WorkingGlyph" Text="&#xE7B8;" Style="{StaticResource IconGlyph}" FontSize="36" Foreground="{DynamicResource SecondaryText}"
+                         HorizontalAlignment="Center" Margin="0,0,0,16" />
+            <Border x:Name="WorkingStatus">
+                <TextBlock x:Name="BackupStatus" Text="Preparing workspace…" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+            </Border>
+            <ProgressBar x:Name="BackupProgressBar" Height="4" Margin="0,16,0,0" IsIndeterminate="True"
+                         AutomationProperties.Name="Workspace backup progress" Visibility="Collapsed" />
         </StackPanel>
 
         <ScrollViewer x:Name="Review" Grid.Row="1" Visibility="Collapsed" Focusable="False"
@@ -73,8 +83,6 @@
                 <TextBlock x:Name="PlaintextWarning" TextWrapping="Wrap" Focusable="True" Margin="0,0,0,12" Style="{StaticResource CaptionText}"
                            FocusVisualStyle="{StaticResource FocusRing}" Visibility="Collapsed"
                            Text="This backup isn't encrypted. It holds server addresses, Windows account names, groups, tags, saved views and template names, so keep it private." />
-                <ProgressBar x:Name="BackupProgressBar" Height="6" Margin="0,0,0,12" IsIndeterminate="True"
-                             AutomationProperties.Name="Workspace backup progress" Visibility="Collapsed" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                     <Button x:Name="CancelBackup" Content="_Cancel" Click="Cancel_Click" Style="{StaticResource DialogButton}" />
                     <Button x:Name="ChooseLocation" Content="Choose _location…" MinWidth="137" IsDefault="True" Margin="8,0,0,0"

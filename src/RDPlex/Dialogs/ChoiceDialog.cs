@@ -46,7 +46,7 @@ public sealed class ChoiceDialog : Window
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        var body = new Grid { Margin = new Thickness(24) };
+        var body = new Grid { Margin = new Thickness(24, 20, 24, 24) };
         body.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
@@ -62,7 +62,7 @@ public sealed class ChoiceDialog : Window
             Style = (Style)Application.Current.FindResource("IconGlyph"),
             FontSize = 22,
             VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, 0, 14, 0)
+            Margin = new Thickness(0, 4, 14, 0)
         };
         icon.SetResourceReference(TextBlock.ForegroundProperty, brush);
         body.Children.Add(icon);
@@ -81,8 +81,8 @@ public sealed class ChoiceDialog : Window
         {
             Text = message,
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 8, 0, 0),
-                    };
+            Margin = new Thickness(0, 8, 0, 0)
+        };
         AutomationProperties.SetName(messageText, message);
         text.Children.Add(messageText);
         if (!string.IsNullOrWhiteSpace(details))

@@ -16,7 +16,7 @@
         </Grid.RowDefinitions>
 
         <!-- The connection being edited: its name, address and environment follow the fields as they change. -->
-        <Grid x:Name="EditorHeader" Margin="24,18,24,16" MinHeight="56">
+        <Grid x:Name="EditorHeader" Margin="24,20,24,16" MinHeight="56">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -34,13 +34,13 @@
                     <local:EnvironmentBadge x:Name="HeaderEnvironment" />
                 </DockPanel>
             </StackPanel>
-            <StackPanel Grid.Column="2" VerticalAlignment="Center" MaxWidth="280" Margin="24,0,0,0">
-                <TextBlock x:Name="SubheadingText" Style="{StaticResource CaptionText}" TextWrapping="Wrap" TextAlignment="Right" />
-                <StackPanel x:Name="TemplatePanel" Visibility="Collapsed">
-                    <Button x:Name="TemplateButton" Content="Use a te_mplate" local:UiAssist.Icon="&#xE8A5;" HorizontalAlignment="Right" Click="TemplateButton_Click"
+            <StackPanel Grid.Column="2" VerticalAlignment="Center" MaxWidth="400" Margin="24,0,0,0">
+                <TextBlock x:Name="SubheadingText" Style="{StaticResource CaptionText}" TextWrapping="Wrap" TextAlignment="Right" MaxWidth="280" />
+                <StackPanel x:Name="TemplatePanel" Orientation="Horizontal" HorizontalAlignment="Right" Visibility="Collapsed">
+                    <TextBlock x:Name="TemplateStatus" Style="{StaticResource CaptionText}" TextTrimming="CharacterEllipsis" TextAlignment="Right" MaxWidth="200"
+                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.LiveSetting="Polite" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <Button x:Name="TemplateButton" Content="Use a te_mplate" local:UiAssist.Icon="&#xE8A5;" Click="TemplateButton_Click" VerticalAlignment="Center"
                             ToolTip="Fill in this connection from a template" />
-                    <TextBlock x:Name="TemplateStatus" Style="{StaticResource CaptionText}" TextTrimming="CharacterEllipsis" TextAlignment="Right"
-                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.LiveSetting="Polite" Margin="0,4,0,0" />
                 </StackPanel>
             </StackPanel>
         </Grid>
@@ -63,7 +63,7 @@
 
             <ScrollViewer x:Name="PageScroller" Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False">
                 <Grid Margin="0,0,24,16">
-                    <Border x:Name="ConnectionPage" Style="{StaticResource Card}">
+                    <Border x:Name="ConnectionPage" Style="{StaticResource Card}" VerticalAlignment="Top">
                         <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -211,7 +211,7 @@
                         <Border Style="{StaticResource Card}" Margin="0,0,0,4">
                             <StackPanel>
                                 <TextBlock Text="Wake-on-LAN" Style="{StaticResource BodyStrongText}" AutomationProperties.HeadingLevel="Level2" />
-                                <TextBlock Text="For a computer that sleeps. Wake sends it a wake-up packet; its network card and firmware must have Wake-on-LAN turned on."
+                                <TextBlock Text="Wake starts a sleeping computer, when Wake-on-LAN is turned on in its network card and firmware."
                                            Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,4,0,16" />
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -239,7 +239,7 @@
                             </StackPanel>
                         </Border>
                         <!-- B10: Remote Desktop's automatic reconnection, set before each connection. -->
-                        <local:SettingRow Icon="&#xE895;" Title="Ma_ximum reconnect attempts" Description="After the network drops: 0 never, at most 200. Empty uses Remote Desktop's own setting.">
+                        <local:SettingRow Icon="&#xE895;" Title="Ma_ximum reconnect attempts" Description="After the network drops: 0 to 200, or empty for the default">
                             <TextBox x:Name="ReconnectAttemptsBox" Width="120" MaxLength="3" AutomationProperties.Name="Maximum reconnect attempts (optional)"
                                      AutomationProperties.HelpText="If the network drops, Remote Desktop tries to restore the session up to this many times: 0 never, at most 200. Empty keeps Remote Desktop's own setting."
                                      local:UiAssist.Placeholder="Default" />
@@ -252,7 +252,7 @@
                         </local:SettingRow>
                     </StackPanel>
 
-                    <Border x:Name="NotesPage" Style="{StaticResource Card}">
+                    <Border x:Name="NotesPage" Style="{StaticResource Card}" VerticalAlignment="Top">
                         <StackPanel>
                             <Label Content="No_tes" Target="{Binding ElementName=NotesBox}" />
                             <!-- A14: Enter adds a line here; Ctrl+Enter still saves and connects (A22: only saves for an open session); Tab leaves the box. -->

@@ -23,6 +23,7 @@ internal static class DialogTemplateChecks
     private const BindingFlags NonPublicInstance = BindingFlags.Instance | BindingFlags.NonPublic;
     private const double Tolerance = 0.51;
     private const double DialogMargin = 24;
+    private const double TitleTop = 20;
 
     // Copy rule 2: buttons name their outcome, so a footer never says only OK, Yes or No.
     private static readonly string[] VagueLabels = ["OK", "Yes", "No"];
@@ -138,19 +139,28 @@ internal static class DialogTemplateChecks
             Modal(owner, () => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button)), dialog =>
             {
                 Check(ReferenceEquals(dialog.Owner, owner) && dialog.Title == "Settings", "Settings opens owned by the main window");
-                var theme = Find<ComboBox>(dialog, "ThemeBox");
-                var density = Find<ComboBox>(dialog, "DensityBox");
+                var theme = Find<Selector>(dialog, "ThemeBox");
+                var density = Find<Selector>(dialog, "DensityBox");
                 Check(Equals(theme.SelectedValue, "Light") && Equals(density.SelectedValue, "Standard"),
                     $"Settings shows the current appearance and density: {theme.SelectedValue}, {density.SelectedValue}");
-                Check(ReferenceEquals(FocusManager.GetFocusedElement(dialog), theme), "Settings starts on Theme");
-                Check(Find<Label>(dialog, "ThemeLabel").Target == theme && Find<Label>(dialog, "DensityLabel").Target == density,
-                    "Theme and Connection list density have labels with access keys that move to them");
-                Check(new ComboBoxAutomationPeer(theme).GetName() == "Theme" &&
-                      new ComboBoxAutomationPeer(density).GetName() == "Connection list density",
-                    "the pickers are named for assistive technology");
-                Check(AutomationProperties.GetHeadingLevel(Find<TextBlock>(dialog, "AppearanceHeading")) == AutomationHeadingLevel.Level2 &&
-                      AutomationProperties.GetHeadingLevel(Find<TextBlock>(dialog, "KeyboardHeading")) == AutomationHeadingLevel.Level2,
-                    "Appearance and Keyboard are level 2 section headings");
+                Check(theme.IsKeyboardFocusWithin, "Settings starts on Theme");
+                Check(PageNavigator.AccessKeyTarget(dialog, 'T') == theme && PageNavigator.AccessKeyTarget(dialog, 'D') == density,
+                    "Theme and Connection list density have access keys that move to them");
+                Check(UIElementAutomationPeer.CreatePeerForElement(theme).GetName() == "Theme" &&
+                      UIElementAutomationPeer.CreatePeerForElement(density).GetName() == "Connection list density",
+                    "the choices are named for assistive technology");
+                var pages = Find<ListBox>(dialog, "PageList");
+                Check(pages.Items.OfType<PageItem>().Select(item => (string)item.Content).SequenceEqual(["Appearance", "Connections", "Help and diagnostics"]) &&
+                      UIElementAutomationPeer.CreatePeerForElement(pages).GetName() == "Settings pages",
+                    "Settings has three named pages");
+                var size = (dialog.ActualWidth, dialog.ActualHeight);
+                foreach (var page in new[] { 1, 2, 0 })
+                {
+                    pages.SelectedIndex = page;
+                    Idle(dialog);
+                    Check((dialog.ActualWidth, dialog.ActualHeight) == size && Find<ScrollViewer>(dialog, "PageScroller").ScrollableHeight < 0.5,
+                        $"Settings page {page + 1} fits the window, which keeps its size");
+                }
                 Check(theme.Items.Cast<object>().Select(item => item.ToString()).SequenceEqual(["System", "Light", "Dark"]) &&
                       density.Items.Cast<object>().Select(item => item.ToString()).SequenceEqual(["Standard", "Compact"]),
                     "the choices are System, Light, Dark and Standard, Compact, announced by their labels");
@@ -196,9 +206,9 @@ internal static class DialogTemplateChecks
             {
                 Modal(owner, () => Check(SendKey(searchBox, Key.OemComma), "the window's key handler takes Ctrl+, from the search box"), dialog =>
                 {
-                    Check(Equals(Find<ComboBox>(dialog, "ThemeBox").SelectedValue, "Dark") &&
-                          Equals(Find<ComboBox>(dialog, "DensityBox").SelectedValue, "Compact") &&
-                          SelectedName(Find<ComboBox>(dialog, "ThemeBox")) == "Dark",
+                    Check(Equals(Find<Selector>(dialog, "ThemeBox").SelectedValue, "Dark") &&
+                          Equals(Find<Selector>(dialog, "DensityBox").SelectedValue, "Compact") &&
+                          SelectedName(Find<Selector>(dialog, "ThemeBox")) == "Dark",
                         "Ctrl+, reopens Settings with Dark and Compact");
                 });
             }
@@ -225,8 +235,8 @@ internal static class DialogTemplateChecks
                 Check(SendKey(query, Key.Enter), "Enter in Go to… runs the selected Settings…");
             }, dialog =>
             {
-                Check(Equals(Find<ComboBox>(dialog, "ThemeBox").SelectedValue, "Dark") &&
-                      Equals(Find<ComboBox>(dialog, "DensityBox").SelectedValue, "Compact"),
+                Check(Equals(Find<Selector>(dialog, "ThemeBox").SelectedValue, "Dark") &&
+                      Equals(Find<Selector>(dialog, "DensityBox").SelectedValue, "Compact"),
                     "Go to… reopens Settings with Dark and Compact");
             });
             Check(paletteAppearances.SequenceEqual(["Appearance: Light", "Appearance: System"]),
@@ -248,15 +258,15 @@ internal static class DialogTemplateChecks
     }
 
     // The connection editor's access keys, by the element each one reaches. Uniqueness alone can't catch a key that moved
-    // to another control, so the keys people already use are pinned here. Alt+A has been Add (tag) since 1.5.3.
+    // to another control, so the keys people already use are pinned here. Since the editor has pages, Alt+A is Tags; the
+    // keys of the tag buttons it replaced (Y, A for Add, R) are retired, and every other key kept its letter.
     private static readonly (string Target, char Key)[] EditorKeys =
     [
-        ("NameBox", 'N'), ("ProfileTemplateBox", 'M'), ("HostBox", 'C'), ("PortBox", 'P'), ("OpenDuplicateButton", 'O'),
-        ("GroupBox", 'G'), ("TagBox", 'Y'), ("AddTagButton", 'A'), ("RemoveTagButton", 'R'), ("UsernameBox", 'U'), ("AdminSessionBox", 'S'),
-        ("ReconnectAttemptsBox", 'X'),
-        ("GatewayBox", 'H'), ("GatewayBypassBox", 'B'), ("GatewayShareBox", 'I'), ("WakeMacBox", 'K'),
+        ("HostBox", 'C'), ("PortBox", 'P'), ("OpenDuplicateButton", 'O'), ("NameBox", 'N'), ("UsernameBox", 'U'), ("GroupBox", 'G'), ("EnvironmentBox", 'V'),
+        ("TemplateButton", 'M'),
+        ("GatewayBox", 'H'), ("GatewayBypassBox", 'B'), ("GatewayShareBox", 'I'),
         ("DisplayResolution", 'E'), ("DisplayScale", 'D'), ("DisplayStartFullScreen", 'F'), ("DisplayWindowsKeys", 'W'), ("DisplayMonitors", 'L'),
-        ("NotesBox", 'T')
+        ("WakeMacBox", 'K'), ("ReconnectAttemptsBox", 'X'), ("AdminSessionBox", 'S'), ("NotesBox", 'T')
     ];
 
     public static void EditorAccessKeys()
@@ -269,48 +279,36 @@ internal static class DialogTemplateChecks
             try
             {
                 seen = true;
-                var keys = Logical(dialog).OfType<ContentControl>()
-                    .Where(control => control.Content is string text && AccessKey(text) is not null)
-                    .Select(control => (Target: control is Label { Target: FrameworkElement target } ? target.Name : control.Name,
-                        Key: AccessKey((string)control.Content)!.Value))
-                    .ToArray();
-                var lost = EditorKeys.Where(expected => !keys.Contains(expected)).Select(expected => $"Alt+{expected.Key} → {expected.Target}").ToArray();
+                var list = Find<ListBox>(dialog, "PageList");
+                var pages = (PageNavigator)typeof(ProfileDialog).GetField("_pages", NonPublicInstance)!.GetValue(dialog)!;
+                var lost = EditorKeys.Where(expected => (PageNavigator.AccessKeyTarget(dialog, expected.Key) as FrameworkElement)?.Name != expected.Target)
+                    .Select(expected => $"Alt+{expected.Key} → {expected.Target}").ToArray();
                 Check(lost.Length == 0, $"the connection editor keeps its access keys; missing or moved: {string.Join(", ", lost)}");
 
-                // The keys act: Alt+Y reaches the tag field, Alt+A adds the typed tag, Alt+R removes the selected one.
-                Find<Expander>(dialog, "TagsExpander").IsExpanded = true;
-                Idle(dialog);
-                var tagBox = Find<ComboBox>(dialog, "TagBox");
-                var assigned = Find<ListBox>(dialog, "AssignedTags");
-                var add = Find<Button>(dialog, "AddTagButton");
-                Check(add.Content as string == "_Add" && new ButtonAutomationPeer(add).GetName() == "Add tag to connection",
-                    "Add shows Alt+A and keeps its accessible name");
-                // Each boundary is checked on its own. Access keys belong to the window's PresentationSource (the scope
-                // Windows keyboard input uses), not to the Window object, so a key pressed with the Window as scope reaches nothing.
+                // The keys act. Access keys belong to the window's PresentationSource (the scope Windows keyboard input
+                // uses), not to the Window object, so a key pressed with the Window as scope reaches nothing.
                 var scope = PresentationSource.FromVisual(dialog) ?? throw new InvalidOperationException("The editor has no presentation source.");
-                Check(!AccessKeyManager.IsKeyRegistered(dialog, "Y"), "the Window object isn't an access key scope (minimal reproduction)");
-                var unregistered = new[] { "Y", "A" }.Where(key => !AccessKeyManager.IsKeyRegistered(scope, key)).ToArray();
-                Check(unregistered.Length == 0, $"Alt+Y and Alt+A are registered in the editor's window; missing: {string.Join(", ", unregistered)}");
-                var nameBox = Find<TextBox>(dialog, "NameBox");
-                nameBox.Focus();
-                Idle(dialog);
-                Check(nameBox.IsKeyboardFocused, "precondition: the editor has keyboard focus on Connection name");
-                AccessKeyManager.ProcessKey(scope, "Y", false);
-                Idle(dialog);
-                Check(tagBox.IsKeyboardFocusWithin, "Alt+Y moves focus to Type a tag to add");
-                tagBox.Text = "Synthetic";
+                Check(!AccessKeyManager.IsKeyRegistered(dialog, "A"), "the Window object isn't an access key scope (minimal reproduction)");
+                Check(AccessKeyManager.IsKeyRegistered(scope, "A"), "Alt+A is registered in the editor's window");
+                var tags = Find<TagField>(dialog, "TagsField");
+                Check(Find<TextBox>(dialog, "HostBox").Focus(), "precondition: the editor has keyboard focus on Computer");
                 AccessKeyManager.ProcessKey(scope, "A", false);
                 Idle(dialog);
-                Check(assigned.Items.Cast<string>().SequenceEqual(["Synthetic"]) && tagBox.Text == "",
-                    $"Alt+A adds the typed tag: {string.Join(", ", assigned.Items.Cast<string>())}");
-                assigned.SelectedItem = "Synthetic";
-                Idle(dialog);
-                // WPF excludes disabled controls from access key lookup. Remove needs a selected tag.
-                Check(Find<Button>(dialog, "RemoveTagButton").IsEnabled, "selecting a tag enables Remove tag");
-                Check(AccessKeyManager.IsKeyRegistered(scope, "R"), "Alt+R is registered in the editor's window with a tag selected");
-                AccessKeyManager.ProcessKey(scope, "R", false);
-                Idle(dialog);
-                Check(assigned.Items.Count == 0, "Alt+R removes the selected tag");
+                Check(tags.Input.IsKeyboardFocusWithin, "Alt+A moves focus to Tags");
+                tags.Input.Text = "Synthetic";
+                Check(tags.HandleInputKey(Key.Enter, ModifierKeys.None) && tags.Tags.SequenceEqual(["Synthetic"]) && tags.Input.Text == "" && dialog.IsVisible,
+                    "Enter adds the typed tag and doesn't save");
+                Check(!tags.HandleInputKey(Key.Enter, ModifierKeys.None), "Enter in an empty tag field is left to the form");
+                Check(tags.HandleInputKey(Key.Back, ModifierKeys.None) && tags.Tags.Count == 0, "Backspace in an empty tag field removes the last tag");
+
+                // A key for a field on another page opens that page first; from its own page WPF handles it.
+                foreach (var (target, key) in EditorKeys.Where(item => item.Target is not ("OpenDuplicateButton" or "TemplateButton")))
+                {
+                    var element = Find<UIElement>(dialog, target);
+                    list.SelectedItem = pages.Pages.First(item => item != pages.PageOf(element));
+                    Idle(dialog);
+                    Check(pages.HandleKey(key - 'A' + Key.A, ModifierKeys.Alt) && element.IsKeyboardFocusWithin, $"Alt+{key} opens the page of {target} and moves to it");
+                }
             }
             catch (Exception exception)
             {
@@ -328,7 +326,7 @@ internal static class DialogTemplateChecks
     }
 
     /// <summary>The name UI Automation gives the picker's one selected item, through the Selection pattern.</summary>
-    internal static string? SelectedName(ComboBox box)
+    internal static string? SelectedName(Selector box)
     {
         ConnectToAutomation(Window.GetWindow(box)!);
         var peer = UIElementAutomationPeer.CreatePeerForElement(box);
@@ -413,8 +411,8 @@ internal static class DialogTemplateChecks
                 ChoiceDialogKind.Information, "Synthetic details")),
             ("Confirmation", () => new ChoiceDialog("Save changes to the synthetic profile?", "Synthetic outcome.",
             [
-                new("Save; keep session", "Save and keep the session", true),
-                new("Save & reconnect", "Save and reconnect"),
+                new("Save", "Save, and keep the open session unchanged", true),
+                new("Save and reconnect", "Save and reconnect with the new settings"),
                 new("Cancel", "Cancel the change")
             ])),
             ("Keyboard shortcuts", () => new ShortcutReferenceDialog(registry.Commands)),
@@ -497,25 +495,30 @@ internal static class DialogTemplateChecks
         var root = (FrameworkElement)window.Content;
         var all = Logical(window).ToArray();
 
-        // Title 20 heading, 24 DIP from the top and left edges (a message's icon takes the left edge).
+        // A 22/28 SemiBold heading, 24 DIP from the left edge and 20 from the top. A message starts with its icon, and the two
+        // editors with their connection or template tile.
         var heading = all.OfType<TextBlock>().FirstOrDefault(text => AutomationProperties.GetHeadingLevel(text) == AutomationHeadingLevel.Level1)
             ?? throw new InvalidOperationException($"{context}: no level 1 heading");
-        Check(ReferenceEquals(heading.Style, window.FindResource("TitleText")) && heading.FontSize == 20 && heading.FontWeight == FontWeights.SemiBold,
-            $"{context}: the heading uses TitleText (20 SemiBold), not {heading.FontSize} {heading.FontWeight}");
-        var at = heading.TranslatePoint(new Point(), root);
-        var left = window is ChoiceDialog ? all.OfType<Glyph>().First().TranslatePoint(new Point(), root).X : at.X;
-        Check(Math.Abs(at.Y - DialogMargin) <= Tolerance && Math.Abs(left - DialogMargin) <= Tolerance,
-            $"{context}: the content starts at ({left:0.##}, {at.Y:0.##}) DIP, not 24 DIP in");
+        Check(ReferenceEquals(heading.Style, window.FindResource("TitleText")) && Equals(heading.FontSize, window.FindResource("FontSizeTitle")) &&
+              heading.FontWeight == FontWeights.SemiBold,
+            $"{context}: the heading uses TitleText (22 SemiBold), not {heading.FontSize} {heading.FontWeight}");
+        if (window is not (ProfileDialog or TemplateEditorDialog))
+        {
+            var at = heading.TranslatePoint(new Point(), root);
+            var left = window is ChoiceDialog ? all.OfType<Glyph>().First().TranslatePoint(new Point(), root).X : at.X;
+            Check(Math.Abs(at.Y - TitleTop) <= Tolerance && Math.Abs(left - DialogMargin) <= Tolerance,
+                $"{context}: the content starts at ({left:0.##}, {at.Y:0.##}) DIP, not (24, 20)");
+        }
 
-        // One footer band at the bottom, full width, with 24/14 padding, a divider and the header background.
+        // One footer band at the bottom, full width, with 24/16 padding, a divider and the header background.
         var footerStyle = window.FindResource("DialogFooter");
         var footers = all.OfType<Border>().Where(border => ReferenceEquals(border.Style, footerStyle)).ToArray();
         Check(footers.Length == 1, $"{context}: one footer band with the DialogFooter style, found {footers.Length}");
         var footer = footers[0];
-        Check(footer.Padding == new Thickness(24, 14, 24, 14) && footer.BorderThickness == new Thickness(0, 1, 0, 0) &&
+        Check(footer.Padding == new Thickness(24, 16, 24, 16) && footer.BorderThickness == new Thickness(0, 1, 0, 0) &&
               ReferenceEquals(footer.Background, window.FindResource("HeaderBackground")) &&
               ReferenceEquals(footer.BorderBrush, window.FindResource("DividerBrush")),
-            $"{context}: the footer band has 24/14 padding, a top divider and the header background");
+            $"{context}: the footer band has 24/16 padding, a top divider and the header background");
         var band = Bounds(footer, root);
         Check(Math.Abs(band.Left) <= Tolerance && Math.Abs(band.Width - root.ActualWidth) <= Tolerance &&
               Math.Abs(band.Bottom - root.ActualHeight) <= Tolerance,
@@ -530,6 +533,12 @@ internal static class DialogTemplateChecks
         var buttons = Logical(footer).OfType<Button>().ToArray();
         Check(buttons.Length > 0, $"{context}: the footer has buttons");
         Check(buttons.Count(button => ReferenceEquals(button.Style, primary)) <= 1, $"{context}: at most one primary footer button");
+        // The main action is last, at the right edge, and Cancel is before it.
+        var shown = buttons.Where(button => button.IsVisible).OrderBy(button => Bounds(button, root).Left).ToArray();
+        if (shown.FirstOrDefault(button => ReferenceEquals(button.Style, primary)) is { } main)
+            Check(ReferenceEquals(shown[^1], main), $"{context}: '{main.Content}' is the main action, so it's the last button at the right");
+        if (shown.Length > 0)
+            Check(Math.Abs(Bounds(shown[^1], root).Right - (band.Right - footer.Padding.Right)) <= Tolerance, $"{context}: the last button ends at the right margin");
         foreach (var button in buttons)
         {
             var label = button.Content as string ?? "";
@@ -551,6 +560,7 @@ internal static class DialogTemplateChecks
             .Select(element => (Element: element, Text: element switch
             {
                 HeaderedContentControl { Header: string header } => header,
+                SettingRow row => row.Title,
                 ContentControl { Content: string content } => content,
                 _ => null
             }))

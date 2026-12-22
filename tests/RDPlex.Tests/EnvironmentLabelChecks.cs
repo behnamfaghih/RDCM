@@ -61,7 +61,7 @@ internal static class EnvironmentLabelChecks
             Labels);
         run("S18 storage: no label writes no Environment member (TD-01), a label round-trips, an unknown label makes the profile invalid, and the confirmation preference is saved only while off",
             Storage);
-        run("S18 confirmation: on by default, asked only for Production, Connect first and Cancel the default and Esc",
+        run("S18 confirmation: on by default, asked only for Production, Connect at the right and Cancel the default and Esc",
             DesktopResult(Confirmation));
         run("S18 badges: text on the environment colour, collapsed for none, and text only (WindowText on Window) with the High Contrast tokens",
             DesktopResult(Badges));
@@ -198,9 +198,9 @@ internal static class EnvironmentLabelChecks
             dialog.Show();
             Idle(dialog);
             var buttons = Descendants<Button>(dialog).Where(button => button.Content is "Connect" or "Cancel").ToArray();
-            Check(buttons.Length == 2 && (string)buttons[0].Content == "Connect" && (string)buttons[1].Content == "Cancel",
-                "Connect comes first and Cancel last");
-            Check(!buttons[0].IsDefault && !buttons[0].IsCancel && buttons[1].IsDefault && buttons[1].IsCancel,
+            Check(buttons.Length == 2 && (string)buttons[0].Content == "Cancel" && (string)buttons[1].Content == "Connect",
+                "Cancel comes first and Connect last, as in every dialog");
+            Check(!buttons[1].IsDefault && !buttons[1].IsCancel && buttons[0].IsDefault && buttons[0].IsCancel,
                 "Enter and Esc both cancel, so neither connects by accident");
             Check(dialog.Title == ProductionConfirmation.Title && dialog.SelectedChoice == -1 &&
                   ProductionConfirmation.Message("Synthetic prod", "prod.example.invalid").Contains("Settings", StringComparison.Ordinal),
@@ -410,7 +410,7 @@ internal static class EnvironmentLabelChecks
             () => typeof(MainWindow).GetMethod("Edit_Click", Instance)!.Invoke(window, [window, new RoutedEventArgs()]),
             dialog =>
             {
-                var box = Find<ComboBox>(dialog, "EnvironmentBox");
+                var box = Find<System.Windows.Controls.Primitives.Selector>(dialog, "EnvironmentBox");
                 Check((string)box.SelectedItem == "None", "the saved profile starts without a label");
                 box.SelectedItem = environment;
                 typeof(ProfileDialog).GetMethod("SaveAndConnect_Click", Instance)!.Invoke(dialog, [dialog, new RoutedEventArgs()]);
@@ -493,14 +493,14 @@ internal static class EnvironmentLabelChecks
         var editor = new ProfileDialog(labelled, [labelled]) { ShowActivated = false, ShowInTaskbar = false };
         try
         {
-            var box = Find<ComboBox>(editor, "EnvironmentBox");
+            var box = Find<System.Windows.Controls.Primitives.Selector>(editor, "EnvironmentBox");
             Check(box.Items.Cast<string>().SequenceEqual(["None", "Production", "Staging", "Test", "Development"]),
                 "the editor offers None and the four labels");
             Check((string)box.SelectedItem == "Staging" && editor.Profile.Environment == "Staging", "editing keeps the saved label selected");
         }
         finally { editor.Close(); }
         var created = new ProfileDialog { ShowActivated = false, ShowInTaskbar = false };
-        try { Check((string)Find<ComboBox>(created, "EnvironmentBox").SelectedItem == "None", "a new connection starts with no label"); }
+        try { Check((string)Find<System.Windows.Controls.Primitives.Selector>(created, "EnvironmentBox").SelectedItem == "None", "a new connection starts with no label"); }
         finally { created.Close(); }
 
         var copy = typeof(MainWindow).GetMethod("CopyProfile", BindingFlags.Static | BindingFlags.NonPublic,

@@ -7,6 +7,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using RDCM;
 using Application = System.Windows.Application;
 using Rectangle = System.Drawing.Rectangle;
 using Size = System.Windows.Size;
@@ -135,7 +136,8 @@ internal static class LayoutAudit
         var buttons = items.Where(item => item.Element is ButtonBase and not RepeatButton && !IsTemplatePart(item.Element)).ToList();
         foreach (var group in buttons.GroupBy(item => FooterOf(item.Element) ?? VisualTreeHelper.GetParent(item.Element) as Panel))
         {
-            if (group.Key is null || group.Count() < 2) continue;
+            // Tags in a tag field are its value, in as many rows as they need, not a row of actions.
+            if (group.Key is null || group.Count() < 2 || IsIn<TagField>(group.Key)) continue;
             // Check boxes and buttons down a form aren't a row of buttons.
             if (group.Key is StackPanel { Orientation: System.Windows.Controls.Orientation.Vertical }) continue;
             // A footer is one row whatever panels it is made of. Elsewhere, a grid's rows are separate groups.
@@ -223,10 +225,26 @@ internal static class LayoutAudit
 
     // ----- Labels sit above their field and start where it starts, or in a setting row with the control at the right -----
 
+    /// <summary>What a person sees as the field: for tags, the whole box with the chips in it, not the text part inside.</summary>
+    private static DependencyObject? FieldOf(Label label)
+    {
+        for (DependencyObject? element = label.Target; element is not null; element = VisualTreeHelper.GetParent(element))
+        {
+            if (element is ContentControl && VisualTreeHelper.GetParent(element) is TagField) return element;
+        }
+        return label.Target;
+    }
+
+    private static bool IsIn<T>(DependencyObject? element) where T : DependencyObject
+    {
+        while (element is not null and not T) element = VisualTreeHelper.GetParent(element);
+        return element is not null;
+    }
+
     private static void Labels(List<Item> items, List<string> found)
     {
         var pairs = items.Where(item => item.Element is Label { Target: FrameworkElement { IsVisible: true } })
-            .Select(item => (Label: item, Field: items.FirstOrDefault(other => ReferenceEquals(other.Element, ((Label)item.Element).Target))))
+            .Select(item => (Label: item, Field: items.FirstOrDefault(other => ReferenceEquals(other.Element, FieldOf((Label)item.Element)))))
             .Where(pair => pair.Field is not null)
             .Select(pair => (pair.Label, Field: pair.Field!)).ToList();
         var rows = pairs.Where(pair => IsSettingRow(pair.Label.Element)).ToList();

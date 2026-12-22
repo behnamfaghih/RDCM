@@ -279,26 +279,24 @@ internal static class WakeOnLanChecks
             list.SelectedItem = window.Profiles.Single(item => item.Id == plain.Id);
             DisplayPreferenceChecks.Modal<ProfileDialog>(window, commands.Get("connection.edit").Execute, dialog =>
             {
-                var expander = (Expander)dialog.FindName("WakeExpander");
+                var pages = (ListBox)dialog.FindName("PageList");
+                var page = (PageItem)pages.Items[4];
                 var mac = (TextBox)dialog.FindName("WakeMacBox");
                 var destination = (TextBox)dialog.FindName("WakeBroadcastBox");
-                Require(!expander.IsExpanded && mac.Text == "" && destination.Text == "", "A connection without it shows the section closed and empty.");
-                Require(AutomationProperties.GetName(expander) == "Wake-on-LAN for this connection" &&
-                        AutomationProperties.GetHeadingLevel(expander) == AutomationHeadingLevel.Level2 &&
+                Require(!page.IsInUse && mac.Text == "" && destination.Text == "", "A connection without it has empty fields and an unmarked page.");
+                Require(AutomationProperties.GetName(page) == "Advanced" &&
                         new TextBoxAutomationPeer(mac).GetName() == "Network card MAC address (optional)" &&
                         new TextBoxAutomationPeer(destination).GetName() == "Broadcast address (optional)" &&
                         AutomationProperties.GetHelpText(mac).Contains("ipconfig", StringComparison.Ordinal) &&
                         AutomationProperties.GetHelpText(destination).Contains("255.255.255.255", StringComparison.Ordinal) &&
                         new[] { mac, destination }.All(box => box.Focusable && box.IsTabStop),
-                    "The section is a level 2 heading, and its fields are named, explained and keyboard reachable.");
-                expander.IsExpanded = true;
+                    "The page and its fields are named, explained and keyboard reachable.");
                 destination.Text = "192.0.2.255";
-                expander.IsExpanded = false;
                 DisplayPreferenceChecks.Invoke((Button)dialog.FindName("SaveProfileButton"));
                 var macError = (TextBlock)dialog.FindName("WakeMacError");
-                Require(dialog.IsVisible && expander.IsExpanded && macError.Text == ProfileWakeOnLan.MacNeeded && mac.IsKeyboardFocused &&
+                Require(dialog.IsVisible && page is { IsSelected: true, HasProblem: true } && macError.Text == ProfileWakeOnLan.MacNeeded && mac.IsKeyboardFocused &&
                         AutomationProperties.GetHelpText(mac) == ProfileWakeOnLan.MacNeeded,
-                    "A broadcast address without a MAC address keeps the editor open, says why and focuses the field.");
+                    "A broadcast address without a MAC address keeps the editor open, says why, opens the page and focuses the field.");
                 mac.Text = "00-00-5E";
                 Require(macError.Text.Length == 0, "Typing clears the message.");
                 DisplayPreferenceChecks.Invoke((Button)dialog.FindName("SaveProfileButton"));
@@ -319,9 +317,9 @@ internal static class WakeOnLanChecks
             list.SelectedItem = window.Profiles.Single(item => item.Id == sleeper.Id);
             DisplayPreferenceChecks.Modal<ProfileDialog>(window, commands.Get("connection.edit").Execute, dialog =>
             {
-                Require(((Expander)dialog.FindName("WakeExpander")).IsExpanded && ((TextBox)dialog.FindName("WakeMacBox")).Text == Mac &&
+                Require(((PageItem)((ListBox)dialog.FindName("PageList")).Items[4]).IsInUse && ((TextBox)dialog.FindName("WakeMacBox")).Text == Mac &&
                         ((TextBox)dialog.FindName("WakeBroadcastBox")).Text == "192.0.2.255:7",
-                    "A saved Wake-on-LAN opens the section and shows the MAC address and where the packet goes.");
+                    "A saved Wake-on-LAN marks its page and shows the MAC address and where the packet goes.");
                 ((TextBox)dialog.FindName("WakeMacBox")).Text = "";
                 ((TextBox)dialog.FindName("WakeBroadcastBox")).Text = "";
                 DisplayPreferenceChecks.Invoke((Button)dialog.FindName("SaveProfileButton"));

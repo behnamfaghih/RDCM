@@ -365,21 +365,19 @@ internal static class GatewayChecks
             list.SelectedItem = window.Profiles.Single(item => item.Id == plain.Id);
             DisplayPreferenceChecks.Modal<ProfileDialog>(window, commands.Get("connection.edit").Execute, dialog =>
             {
-                var expander = (Expander)dialog.FindName("GatewayExpander");
+                var page = Page(dialog, 1);
                 var box = (TextBox)dialog.FindName("GatewayBox");
                 var bypass = (CheckBox)dialog.FindName("GatewayBypassBox");
                 var share = (CheckBox)dialog.FindName("GatewayShareBox");
-                Require(!expander.IsExpanded && box.Text == "" && bypass.IsChecked == false && share.IsChecked == true,
-                    "A direct connection shows the section closed and empty, with the sign-in shared as mstsc does by default.");
-                Require(AutomationProperties.GetName(expander) == "RD Gateway for this connection" &&
-                        AutomationProperties.GetHeadingLevel(expander) == AutomationHeadingLevel.Level2 &&
+                Require(!page.IsInUse && box.Text == "" && bypass.IsChecked == false && share.IsChecked == true,
+                    "A direct connection has an empty, unmarked page, with the sign-in shared as mstsc does by default.");
+                Require(AutomationProperties.GetName(page) == "RD Gateway" &&
                         new TextBoxAutomationPeer(box).GetName() == "RD Gateway host (optional)" &&
                         AutomationProperties.GetHelpText(box).Contains("443", StringComparison.Ordinal) &&
                         new CheckBoxAutomationPeer(bypass).GetName() == "Bypass the gateway for local addresses" &&
                         new CheckBoxAutomationPeer(share).GetName() == "Use the gateway sign-in for the remote computer" &&
                         new[] { (Control)box, bypass, share }.All(control => control.Focusable && control.IsTabStop),
-                    "The section is a level 2 heading, and its fields are named, explained and keyboard reachable.");
-                expander.IsExpanded = true;
+                    "The page and its fields are named, explained and keyboard reachable.");
                 box.Text = "gw example.test";
                 DisplayPreferenceChecks.Invoke((Button)dialog.FindName("SaveProfileButton"));
                 var error = (TextBlock)dialog.FindName("GatewayError");
@@ -396,11 +394,11 @@ internal static class GatewayChecks
             list.SelectedItem = window.Profiles.Single(item => item.Id == through.Id);
             DisplayPreferenceChecks.Modal<ProfileDialog>(window, commands.Get("connection.edit").Execute, dialog =>
             {
-                Require(((Expander)dialog.FindName("GatewayExpander")).IsExpanded &&
+                Require(Page(dialog, 1).IsInUse && AutomationProperties.GetName(Page(dialog, 1)) == "RD Gateway, settings changed" &&
                         ((TextBox)dialog.FindName("GatewayBox")).Text == $"{GatewayHost}:8443" &&
                         ((CheckBox)dialog.FindName("GatewayBypassBox")).IsChecked == true &&
                         ((CheckBox)dialog.FindName("GatewayShareBox")).IsChecked == false,
-                    "A saved gateway opens the section and shows its address and choices.");
+                    "A saved gateway marks its page and shows its address and choices.");
                 ((TextBox)dialog.FindName("GatewayBox")).Text = "";
                 DisplayPreferenceChecks.Invoke((Button)dialog.FindName("SaveProfileButton"));
             });
@@ -430,6 +428,8 @@ internal static class GatewayChecks
             folder.Delete(recursive: true);
         }
     }
+
+    private static PageItem Page(ProfileDialog dialog, int index) => (PageItem)((ListBox)dialog.FindName("PageList")).Items[index];
 
     private static void Require(bool condition, string message)
     {

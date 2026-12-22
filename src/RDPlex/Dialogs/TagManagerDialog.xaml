@@ -31,18 +31,21 @@
             </ListBox>
             <Border Grid.Column="1" Style="{StaticResource DetailCard}" Margin="16,0,0,0">
                 <StackPanel x:Name="TagDetails">
-                    <TextBlock x:Name="TagHeading" Style="{StaticResource SubtitleText}" TextTrimming="CharacterEllipsis"
-                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.HeadingLevel="Level2" />
-                    <TextBlock x:Name="TagUse" Style="{StaticResource CaptionText}" Margin="0,2,0,16" />
+                    <DockPanel Margin="0,0,0,16">
+                        <Button x:Name="DeleteTagButton" DockPanel.Dock="Right" Content="_Delete…" Click="Delete_Click" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE74D;"
+                                VerticalAlignment="Center" Margin="12,0,-8,0" ToolTip="Remove this tag from every connection" />
+                        <StackPanel>
+                            <TextBlock x:Name="TagHeading" Style="{StaticResource SubtitleText}" TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.HeadingLevel="Level2" />
+                            <TextBlock x:Name="TagUse" Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </DockPanel>
                     <Label Content="_New name" Target="{Binding ElementName=RenameTagBox}" />
                     <DockPanel>
                         <Button x:Name="RenameTagButton" DockPanel.Dock="Right" Content="_Rename" Click="Rename_Click" Margin="8,0,0,0" Style="{StaticResource DialogButton}" />
                         <TextBox x:Name="RenameTagBox" AutomationProperties.Name="New tag name" />
                     </DockPanel>
                     <TextBlock x:Name="TagManagerError" Style="{StaticResource FieldErrorText}" AutomationProperties.LiveSetting="Polite" />
-                    <Border Style="{StaticResource CardDivider}" />
-                    <Button x:Name="DeleteTagButton" Content="_Delete…" Click="Delete_Click" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE74D;"
-                            HorizontalAlignment="Left" Margin="-8,-8,0,0" ToolTip="Remove this tag from every connection" />
                 </StackPanel>
             </Border>
         </Grid>

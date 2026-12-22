@@ -99,9 +99,16 @@ public static class ThemeManager
         DwmSetWindowAttribute(handle, DwmTextColor, ref text, sizeof(int));
     }
 
-    /// <summary>Attaches title bar theming to a window before it is first shown.</summary>
-    public static void TrackWindow(Window window) =>
+    /// <summary>Attaches title bar theming to a window before it is first shown, and gives it RDPlex's icon.</summary>
+    public static void TrackWindow(Window window)
+    {
+        window.Icon ??= _icon ??= System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/RDPlex;component/Assets/RDCM.ico"));
         window.SourceInitialized += (_, _) => ApplyWindowChrome(window);
+    }
+
+    /// <summary>One for each thread with windows: an icon's decoder belongs to the thread that read it.</summary>
+    [ThreadStatic]
+    private static ImageSource? _icon;
 
     private static int ToColorRef(Color color) => color.R | color.G << 8 | color.B << 16;
 

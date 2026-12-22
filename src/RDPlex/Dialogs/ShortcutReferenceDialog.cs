@@ -19,7 +19,6 @@ public sealed class ShortcutReferenceDialog : Window
         Height = 600;
         MinWidth = 420;
         MinHeight = 320;
-        ResizeMode = ResizeMode.CanResizeWithGrip;
         ShowInTaskbar = false;
         ThemeManager.TrackWindow(this);
         WindowPlacer.TrackDialog(this);
