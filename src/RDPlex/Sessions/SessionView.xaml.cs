@@ -16,7 +16,9 @@ public partial class SessionView : System.Windows.Controls.UserControl
     private const double CompactWidth = 760;
     private const double NarrowWidth = 600;
     private const double SmallestWidth = 520;
-    private const double TightPanelHeight = 580;
+    /// <summary>The space around and between the panel's parts, by the height it has: the least that needs to give way does.</summary>
+    private static readonly (double Below, double Margin, double Block, double Row, double Foot, double Option)[] PanelGaps =
+        [(440, 4, 8, 4, 4, 6), (580, 6, 10, 5, 4, 6), (double.PositiveInfinity, 16, 24, 12, 8, 12)];
     private const double LowPanelHeight = 360;
     private EmbeddedRdpControl? _session;
     private WindowsFormsHost? _host;
@@ -64,7 +66,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
     internal event Action<bool>? WaitRequested;
 
     private bool _showingWait;
-    private bool _tightPanel;
+    private double _panelGaps = double.PositiveInfinity;
 
     private void WaitSwitch_Changed(object sender, RoutedEventArgs e)
     {
@@ -521,15 +523,15 @@ public partial class SessionView : System.Windows.Controls.UserControl
         Grid.SetRow(CheckCard, low ? 4 : 3);
         System.Windows.Input.KeyboardNavigation.SetTabIndex(StateActions, low ? 1 : 2);
         System.Windows.Input.KeyboardNavigation.SetTabIndex(CheckCard, low ? 2 : 1);
-        var tight = height < TightPanelHeight * TextScale.WindowFactor;
-        if (tight == _tightPanel) return;
-        _tightPanel = tight;
-        Resources["PanelMargin"] = new Thickness(24, tight ? 4 : 16, 24, tight ? 4 : 16);
-        Resources["BlockGap"] = new Thickness(0, tight ? 8 : 24, 0, 0);
-        Resources["CheckRowPadding"] = new Thickness(16, tight ? 4 : 12, 16, tight ? 4 : 12);
-        Resources["CheckFootMargin"] = new Thickness(16, tight ? 4 : 8, 8, tight ? 4 : 8);
-        Resources["OptionPadding"] = new Thickness(0, tight ? 6 : 12, 0, tight ? 6 : 12);
-        Resources["LastOptionPadding"] = new Thickness(0, tight ? 6 : 12, 0, 0);
+        var gaps = PanelGaps.First(item => height < item.Below * TextScale.WindowFactor);
+        if (gaps.Below == _panelGaps) return;
+        _panelGaps = gaps.Below;
+        Resources["PanelMargin"] = new Thickness(24, gaps.Margin, 24, gaps.Margin);
+        Resources["BlockGap"] = new Thickness(0, gaps.Block, 0, 0);
+        Resources["CheckRowPadding"] = new Thickness(16, gaps.Row, 16, gaps.Row);
+        Resources["CheckFootMargin"] = new Thickness(16, gaps.Foot, 8, gaps.Foot);
+        Resources["OptionPadding"] = new Thickness(0, gaps.Option, 0, gaps.Option);
+        Resources["LastOptionPadding"] = new Thickness(0, gaps.Option, 0, 0);
     }
 
     // What gives way when the toolbar is short of room: the address, then the words of Display and Release keyboard, the state

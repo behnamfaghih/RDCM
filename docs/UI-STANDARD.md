@@ -58,6 +58,7 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 
 - A dialog keeps one size on all its pages, and opens wholly inside one monitor's work area, over the window that opened it (`WindowPlacer`).
 - Nothing scrolls at the default size at 100% to 175%, except a list whose length isn't known. On a small screen or with large text only the content scrolls; the title and the footer stay.
+- When the work area is less than 640 high, as on a 1920 × 1080 laptop at 175%, a dialog gives up space around its content before anything scrolls (`DialogSpacing`): **12** instead of 20 above the title and 16 in the footer, **16** instead of 20 inside a card, and setting rows of **60** instead of 68. Text, fields and buttons keep their size.
 - A dialog about one connection, or about the chosen ones, names them: "4 connections: Web 01, Web 02 and 2 more", with all the names in the tooltip.
 - Esc cancels. Enter runs the main action, except in the connection editor: there it saves, as it always has, and Ctrl+Enter saves and connects. Focus starts on the first thing to fill in, or on the safe choice of a warning.
 - One size per kind: a question 440–480 wide, a short task 480–520, a list or a result 600–780, pages 820–964, the shortcut reference 1060.
@@ -121,4 +122,4 @@ Say what belongs here in one sentence and offer the one thing that fills it. An 
 
 ## Checking a change
 
-`RDPlex.Tests` runs the layout audit on every window, dialog and page at 100% to 200%, in Light, Dark and High Contrast, with Windows' largest text and with very long names, and checks where every window opens. A menu or another popup is measured at the real scale of its monitor only. Look at the changed windows as well: `RDPlex.Tests.exe --surfaces <folder> 100,175 "<name>"` takes pictures of them with fictional data.
+`RDPlex.Tests` runs the layout audit on every window, dialog and page at 100% to 200%, in Light, Dark and High Contrast, with Windows' largest text and with very long names, and checks where every window opens. Its screen is 1920 × 1080 less the taskbar and title bar that Windows draws at each scale: at 175% a dialog has about 555 units, not 590. A menu or another popup is measured at the real scale of its monitor only. Look at the changed windows as well: `RDPlex.Tests.exe --surfaces <folder> 100,175 "<name>"` takes pictures of them with fictional data.
