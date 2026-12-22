@@ -91,7 +91,7 @@ Uninstalling keeps your data folder, so a reinstall picks up where you left off.
 - **Other languages:** the interface is in English only.
 - **Passwords and vaults:** RDPlex doesn't store passwords or connect to password managers; Windows remembers sign-ins.
 - **Teams and sync:** there's no shared connection list, account or cloud sync. Export and import move connections between PCs.
-- **A few session features** aren't available: choosing particular monitors for full screen (one or all monitors work), a Send Ctrl+Alt+Del command, and moving a tab into its own window.
+- **A few session features** aren't available: choosing particular monitors for full screen (one or all monitors work) and a Send Ctrl+Alt+Del command. A session can have a window of its own from 2.6 ([user guide](USER-GUIDE.md#the-window-and-sessions)).
 - **Black bars in full screen:** in full screen across all monitors, a host that lays out a single monitor first shows the desktop the session had in its tab; RDPlex then asks it once to fill the monitor. A host that refuses display updates keeps the tab's size, centred with black bars around it. For such a host, choose a fixed resolution matching the monitor in the connection's **Display** settings ([user guide](USER-GUIDE.md#coming-from-mstsc)).
 
 The [feature backlog](FEATURE-BACKLOG.md) lists what's planned, deferred and ruled out.

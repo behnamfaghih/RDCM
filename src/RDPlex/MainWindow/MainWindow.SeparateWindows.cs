@@ -37,8 +37,8 @@ public partial class MainWindow
     /// </summary>
     private static string? MoveUnavailableReason(WorkspaceTab tab) =>
         tab.PendingClose ? "This tab is closing."
-        : tab.Session.IsNativeDialogOpen ? "Finish the Windows Security window first."
-        : tab.Session.IsFullScreen ? "Leave full screen first."
+        : tab.Session?.IsNativeDialogOpen == true ? "Finish the Windows Security window first."
+        : tab.FullScreenTarget?.IsFullScreen == true ? "Leave full screen first."
         : null;
 
     private void MoveToSeparateWindow(WorkspaceTab tab)
