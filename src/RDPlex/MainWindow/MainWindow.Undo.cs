@@ -112,12 +112,7 @@ public partial class MainWindow
         UpdateRecentRanks();
         RefreshProfileView();
         UpdateWorkspace();
-        ConnectionsList.SelectedItems.Clear();
-        foreach (var profile in Profiles.Where(profile => selectedIds.Contains(profile.Id) || restoredIds.Contains(profile.Id)))
-        {
-            ConnectionsList.SelectedItems.Add(profile);
-        }
-        UpdateSelectionCommands();
+        SelectTogether(Profiles.Where(profile => selectedIds.Contains(profile.Id) || restoredIds.Contains(profile.Id)));
         SavePreferences($"Undone: {undo.Description}. A recovery point was saved.");
         ReportKeptNewerConnections(this);
     }

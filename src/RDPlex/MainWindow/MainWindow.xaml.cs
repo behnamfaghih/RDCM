@@ -1518,8 +1518,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    private void ConnectionsList_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
-        UpdateSelectionCommands();
+    private void ConnectionsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_selecting) UpdateSelectionCommands();
+    }
 
     private void UpdateSelectionCommands()
     {

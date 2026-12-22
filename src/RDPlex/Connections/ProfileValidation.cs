@@ -16,7 +16,7 @@ public static class ProfileValidation
     {
         if (!ConnectionProfile.IsValidHost(profile.Host))
         {
-            yield return new("host", "Enter a valid host name or IP address.");
+            yield return new("host", "Enter a valid computer name or IP address.");
         }
         if (profile.Port is < 1 or > 65535)
         {

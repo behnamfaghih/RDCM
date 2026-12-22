@@ -53,6 +53,26 @@ public partial class MainWindow
         }
     }
 
+    private bool _selecting;
+
+    /// <summary>Selects these connections in one step: the buttons for all of them, one of which can have the keyboard, stay while it happens.</summary>
+    private void SelectTogether(IEnumerable<ConnectionProfile> profiles)
+    {
+        _selecting = true;
+        try
+        {
+            ConnectionsList.SelectedItems.Clear();
+            foreach (var profile in profiles) ConnectionsList.SelectedItems.Add(profile);
+        }
+        finally
+        {
+            _selecting = false;
+        }
+        UpdateSelectionCommands();
+        // The list itself doesn't show that it has the keyboard; a row does.
+        if (ConnectionsList.IsKeyboardFocused) FocusSelectedConnection();
+    }
+
     /// <summary>While several connections are selected, what can be done with all of them takes the place of the list's own tools.</summary>
     private void ShowSelectionTools(int count)
     {
@@ -511,9 +531,7 @@ public partial class MainWindow
             var selected = Profiles.Where(profile => changed.Contains(profile.Id)).ToArray();
             RefreshProfileView();
             UpdateRecentRanks();
-            ConnectionsList.SelectedItems.Clear();
-            foreach (var profile in selected) ConnectionsList.SelectedItems.Add(profile);
-            UpdateSelectionCommands();
+            SelectTogether(selected);
             var moved = plan is { Kind: ProfileChangeKind.MoveToGroup, TargetGroup: { } target } ? target : null;
             OfferUndo(plan is { Kind: ProfileChangeKind.ApplyTemplate, TemplateName: { } template }
                     ? $"Applied template “{template}” to {changed.Count} connection(s). A recovery point was saved."

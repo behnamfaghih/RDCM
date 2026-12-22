@@ -153,11 +153,22 @@ internal static class LayoutAuditMainWindow
             return;
         }
         var list = (ListBox)window.FindName("ConnectionsList");
-        list.SelectedIndex = 1;
+        // Selecting a row when all are selected leaves them all selected, so the others are taken out first.
+        void Choose(ConnectionProfile profile)
+        {
+            list.UnselectAll();
+            list.SelectedItem = profile;
+            list.ScrollIntoView(profile);
+            LayoutAuditWindows.Idle(window);
+            Check(list.SelectedItems.Count == 1 && ((FrameworkElement)window.FindName("ViewTools")).IsVisible, "one row is chosen, and the list's own tools are measured");
+        }
+        var second = (ConnectionProfile)list.Items[1]!;
+        Choose(second);
         Look("Home");
         FromChosenRow(window, list, $"Main window, Home ({amount} content)", found);
         list.SelectAll();
         Look("Home with several selected");
+        Choose(second);
         var compact = (System.Windows.Controls.Primitives.ToggleButton)window.FindName("CompactListToggle");
         compact.IsChecked = true;
         Look("Home with compact rows");
@@ -176,15 +187,13 @@ internal static class LayoutAuditMainWindow
         while (window.Tabs.Any(item => item.Session.HasActiveSession) && DateTime.UtcNow < deadline) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
         Check(window.Tabs.All(item => !item.Session.HasActiveSession), "the synthetic sessions have ended");
         // The list beside the session has a chosen row with an environment, as after connecting from it.
-        list.SelectedItem = window.Profiles.First(profile => profile.Environment is not null);
-        list.ScrollIntoView(list.SelectedItem);
-        LayoutAuditWindows.Idle(window);
+        var chosen = window.Profiles.First(profile => profile.Environment is not null);
+        Choose(chosen);
         Check(list.ItemContainerGenerator.ContainerFromItem(list.SelectedItem) is ListBoxItem { IsSelected: true, IsVisible: true }, "the list beside the session shows its chosen row");
         FromChosenRow(window, list, $"Main window, the list beside a session ({amount} content)", found);
-        var chosen = list.SelectedItem;
         list.SelectAll();
         Look("a session beside several selected connections");
-        list.SelectedItem = chosen;
+        Choose(chosen);
         var identity = amount == Amount.Long ? tab.Identity with { Host = LongAddress } : tab.Identity;
 
         void Set(RdpSessionState state, RdpFailureCategory? failure = null, string? detail = null) => Invoke(window, "ApplySnapshot", [typeof(WorkspaceTab), typeof(RdpSessionSnapshot)], tab,

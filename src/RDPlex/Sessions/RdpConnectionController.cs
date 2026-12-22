@@ -1033,7 +1033,7 @@ public sealed class RdpConnectionController
 
     private void FailAttempt() =>
         Finish(RdpSessionState.Failed, RdpEndReason.ConnectFailed, "Connection not established",
-            "Check the host name, network connection, and credentials, then try again.");
+            "Check the computer name, network connection, and credentials, then try again.");
 
     private void FailWithReason(RdpEndReason endReason, string summary, int reason)
     {

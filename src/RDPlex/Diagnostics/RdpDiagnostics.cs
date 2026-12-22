@@ -103,7 +103,7 @@ public static class RdpFailureClassifier
         return category switch
         {
             RdpFailureCategory.AddressNotFound => new("Couldn't find the remote computer",
-                "Check the host name for typing errors, or use the computer's IP address. If the computer is on a private network, connect to its VPN first."),
+                "Check the computer name for typing errors, or use the computer's IP address. If the computer is on a private network, connect to its VPN first."),
             RdpFailureCategory.Unreachable => new("Couldn't reach the remote computer",
                 $"Check that the computer is turned on, Remote Desktop is enabled on it, and a firewall isn't blocking port {port}."),
             RdpFailureCategory.TimedOut => new(lost ? "Connection lost" : "The connection timed out",

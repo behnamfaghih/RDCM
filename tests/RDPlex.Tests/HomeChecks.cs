@@ -365,10 +365,11 @@ internal static class HomeChecks
 
     private static void Report(List<string> failed) => Check(failed.Count == 0, string.Join("; ", failed));
 
-    /// <summary>What Windows is told about each part of the strip, and that Windows' own title bar comes back when the tabs leave it.</summary>
     /// <summary>Several connections are chosen together: their number and what can be done with them stand above the list.</summary>
     public static void Selection()
     {
+        using var reserved = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        reserved.Bind(new IPEndPoint(IPAddress.Loopback, 0));
         WithWindow((window, _) =>
         {
             var failed = new List<string>();
@@ -395,6 +396,29 @@ internal static class HomeChecks
             Expect(list.ContextMenu is { IsOpen: true } menu && ReferenceEquals(menu.PlacementTarget, more) && list.SelectedItems.Count == 3, "… opens the list's menu below it, for all three");
             list.ContextMenu!.IsOpen = false;
             Idle(window);
+
+            // The buttons stay, and so does the keyboard on them, when all three are changed and when that is undone.
+            string Where() => $"{System.Windows.Input.Keyboard.FocusedElement}";
+            string? shown = null;
+            GroupTreeChecks.Drive(window, () => edit.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)), dialog =>
+            {
+                shown = dialog.GetType().Name;
+                dialog.Close();
+            });
+            Expect(shown == nameof(BulkEditDialog), $"Edit opens the dialog for editing them together ({shown})");
+            var groups = Find<ListBox>(window, "GroupsList");
+            var melbourne = (ListBoxItem)groups.ItemContainerGenerator.ContainerFromItem(groups.Items.Cast<HomeGroup>().Single(group => group.Path == "Melbourne"));
+            var dragged = new System.Windows.DataObject(MainWindow.ProfileDragFormat, list.SelectedItems.Cast<ConnectionProfile>().Select(profile => profile.Id).ToArray());
+            window.Activate();
+            edit.Focus();
+            GroupTreeChecks.Drive(window, () => GroupDragChecks.Drag(melbourne, DragDrop.DropEvent, dragged),
+                dialog => GroupTreeChecks.Click(GroupTreeChecks.Expect<ProfileReviewDialog>(dialog), "ApplyButton"));
+            Idle(window);
+            Expect(window.Profiles.Count(profile => profile.Group == "Melbourne") == 4 && list.SelectedItems.Count == 3 && edit.IsKeyboardFocused, $"after a change to all three they are still chosen and the keyboard is still on Edit ({Where()})");
+            ((CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(window)!).Get("connection.undo").Execute();
+            Idle(window);
+            Expect(window.Profiles.Count(profile => profile.Group == "Melbourne") == 1 && list.SelectedItems.Count == 3 && System.Windows.Input.Keyboard.FocusedElement is ListBoxItem { IsSelected: true },
+                $"after undoing it they are still chosen and the keyboard is on one of them ({Where()})");
             connect.Focus();
             connect.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Idle(window);
@@ -404,11 +428,14 @@ internal static class HomeChecks
             Expect(!window.IsHomeShown && count.IsVisible && !tools.IsAncestorOf(count) && connect.IsVisible && UiAssist.GetIconOnly(connect) && UiAssist.GetIconOnly(edit) && !filters.IsVisible,
                 "the list beside a session has them too, as icons");
             connect.Focus();
-            list.SelectedIndex = 1;
+            while (list.SelectedItems.Count > 1) list.SelectedItems.RemoveAt(1);
             Idle(window);
-            Expect(!tools.IsVisible && filters.IsVisible && list.IsKeyboardFocusWithin, $"with one left, the list's tools are back and the keyboard is in the list ({System.Windows.Input.Keyboard.FocusedElement})");
-            Check(failed.Count == 0, string.Join("; ", failed));
-        });
+            Expect(!tools.IsVisible && filters.IsVisible && System.Windows.Input.Keyboard.FocusedElement is ListBoxItem { IsSelected: true }, $"with one left, the list's tools are back and the keyboard is on that row ({Where()})");
+            var deadline = DateTime.UtcNow.AddSeconds(60);
+            while (window.Tabs.Any(tab => tab.Session.HasActiveSession) && DateTime.UtcNow < deadline) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
+            foreach (var tab in window.Tabs.ToArray()) Close(window, tab);
+            Report(failed);
+        }, "127.0.0.1", ((IPEndPoint)reserved.LocalEndPoint!).Port);
     }
 
     /// <summary>Tabs whose names start alike can be told apart when they're narrow.</summary>
@@ -419,14 +446,21 @@ internal static class HomeChecks
             var label = new TabName { FullName = name };
             label.Measure(new System.Windows.Size(width, 40));
             Check(AutomationProperties.GetName(label.Child) == name, "a screen reader always gets the whole name");
-            Check(label.IsShortened == (label.Text != name), "the tab knows whether its name is shortened");
-            Check(label.DesiredSize.Width <= width + 0.5, $"'{label.Text}' fits in {width}");
+            var whole = new TextBlock { Text = name };
+            whole.Measure(new System.Windows.Size(double.PositiveInfinity, 40));
+            Check(label.IsShortened == whole.DesiredSize.Width > width, $"the tab knows whether '{name}' is whole in {width}");
+            // What is drawn, on its own and without a limit: a second ellipsis would take the end away again.
+            var drawn = new TextBlock { Text = label.Text };
+            drawn.Measure(new System.Windows.Size(double.PositiveInfinity, 40));
+            Check(label.Text == name || drawn.DesiredSize.Width <= width + 0.5, $"'{label.Text}' needs {drawn.DesiredSize.Width:0.0} and has {width}");
             return label.Text;
         }
         Check(Shown("Payments application server 9", double.PositiveInfinity) == "Payments application server 9" && Shown("SQL 01", 100) == "SQL 01", "a name that fits is whole");
         var (nine, ten) = (Shown("Payments application server 9", 110), Shown("Payments application server 10", 110));
         Check(nine.StartsWith("Payments", StringComparison.Ordinal) && nine.EndsWith("… 9", StringComparison.Ordinal) && ten.EndsWith("… 10", StringComparison.Ordinal), $"a shortened name keeps its last word ({nine}, {ten})");
         Check(Shown("melbourne-production-gateway-02", 110) is var one && one.StartsWith("melb", StringComparison.Ordinal) && one.EndsWith("ay-02", StringComparison.Ordinal), "a name of one word keeps its last characters");
+        var (gateway, database) = (Shown("Payments gateway", 66), Shown("Payments database", 66));
+        Check(gateway.EndsWith("teway", StringComparison.Ordinal) && database.EndsWith("abase", StringComparison.Ordinal), $"when the last word doesn't fit, its last characters do ({gateway}, {database})");
         Check(Shown("Payments application server 9", 4) == "Payments application server 9", "with no room at all the name is left to the ordinary ellipsis");
 
         WithWindow((window, open) =>
@@ -441,6 +475,7 @@ internal static class HomeChecks
         });
     }
 
+    /// <summary>What Windows is told about each part of the strip, and that Windows' own title bar comes back when the tabs leave it.</summary>
     public static void TitleBar()
     {
         if (Environment.OSVersion.Version.Build < 22000 || SystemParameters.HighContrast)

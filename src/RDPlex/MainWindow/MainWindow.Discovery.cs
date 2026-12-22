@@ -107,7 +107,8 @@ public partial class MainWindow
             var count = PinnedViewsList.Items.Count;
             var next = count == 0 ? null : PinnedViewsList.ItemContainerGenerator.ContainerFromIndex(Math.Clamp(index, 0, count - 1));
             if ((next is null ? null : FindPinButton(next)) is { } button) button.Focus();
-            else SavedViewsButton.Focus();
+            // While several connections are selected, their own buttons are in its place.
+            else if (!SavedViewsButton.Focus()) SearchBox.Focus();
         });
     }
 
