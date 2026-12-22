@@ -670,13 +670,17 @@ internal static class ScreenshotTour
 
     internal static string RepositoryRoot()
     {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        // The High Contrast workflow builds the runner outside the checkout and starts it from there.
+        foreach (var start in new[] { AppContext.BaseDirectory, Environment.CurrentDirectory })
         {
-            if (File.Exists(Path.Combine(directory.FullName, "RDPlex.sln")) &&
-                File.Exists(Path.Combine(directory.FullName, "docs", "screenshots", "demo-profiles.json")))
-                return directory.FullName;
+            for (var directory = new DirectoryInfo(start); directory is not null; directory = directory.Parent)
+            {
+                if (File.Exists(Path.Combine(directory.FullName, "RDPlex.sln")) &&
+                    File.Exists(Path.Combine(directory.FullName, "docs", "screenshots", "demo-profiles.json")))
+                    return directory.FullName;
+            }
         }
-        throw new InvalidOperationException("The RDPlex source folder (RDPlex.sln with docs\\screenshots\\demo-profiles.json) wasn't found above the test runner.");
+        throw new InvalidOperationException("The RDPlex source folder (RDPlex.sln with docs\\screenshots\\demo-profiles.json) wasn't found above the test runner or the current folder.");
     }
 
     // ------------------------------------------------------------------------------------------------------------

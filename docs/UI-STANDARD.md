@@ -6,7 +6,7 @@ Every window, dialog and page follows this. It is based on Microsoft's [Windows 
 
 ## Space and size
 
-- Spacing goes in steps of 4: **4** between an icon and its button's edge, **8** from a label to its field and between buttons, **4** between setting rows, **12** between other cards, **16** between fields, **20** to **24** inside a card, **24** at the edge of a dialog and between blocks, **32** at the edge of Home.
+- Spacing goes in steps of 4: **4** between an icon and its button's edge, **8** from a label to its field and between buttons, **4** between setting rows and between a card and the rows under it, **12** between other cards, **16** between fields, **20** to **24** inside a card, **24** at the edge of a dialog and between blocks, **32** at the edge of Home.
 - Fields and buttons are **36** high (**32** in a toolbar), and a button in a dialog is at least **96** wide. A settings row is at least **68**, a list row **52** (**32** when compact), the tab strip **44**.
 - Corners: **6** on controls, **8** on cards and popups.
 
@@ -48,7 +48,7 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 ## Colour
 
 - Blue is for the one main action, selection and focus, and for the dot beside "Development".
-- Red, amber and purple name an environment (Production, Staging, Test) and nothing else. Development's dot is blue. **The word is always beside the colour.**
+- A red, amber or purple dot names an environment (Production, Staging, Test) and nothing else. Development's dot is blue. **The word is always beside the colour.**
 - A problem has a warning sign as well as its colour. Nothing is told by colour alone.
 - High Contrast uses Windows' own colours, and Windows' own title bar.
 
@@ -63,7 +63,7 @@ Say what belongs here in one sentence and offer the one thing that fills it. An 
 ## Words
 
 - Say "connection", not "profile"; "computer", not "host"; "sign in", not "log on". Use the same words for a command in its button, its menu and Go to….
-- Sentence case. A command that asks for more before it does anything ends in "…", in a menu and on a button. The buttons in a footer don't.
+- Sentence case. A command that asks for more before it does anything ends in "…", in a menu and on a button.
 - Say what happened, then what to do. No codes in the first sentence, no blame, no "please", no exclamation marks.
 
 ## Which pattern each screen uses

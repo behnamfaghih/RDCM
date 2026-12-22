@@ -29,6 +29,9 @@ internal static class SurfaceCaptures
     private static int[] _scales = [100, 175];
     private static int _count;
 
+    /// <summary>Windows' contrast theme takes the place of Light and Dark while it's on.</summary>
+    private static string[] Appearances => SystemParameters.HighContrast ? ["High Contrast"] : ["Light", "Dark"];
+
     public static int Run(string folder, string scales, string only)
     {
         (_output, _only, _scales) = (Path.GetFullPath(folder), only, [.. scales.Split(',').Select(int.Parse)]);
@@ -64,7 +67,7 @@ internal static class SurfaceCaptures
         foreach (var (name, create) in Surfaces(folder))
         {
             if (!Wanted(name)) continue;
-            foreach (var appearance in new[] { "Light", "Dark" })
+            foreach (var appearance in Appearances)
             {
                 ThemeManager.Apply(appearance);
                 foreach (var scale in _scales)
@@ -198,6 +201,7 @@ internal static class SurfaceCaptures
         var seeded = Directory.CreateDirectory(Path.Combine(folder, "seeded")).FullName;
         ScreenshotTour.Seed(seeded, Path.Combine(ScreenshotTour.RepositoryRoot(), "docs", "screenshots", "demo-profiles.json"));
         Shoot(seeded, "Main window - connections", 1280, 800, window => { Select(window, "SQL 01"); return null; });
+        Shoot(seeded, "Main window - largest", 1920, 1040, window => { Select(window, "SQL 01"); return null; });
         Shoot(seeded, "Main window - smallest", 1, 1, window => { Select(window, "SQL 01"); return null; });
         Shoot(seeded, "Main window - several selected", 1280, 800, window => { Select(window, "SQL 01", "Web 01", "File server"); return null; });
         Shoot(seeded, "Main window - search", 1280, 800, window => { ((TextBox)window.FindName("SearchBox")).Text = "tag:web syd"; return null; });
@@ -261,13 +265,18 @@ internal static class SurfaceCaptures
             list.ContextMenu.IsOpen = true;
             return list.ContextMenu;
         });
-        Shoot(seeded, "Session window", 1280, 800, window =>
+        foreach (var (name, width, height) in new[] { ("Session window", 0d, 0d), ("Session window - smallest", 1, 1), ("Session window - largest", 1920, 1040) })
         {
-            Fail(window);
-            ((CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(window)!).Get("session.newwindow").Execute();
-            Settle(window);
-            return window.Tabs[^1].SeparateWindow;
-        });
+            Shoot(seeded, name, 1280, 800, window =>
+            {
+                Fail(window);
+                ((CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(window)!).Get("session.newwindow").Execute();
+                Settle(window);
+                var separate = window.Tabs[^1].SeparateWindow!;
+                if (width > 0) (separate.Width, separate.Height) = (Math.Max(width, separate.MinWidth), Math.Max(height, separate.MinHeight));
+                return separate;
+            });
+        }
         Shoot(seeded, "Main window - session in its own window", 1280, 800, window =>
         {
             Fail(window);
@@ -293,7 +302,7 @@ internal static class SurfaceCaptures
             var arranged = arrange(window);
             var subject = arranged as Window ?? window;
             Settle(subject);
-            foreach (var appearance in new[] { "Light", "Dark" })
+            foreach (var appearance in Appearances)
             {
                 Invoke(window, "SetAppearance", [typeof(string)], appearance);
                 foreach (var scale in _scales)
@@ -363,6 +372,7 @@ internal static class SurfaceCaptures
         var monitor = MonitorLayout.GetMonitors().OrderBy(item => item.Dpi.Value).First();
         window.ShowActivated = false;
         window.ShowInTaskbar = false;
+        window.IsHitTestVisible = false; // the mouse pointer may rest where the window opens, and would light up what is under it
         window.WindowStartupLocation = WindowStartupLocation.Manual;
         LayoutAuditWindows.AllowAnySize(window);
         window.SourceInitialized += (_, _) =>

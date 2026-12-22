@@ -484,7 +484,8 @@ public sealed class ProfileChangePlan
         var hasChanges = added + replaced + removed > 0;
         var summary = hasChanges ? $"{added} to add · {replaced} to replace · {removed} to remove"
             : "Your connections already match this recovery point.";
-        return new(current, result, rows, summary, hasChanges, isRestore: true);
+        // What changes is read first; the connections that stay as they are follow.
+        return new(current, result, [.. rows.OrderBy(row => row.Action == "Keep")], summary, hasChanges, isRestore: true);
     }
 
     /// <summary>A20 (TD-10): the restore of the in-memory list from before the last change, in its order and with its ids.</summary>

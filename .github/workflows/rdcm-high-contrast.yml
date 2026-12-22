@@ -15,6 +15,7 @@ on:
       - '.github/scripts/Test-RdcmHighContrast.ps1'
       - 'src/RDPlex/Themes/ThemeManager.cs'
       - 'tests/RDPlex.Tests/AccessibilityAuditChecks.cs'
+      - 'tests/RDPlex.Tests/SurfaceCaptures.cs'
   workflow_dispatch:
     inputs:
       confirm:
@@ -45,7 +46,7 @@ jobs:
     if: github.event_name == 'pull_request' || inputs.confirm == 'disposable-runner'
     # Hosted images only; pull requests use windows-2022 (inputs are empty outside workflow_dispatch).
     runs-on: ${{ inputs.runner_image || 'windows-2022' }}
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -63,7 +64,7 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Run genuine High Contrast check
-        timeout-minutes: 15
+        timeout-minutes: 20
         env:
           # Passed through env, never interpolated into the script; pull requests use the safe default.
           RDCM_HC_SCHEME: ${{ matrix.scheme }}

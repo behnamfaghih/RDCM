@@ -130,7 +130,7 @@
         <Grid x:Name="StatePanel" Grid.Row="1" Background="{DynamicResource SurfaceBackground}">
             <ScrollViewer x:Name="StateScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
                 <Grid Width="{Binding ViewportWidth, ElementName=StateScroll}" MinHeight="{Binding ViewportHeight, ElementName=StateScroll}">
-                    <StackPanel VerticalAlignment="Center" MaxWidth="560" Margin="24,24">
+                    <StackPanel VerticalAlignment="Center" MaxWidth="560" Margin="24,16">
                         <TextBlock x:Name="StateTitle" Style="{StaticResource TitleText}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
                         <TextBlock x:Name="StateMessage" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,8,0,0" />
                         <TextBlock x:Name="StateHint" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" />
@@ -187,17 +187,17 @@
                             <Button x:Name="PanelCancelButton" Grid.Column="1" Style="{StaticResource DialogButton}" Content="Cancel" Margin="0,0,8,0" />
                             <Button x:Name="EditProfileButton" Grid.Column="2" Style="{StaticResource DialogButton}" Content="Edit connection" Margin="0,0,8,0"
                                     Visibility="Collapsed" ToolTipService.ShowOnDisabled="True" />
-                            <Button x:Name="PanelCloseButton" Grid.Column="3" Style="{StaticResource DialogButton}" Content="Close tab" />
-                            <Button x:Name="PanelCopyButton" Grid.Column="4" Style="{StaticResource QuietButton}" HorizontalAlignment="Right" Content="Copy details"
+                            <Button x:Name="PanelCloseButton" Grid.Column="3" Style="{StaticResource DialogButton}" Content="Close tab" Margin="0,0,8,0" />
+                            <Button x:Name="PanelCopyButton" Grid.Column="4" Style="{StaticResource QuietButton}" HorizontalAlignment="Left" Content="Copy details"
                                     Click="PanelCopyButton_Click" Visibility="Collapsed"
                                     ToolTip="Copy error codes and versions for a support request. Connection, computer, and user names are left out."
                                     AutomationProperties.Name="Copy diagnostic details" />
                         </Grid>
 
                         <!-- B5, A13: other ways back, each with what it does; nothing runs until one is chosen. -->
-                        <StackPanel x:Name="WaitOptions" Visibility="Collapsed" Margin="0,24,0,0">
+                        <StackPanel x:Name="WaitOptions" Visibility="Collapsed" Margin="0,16,0,0">
                             <!-- A13: only when the computer didn't answer and its saved connection has a MAC address. -->
-                            <Border x:Name="WakeRow" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="0,16" Visibility="Collapsed">
+                            <Border x:Name="WakeRow" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="0,12" Visibility="Collapsed">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -211,7 +211,7 @@
                                             ToolTip="Send a Wake-on-LAN packet to the computer, then check the port every 5 seconds and connect when it answers. Stops when you turn it off, or after 30 minutes." />
                                 </Grid>
                             </Border>
-                            <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="0,16,0,0">
+                            <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -228,7 +228,7 @@
                                               ToolTip="Check the port every 5 seconds and connect when it answers. Stops when you turn it off, or after 30 minutes." />
                                 </Grid>
                             </Border>
-                            <Expander x:Name="ReportedDetail" Header="What Windows reported" Margin="0,16,0,0" Visibility="Collapsed">
+                            <Expander x:Name="ReportedDetail" Header="What Windows reported" Margin="0,12,0,0" Visibility="Collapsed">
                                 <TextBlock x:Name="ReportedText" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="20,4,0,0" />
                             </Expander>
                         </StackPanel>

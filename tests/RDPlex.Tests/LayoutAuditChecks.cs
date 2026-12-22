@@ -611,9 +611,9 @@ internal static class LayoutAuditChecks
                     LayoutAuditWindows.Idle(window);
                     Check(System.Windows.Media.VisualTreeHelper.GetDpi(window).PixelsPerInchX == dpi, $"{name} is measured at {dpi * 100 / 96}%");
                 }
-                // A form fits without scrolling at its default size up to 150%; a list of unknown length may scroll. With
+                // A form fits without scrolling at its default size up to 175%; a list of unknown length may scroll. With
                 // Windows' largest text a form may need more than the screen has.
-                var pagesMustFit = formMustFit && size == "default" && dpi <= 144 && amount != Amount.Long && !LongResults.Contains(name) && TextScale.Factor == 1;
+                var pagesMustFit = formMustFit && size == "default" && dpi <= 168 && amount != Amount.Long && !LongResults.Contains(name) && TextScale.Factor == 1;
                 var before = new Size(window.ActualWidth, window.ActualHeight);
                 for (var page = 0; page < Math.Max(1, pages?.Items.Count ?? 1); page++)
                 {

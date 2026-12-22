@@ -185,6 +185,14 @@ internal static class ProfileRecoveryChecks
         Fails<InvalidDataException>(() => store.PreviewRestore(current, point));
         var invalid = ProfileChangePlan.Restore(current, [null, original, original]);
         Check(!invalid.CanApply && invalid.Rows.Count(row => row.Action == "Invalid") == 2);
+
+        // What a restore changes is read first; what stays as it is comes after it.
+        ConnectionProfile same = Profile("Same"), renamed = Profile("Renamed"), gone = Profile("Gone"), back = Profile("Back");
+        var earlier = renamed.Copy();
+        earlier.Name = "Earlier name";
+        var mixed = ProfileChangePlan.Restore([same, renamed, gone], [same, earlier, back]);
+        Check(mixed.Rows.Select(row => row.Action).SequenceEqual(["Replace", "Add", "Remove", "Keep"]) &&
+              mixed.After.Select(profile => profile.Id).SequenceEqual([same.Id, renamed.Id, back.Id]));
         Check(File.ReadAllBytes(store.FilePath).SequenceEqual(importedBytes));
     });
 

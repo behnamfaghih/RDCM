@@ -12,14 +12,17 @@
         </StackPanel>
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <StackPanel Margin="24,0,24,16">
-                <Border Style="{StaticResource Card}" Margin="0,0,0,8">
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
                     <StackPanel x:Name="WhatChoices" AutomationProperties.Name="What to export">
                         <TextBlock x:Name="WhatHeading" Text="What to export" Style="{StaticResource BodyStrongText}" AutomationProperties.HeadingLevel="Level2" Margin="0,0,0,12" />
                         <RadioButton x:Name="AllOption" GroupName="What" />
                         <RadioButton x:Name="SelectedOption" GroupName="What" Margin="0,12,0,0" />
-                        <RadioButton x:Name="GroupOption" GroupName="What" Content="A _group and the groups inside it" Margin="0,12,0,0" />
-                        <ComboBox x:Name="GroupChoice" Margin="26,8,0,0" IsEnabled="{Binding IsChecked, ElementName=GroupOption}" AutomationProperties.Name="Group to export"
-                                  AutomationProperties.HelpText="The connections in this group and in the groups inside it are exported." />
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <RadioButton x:Name="GroupOption" GroupName="What" Content="A _group and the groups inside it" VerticalAlignment="Center" />
+                            <ComboBox x:Name="GroupChoice" Grid.Column="1" Margin="16,0,0,0" IsEnabled="{Binding IsChecked, ElementName=GroupOption}" AutomationProperties.Name="Group to export"
+                                      AutomationProperties.HelpText="The connections in this group and in the groups inside it are exported." />
+                        </Grid>
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Card}">
