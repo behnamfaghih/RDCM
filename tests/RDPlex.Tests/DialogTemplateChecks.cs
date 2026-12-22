@@ -145,9 +145,9 @@ internal static class DialogTemplateChecks
                     $"Settings shows the current appearance and density: {theme.SelectedValue}, {density.SelectedValue}");
                 Check(theme.IsKeyboardFocusWithin, "Settings starts on Theme");
                 Check(PageNavigator.AccessKeyTarget(dialog, 'T') == theme && PageNavigator.AccessKeyTarget(dialog, 'D') == density,
-                    "Theme and Connection list density have access keys that move to them");
+                    "Theme and Row density have access keys that move to them");
                 Check(UIElementAutomationPeer.CreatePeerForElement(theme).GetName() == "Theme" &&
-                      UIElementAutomationPeer.CreatePeerForElement(density).GetName() == "Connection list density",
+                      UIElementAutomationPeer.CreatePeerForElement(density).GetName() == "Row density",
                     "the choices are named for assistive technology");
                 var pages = Find<ListBox>(dialog, "PageList");
                 Check(pages.Items.OfType<PageItem>().Select(item => (string)item.Content).SequenceEqual(["Appearance", "Connections", "Help and diagnostics"]) &&

@@ -375,7 +375,7 @@ internal static class GatewayChecks
                         new TextBoxAutomationPeer(box).GetName() == "RD Gateway host (optional)" &&
                         AutomationProperties.GetHelpText(box).Contains("443", StringComparison.Ordinal) &&
                         new CheckBoxAutomationPeer(bypass).GetName() == "Bypass the gateway for local addresses" &&
-                        new CheckBoxAutomationPeer(share).GetName() == "Use the gateway sign-in for the remote computer" &&
+                        new CheckBoxAutomationPeer(share).GetName() == "Use the gateway sign-in for the computer" &&
                         new[] { (Control)box, bypass, share }.All(control => control.Focusable && control.IsTabStop),
                     "The page and its fields are named, explained and keyboard reachable.");
                 box.Text = "gw example.test";

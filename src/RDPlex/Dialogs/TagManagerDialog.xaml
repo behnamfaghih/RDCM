@@ -43,7 +43,7 @@
                     <Label Content="_New name" Target="{Binding ElementName=RenameTagBox}" />
                     <DockPanel>
                         <Button x:Name="RenameTagButton" DockPanel.Dock="Right" Content="_Rename" Click="Rename_Click" Margin="8,0,0,0" Style="{StaticResource DialogButton}" />
-                        <TextBox x:Name="RenameTagBox" AutomationProperties.Name="New tag name" />
+                        <TextBox x:Name="RenameTagBox" AutomationProperties.Name="New name for the tag" />
                     </DockPanel>
                     <TextBlock x:Name="TagManagerError" Style="{StaticResource FieldErrorText}" AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>

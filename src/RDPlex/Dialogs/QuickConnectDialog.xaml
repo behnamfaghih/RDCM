@@ -25,7 +25,7 @@
                         </StackPanel>
                     </Grid>
                     <Label Content="_Username" Target="{Binding ElementName=QuickUsernameBox}" Margin="0,16,0,8" />
-                    <TextBox x:Name="QuickUsernameBox" AutomationProperties.Name="Username, optional" local:UiAssist.Placeholder="Optional, e.g. DOMAIN\user" />
+                    <TextBox x:Name="QuickUsernameBox" AutomationProperties.Name="Username, optional" local:UiAssist.Placeholder="DOMAIN\user" />
                     <TextBlock x:Name="QuickConnectError" Style="{StaticResource FieldErrorText}" AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
             </Border>

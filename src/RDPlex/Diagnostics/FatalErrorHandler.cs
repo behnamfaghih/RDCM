@@ -69,9 +69,9 @@ public sealed class FatalErrorHandler
     internal static string Details(Exception exception, string? logPath, bool logWriteFailed = false) =>
         $"Technical details: {exception.GetType().FullName} (0x{exception.HResult:X8}){Environment.NewLine}" +
         (logPath is null
-            ? "To record details for a support request if this happens again, turn on the diagnostic log in Settings, under Troubleshooting."
+            ? "To record details for a support request if this happens again, turn on the diagnostic log in Settings, under Help and diagnostics."
             : logWriteFailed
-                ? "The diagnostic log is on, but RDPlex couldn't add the details to it. Check that its folder can be written; you can open it from Settings, under Troubleshooting."
+                ? "The diagnostic log is on, but RDPlex couldn't add the details to it. Check that its folder can be written; you can open it from Settings, under Help and diagnostics."
                 : $"Details were added to the diagnostic log: {logPath}");
 
     /// <summary>

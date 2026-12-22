@@ -49,6 +49,13 @@
         <Setter Property="Foreground" Value="{DynamicResource SecondaryText}" />
     </Style>
 
+    <!-- A line that is often empty. While it is, screen readers don't find an element without a size. -->
+    <Style x:Key="StatusLine" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+        <Style.Triggers>
+            <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger>
+        </Style.Triggers>
+    </Style>
+
     <Style x:Key="BodyText" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
         <Setter Property="FontSize" Value="{DynamicResource FontSizeBody}" />
