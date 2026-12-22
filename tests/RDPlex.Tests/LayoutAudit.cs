@@ -209,9 +209,14 @@ internal static class LayoutAudit
 
     // ----- Overlap -----
 
+    /// <summary>A button at the end of a text box, in the edge that the box's padding keeps free of text.</summary>
+    private static bool InFreeEdge(Item box, Item button) => box.Element is TextBox { Padding.Right: > 0 } text && button.Element is ButtonBase &&
+        button.Bounds.Left >= box.Bounds.Right - text.Padding.Right - Tolerance && button.Bounds.Right <= box.Bounds.Right + Tolerance;
+
     private static void Overlaps(List<Item> items, List<string> found)
     {
-        var parts = items.Where(item => !item.InsideControl && !item.Shown.IsEmpty &&
+        // A list with nothing in it paints nothing; its empty state is shown in its place.
+        var parts = items.Where(item => !item.InsideControl && !item.Shown.IsEmpty && item.Element is not System.Windows.Controls.ListBox { HasItems: false } &&
             (IsControl(item.Element) || item.Element is TextBlock text && !IsIcon(text) && !string.IsNullOrWhiteSpace(TextOf(text)))).ToList();
         for (var first = 0; first < parts.Count; first++)
         {
@@ -220,6 +225,7 @@ internal static class LayoutAudit
                 var overlap = Rect.Intersect(parts[first].Shown, parts[second].Shown);
                 if (overlap.IsEmpty || overlap.Width <= Tolerance || overlap.Height <= Tolerance) continue;
                 if (parts[first].Element.IsAncestorOf(parts[second].Element) || parts[second].Element.IsAncestorOf(parts[first].Element)) continue;
+                if (InFreeEdge(parts[first], parts[second]) || InFreeEdge(parts[second], parts[first])) continue;
                 found.Add($"overlap of {overlap.Width:0.#}x{overlap.Height:0.#}: {Name(parts[first].Element)} and {Name(parts[second].Element)}");
             }
         }

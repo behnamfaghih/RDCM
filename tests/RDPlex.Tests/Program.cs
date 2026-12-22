@@ -1856,6 +1856,8 @@ void RunLifecycleTests()
                 // Shown off-screen and never activated; showing it creates the native control while the surface is hidden.
                 var window = new System.Windows.Window
                 {
+                    // Every window of RDPlex rounds its layout to whole pixels (AppWindowStyle).
+                    UseLayoutRounding = true,
                     Content = view, Width = 900, Height = 600, Left = -32000, Top = -32000, ShowActivated = false, ShowInTaskbar = false,
                     WindowStartupLocation = System.Windows.WindowStartupLocation.Manual
                 };

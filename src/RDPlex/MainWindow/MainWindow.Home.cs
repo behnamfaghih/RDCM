@@ -78,6 +78,8 @@ public partial class MainWindow
         _titleBar = new TitleBarFrame(this, () => StripBackground.ActualHeight);
         _titleBar.Changed += UpdateStrip;
         StripActions.SizeChanged += (_, _) => UpdateStrip();
+        // The button that lists the open sessions follows them at once, not at the next key or click.
+        Tabs.CollectionChanged += (_, _) => CommandManager.InvalidateRequerySuggested();
         StripBackground.SizeChanged += (_, e) =>
         {
             if (e.HeightChanged) _titleBar.Update();

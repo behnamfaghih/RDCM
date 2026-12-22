@@ -260,7 +260,7 @@
                     </TextBlock>
                 </StackPanel>
                 <StackPanel x:Name="RowActions" Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Hidden">
-                    <Button x:Name="HomeFavoriteButton" Style="{StaticResource RowFavoriteButton}" Width="28" Height="28" Margin="0,0,4,0" Click="RowFavorite_Click">
+                    <Button x:Name="HomeFavoriteButton" Style="{StaticResource RowFavoriteButton}" Width="30" Height="30" Margin="0,0,4,0" Click="RowFavorite_Click">
                         <Button.Tag>
                             <MultiBinding Converter="{StaticResource IdInSetConverter}">
                                 <Binding Path="Id" />
@@ -270,7 +270,7 @@
                     </Button>
                     <Button x:Name="RowConnectButton" Style="{StaticResource RowButton}" Content="Connect" Click="RowConnect_Click"
                             AutomationProperties.Name="{Binding Name, StringFormat='Connect to {0}'}" />
-                    <Button x:Name="RowMoreButton" Style="{StaticResource IconButton}" Focusable="False" Margin="4,0,0,0" local:UiAssist.Icon="&#xE712;" Click="RowMore_Click"
+                    <Button x:Name="RowMoreButton" Style="{StaticResource IconButton}" Width="30" Height="30" Focusable="False" Margin="4,0,0,0" local:UiAssist.Icon="&#xE712;" Click="RowMore_Click"
                             ToolTip="More actions (Shift+F10)" AutomationProperties.Name="{Binding Name, StringFormat='More actions for {0}'}" />
                 </StackPanel>
             </Grid>
@@ -331,7 +331,7 @@
 
         <Image x:Name="StripIcon" Source="../Assets/RDCM.ico" Width="20" Height="20" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="14,0,0,0"
                RenderOptions.BitmapScalingMode="HighQuality" />
-        <StackPanel x:Name="StripActions" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" KeyboardNavigation.TabIndex="3">
+        <StackPanel x:Name="StripActions" MinHeight="32" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" KeyboardNavigation.TabIndex="3">
             <Button x:Name="SidebarToggleButton" Style="{StaticResource IconButton}" Width="32" Height="32" Visibility="Collapsed"
                     local:UiAssist.Icon="&#xE90C;" Click="ToggleSidebar_Click"
                     ToolTip="Hide connections (Ctrl+B)"
@@ -810,9 +810,9 @@
                             <StackPanel x:Name="ListTools" Orientation="Horizontal">
                                 <Button x:Name="ConnectionFiltersButton" Style="{StaticResource SubtleButton}" Content="Filters" local:UiAssist.Icon="&#xE71C;" Click="ConnectionFilters_Click"
                                         ToolTip="Filter by group, tag, environment and more" AutomationProperties.Name="Add connection search filters" />
-                                <Button x:Name="SavedViewsButton" Style="{StaticResource SubtleButton}" Content="Saved views" local:UiAssist.Icon="&#xE728;" Click="SavedViews_Click" Margin="2,0,0,0"
+                                <Button x:Name="SavedViewsButton" Style="{StaticResource SubtleButton}" Content="Saved views" local:UiAssist.Icon="&#xE728;" Click="SavedViews_Click" Margin="4,0,0,0"
                                         ToolTip="Saved views: open, save, edit and pin" AutomationProperties.Name="Saved views" />
-                                <ToggleButton x:Name="CompactListToggle" Style="{StaticResource IconToggleButton}" Margin="2,0,0,0"
+                                <ToggleButton x:Name="CompactListToggle" Style="{StaticResource IconToggleButton}" Width="32" Height="32" Margin="4,0,0,0"
                                               local:UiAssist.Icon="&#xE8FD;" local:UiAssist.IconSize="14"
                                               Checked="CompactListToggle_Changed" Unchecked="CompactListToggle_Changed"
                                               ToolTip="Compact list: one short line per connection"

@@ -65,7 +65,7 @@ internal static class EnvironmentLabelChecks
             DesktopResult(Confirmation));
         run("S18 badges: text on the environment colour, collapsed for none, and text only (WindowText on Window) with the High Contrast tokens",
             DesktopResult(Badges));
-        run("S18 entry points: Connect, Enter, Go to…, Recent and manual Reconnect ask before Production and cancel without connecting; other labels, an open tab and the option turned off don't ask",
+        run("S18 entry points: Connect, Enter, Go to…, a favourite's card and manual Reconnect ask before Production and cancel without connecting; other labels, an open tab and the option turned off don't ask",
             DesktopResult(EntryPoints));
         run("S18 double-click: Production asks once, Cancel opens no tab, confirming connects and Development never asks",
             DesktopResult(DoubleClickEntry));
@@ -300,9 +300,9 @@ internal static class EnvironmentLabelChecks
             paletteItems.Single(item => item.Kind == PaletteItemKind.Connection && ReferenceEquals(item.SearchProfile, prod)).Execute();
             Check(asked.Count == 3 && window.Tabs.Count == 0, "Go to… asks, and Cancel opens no tab");
 
-            typeof(MainWindow).GetMethod("RecentConnection_Click", Instance)!
+            typeof(MainWindow).GetMethod("FavouriteCard_Click", Instance)!
                 .Invoke(window, [new Button { DataContext = prod }, new RoutedEventArgs()]);
-            Check(asked.Count == 4 && window.Tabs.Count == 0, "a Recent connection asks, and Cancel opens no tab");
+            Check(asked.Count == 4 && window.Tabs.Count == 0, "a favourite's card asks, and Cancel opens no tab");
             Check(asked.All(name => name == "Synthetic prod"), "only the Production profile was asked about");
 
             list.SelectedItem = dev;

@@ -581,7 +581,7 @@
         <Setter Property="local:UiAssist.HoverBackground" Value="{DynamicResource ControlHover}" />
         <Setter Property="Opacity" Value="0" />
         <Setter Property="ToolTip" Value="Add to favourites (Ctrl+D)" />
-        <Setter Property="AutomationProperties.Name" Value="Add to favourites" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding Name, StringFormat='Add {0} to favourites'}" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
                 <Setter Property="Opacity" Value="1" />
@@ -597,7 +597,7 @@
                 <Setter Property="Foreground" Value="{DynamicResource FavoriteBrush}" />
                 <Setter Property="local:UiAssist.Icon" Value="&#xE735;" />
                 <Setter Property="ToolTip" Value="Remove from favourites (Ctrl+D)" />
-                <Setter Property="AutomationProperties.Name" Value="Remove from favourites" />
+                <Setter Property="AutomationProperties.Name" Value="{Binding Name, StringFormat='Remove {0} from favourites'}" />
             </Trigger>
         </Style.Triggers>
     </Style>
