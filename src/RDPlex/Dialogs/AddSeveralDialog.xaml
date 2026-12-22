@@ -18,7 +18,7 @@
                     <Grid>
                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" MinHeight="104" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                         <DockPanel>
-                            <TextBlock x:Name="CountText" DockPanel.Dock="Right" Style="{StaticResource CaptionText}" TextWrapping="Wrap" MaxWidth="320" TextAlignment="Right" />
+                            <TextBlock x:Name="CountText" DockPanel.Dock="Right" Style="{StaticResource StatusLine}" TextWrapping="Wrap" MaxWidth="320" TextAlignment="Right" />
                             <Label x:Name="ComputersLabel" Content="_Computers" Target="{Binding ElementName=ComputersBox}" />
                         </DockPanel>
                         <TextBox x:Name="ComputersBox" Grid.Row="1" AcceptsReturn="True" TextWrapping="NoWrap" VerticalContentAlignment="Top" Padding="10,8"

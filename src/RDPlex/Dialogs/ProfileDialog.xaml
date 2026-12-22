@@ -37,7 +37,7 @@
             <StackPanel Grid.Column="2" VerticalAlignment="Center" MaxWidth="400" Margin="24,0,0,0">
                 <TextBlock x:Name="SubheadingText" Style="{StaticResource CaptionText}" TextWrapping="Wrap" TextAlignment="Right" MaxWidth="280" />
                 <StackPanel x:Name="TemplatePanel" Orientation="Horizontal" HorizontalAlignment="Right" Visibility="Collapsed">
-                    <TextBlock x:Name="TemplateStatus" Style="{StaticResource CaptionText}" TextTrimming="CharacterEllipsis" TextAlignment="Right" MaxWidth="200"
+                    <TextBlock x:Name="TemplateStatus" Style="{StaticResource StatusLine}" TextTrimming="CharacterEllipsis" TextAlignment="Right" MaxWidth="200"
                                ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.LiveSetting="Polite" VerticalAlignment="Center" Margin="0,0,12,0" />
                     <Button x:Name="TemplateButton" Content="Use a te_mplate" local:UiAssist.Icon="&#xE8A5;" Click="TemplateButton_Click" VerticalAlignment="Center"
                             ToolTip="Fill in this connection from a template" />

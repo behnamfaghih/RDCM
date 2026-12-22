@@ -416,7 +416,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         EditorSectionChecks.MultilineNotesKeyboard);
     Run("S13 dialog template: every dialog has a Title 20 heading 24 DIP in, one DialogFooter band, footer buttons of at least 96 DIP that name their outcome, unique targeted access keys, and fits at its default and minimum size on each monitor scale",
         DialogTemplateChecks.Template);
-    Run("S13 Settings: the Settings button, Ctrl+, through the window's key handler and Enter in the real Go to… palette open one dialog whose Theme and Connection list density apply through the registry and report their selection to UI Automation, open Keyboard shortcuts and save on exit; Appearance has left the command bar",
+    Run("S13 Settings: the Settings button, Ctrl+, through the window's key handler and Enter in the real Go to… palette open one dialog whose Theme and Row density apply through the registry and report their selection to UI Automation, open Keyboard shortcuts and save on exit; Appearance has left the command bar",
         DialogTemplateChecks.Settings);
     Run("S13 editor access keys: the connection editor keeps every existing access key on its control, Alt+A adds a tag, Alt+Y reaches the tag field and Alt+R removes a tag",
         DialogTemplateChecks.EditorAccessKeys);
