@@ -90,7 +90,12 @@ public sealed class ChoiceDialog : Window
             text.Children.Add(CreateDetails(details));
         }
         body.Children.Add(text);
-        root.Children.Add(body);
+        // Only a very long message, or Windows' largest text on a small screen, needs to scroll; the buttons stay in view.
+        var scroller = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+        scroller.SetResourceReference(FocusVisualStyleProperty, "FocusRing");
+        AutomationProperties.SetName(scroller, "Message");
+        scroller.ScrollChanged += (_, _) => scroller.Focusable = scroller.ScrollableHeight > 0;
+        root.Children.Add(scroller);
 
         var footer = new Border { Style = (Style)Application.Current.FindResource("DialogFooter") };
         Grid.SetRow(footer, 1);

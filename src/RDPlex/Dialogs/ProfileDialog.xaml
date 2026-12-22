@@ -260,7 +260,7 @@
                                      VerticalContentAlignment="Top" Padding="10,8" VerticalScrollBarVisibility="Auto"
                                      AutomationProperties.Name="Notes (optional)"
                                      AutomationProperties.HelpText="Optional. Enter starts a new line. Ctrl+Enter saves and connects."
-                                     local:UiAssist.Placeholder="Anything worth knowing about this computer" />
+                                     local:UiAssist.Placeholder="Anything worth knowing" />
                             <TextBlock x:Name="NotesError" Style="{StaticResource FieldErrorText}" />
                             <TextBlock x:Name="NotesKeysHint" Text="Enter starts a new line. Ctrl+Enter saves and connects." Style="{StaticResource FieldHintText}" />
                         </StackPanel>

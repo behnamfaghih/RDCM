@@ -126,6 +126,7 @@ public partial class ProfileDialog : Window
                 UpdatePages();
             }));
         }
+        TagsField.Input.AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, _) => UpdatePages()));
         foreach (var box in new[] { HostBox, PortBox, UsernameBox })
         {
             box.TextChanged += (_, _) => UpdateDuplicateWarning();
@@ -202,7 +203,8 @@ public partial class ProfileDialog : Window
         var host = HostBox.Text.Trim();
         var port = PortBox.Text.Trim();
         HeadingText.Text = name.Length > 0 ? name : _newName;
-        AddressText.Text = host.Length == 0 ? "Enter a computer to connect to" : port is "3389" or "" ? host : $"{host}:{port}";
+        AddressText.Text = host.Length == 0 ? "Enter a computer to connect to"
+            : int.TryParse(port, out var number) ? ConnectionProfile.FormatAddress(host, number) : host;
         var environment = ProfileEnvironment.FromChoice(EnvironmentBox.SelectedItem);
         HeaderEnvironment.Environment = environment;
         EnvironmentHint.Text = ProfileEnvironment.IsProduction(environment)
@@ -222,7 +224,7 @@ public partial class ProfileDialog : Window
         foreach (var page in _pages.Pages)
         {
             page.HasProblem = _fields.Any(field => field.Error.Text.Length > 0 && _pages.PageOf(field.Input) == page) ||
-                page == _pages.Pages[0] && EnvironmentError.Text.Length > 0 || page == _devicesItem && ResourcesError.Text.Length > 0;
+                page == _pages.Pages[0] && (EnvironmentError.Text.Length > 0 || TagsField.Error.Length > 0) || page == _devicesItem && ResourcesError.Text.Length > 0;
         }
     }
 
@@ -396,11 +398,7 @@ public partial class ProfileDialog : Window
 
     private void Save(bool connect)
     {
-        if (!TagsField.Commit())
-        {
-            _pages.GoTo(TagsField.Input);
-            return;
-        }
+        var tagsValid = TagsField.Commit();
         ResourcesError.Text = "";
         foreach (var (input, error) in _fields)
         {
@@ -451,6 +449,8 @@ public partial class ProfileDialog : Window
         if (wakeMacError is not null) problems.Add((WakeMacBox, WakeMacError, wakeMacError));
         if (wakeBroadcastError is not null) problems.Add((WakeBroadcastBox, WakeBroadcastError, wakeBroadcastError));
         foreach (var (input, error, message) in problems) ShowValidationError(message, input, error);
+        // The tag field already says what's wrong, beside the tag.
+        if (!tagsValid) problems.Add((TagsField.Input, TagsField.ErrorText, TagsField.Error));
         UpdatePages();
         if (problems.OrderBy(problem => _pages.PageOf(problem.Input) is { } page ? PageList.Items.IndexOf(page) : 0).FirstOrDefault() is { Input: { } first } problem)
         {
