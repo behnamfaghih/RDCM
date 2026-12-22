@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Fixes go into the next release of RDPlex, built from `main`. Please check that a problem still happens in the [latest release](https://github.com/behnamfaghih/RDPlex/releases/latest) or on `main` before reporting it. The MSI, the no-install ZIP and the Microsoft Store version are built from the same source (the Store can lag behind GitHub: it has 2.2.0 until its 2.5.0 update is published).
+Fixes go into the next release of RDPlex, built from `main`. Please check that a problem still happens in the [latest release](https://github.com/behnamfaghih/RDPlex/releases/latest) or on `main` before reporting it. The MSI, the no-install ZIP and the Microsoft Store version are built from the same source (the Store can lag behind GitHub; it has 2.5.0 since 22 December 2026).
 
 ## Report a vulnerability privately
 

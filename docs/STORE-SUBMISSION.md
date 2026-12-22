@@ -71,6 +71,8 @@ Skipped: 2.2.0 went live on 21 December 2026, after 2.5.0 was released, so the n
 4. **Store listings (English (Australia)):** in **Product name**, choose **RDPlex** instead of `RDCM - Remote Connection Manager` (after the upload, Partner Center usually selects the package's name already). Paste the new **Short description**, **Description** and **Product features** from [store/listing.md](../store/listing.md), and the 2.5.0 text into **What's new in this version**. Replace the screenshots with the current `store/screenshots/` set and its captions. The repository moved to `github.com/behnamfaghih/RDPlex` (the old address redirects): on the **Properties** page, update the **Website**, **Support contact info** and **Privacy policy URL** to the addresses in [store/listing.md](../store/listing.md).
 5. **Submit to the Store.** The listing and the app's name in Start change to RDPlex; nobody needs to reinstall.
 
+**Status (22 December 2026):** the owner filled in this update in Partner Center with Claude chat and submitted it, and it is published: the Store page shows RDPlex 2.5.0. It holds the 2.5.0 package, the name RDPlex, the 2.5.0 What's new text with its closing sentence about what else is new since 2.2.0 ([store/listing.md](../store/listing.md#whats-new-in-this-version-release-notes)), the `runFullTrust` justification and the notes for certification from [store/certification.md](../store/certification.md#submission-options-and-restricted-capability), and the Properties URLs for `behnamfaghih/RDPlex`. The keywords, box art and tile icon were left as they were.
+
 ## Each release after that
 
 1. Release as usual (the D1 gates and the GitHub release).

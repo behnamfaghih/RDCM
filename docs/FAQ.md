@@ -31,7 +31,7 @@ The MSI and the no-install ZIP on GitHub aren't code-signed, so Windows SmartScr
 - Releases are built from this repository by GitHub Actions, in public.
 - The MSI installs for your Windows account only, without administrator rights, and changes nothing else on the computer: no services, firewall rules, saved credentials or policies.
 
-To avoid the warning, get RDPlex from the [Microsoft Store](https://apps.microsoft.com/detail/9NQ3HGJ5HB60). It's the same RDPlex, signed by Microsoft, updated by the Store and with the .NET runtime included. Until the Store publishes the 2.5.0 update, it has version 2.2.0 under the old name, RDCM - Remote Connection Manager; the MSI and the ZIP on GitHub have the latest release. If you use the MSI 2.4 or later, move to it once it has 2.5.0: its 2.2.0 sets aside a connections or settings file from a later version and drops RD Gateway, reconnect attempts, Wake-on-LAN and reopening sessions when it saves its copy (your originals stay in `%LOCALAPPDATA%\RDCM`). You can also [build RDPlex yourself](INSTALL.md#build-and-run-from-source).
+To avoid the warning, get RDPlex from the [Microsoft Store](https://apps.microsoft.com/detail/9NQ3HGJ5HB60). It's the same RDPlex, signed by Microsoft, updated by the Store and with the .NET runtime included. It has RDPlex 2.5.0 since 22 December 2026; a new GitHub release can reach the Store some days later. The first time it starts, it copies your connections and settings from the MSI version ([moving from the MSI](INSTALL.md#microsoft-store)). You can also [build RDPlex yourself](INSTALL.md#build-and-run-from-source).
 
 ## Does RDPlex store my passwords?
 
