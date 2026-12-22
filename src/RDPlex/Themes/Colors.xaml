@@ -109,6 +109,9 @@
     <sys:Double x:Key="HeaderButtonHeight">36</sys:Double>
     <sys:Double x:Key="HomeNavigationWidth">256</sys:Double>
     <sys:Double x:Key="PanelMaxWidth">560</sys:Double>
+    <sys:Double x:Key="EmptyTextWidth">400</sys:Double>
+    <sys:Double x:Key="ToolTipMaxWidth">380</sys:Double>
+    <sys:Double x:Key="ToolTipTextWidth">340</sys:Double>
     <GridLength x:Key="EnvironmentWidth">128</GridLength>
     <GridLength x:Key="NarrowEnvironmentWidth">104</GridLength>
     <sys:Double x:Key="RowStatusWidth">118</sys:Double>

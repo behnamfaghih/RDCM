@@ -228,10 +228,15 @@ internal static class FourthReviewChecks
             var page = new Grid { ColumnDefinitions = { new(), new() { Width = new GridLength(16) }, new() } };
             foreach (var (_, field) in fields)
             {
+                // Under its label, beside another field, as in a form.
                 page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                Grid.SetColumn(field, 2);
-                Grid.SetRow(field, page.RowDefinitions.Count - 1);
-                page.Children.Add(field);
+                foreach (var (column, content) in new (int, UIElement)[] { (0, new TextBox { Text = text }), (2, field) })
+                {
+                    var place = new StackPanel { Children = { new TextBlock { Text = "Label" }, content } };
+                    Grid.SetColumn(place, column);
+                    Grid.SetRow(place, page.RowDefinitions.Count - 1);
+                    page.Children.Add(place);
+                }
             }
             var window = new Window { Style = (Style)Application.Current.FindResource("AppWindowStyle"), Content = page, Height = 700, ShowActivated = false, ShowInTaskbar = false };
             LayoutAuditWindows.AllowAnySize(window);
@@ -249,6 +254,7 @@ internal static class FourthReviewChecks
                         if (System.Windows.Controls.Primitives.LayoutInformation.GetLayoutClip(shown) is { } clip)
                             failed.Add($"{name} on a page {width} wide at {dpi * 100 / 96}%, text size {size}: {shown.ActualWidth:0.#} wide, of which {clip.Bounds.Width:0.#} is seen");
                     }
+                    failed.AddRange(LayoutAudit.Problems(page).Where(problem => problem.StartsWith("border", StringComparison.Ordinal)).Select(problem => $"a page {width} wide at {dpi * 100 / 96}%, text size {size}: {problem}"));
                 }
             }
             finally

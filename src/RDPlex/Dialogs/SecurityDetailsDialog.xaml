@@ -39,7 +39,7 @@
                 </ItemsControl>
             </ScrollViewer>
         </Border>
-        <StackPanel x:Name="NothingReported" Grid.Row="1" Width="400" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,16" Visibility="Collapsed">
+        <StackPanel x:Name="NothingReported" Grid.Row="1" MaxWidth="{DynamicResource EmptyTextWidth}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24,0,24,16" Visibility="Collapsed">
             <local:Glyph Text="&#xEA18;" Style="{StaticResource IconGlyph}" FontSize="36" Foreground="{DynamicResource SecondaryText}" HorizontalAlignment="Center" Margin="0,0,0,16" />
             <TextBlock Text="Remote Desktop hasn't reported anything for this attempt yet. Open this again when the session is connected."
                        TextWrapping="Wrap" TextAlignment="Center" />

@@ -61,7 +61,7 @@
                     </MultiBinding>
                 </Grid.Tag>
                 <Grid.ToolTip>
-                    <StackPanel MaxWidth="340">
+                    <StackPanel MaxWidth="{DynamicResource ToolTipTextWidth}">
                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
                         <TextBlock Margin="0,4,0,0" TextWrapping="Wrap">
                             <Run Text="Computer: " Foreground="{DynamicResource SecondaryText}" /><Run Text="{Binding Address, Mode=OneWay}" />
@@ -213,7 +213,7 @@
                     </MultiBinding>
                 </Grid.Tag>
                 <Grid.ToolTip>
-                    <StackPanel MaxWidth="340">
+                    <StackPanel MaxWidth="{DynamicResource ToolTipTextWidth}">
                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
                         <TextBlock Margin="0,4,0,0" TextWrapping="Wrap">
                             <Run Text="Computer: " Foreground="{DynamicResource SecondaryText}" /><Run Text="{Binding Address, Mode=OneWay}" />
@@ -877,7 +877,7 @@
                                             <Button Style="{StaticResource NavButton}" Margin="0,0,0,2" local:UiAssist.Icon="&#xE728;" Click="PinnedView_Click"
                                                     AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding OpenHelp}">
                                                 <Button.ToolTip>
-                                                    <StackPanel MaxWidth="340">
+                                                    <StackPanel MaxWidth="{DynamicResource ToolTipTextWidth}">
                                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
                                                         <TextBlock Text="{Binding OpenHelp}" TextWrapping="Wrap" />
                                                     </StackPanel>

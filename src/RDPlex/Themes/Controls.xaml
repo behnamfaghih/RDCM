@@ -700,7 +700,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
-                    <Grid>
+                    <local:FieldRoot>
                         <Border x:Name="Chrome"
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
@@ -739,7 +739,7 @@
                                 Visibility="Collapsed" />
                         <Border BorderThickness="{DynamicResource InputFocusOutline}" BorderBrush="{Binding Background, ElementName=FocusLine}" CornerRadius="{StaticResource ControlCornerRadius}"
                                 Visibility="{Binding Visibility, ElementName=FocusLine}" IsHitTestVisible="False" />
-                    </Grid>
+                    </local:FieldRoot>
                     <ControlTemplate.Triggers>
                         <Trigger Property="local:UiAssist.Icon" Value="{x:Null}">
                             <Setter TargetName="Icon" Property="Visibility" Value="Collapsed" />
@@ -789,7 +789,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="PasswordBox">
-                    <Grid>
+                    <local:FieldRoot>
                         <Border x:Name="Chrome"
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
@@ -803,7 +803,7 @@
                                 Visibility="Collapsed" />
                         <Border BorderThickness="{DynamicResource InputFocusOutline}" BorderBrush="{Binding Background, ElementName=FocusLine}" CornerRadius="{StaticResource ControlCornerRadius}"
                                 Visibility="{Binding Visibility, ElementName=FocusLine}" IsHitTestVisible="False" />
-                    </Grid>
+                    </local:FieldRoot>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource StrongBorderBrush}" />
@@ -881,7 +881,7 @@
     </ControlTemplate>
 
     <ControlTemplate x:Key="ComboBoxTemplate" TargetType="ComboBox">
-        <Grid x:Name="Root" SnapsToDevicePixels="True">
+        <local:FieldRoot x:Name="Root" SnapsToDevicePixels="True">
             <Border x:Name="Chrome"
                     Background="{TemplateBinding Background}"
                     BorderBrush="{TemplateBinding BorderBrush}"
@@ -914,7 +914,7 @@
                     </ScrollViewer>
                 </ContentControl>
             </Popup>
-        </Grid>
+        </local:FieldRoot>
         <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ControlHover}" />
@@ -931,7 +931,7 @@
     </ControlTemplate>
 
     <ControlTemplate x:Key="EditableComboBoxTemplate" TargetType="ComboBox">
-        <Grid x:Name="Root" SnapsToDevicePixels="True">
+        <local:FieldRoot x:Name="Root" SnapsToDevicePixels="True">
             <Border x:Name="Chrome"
                     Background="{TemplateBinding Background}"
                     BorderBrush="{TemplateBinding BorderBrush}"
@@ -974,7 +974,7 @@
                     </ScrollViewer>
                 </ContentControl>
             </Popup>
-        </Grid>
+        </local:FieldRoot>
         <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource StrongBorderBrush}" />
@@ -1409,7 +1409,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
-                    <Grid SnapsToDevicePixels="True">
+                    <local:FieldRoot SnapsToDevicePixels="True">
                         <Border x:Name="Chrome" MinHeight="{StaticResource ControlHeight}" Padding="5,4" BorderThickness="1" CornerRadius="{StaticResource ControlCornerRadius}"
                                 Background="{DynamicResource ControlBackground}" BorderBrush="{DynamicResource InputStrokeBrush}">
                             <ContentPresenter VerticalAlignment="Center" />
@@ -1418,7 +1418,7 @@
                                 Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
                         <Border BorderThickness="{DynamicResource InputFocusOutline}" BorderBrush="{Binding Background, ElementName=FocusLine}" CornerRadius="{StaticResource ControlCornerRadius}"
                                 Visibility="{Binding Visibility, ElementName=FocusLine}" IsHitTestVisible="False" />
-                    </Grid>
+                    </local:FieldRoot>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource StrongBorderBrush}" />
@@ -1688,7 +1688,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToolTip">
-                    <Grid Margin="0,0,8,10" MaxWidth="380">
+                    <Grid Margin="0,0,8,10" MaxWidth="{DynamicResource ToolTipMaxWidth}">
                         <Border Background="{DynamicResource PopupBackground}" CornerRadius="{StaticResource ControlCornerRadius}">
                             <Border.Effect>
                                 <DropShadowEffect BlurRadius="10" ShadowDepth="2" Direction="270" Opacity="0.25" />
