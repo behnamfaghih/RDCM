@@ -7,7 +7,7 @@
     <!-- Named elements and handlers must match SettingsDialog.xaml.cs; RDPlex.Tests compares them with the compiled class. -->
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <StackPanel Margin="24,20,24,16">
+        <StackPanel Margin="{DynamicResource DialogHeadMargin}">
             <TextBlock Text="Settings" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
             <TextBlock Text="Changes apply right away." Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,4,0,0" />
         </StackPanel>

@@ -17,6 +17,14 @@ on:
         description: 'Type disposable-runner to allow display changes on the hosted runner'
         required: true
         type: string
+      percents:
+        description: 'Scales to test'
+        type: string
+        default: '100 150 175'
+      matching:
+        description: 'Only the checks whose names contain one of these texts, separated by | (empty: the whole suite, which is the gate)'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -45,6 +53,10 @@ jobs:
         run: dotnet build .\tests\RDPlex.Tests\RDPlex.Tests.csproj -c Release --nologo
       - name: Run the suite at each scale
         timeout-minutes: 35
+        env:
+          # Passed through env, never interpolated into the script; pull requests use the defaults.
+          SCALES: ${{ inputs.percents || '100 150 175' }}
+          MATCHING: ${{ inputs.matching || '' }}
         run: |
           if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Hosted runners only.' }
           $log = Join-Path $env:RUNNER_TEMP 'rdcm-display-scale'
@@ -52,15 +64,21 @@ jobs:
           $exe = '.\tests\RDPlex.Tests\bin\Release\net10.0-windows\RDPlex.Tests.exe'
           $results = @()
           ./.github/scripts/Set-RdcmDisplayScale.ps1 | Tee-Object -FilePath (Join-Path $log 'displays-initial.txt')
-          foreach ($percent in 100, 150, 175) {
+          $percents = @($env:SCALES -split '\s+' | Where-Object { $_ })
+          foreach ($percent in $percents) { if ($percent -notmatch '^(100|125|150|175)$') { throw 'Bad scale.' } }
+          foreach ($percent in $percents) {
             $set = ./.github/scripts/Set-RdcmDisplayScale.ps1 -Percent $percent -Width 1920 -Height 1080 *>&1 | Out-String
             $setExit = $LASTEXITCODE
             Write-Host $set
             $output = ''
             $exit = $null
             if ($setExit -eq 0) {
-              $output = & $exe *>&1 | Out-String
-              $exit = $LASTEXITCODE
+              $exit = 0
+              foreach ($part in $env:MATCHING -split '\|') {
+                $env:RDCM_CHECKS_MATCHING = $part
+                $output += & $exe *>&1 | Out-String
+                $exit = [Math]::Max($exit, [Math]::Abs($LASTEXITCODE))
+              }
               Set-Content -LiteralPath (Join-Path $log "suite-$percent.log") -Value $output -Encoding utf8
             }
             $passed = [regex]::Match($output, 'Passed (\d+) (?:RDCM|RDPlex) checks').Groups[1].Value

@@ -82,7 +82,11 @@ internal static class SurfaceCaptures
                         window.Show();
                         Settle(window);
                         LayoutAuditWindows.SetDpi(window, 96 * scale / 100);
-                        window.MaxHeight = 1032 * 100d / scale;
+                        // As high as on a 1920 x 1080 screen at this scale, with its taskbar and title bar.
+                        var dpi = 96 * scale / 100;
+                        var frame = LayoutAuditWindows.MissingFrame(window, dpi);
+                        window.MaxHeight = LayoutAuditChecks.OneScreen(dpi)[0].WorkArea.Height * 96d / dpi - frame;
+                        if (window.SizeToContent == SizeToContent.Manual) window.Height = Math.Min(window.Height, window.MaxHeight + frame) - frame;
                         Settle(window);
                         Pages(window, page => Save(window, page.Length == 0 ? name : $"{name} - {page}", appearance, scale));
                     }

@@ -313,7 +313,9 @@ internal static class LayoutAuditMainWindow
         Look("a session in its own window", form: true);
         var separate = tab.SeparateWindow!;
         LayoutAuditWindows.AllowAnySize(separate);
-        Check(TextScale.Factor > 1 || (separate.Width >= 760 && separate.Height >= 640), $"a session's window opens large enough for its panel, not {separate.Width}x{separate.Height}");
+        // Or as high as the work area, when this PC's own scale leaves less.
+        var room = Math.Min(640, OneScreen(96)[0].WorkArea.Height / System.Windows.Media.VisualTreeHelper.GetDpi(separate).DpiScaleY - 1);
+        Check(TextScale.Factor > 1 || (separate.Width >= 760 && separate.Height >= room), $"a session's window opens large enough for its panel, not {separate.Width}x{separate.Height}");
         Audit(separate, "Session window, failed", amount, scales, found);
         // The fullest toolbar: connected, its identity not verified, and its connection changed since.
         tab.View.Apply(new RdpSessionSnapshot(tab.Snapshot!.Sequence + 1, RdpSessionState.Connected, RdpEndReason.None, "Connected · 2560 x 1440 · 150%", null, identity,

@@ -8,7 +8,7 @@
          at a time. Nothing is saved or logged; Close and Esc cancel the checks still running. -->
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <StackPanel Margin="24,20,24,16">
+        <StackPanel Margin="{DynamicResource DialogHeadMargin}">
             <TextBlock x:Name="Heading" Text="Check connections" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1"
                        TextWrapping="Wrap" />
             <TextBlock Style="{StaticResource CaptionText}" Margin="0,4,0,0" TextWrapping="Wrap"

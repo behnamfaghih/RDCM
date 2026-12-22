@@ -190,6 +190,7 @@ internal static class WindowPlacer
             _window.MinHeight = Math.Min(_minimum.MinHeight, height);
             if (_dialog)
             {
+                DialogSpacing.Fit(_window, height);
                 _window.MaxWidth = width;
                 _window.MaxHeight = height;
             }

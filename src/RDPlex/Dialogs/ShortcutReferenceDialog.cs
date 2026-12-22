@@ -28,7 +28,8 @@ public sealed class ShortcutReferenceDialog : Window
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        var header = new StackPanel { Margin = new Thickness(24, 20, 24, 0) };
+        var header = new StackPanel();
+        header.SetResourceReference(MarginProperty, "DialogHeadMargin");
         var heading = new TextBlock
         {
             Text = "Keyboard shortcuts",
@@ -62,8 +63,8 @@ public sealed class ShortcutReferenceDialog : Window
         // A scroll bar stands in the margin. Narrower columns would wrap their text, and could need the bar only because it's there.
         const double margin = 24, scrollBar = 10;
         var beside = new DataTrigger { Binding = new System.Windows.Data.Binding(nameof(ScrollViewer.ComputedVerticalScrollBarVisibility)) { Source = scroll }, Value = Visibility.Visible };
-        beside.Setters.Add(new Setter(MarginProperty, new Thickness(margin, 0, margin - scrollBar, 16)));
-        list.Style = new Style(typeof(CategoryPanel)) { Setters = { new Setter(MarginProperty, new Thickness(margin, 0, margin, 16)) }, Triggers = { beside } };
+        beside.Setters.Add(new Setter(MarginProperty, new Thickness(margin, 0, margin - scrollBar, 0)));
+        list.Style = new Style(typeof(CategoryPanel)) { Setters = { new Setter(MarginProperty, new Thickness(margin, 0, margin, 0)) }, Triggers = { beside } };
         scroll.SetResourceReference(FocusVisualStyleProperty, "FocusRingInset");
         AutomationProperties.SetName(scroll, "Keyboard shortcut list");
         Grid.SetRow(scroll, 1);
@@ -89,12 +90,14 @@ public sealed class ShortcutReferenceDialog : Window
 
     private static StackPanel CreateCategory(string name, IReadOnlyList<AppCommand> commands)
     {
+        // The space below each one also keeps the last from the footer.
         var category = new StackPanel();
+        category.SetResourceReference(MarginProperty, "CategoryMargin");
         var header = new TextBlock
         {
             Text = name,
             Style = (Style)Application.Current.FindResource("BodyStrongText"),
-            Margin = new Thickness(0, 16, 0, 8)
+            Margin = new Thickness(0, 0, 0, 8)
         };
         AutomationProperties.SetHeadingLevel(header, AutomationHeadingLevel.Level2);
         category.Children.Add(header);

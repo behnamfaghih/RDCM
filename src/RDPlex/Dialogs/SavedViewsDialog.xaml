@@ -6,7 +6,7 @@
         ShowInTaskbar="False" Style="{StaticResource AppWindowStyle}">
     <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <DockPanel Margin="24,20,24,16">
+        <DockPanel Margin="{DynamicResource DialogHeadMargin}">
             <Button x:Name="SaveCurrentButton" DockPanel.Dock="Right" Content="_Save current view" Click="New_Click" Style="{StaticResource DialogButton}"
                     local:UiAssist.Icon="&#xE710;" VerticalAlignment="Center" Margin="16,0,0,0" />
             <StackPanel>

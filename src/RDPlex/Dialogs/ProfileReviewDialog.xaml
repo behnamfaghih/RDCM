@@ -12,7 +12,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Margin="24,20,24,16">
+        <StackPanel Margin="{DynamicResource DialogHeadMargin}">
             <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
                        Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
             <TextBlock x:Name="DescriptionText" Style="{StaticResource CaptionText}"

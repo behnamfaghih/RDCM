@@ -7,7 +7,7 @@
     <!-- Named elements and handlers must match TemplateEditorDialog.xaml.cs; RDPlex.Tests compares them with the compiled class. -->
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <DockPanel Margin="24,20,24,16">
+        <DockPanel Margin="{DynamicResource DialogHeadMargin}">
             <Border Style="{StaticResource EditorTile}">
                 <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE8A5;" FontSize="22" Foreground="{DynamicResource TileText}" HorizontalAlignment="Center" />
             </Border>

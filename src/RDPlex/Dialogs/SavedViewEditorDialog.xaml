@@ -6,7 +6,7 @@
         ShowInTaskbar="False" Style="{StaticResource AppWindowStyle}">
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" Margin="24,20,24,16"
+        <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" Margin="{DynamicResource DialogHeadMargin}"
                    Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <Border Style="{StaticResource Card}" Margin="24,0,24,16">

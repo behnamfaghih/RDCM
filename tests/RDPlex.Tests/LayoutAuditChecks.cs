@@ -670,40 +670,52 @@ internal static class LayoutAuditChecks
         }
     }
 
-    /// <summary>A 1920 x 1080 screen at a scale, whatever the PC running the checks has.</summary>
-    internal static MonitorDescription[] OneScreen(int dpi) => [new(new(0, 0, 1920, 1080), new(0, 0, 1920, 1032), new Dpi(dpi), true)];
+    /// <summary>
+    /// A 1920 x 1080 screen at a scale, whatever the PC running the checks has. Windows 11's taskbar is 48 high at 100% and
+    /// grows with the scale, so a larger scale leaves less room in two ways.
+    /// </summary>
+    internal static MonitorDescription[] OneScreen(int dpi) => [new(new(0, 0, 1920, 1080), new(0, 0, 1920, 1080 - 48 * dpi / 96), new Dpi(dpi), true)];
 
     internal static void Audit(Window window, string name, Amount amount, int[] scales, List<string> problems, bool formMustFit = true)
     {
         ConfirmAppearance(name);
-        var (width, height) = (window.Width, window.Height);
+        var (width, height, minimum) = (window.Width, window.Height, window.MinHeight);
         var fixedSize = window.ResizeMode is ResizeMode.NoResize or ResizeMode.CanMinimize;
         var pages = window.FindName("PageList") as System.Windows.Controls.ListBox;
         foreach (var dpi in scales)
         {
             // The largest size is a 1920 x 1080 screen's work area at this scale; the height limit every dialog has applies.
-            var (screenWidth, screenHeight) = (1920 * 96d / dpi, 1032 * 96d / dpi);
-            MonitorLayout.Simulated = new(OneScreen(dpi), _ => { });
+            // Heights are less by what Windows' own title bar would take more at that scale.
+            var screen = OneScreen(dpi);
+            var (screenWidth, screenHeight) = (screen[0].WorkArea.Width * 96d / dpi, screen[0].WorkArea.Height * 96d / dpi);
+            MonitorLayout.Simulated = new(screen, _ => { });
             LayoutAuditWindows.SetDpi(window, dpi);
             LayoutAuditWindows.WorkAreaChanged(window);
+            var frame = LayoutAuditWindows.MissingFrame(window, dpi);
+            var highest = screenHeight - Math.Max(0, frame);
             foreach (var size in fixedSize ? ["default"] : new[] { "default", "smallest", "largest" })
             {
-                window.MaxHeight = screenHeight;
-                if (!fixedSize)
+                void Resize()
                 {
-                    (window.Width, window.Height) = size switch
+                    (window.MinHeight, window.MaxHeight) = (Math.Clamp(minimum - frame, 0, highest), highest);
+                    if (!fixedSize)
                     {
-                        "smallest" => (window.MinWidth, window.MinHeight),
-                        "largest" => (screenWidth, screenHeight),
-                        _ => (Math.Min(width, screenWidth), Math.Min(height, screenHeight))
-                    };
+                        (window.Width, window.Height) = size switch
+                        {
+                            "smallest" => (window.MinWidth, window.MinHeight),
+                            "largest" => (screenWidth, highest),
+                            _ => (Math.Min(width, screenWidth), Math.Min(height - frame, highest))
+                        };
+                    }
+                    LayoutAuditWindows.Idle(window);
                 }
-                LayoutAuditWindows.Idle(window);
+                Resize();
                 if (System.Windows.Media.VisualTreeHelper.GetDpi(window).PixelsPerInchX != dpi)
                 {
-                    // This PC's own monitor under the window sent its scale.
+                    // This PC's own monitor under the window sent its scale, and the window took its limits from that.
                     LayoutAuditWindows.SetDpi(window, dpi);
-                    LayoutAuditWindows.Idle(window);
+                    LayoutAuditWindows.WorkAreaChanged(window);
+                    Resize();
                     Check(System.Windows.Media.VisualTreeHelper.GetDpi(window).PixelsPerInchX == dpi, $"{name} is measured at {dpi * 100 / 96}%");
                 }
                 // A form fits without scrolling at its default size up to 175%; a list of unknown length may scroll. With
@@ -711,7 +723,7 @@ internal static class LayoutAuditChecks
                 var pagesMustFit = formMustFit && size == "default" && dpi <= 168 && amount != Amount.Long && TextScale.Factor == 1;
                 var before = new Size(window.ActualWidth, window.ActualHeight);
                 Check(fixedSize || (Math.Abs(before.Width - window.Width) <= 1 && Math.Abs(before.Height - window.Height) <= 1 &&
-                      (size != "largest" || (before.Width >= screenWidth - 1 && before.Height >= screenHeight - 1))),
+                      (size != "largest" || (before.Width >= screenWidth - 1 && before.Height >= highest - 1))),
                     $"{name} is measured at its {size} size at {dpi * 100 / 96}%: {window.Width:0}x{window.Height:0}, not {before.Width:0}x{before.Height:0}");
                 for (var page = 0; page < Math.Max(1, pages?.Items.Count ?? 1); page++)
                 {
@@ -740,7 +752,7 @@ internal static class LayoutAuditChecks
         // As it was, so that the next state of the same window, or a window it opens, starts from its own default size.
         MonitorLayout.Simulated = new(OneScreen(96), _ => { });
         LayoutAuditWindows.SetDpi(window, 96);
-        window.MaxHeight = 1032;
+        (window.MinHeight, window.MaxHeight) = (minimum, OneScreen(96)[0].WorkArea.Height);
         if (!fixedSize) (window.Width, window.Height) = (width, height);
         LayoutAuditWindows.Idle(window);
         ConfirmAppearance(name);

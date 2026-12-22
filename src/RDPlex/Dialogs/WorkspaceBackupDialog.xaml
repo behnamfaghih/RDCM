@@ -10,7 +10,7 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <StackPanel Margin="24,20,24,12">
+        <StackPanel Margin="{DynamicResource FormHeadMargin}">
             <TextBlock x:Name="BackupHeading" Text="Back up workspace" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
             <Border x:Name="ReviewStatus" Margin="0,4,0,0" />
         </StackPanel>

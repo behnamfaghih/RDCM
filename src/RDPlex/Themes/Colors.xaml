@@ -127,6 +127,15 @@
     <sys:Double x:Key="Space5">24</sys:Double>
     <sys:Double x:Key="Space6">32</sys:Double>
 
+    <!-- Dialogs. On a short screen, such as 1920 x 1080 at 175%, a dialog takes smaller ones (DialogSpacing). -->
+    <Thickness x:Key="DialogHeadMargin">24,20,24,16</Thickness>
+    <Thickness x:Key="FormHeadMargin">24,20,24,12</Thickness>
+    <Thickness x:Key="DialogFooterPadding">24,16</Thickness>
+    <Thickness x:Key="CardPadding">24,20</Thickness>
+    <sys:Double x:Key="EditorHeadHeight">56</sys:Double>
+    <sys:Double x:Key="SettingRowHeight">68</sys:Double>
+    <Thickness x:Key="CategoryMargin">0,0,0,16</Thickness>
+
     <!-- Sizes -->
     <sys:Double x:Key="ControlHeight">36</sys:Double>
     <sys:Double x:Key="ControlHeightCompact">32</sys:Double>
