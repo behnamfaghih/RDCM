@@ -47,7 +47,7 @@ public partial class SettingsDialog : Window
         _setReopenSessions = setReopenSessions;
         InitializeComponent();
         ThemeManager.TrackWindow(this);
-        MonitorLayout.LimitHeightToMonitorWorkArea(this);
+        WindowPlacer.TrackDialog(this);
         ThemeBox.ItemsSource = Themes;
         DensityBox.ItemsSource = Densities;
         // An unrecognised saved value shows as System but isn't changed until the user picks a theme.

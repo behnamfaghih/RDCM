@@ -23,13 +23,13 @@ public partial class MainWindow
         var view = new SessionView();
         var preview = new Window
         {
-            Owner = this, Title = "RDPlex demo · Simulated session", Content = view,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false,
+            Owner = DialogOwner, Title = "RDPlex demo · Simulated session", Content = view,
+            ShowInTaskbar = false,
             Width = 960, Height = 540, MinWidth = 400, MinHeight = 320,
             Style = (Style)FindResource("AppWindowStyle")
         };
         ThemeManager.TrackWindow(preview);
-        MonitorLayout.LimitHeightToMonitorWorkArea(preview);
+        WindowPlacer.TrackDialog(preview);
         view.SetEnvironment(identity.Environment);
         view.SecurityButton.Visibility = view.AppControlsButton.Visibility = Visibility.Collapsed;
         view.FullScreenButton.Visibility = view.ReconnectButton.Visibility = Visibility.Collapsed;

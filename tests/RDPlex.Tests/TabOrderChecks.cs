@@ -293,6 +293,69 @@ internal static class TabOrderChecks
         _ => []
     };
 
+    /// <summary>A Quick Connect session's address is private: the status bar and the close question use its label.</summary>
+    public static void QuickConnectPrivacy()
+    {
+        var folder = Directory.CreateTempSubdirectory("rdplex-quick-privacy-");
+        var profiles = new ProfileStore(Path.Combine(folder.FullName, "connections.json"));
+        var window = new MainWindow(profiles, new AppSettingsStore(Path.Combine(folder.FullName, "settings.json")))
+            { ShowActivated = false, ShowInTaskbar = false };
+        window.Show();
+        try
+        {
+            // A documentation address (RFC 5737): nothing answers, so the attempt stays active while the check runs.
+            const string address = "192.0.2.77";
+            typeof(MainWindow).GetMethod("OpenQuickConnect", NonPublicInstance)!.Invoke(window, [new QuickConnectEndpoint(address, 3389, "")]);
+            Idle(window);
+            var tab = window.Tabs.Single();
+            ((TabControl)window.FindName("WorkspaceTabs")).SelectedItem = tab.Container;
+            typeof(MainWindow).GetMethod("ApplySnapshot", NonPublicInstance)!.Invoke(window, [tab, tab.Session.Snapshot]);
+            var status = ((TextBlock)window.FindName("StatusText")).Text;
+            Require(status.Contains("Private Quick Connect", StringComparison.Ordinal) && !status.Contains(address, StringComparison.Ordinal),
+                $"The status bar names a Quick Connect session by its private label ({status}).");
+            Require(tab.Session.HasActiveSession, "The attempt is still active.");
+
+            // Changing to its tab, a failure while another tab is shown and closing name it the same way.
+            void Private(string what)
+            {
+                var text = ((TextBlock)window.FindName("StatusText")).Text;
+                Require(text.Contains("Private Quick Connect", StringComparison.Ordinal) && !text.Contains(address, StringComparison.Ordinal),
+                    $"{what} doesn't show its address ({text}).");
+            }
+            var workspace = (TabControl)window.FindName("WorkspaceTabs");
+            typeof(MainWindow).GetMethod("OpenQuickConnect", NonPublicInstance)!.Invoke(window, [new QuickConnectEndpoint(address, 3390, "")]);
+            Idle(window);
+            var other = window.Tabs.Single(item => item != tab);
+            workspace.SelectedItem = other.Container;
+            Idle(window);
+            workspace.SelectedItem = tab.Container;
+            Idle(window);
+            Private("Changing to its tab");
+            typeof(MainWindow).GetMethod("ApplySnapshot", NonPublicInstance)!.Invoke(window,
+                [other, other.Session.Snapshot with { State = RdpSessionState.Failed, Message = $"{address} didn't answer." }]);
+            Private("A failure in another tab");
+            typeof(MainWindow).GetMethod("CloseTab", NonPublicInstance)!.Invoke(window, [other, false]);
+            Private("Closing it");
+            var asked = "";
+            DisplayPreferenceChecks.Modal<ChoiceDialog>(window,
+                () => typeof(MainWindow).GetMethod("CloseTab", NonPublicInstance)!.Invoke(window, [tab, true]),
+                dialog =>
+                {
+                    asked = string.Join(" | ", SeparateTexts(dialog.Content));
+                    dialog.Close();
+                });
+            Require(asked.Contains("Private Quick Connect", StringComparison.Ordinal) && !asked.Contains(address, StringComparison.Ordinal),
+                $"The question before closing it doesn't show its address ({asked}).");
+        }
+        finally
+        {
+            foreach (var tab in window.Tabs.ToArray()) typeof(MainWindow).GetMethod("CloseTab", NonPublicInstance)!.Invoke(window, [tab, false]);
+            window.Close();
+            window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, () => { });
+            folder.Delete(recursive: true);
+        }
+    }
+
     /// <summary>
     /// B16: Move to new window and Move back to tabs (Go to and the tab menu) move a session's whole view, Production label
     /// and toolbar included, into a window of its own and back, with the same session and control. The window is named

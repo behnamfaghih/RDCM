@@ -81,7 +81,7 @@ public partial class MainWindow
         StatusText.Text = previousStatus;
         if (!SameCheckInputs(input))
         {
-            ChoiceDialog.ShowMessage(this, "Workspace changed",
+            ChoiceDialog.ShowMessage(DialogOwner, "Workspace changed",
                 "Connections, connection history, favourites or saved views changed while they were being checked. Nothing was saved. Run the workspace check again.",
                 ChoiceDialogKind.Warning);
             return;
@@ -89,7 +89,7 @@ public partial class MainWindow
 
         try
         {
-            var review = new ProfileReviewDialog(_store.PreviewWorkspaceCheck(Profiles, result)) { Owner = this };
+            var review = new ProfileReviewDialog(_store.PreviewWorkspaceCheck(Profiles, result)) { Owner = DialogOwner };
             if (review.ShowDialog() == true && review.Plan is { CanApply: true } plan)
             {
                 ApplyWorkspaceFixes(plan);
@@ -97,11 +97,11 @@ public partial class MainWindow
         }
         catch (ProfileSourceChangedException exception)
         {
-            ChoiceDialog.ShowMessage(this, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
         {
-            ChoiceDialog.ShowMessage(this, "Workspace check unavailable",
+            ChoiceDialog.ShowMessage(DialogOwner, "Workspace check unavailable",
                 "The current profiles could not be read or verified. Check file access and try again.", ChoiceDialogKind.Warning);
         }
     }
@@ -136,7 +136,7 @@ public partial class MainWindow
         // The list must still be the one that was checked; otherwise nothing is written.
         if (Profiles.Count != plan.Before.Count || Profiles.Where((profile, index) => profile.Id != plan.Before[index].Id).Any())
         {
-            ChoiceDialog.ShowMessage(this, "Profiles changed",
+            ChoiceDialog.ShowMessage(DialogOwner, "Profiles changed",
                 "The connection list changed while you were reviewing. Nothing was saved. Run the workspace check again.",
                 ChoiceDialogKind.Warning);
             return;
@@ -155,17 +155,17 @@ public partial class MainWindow
             }
             catch (ProfileSourceChangedException exception)
             {
-                ChoiceDialog.ShowMessage(this, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+                ChoiceDialog.ShowMessage(DialogOwner, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
                 return;
             }
             catch (NotSupportedException exception)
             {
-                ChoiceDialog.ShowMessage(this, "Fixes could not be saved", exception.Message, ChoiceDialogKind.Warning);
+                ChoiceDialog.ShowMessage(DialogOwner, "Fixes could not be saved", exception.Message, ChoiceDialogKind.Warning);
                 return;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
             {
-                ChoiceDialog.ShowMessage(this, "Fixes could not be saved",
+                ChoiceDialog.ShowMessage(DialogOwner, "Fixes could not be saved",
                     "RDPlex could not save the profiles and their recovery point. Check file access and free disk space, then try again.",
                     ChoiceDialogKind.Error);
                 return;
@@ -223,7 +223,7 @@ public partial class MainWindow
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
             {
-                ChoiceDialog.ShowMessage(this, "Saved views were not changed", SavedViewsDialog.StoreError(exception), ChoiceDialogKind.Warning);
+                ChoiceDialog.ShowMessage(DialogOwner, "Saved views were not changed", SavedViewsDialog.StoreError(exception), ChoiceDialogKind.Warning);
             }
         }
 

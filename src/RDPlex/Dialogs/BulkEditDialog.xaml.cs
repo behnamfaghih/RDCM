@@ -27,7 +27,7 @@ public partial class BulkEditDialog : Window
     {
         InitializeComponent();
         ThemeManager.TrackWindow(this);
-        MonitorLayout.LimitHeightToMonitorWorkArea(this);
+        WindowPlacer.TrackDialog(this);
         var shared = SharedProfileValues.From(selected);
         SelectionSummary.Text = $"{selected.Count} connections selected. Fields you leave unchanged keep each connection's own value. " +
             "You review every change before it's saved.";

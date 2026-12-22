@@ -17,12 +17,12 @@ public sealed class ShortcutReferenceDialog : Window
         Style = (Style)Application.Current.FindResource("AppWindowStyle");
         Width = 520;
         Height = 600;
+        MinWidth = 420;
         MinHeight = 320;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ResizeMode = ResizeMode.CanResizeWithGrip;
         ShowInTaskbar = false;
         ThemeManager.TrackWindow(this);
-        MonitorLayout.LimitHeightToMonitorWorkArea(this);
+        WindowPlacer.TrackDialog(this);
 
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });

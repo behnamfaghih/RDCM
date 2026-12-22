@@ -17,7 +17,7 @@ public partial class MoveToGroupDialog : Window
     {
         InitializeComponent();
         ThemeManager.TrackWindow(this);
-        MonitorLayout.LimitHeightToMonitorWorkArea(this);
+        WindowPlacer.TrackDialog(this);
         SelectionSummary.Text = selected.Count == 1
             ? $"Move {Quote(selected[0].Name)} to a group. You review the change before it's saved."
             : $"{selected.Count} connections selected. Each moves to the group you choose. You review the change before it's saved.";

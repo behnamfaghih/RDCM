@@ -20,6 +20,7 @@ public partial class MainWindow
             return;
         }
         var dialog = createDialog?.Invoke(CaptureWorkspaceBackup) ?? new WorkspaceBackupDialog(CaptureWorkspaceBackup);
+        // It stays open while other windows are used, so it belongs to the main window, not to a session window that can close.
         dialog.Owner = this;
         _workspaceBackupDialog = dialog;
         dialog.Closed += (_, _) =>

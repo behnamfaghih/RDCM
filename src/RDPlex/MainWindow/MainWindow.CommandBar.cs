@@ -151,7 +151,7 @@ public partial class MainWindow
             _settings.ReopenSessionsAtStartup,
             IsDemo ? null : SetReopenSessions)
         {
-            Owner = this
+            Owner = DialogOwner
         };
         dialog.ShowDialog();
     }

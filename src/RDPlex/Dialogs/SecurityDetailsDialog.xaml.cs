@@ -12,7 +12,7 @@ public partial class SecurityDetailsDialog : Window
         _snapshot = snapshot;
         InitializeComponent();
         ThemeManager.TrackWindow(this);
-        MonitorLayout.LimitHeightToMonitorWorkArea(this);
+        WindowPlacer.TrackDialog(this);
         ScopeText.Text = "Client settings were read for this connection attempt. Policy is read again when RDPlex starts a new attempt.";
         DetailsRows.ItemsSource = SecurityDetails.For(snapshot);
         Loaded += (_, _) => DetailsScroll.Focus();

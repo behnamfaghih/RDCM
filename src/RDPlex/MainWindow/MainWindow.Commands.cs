@@ -436,7 +436,7 @@ public partial class MainWindow
 
     private void ShowQuickConnect()
     {
-        var dialog = new QuickConnectDialog { Owner = this };
+        var dialog = new QuickConnectDialog { Owner = DialogOwner };
         if (dialog.ShowDialog() == true)
         {
             OpenQuickConnect(dialog.Endpoint);
@@ -625,7 +625,7 @@ public partial class MainWindow
     /// <summary>Shows an editor for a new connection and adds what it saves, selected and undoable.</summary>
     private void AddFromEditor(ProfileDialog dialog)
     {
-        dialog.Owner = this;
+        dialog.Owner = DialogOwner;
         if (dialog.ShowDialog() != true)
         {
             OpenRequestedProfile(dialog);
@@ -655,7 +655,7 @@ public partial class MainWindow
 
     private void ShowShortcutReference()
     {
-        new ShortcutReferenceDialog(_commands.Commands) { Owner = this }.ShowDialog();
+        new ShortcutReferenceDialog(_commands.Commands) { Owner = DialogOwner }.ShowDialog();
     }
 
     private void CommandPalette_Click(object sender, RoutedEventArgs e) => ShowCommandPalette();

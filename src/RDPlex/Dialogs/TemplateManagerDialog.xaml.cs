@@ -24,7 +24,7 @@ public partial class TemplateManagerDialog : Window
         _selectedConnections = selectedConnections;
         InitializeComponent();
         ThemeManager.TrackWindow(this);
-        MonitorLayout.LimitHeightToMonitorWorkArea(this);
+        WindowPlacer.TrackDialog(this);
         ApplyTemplateButton.Visibility = selectedConnections > 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateList();
         Loaded += (_, _) =>
@@ -160,5 +160,35 @@ public partial class TemplateManagerDialog : Window
         AutomationProperties.SetName(ApplyTemplateButton, Selected is { } template
             ? $"Apply {template.Name} to {_selectedConnections} selected {(_selectedConnections == 1 ? "connection" : "connections")}"
             : "Apply the selected template to the selected connections");
+        ApplyTemplateButton.Content = $"Apply to {_selectedConnections} selected…";
+        TemplateDetails.Visibility = Selected is null ? Visibility.Collapsed : Visibility.Visible;
+        TemplateDetailsName.Text = Selected?.Name;
+        TemplateDetailsName.ToolTip = Selected?.Name;
+        TemplateRows.ItemsSource = Selected is { } shown ? Describe(shown) : null;
+    }
+
+    /// <summary>Every value the template copies. What it leaves alone isn't listed, so the list is what will change.</summary>
+    private static DetailRow[] Describe(ConnectionTemplate template)
+    {
+        var rows = new List<DetailRow> { new("Group", template.Group), new("Port", template.Port.ToString()) };
+        void Add(string label, string? value)
+        {
+            if (!string.IsNullOrEmpty(value)) rows.Add(new(label, value));
+        }
+        Add("Environment", template.Environment);
+        Add("Username", template.Username);
+        Add("Tags", string.Join(", ", template.Tags ?? []));
+        if (template.Display is { } display)
+        {
+            Add("Resolution", display.Width == 0 ? "Fit to tab" : $"{display.Width} × {display.Height}");
+            Add("Scaling", $"{(display.Scale == 0 ? ProfileDisplay.DefaultScale : display.Scale)}%");
+            Add("Full screen", display.StartFullScreen ? "Starts in full screen" : null);
+        }
+        foreach (var resource in ProfileSelection.BulkResources)
+        {
+            if (template.LocalResources?.GetPreference(resource) is { } preference and not RedirectionPreference.Default)
+                Add(resource == RdpResource.Drives ? "Local drives" : resource.ToString(), preference.ToString());
+        }
+        return [.. rows];
     }
 }

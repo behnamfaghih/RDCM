@@ -61,6 +61,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         LoadSettings();
         InitializeDiagnosticLog();
         RestoreWindowPlacement();
+        WindowPlacer.Track(this);
         ProfileColumn.Width = new GridLength(_settings.SidebarWidth);
         if (_settings.SidebarCollapsed)
         {
@@ -116,14 +117,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _startupNotices.Clear();
         foreach (var notice in notices)
         {
-            ChoiceDialog.ShowMessage(this, notice.Title, notice.Message, notice.Kind, notice.Details);
+            ChoiceDialog.ShowMessage(DialogOwner, notice.Title, notice.Message, notice.Kind, notice.Details);
         }
     }
 
     private void ShowError(string title, string message, Exception exception, string? context = null)
     {
         AppLog.Error($"{title}. {context}", exception);
-        ChoiceDialog.ShowMessage(this, title, message, ChoiceDialogKind.Error,
+        ChoiceDialog.ShowMessage(DialogOwner, title, message, ChoiceDialogKind.Error,
             context is null ? exception.Message : $"{exception.Message}{Environment.NewLine}{context}");
     }
 
@@ -261,7 +262,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void Add_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new ProfileDialog(existingProfiles: Profiles.ToList(), templates: TemplatesForNewProfile()) { Owner = this };
+        var dialog = new ProfileDialog(existingProfiles: Profiles.ToList(), templates: TemplatesForNewProfile()) { Owner = DialogOwner };
         if (dialog.ShowDialog() != true)
         {
             OpenRequestedProfile(dialog);
@@ -319,7 +320,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             StopRecovery(tab);
         }
-        var dialog = new ProfileDialog(current, Profiles.ToList()) { Owner = this };
+        var dialog = new ProfileDialog(current, Profiles.ToList()) { Owner = DialogOwner };
         if (dialog.ShowDialog() != true)
         {
             OpenRequestedProfile(dialog);
@@ -343,7 +344,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     new("Save & reconnect", "Save changes and reconnect using updated profile settings"),
                     new("Cancel", "Cancel profile changes")
                 ],
-                ChoiceDialogKind.Information) { Owner = this };
+                ChoiceDialogKind.Information) { Owner = DialogOwner };
             if (choice.ShowDialog() != true || choice.SelectedChoice == 2)
             {
                 return;
@@ -421,7 +422,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     new("Remove; keep sessions", "Remove saved profile and keep active sessions open", true),
                     new("Remove & disconnect", "Remove profile and disconnect affected sessions"),
                     new("Cancel", "Cancel profile removal")
-                ]) { Owner = this };
+                ]) { Owner = DialogOwner };
             if (choice.ShowDialog() != true || choice.SelectedChoice == 2)
             {
                 return;
@@ -436,7 +437,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 [
                     new("Remove", "Remove the saved connection profile", true),
                     new("Cancel", "Keep the saved connection profile")
-                ]) { Owner = this };
+                ]) { Owner = DialogOwner };
             if (confirm.ShowDialog() != true || confirm.SelectedChoice != 0)
             {
                 return;
@@ -555,7 +556,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return prompt(profile);
         }
         var dialog = ProductionConfirmation.Create(profile.Name, profile.Address);
-        dialog.Owner = this;
+        dialog.Owner = DialogOwner;
         return dialog.ShowDialog() == true && dialog.SelectedChoice == ProductionConfirmation.ConnectChoice;
     }
 
@@ -700,7 +701,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             if (notify)
             {
-                StatusText.Text = $"{tab.Identity.Name}: {message}";
+                StatusText.Text = $"{SessionLabel(tab)}: {message}";
             }
             resolutionPicker.SelectedItem = session.RequestedResolution;
             scalePicker.SelectedItem = session.RequestedScale;
@@ -795,14 +796,16 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         if (WorkspaceTabs.SelectedItem == tab.Container)
         {
-            StatusText.Text = $"{tab.Identity.Name} ({tab.Identity.Address}): {snapshot.Message}";
+            // A Quick Connect session's address is private, and the message can name it, so its state is shown instead.
+            StatusText.Text = tab.Identity.IsTransient ? $"{SessionLabel(tab)}: {PublicStatus(tab, snapshot)}"
+                : $"{tab.Identity.Name} ({tab.Identity.Address}): {snapshot.Message}";
         }
         else if (previousState != snapshot.State &&
                  (snapshot.State is RdpSessionState.Failed or RdpSessionState.AutoReconnecting ||
                   (snapshot.State == RdpSessionState.Disconnected && snapshot.EndReason == RdpEndReason.RemoteEnded)))
         {
             // Without this, a failure or interruption in a background tab is only visible as a small dot in its header.
-            ShowBackgroundSessionStatus(tab, snapshot.Message);
+            ShowBackgroundSessionStatus(tab, PublicStatus(tab, snapshot));
         }
         if (snapshot.ServerAuthentication is { IsWeakened: true } weakened && weakened != previousServerAuthentication)
         {
@@ -888,18 +891,19 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         if (tab.PendingClose)
         {
-            StatusText.Text = $"{tab.Identity.Name} closes when the Windows Security window closes";
+            StatusText.Text = $"{SessionLabel(tab)} closes when the Windows Security window closes";
             return;
         }
         if (confirm && tab.Session.HasActiveSession)
         {
             var choice = new ChoiceDialog(
                 "Close remote session",
-                $"Closing “{tab.Identity.Name}” disconnects {tab.Identity.Address}.",
+                tab.Identity.IsTransient ? $"Closing “{SessionLabel(tab)}” disconnects its remote session."
+                    : $"Closing “{tab.Identity.Name}” disconnects {tab.Identity.Address}.",
                 [
                     new("Disconnect & close", "Disconnect and close this remote session tab"),
                     new("Cancel", "Keep this remote session tab open", true)
-                ]) { Owner = tab.SeparateWindow is { IsActive: true } window ? window : this };
+                ]) { Owner = DialogOwner };
             if (choice.ShowDialog() != true || choice.SelectedChoice != 0)
             {
                 return;
@@ -915,7 +919,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             tab.Session.DisconnectSession();
             UpdateSessionControls(tab);
             UpdateSessionIndicators();
-            StatusText.Text = $"{tab.Identity.Name} closes when the Windows Security window closes";
+            StatusText.Text = $"{SessionLabel(tab)} closes when the Windows Security window closes";
             return;
         }
 
@@ -926,7 +930,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         CloseSeparateWindow(tab);
         RememberClosedTab(tab.Identity);
         UpdateWorkspace();
-        StatusText.Text = $"Closed {tab.Identity.Name} session";
+        StatusText.Text = $"Closed {SessionLabel(tab)} session";
     }
 
     private const int ClosedTabsKept = 10;
@@ -1346,6 +1350,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private static string SessionLabel(WorkspaceTab tab) =>
         tab.Identity.IsTransient ? $"Private Quick Connect {tab.PrivateSessionNumber}" : tab.Identity.Name;
 
+    /// <summary>What the status bar says about a session: its message, or only its state when the message could name a private address.</summary>
+    private static string PublicStatus(WorkspaceTab tab, RdpSessionSnapshot snapshot) =>
+        tab.Identity.IsTransient ? SessionIndicator.Describe(SessionIndicator.For(snapshot.State)) : snapshot.Message;
+
     private static System.Windows.Controls.MenuItem CreateMenuItem(
         string text,
         string automationName,
@@ -1441,7 +1449,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         if (sender == WorkspaceTabs && WorkspaceTabs.SelectedItem is TabItem { Tag: WorkspaceTab tab } item)
         {
-            StatusText.Text = $"{tab.Identity.Name}: {tab.Status}";
+            StatusText.Text = $"{SessionLabel(tab)}: {(tab.Snapshot is { } snapshot ? PublicStatus(tab, snapshot) : tab.Status)}";
             item.BringIntoView();
         }
         if (sender == WorkspaceTabs && ReferenceEquals(e.Source, WorkspaceTabs))
@@ -1778,15 +1786,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         catch (ProfileSourceChangedException exception)
         {
-            ChoiceDialog.ShowMessage(this, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
         }
         catch (NotSupportedException exception)
         {
-            ChoiceDialog.ShowMessage(this, "Couldn't save connections", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Couldn't save connections", exception.Message, ChoiceDialogKind.Warning);
         }
         catch (Exception exception) when (exception is InvalidDataException or JsonException)
         {
-            ChoiceDialog.ShowMessage(this, "Couldn't verify a recovery copy",
+            ChoiceDialog.ShowMessage(DialogOwner, "Couldn't verify a recovery copy",
                 "Your changes were kept off disk. Check the profile recovery files before saving again.", ChoiceDialogKind.Warning);
         }
         catch (IOException exception)
@@ -1858,7 +1866,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 [
                     new("Disconnect all & exit", "Disconnect all active remote sessions and exit", false),
                     new("Cancel", "Cancel exit and keep sessions open", true)
-                ]) { Owner = this };
+                ]) { Owner = DialogOwner };
             if (choice.ShowDialog() != true || choice.SelectedChoice != 0)
             {
                 e.Cancel = true;
@@ -1886,7 +1894,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (!TrySaveSettings(out var error) && error is not null)
         {
             AppLog.Warning("Saving preferences on close failed.", error);
-            ChoiceDialog.ShowMessage(this, "Preferences weren't saved", SettingsSaveMessage(error, closing: true),
+            ChoiceDialog.ShowMessage(DialogOwner, "Preferences weren't saved", SettingsSaveMessage(error, closing: true),
                 ChoiceDialogKind.Warning);
         }
 

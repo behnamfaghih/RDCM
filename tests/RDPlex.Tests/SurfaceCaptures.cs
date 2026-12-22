@@ -1,0 +1,301 @@
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using RDCM;
+using Button = System.Windows.Controls.Button;
+using ListBox = System.Windows.Controls.ListBox;
+using MenuItem = System.Windows.Controls.MenuItem;
+using TabControl = System.Windows.Controls.TabControl;
+using TextBox = System.Windows.Controls.TextBox;
+
+/// <summary>
+/// Pictures of every RDPlex window for looking at its layout (opt-in: <c>RDPlex.Tests.exe --surfaces &lt;folder&gt; [scales] [name filter]</c>).
+/// Each surface is taken in Light and Dark at each scale, from the fictional demo data. Only RDPlex's own windows are
+/// captured, one at a time, never the screen, and no session has a remote desktop: the addresses are this computer's own
+/// closed port or documentation addresses. These pictures are for review; docs/screenshots come from the screenshot tour.
+/// </summary>
+internal static class SurfaceCaptures
+{
+    private const BindingFlags NonPublicInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+    private static string _output = "";
+    private static string _only = "";
+    private static int[] _scales = [100, 175];
+    private static int _count;
+
+    public static int Run(string folder, string scales, string only)
+    {
+        (_output, _only, _scales) = (Path.GetFullPath(folder), only, [.. scales.Split(',').Select(int.Parse)]);
+        Directory.CreateDirectory(_output);
+        var workspace = Directory.CreateTempSubdirectory("rdplex-surfaces-");
+        try
+        {
+            SidebarLayoutChecks.RunOnDispatcher(() =>
+            {
+                Dialogs(workspace.FullName);
+                MainWindows(workspace.FullName);
+            });
+            Console.WriteLine($"PASS surfaces: {_count} pictures in {_output}");
+            return 0;
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine($"FAIL surfaces: {exception}");
+            return 1;
+        }
+        finally
+        {
+            try { workspace.Delete(recursive: true); } catch (IOException) { }
+        }
+    }
+
+    private static bool Wanted(string name) => _only.Length == 0 || _only.Split('|').Any(part => name.Contains(part, StringComparison.OrdinalIgnoreCase));
+
+    // ----- Dialogs -----
+
+    private static void Dialogs(string folder)
+    {
+        foreach (var (name, create) in Surfaces(folder))
+        {
+            if (!Wanted(name)) continue;
+            foreach (var appearance in new[] { "Light", "Dark" })
+            {
+                ThemeManager.Apply(appearance);
+                foreach (var scale in _scales)
+                {
+                    var window = create();
+                    Place(window);
+                    try
+                    {
+                        window.Show();
+                        Settle(window);
+                        LayoutAuditWindows.SetDpi(window, 96 * scale / 100);
+                        window.MaxHeight = 1032 * 100d / scale;
+                        Settle(window);
+                        Pages(window, page => Save(window, page.Length == 0 ? name : $"{name} - {page}", appearance, scale));
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
+                }
+            }
+        }
+        ThemeManager.Apply("System");
+    }
+
+    /// <summary>A dialog with pages is taken once for each of them.</summary>
+    private static void Pages(Window window, Action<string> save)
+    {
+        if (LayoutAuditWindows.PageList(window) is not { } pages)
+        {
+            save("");
+            return;
+        }
+        for (var index = 0; index < pages.Items.Count; index++)
+        {
+            pages.SelectedIndex = index;
+            Settle(window);
+            save(System.Windows.Automation.AutomationProperties.GetName((DependencyObject)pages.Items[index]!) is { Length: > 0 } text ? text : $"page {index + 1}");
+        }
+    }
+
+    private static (string Name, Func<Window> Create)[] Surfaces(string folder)
+    {
+        var profiles = DemoProfiles();
+        var groups = profiles.Select(profile => profile.Group).Distinct().ToArray();
+        var tags = ProfileTags.Catalog(profiles).ToArray();
+        var sql = profiles.Single(profile => profile.Name == "SQL 01");
+        ConnectionTemplate[] templates =
+        [
+            new(Guid.NewGuid(), "Production server", 3389, "Sydney/Production") { Username = @"CORP\ops.amelia", Environment = "Production", Tags = ["production"] },
+            new(Guid.NewGuid(), "Branch kiosk", 3389, "Branch offices") { Username = @"CORP\ops.sam" },
+            new(Guid.NewGuid(), "Lab machine", 3390, "Lab") { Environment = "Development" }
+        ];
+        SavedView[] views =
+        [
+            new(Guid.NewGuid(), "Payments", "tag:payments", ConnectionListMode.All),
+            new(Guid.NewGuid(), "Sydney production", "group:\"Sydney/Production\"", ConnectionListMode.All),
+            new(Guid.NewGuid(), "SQL servers", "tag:sql", ConnectionListMode.All)
+        ];
+        ConnectionProfile[] some = [.. profiles.Take(4)];
+        var typical = DialogTemplateChecks.Dialogs(folder).ToDictionary(item => item.Name, item => item.Create);
+        return
+        [
+            ("Message", () => ChoiceDialog.CreateMessage("Couldn't save connections", "Another program is using the connections file. Close it and try again. Nothing was lost.",
+                ChoiceDialogKind.Warning, "connections.json is open in another program.")),
+            ("Confirmation", () => new ChoiceDialog("Save changes to SQL 01?", "SQL 01 is connected. The new settings take effect the next time it connects.",
+                [new("Save; keep session", "Save and keep the session", true), new("Save & reconnect", "Save and reconnect"), new("Cancel", "Cancel the change")])),
+            ("Keyboard shortcuts", () => Shortcuts(folder)),
+            ("Settings", typical["Settings"]),
+            ("Quick Connect", typical["Quick Connect"]),
+            ("Connection editor", () => new ProfileDialog(sql, profiles)),
+            ("New connection", () => new ProfileDialog(existingProfiles: profiles, templates: templates)),
+            ("Edit selected connections", () => new BulkEditDialog(some, groups)),
+            ("Move to group", () => new MoveToGroupDialog(some, GroupPath.Tree(groups))),
+            ("Check connections", typical["Check connections"]),
+            ("Add several connections", () => new AddSeveralDialog(GroupPath.Tree(groups))),
+            ("Export connections", () => new ExportDialog(profiles, some)),
+            ("Review import", () => new ProfileReviewDialog(ProfileChangePlan.Import([], profiles))),
+            ("Restore profiles", typical["Restore profiles"]),
+            ("Saved views", () => new SavedViewsDialog(new SavedViewStore(Path.Combine(folder, "views.json")), views, "", ConnectionListMode.All, views[0].Id, groups, tags, [])),
+            ("Saved view editor", () => new SavedViewEditorDialog("Edit saved view", views[1], views, groups, tags)),
+            ("Filters", () => new SearchFiltersDialog(groups, tags)),
+            ("Connection security", typical["Connection security"]),
+            ("Manage tags", () => new TagManagerDialog(profiles, (_, _) => false)),
+            ("Template editor", () => new TemplateEditorDialog("Edit template", templates, templates[0])),
+            ("Templates", () => new TemplateManagerDialog(new TemplateStore(Path.Combine(folder, "templates.json")), templates, 1)),
+            ("Workspace backup", typical["Workspace backup"])
+        ];
+    }
+
+    private static Window Shortcuts(string folder)
+    {
+        var data = Directory.CreateDirectory(Path.Combine(folder, Guid.NewGuid().ToString("N"))).FullName;
+        var main = new MainWindow(new ProfileStore(Path.Combine(data, "connections.json")), new AppSettingsStore(Path.Combine(data, "settings.json")));
+        var commands = (CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(main)!;
+        return new ShortcutReferenceDialog(commands.Commands);
+    }
+
+    internal static ConnectionProfile[] DemoProfiles() =>
+        [.. ProfileStore.Deserialize(File.ReadAllText(Path.Combine(ScreenshotTour.RepositoryRoot(), "docs", "screenshots", "demo-profiles.json")))];
+
+    // ----- The main window and everything that belongs to a session -----
+
+    private static void MainWindows(string folder)
+    {
+        if (_only.Length > 0 && !new[] { "main", "session window", "go to" }.Any(_only.ToLowerInvariant().Contains)) return;
+        var empty = Directory.CreateDirectory(Path.Combine(folder, "empty")).FullName;
+        Shoot(empty, "Main window - no connections", 1280, 800, _ => null);
+
+        var seeded = Directory.CreateDirectory(Path.Combine(folder, "seeded")).FullName;
+        ScreenshotTour.Seed(seeded, Path.Combine(ScreenshotTour.RepositoryRoot(), "docs", "screenshots", "demo-profiles.json"));
+        Shoot(seeded, "Main window - connections", 1280, 800, window => { Select(window, "SQL 01"); return null; });
+        Shoot(seeded, "Main window - smallest", 1, 1, window => { Select(window, "SQL 01"); return null; });
+        Shoot(seeded, "Main window - several selected", 1280, 800, window => { Select(window, "SQL 01", "Web 01", "File server"); return null; });
+        Shoot(seeded, "Main window - search", 1280, 800, window => { ((TextBox)window.FindName("SearchBox")).Text = "tag:web syd"; return null; });
+        Shoot(seeded, "Go to", 1280, 800, window =>
+        {
+            Invoke(window, "ShowCommandPalette", [typeof(string), typeof(bool)], "", false);
+            return window.OwnedWindows.OfType<CommandPalette>().Single();
+        });
+        Shoot(seeded, "Main window - connecting", 1280, 800, window => { Open(window, "Perth branch server", "192.0.2.10", 3389); return null; });
+        Shoot(seeded, "Main window - failed session", 1280, 800, window => { Fail(window); return null; });
+        Shoot(seeded, "Main window - failed session, smallest", 1, 1, window => { Fail(window); return null; });
+        Shoot(seeded, "Session window", 1280, 800, window =>
+        {
+            Fail(window);
+            ((CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(window)!).Get("session.newwindow").Execute();
+            Settle(window);
+            return window.Tabs[^1].SeparateWindow;
+        });
+        Shoot(seeded, "Main window - session in its own window", 1280, 800, window =>
+        {
+            Fail(window);
+            ((CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(window)!).Get("session.newwindow").Execute();
+            return null;
+        });
+    }
+
+    /// <summary>One window state in both themes at each scale; <paramref name="arrange"/> may return another window to take instead.</summary>
+    private static void Shoot(string data, string name, double width, double height, Func<MainWindow, Window?> arrange)
+    {
+        if (!Wanted(name)) return;
+        var window = new MainWindow(new ProfileStore(Path.Combine(data, "connections.json")), new AppSettingsStore(Path.Combine(data, "settings.json")))
+            { Width = width, Height = height, ProductionPrompt = _ => true };
+        Place(window);
+        try
+        {
+            window.Show();
+            Settle(window);
+            Invoke(window, "SetAppearance", [typeof(string)], "Light");
+            (window.Width, window.Height) = (Math.Max(width, window.MinWidth), Math.Max(height, window.MinHeight));
+            Settle(window);
+            var subject = arrange(window) ?? window;
+            Settle(subject);
+            foreach (var appearance in new[] { "Light", "Dark" })
+            {
+                Invoke(window, "SetAppearance", [typeof(string)], appearance);
+                foreach (var scale in _scales)
+                {
+                    LayoutAuditWindows.SetDpi(subject, 96 * scale / 100);
+                    Settle(subject);
+                    Save(subject, name, appearance, scale);
+                }
+            }
+        }
+        finally
+        {
+            foreach (var tab in window.Tabs.ToArray()) Invoke(window, "CloseTab", [typeof(WorkspaceTab), typeof(bool)], tab, false);
+            window.Close();
+            window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, () => { });
+        }
+    }
+
+    private static void Select(MainWindow window, params string[] names)
+    {
+        var list = (ListBox)window.FindName("ConnectionsList");
+        list.SelectedItems.Clear();
+        foreach (var name in names) list.SelectedItems.Add(window.Profiles.Single(profile => profile.Name == name));
+        Settle(window);
+    }
+
+    private static void Fail(MainWindow window)
+    {
+        // Nothing listens on a port that is bound but not listening, so the failure is immediate and honest.
+        using var reserved = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        reserved.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        var tab = Open(window, "Print server", "127.0.0.1", ((IPEndPoint)reserved.LocalEndPoint!).Port);
+        var deadline = DateTime.UtcNow.AddSeconds(60);
+        while (tab.Session.HasActiveSession && DateTime.UtcNow < deadline) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(200));
+    }
+
+    private static WorkspaceTab Open(MainWindow window, string name, string host, int port)
+    {
+        Invoke(window, "OpenTab", [typeof(ConnectionProfile)], new ConnectionProfile { Name = name, Host = host, Port = port, Environment = "Staging" });
+        LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
+        return window.Tabs[^1];
+    }
+
+    // ----- Helpers -----
+
+    /// <summary>On a monitor at 100% when there is one, so the title bar is drawn at that scale.</summary>
+    private static void Place(Window window)
+    {
+        var monitor = MonitorLayout.GetMonitors().OrderBy(item => item.Dpi.Value).First();
+        window.ShowActivated = false;
+        window.ShowInTaskbar = false;
+        window.WindowStartupLocation = WindowStartupLocation.Manual;
+        LayoutAuditWindows.AllowAnySize(window);
+        window.SourceInitialized += (_, _) =>
+        {
+            var bounds = LayoutAuditWindows.Bounds(window);
+            LayoutAuditWindows.SetBounds(window, bounds with { X = monitor.WorkArea.X + 20, Y = monitor.WorkArea.Y + 20 });
+        };
+    }
+
+    private static void Settle(Window window)
+    {
+        LayoutAuditWindows.Idle(window);
+        LiveLabChecks.Pump(TimeSpan.FromMilliseconds(120));
+        LayoutAuditWindows.Idle(window);
+    }
+
+    private static void Save(Window window, string name, string appearance, int scale)
+    {
+        LiveLabChecks.Pump(TimeSpan.FromMilliseconds(120));
+        using var picture = ScreenshotTour.Capture(new WindowInteropHelper(window).Handle);
+        picture.Save(Path.Combine(_output, $"{name} - {appearance} {scale}.png"), System.Drawing.Imaging.ImageFormat.Png);
+        _count++;
+        Console.WriteLine($"SURFACE {name} - {appearance} {scale}: {picture.Width} x {picture.Height}");
+    }
+
+    private static void Invoke(MainWindow window, string method, Type[] types, params object?[] arguments) =>
+        typeof(MainWindow).GetMethod(method, NonPublicInstance, types)!.Invoke(window, arguments);
+}

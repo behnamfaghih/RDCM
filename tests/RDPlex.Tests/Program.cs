@@ -118,6 +118,10 @@ if (args is ["--lab-watchdog-stall", var stallFolder])
 
 // README screenshots only (.github/scripts/New-RdcmScreenshots.ps1 on rdcm-screenshots.yml): opens RDCM's real window with the
 // demo data set in a temporary workspace and saves PNGs of RDCM's own windows. Opt-in, never part of the ordinary suite.
+if (args is ["--surfaces", var surfaceFolder, ..])
+{
+    return SurfaceCaptures.Run(surfaceFolder, args.Length > 2 ? args[2] : "100,175", args.Length > 3 ? args[3] : "");
+}
 if (args is ["--screenshots", var screenshotFolder])
     return ScreenshotTour.Run(screenshotFolder);
 // The same tour at the Microsoft Store size (store/screenshots), without the social preview.
@@ -330,6 +334,8 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         TabOrderChecks.FocusAfterSwitch);
     Run("B16 separate window UI: Move to new window and Move back to tabs, in Go to and the tab menu, move a session's view with its Production label and toolbar into a window of its own and back with the same session; closing that window closes the tab, closing RDPlex closes it, and a Quick Connect session's window shows only its private label",
         TabOrderChecks.SeparateWindow);
+    Run("Quick Connect privacy: the status bar and the question before closing the tab use its private label, never its address",
+        TabOrderChecks.QuickConnectPrivacy);
     Run("C8 context Go to: with nothing typed the current item's actions come first; Actions mode lists only them, unavailable ones too, and typing filters them",
         ContextPaletteChecks.Ordering);
     Run("C8 context Go to UI: the selected connection's or focused session's actions lead, Actions for … names the item (never a Quick Connect address), announces the mode and switches back",
@@ -416,6 +422,19 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         DialogTemplateChecks.EditorAccessKeys);
     Run("Button hover: a themed button stays hovered with the pointer resting on an empty part of it, keeps a hit-testable background and doesn't relayout in a loop",
         ButtonHoverChecks.PointerRestsOnButtons);
+    Run("Layout audit: the auditor reports each kind of fault planted in a window and passes a tidy one",
+        LayoutAuditChecks.Auditor);
+    Run("Layout audit placement: every dialog opens wholly inside the work area of its owner's monitor, with the main window maximised or in a corner, on each monitor",
+        LayoutAuditChecks.Placement);
+    Run("Layout audit placement: with monitors above, below, left and right at mixed scales and negative coordinates, dialogs open inside their owner's monitor and stay inside when the scale or work area changes",
+        LayoutAuditChecks.SimulatedPlacement);
+    Run("Layout audit placement: a session's own window opens wholly on one monitor from any corner, however large, and its dialogs open there too",
+        LayoutAuditChecks.SessionWindows);
+    Run("Layout audit other windows: in simulated layouts a session window opens inside its monitor, keeps a snapped size and fits after its monitor is unplugged; Go to stays on its owner's monitor",
+        LayoutAuditChecks.SimulatedWindows);
+    Run("Layout audit dialog owners: a dialog opened while a session window is in use belongs to that window", LayoutAuditChecks.DialogOwners);
+    Run("Layout audit dialogs: every dialog with empty, typical and very long content, at 100 to 200%, at its smallest, default and largest size: buttons in one even row, no cut-off text or overlap, labels in line, the main button in view, forms that fit",
+        LayoutAuditChecks.Dialogs);
     Run("S14 shortcut reference: the named list takes focus, Page Down and Page Up scroll it and Tab reaches Close",
         DialogTemplateChecks.ShortcutPaging);
     Run("S14 accessibility audit: the auditor reports unnamed focusable controls, type names and buttons outside the Tab order, honours recorded exceptions and passes a clean window",

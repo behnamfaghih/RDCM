@@ -1,0 +1,672 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using RDCM;
+using Button = System.Windows.Controls.Button;
+using HorizontalAlignment = System.Windows.HorizontalAlignment;
+using Orientation = System.Windows.Controls.Orientation;
+using Rectangle = System.Drawing.Rectangle;
+using TextBox = System.Windows.Controls.TextBox;
+
+/// <summary>
+/// The layout audit (Phase 10): opens every window with synthetic data and fails on what a person would call careless.
+/// See <see cref="LayoutAudit"/> for the rules. Synthetic data in temporary folders only; no Remote Desktop control.
+/// </summary>
+internal static class LayoutAuditChecks
+{
+    internal enum Amount { Empty, Typical, Long }
+
+    private static readonly int[] Scales = [96, 120, 144, 168, 192];
+
+    // ----- The rules themselves: each must report a planted fault, and pass a tidy window -----
+
+    public static void Auditor()
+    {
+        var footer = (Style)Application.Current.FindResource("DialogFooter");
+        Window Host(FrameworkElement content, double width = 400, double height = 300) => new()
+        {
+            Content = content, Width = width, Height = height, ShowActivated = false, ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.Manual, Left = 60, Top = 60, Style = (Style)Application.Current.FindResource("AppWindowStyle")
+        };
+        Button Make(string text, double width = 100) => new() { Content = text, Width = width, Height = 32, VerticalAlignment = VerticalAlignment.Top };
+
+        void Expect(string rule, FrameworkElement content, double width = 400, double height = 300, bool page = false)
+        {
+            var window = Host(content, width, height);
+            try
+            {
+                window.Show();
+                LayoutAuditWindows.Idle(window);
+                var problems = LayoutAudit.Problems((FrameworkElement)window.Content, page);
+                Check(rule.Length == 0 ? problems.Count == 0 : problems.Any(problem => problem.StartsWith(rule, StringComparison.Ordinal)),
+                    $"expected {(rule.Length == 0 ? "no problem" : $"'{rule}'")}, got: {(problems.Count == 0 ? "none" : string.Join(" | ", problems))}");
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+
+        StackPanel Row(params UIElement[] children)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            foreach (var child in children) row.Children.Add(child);
+            return row;
+        }
+
+        var wrap = new WrapPanel();
+        foreach (var name in new[] { "New", "Edit", "Duplicate", "Delete" }) wrap.Children.Add(Make(name));
+        var dock = new DockPanel();
+        var done = Make("Done");
+        DockPanel.SetDock(done, Dock.Right);
+        dock.Children.Add(done);
+        dock.Children.Add(wrap);
+        var wrapped = new Border { Style = footer, Child = dock, VerticalAlignment = VerticalAlignment.Bottom };
+        Expect("button on a second row in the footer", wrapped);
+
+        var stacked = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right };
+        foreach (var name in new[] { "Cancel", "Save" }) stacked.Children.Add(Make(name));
+        Expect("button on a second row in the footer", new Border { Style = footer, Child = stacked, VerticalAlignment = VerticalAlignment.Bottom });
+
+        var tall = Make("Done");
+        tall.Height = 64;
+        Expect("button heights differ", Row(Make("Edit"), tall));
+        var low = Make("Low");
+        low.Margin = new Thickness(0, 6, 0, 0);
+        Expect("button baselines differ", Row(Make("High"), low));
+        var (second, third) = (Make("Second"), Make("Third"));
+        second.Margin = new Thickness(8, 0, 0, 0);
+        third.Margin = new Thickness(20, 0, 0, 0);
+        Expect("uneven button gaps", Row(Make("First"), second, third));
+
+        Expect("cut off", new TextBlock { Text = "A line of text that is much too long for the space it was given", Width = 80 });
+        Expect("text shortened without a tooltip", new TextBlock
+        {
+            Text = "A line of text that is much too long for the space it was given", Width = 80, TextTrimming = TextTrimming.CharacterEllipsis
+        });
+        Expect("", new TextBlock
+        {
+            Text = "A line of text that is much too long for the space it was given", Width = 80, TextTrimming = TextTrimming.CharacterEllipsis,
+            ToolTip = "A line of text that is much too long for the space it was given"
+        });
+
+        Expect("cut off", new Canvas { Children = { Make("Wider than its window", 900) } });
+        Expect("overlap", new Grid { Children = { Make("One"), Make("Two") } });
+
+        FrameworkElement Field(Thickness boxMargin, bool beside)
+        {
+            var box = new TextBox { Width = 200, HorizontalAlignment = HorizontalAlignment.Left, Margin = boxMargin };
+            var label = new Label { Content = "Name", Target = box };
+            var panel = new StackPanel { Orientation = beside ? Orientation.Horizontal : Orientation.Vertical };
+            panel.Children.Add(label);
+            panel.Children.Add(box);
+            return panel;
+        }
+        Expect("label beside its field", Field(default, beside: true));
+        Expect("label out of line", Field(new Thickness(12, 0, 0, 0), beside: false));
+        Expect("", Field(default, beside: false));
+
+        var main = new Button { Content = "Save", IsDefault = true, Margin = new Thickness(0, 600, 0, 0) };
+        Expect("the main button can't be seen", new ScrollViewer { Content = main, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        Expect("the page scrolls", new ScrollViewer { Content = new Border { Height = 900 }, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, page: true);
+        Expect("dotted focus box", new Button { Content = "Plain", Style = new Style(typeof(Button)), HorizontalAlignment = HorizontalAlignment.Left });
+
+        var (save, cancel) = (Make("Save"), Make("Cancel"));
+        cancel.Margin = new Thickness(8, 0, 0, 0);
+        Expect("", new Border { Style = footer, Child = Row(save, cancel), VerticalAlignment = VerticalAlignment.Bottom });
+    }
+
+    // ----- Where windows open -----
+
+    /// <summary>Every dialog, opened over a main window that is maximised, in the middle, or against an edge, on each monitor.</summary>
+    public static void Placement()
+    {
+        var folder = Directory.CreateTempSubdirectory("rdplex-placement-");
+        var outside = new List<string>();
+        try
+        {
+            foreach (var monitor in MonitorLayout.GetMonitors())
+            {
+                var area = monitor.WorkArea;
+                var (width, height) = (Math.Min(monitor.Dpi.ToPhysical(900), area.Width), Math.Min(monitor.Dpi.ToPhysical(560), area.Height));
+                foreach (var (where, left, top, maximized) in new[]
+                         {
+                             ("maximised", area.Left, area.Top, true),
+                             ("in the top left corner", area.Left, area.Top, false),
+                             ("in the bottom right corner", area.Right - width, area.Bottom - height, false)
+                         })
+                {
+                    var data = folder.CreateSubdirectory(Guid.NewGuid().ToString("N")).FullName;
+                    var settings = new AppSettingsStore(Path.Combine(data, "settings.json"));
+                    settings.Save(new AppSettings
+                    {
+                        MainWindow = new WindowPlacementSettings
+                        {
+                            Left = left, Top = top, Width = width, Height = height, Maximized = maximized,
+                            Format = WindowPlacementSettings.CurrentFormat, Dpi = monitor.Dpi.Value
+                        }
+                    });
+                    var owner = new MainWindow(new ProfileStore(Path.Combine(data, "connections.json")), settings) { ShowActivated = false, ShowInTaskbar = false };
+                    try
+                    {
+                        owner.Show();
+                        LayoutAuditWindows.Idle(owner);
+                        foreach (var (name, create) in Surfaces(data, Amount.Typical))
+                        {
+                            var dialog = create();
+                            dialog.ShowActivated = false;
+                            dialog.Owner = owner;
+                            try
+                            {
+                                dialog.Show();
+                                LayoutAuditWindows.Idle(dialog);
+                                var bounds = LayoutAuditWindows.Bounds(dialog);
+                                if (!area.Contains(bounds))
+                                {
+                                    outside.Add($"{name} over a main window {where} on {Describe(monitor)}: {Describe(bounds)} is outside {Describe(area)}" +
+                                                (bounds.Top < area.Top ? $", title bar {area.Top - bounds.Top} px above it" : ""));
+                                }
+                            }
+                            finally
+                            {
+                                dialog.Close();
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        owner.Close();
+                    }
+                }
+            }
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+        Report("windows that open outside their monitor's work area", outside);
+    }
+
+    private static (string Name, MonitorDescription[] Monitors)[] Layouts()
+    {
+        static MonitorDescription Monitor(int left, int top, int width, int height, int percent, string taskbar = "bottom", bool primary = false)
+        {
+            var bounds = new Rectangle(left, top, width, height);
+            var bar = 48 * percent / 100;
+            var area = taskbar switch
+            {
+                "top" => Rectangle.FromLTRB(bounds.Left, bounds.Top + bar, bounds.Right, bounds.Bottom),
+                "left" => Rectangle.FromLTRB(bounds.Left + bar, bounds.Top, bounds.Right, bounds.Bottom),
+                "right" => Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right - bar, bounds.Bottom),
+                _ => Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom - bar)
+            };
+            return new MonitorDescription(bounds, area, new Dpi(96 * percent / 100), primary);
+        }
+
+        return
+        [
+            ("a wide monitor at 100% above a laptop at 125%", [Monitor(0, 0, 1920, 1080, 125, primary: true), Monitor(-702, -1440, 3440, 1440, 100)]),
+            ("a laptop at 175% below a monitor at 100%", [Monitor(0, 0, 1920, 1080, 100, primary: true), Monitor(200, 1080, 2560, 1600, 175)]),
+            ("a 4K monitor at 200% on the left, taskbar at its top", [Monitor(0, 0, 1920, 1080, 100, primary: true), Monitor(-3840, -300, 3840, 2160, 200, "top")]),
+            ("a small monitor at 150% on the right, taskbar on its right", [Monitor(0, 0, 2560, 1440, 100, "left", primary: true), Monitor(2560, 500, 1366, 768, 150, "right")])
+        ];
+    }
+
+    /// <summary>
+    /// Monitor layouts this machine may not have, with the same rules: above, below, left and right of each other, mixed
+    /// scales, negative coordinates, a taskbar on any side. Windows' part (a new scale after a move) is simulated.
+    /// </summary>
+    public static void SimulatedPlacement()
+    {
+        var folder = Directory.CreateTempSubdirectory("rdplex-monitors-");
+        var outside = new List<string>();
+        var surfaces = Surfaces(folder.FullName, Amount.Typical).Where(surface => surface.Name is
+            "Connection editor" or "Settings" or "Templates" or "Message" or "Quick Connect" or "Keyboard shortcuts").ToArray();
+        Window? owner = null;
+        try
+        {
+            foreach (var (layoutName, monitors) in Layouts())
+            {
+                Simulate(monitors);
+                foreach (var monitor in monitors)
+                {
+                    owner = new Window { ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual };
+                    LayoutAuditWindows.AllowAnySize(owner);
+                    owner.Show();
+                    foreach (var fills in new[] { true, false })
+                    {
+                        var (over, area) = (owner, monitor.WorkArea);
+                        LayoutAuditWindows.SetBounds(owner, fills ? area
+                            : new Rectangle(area.Right - area.Width / 3, area.Bottom - area.Height / 3, area.Width / 3, area.Height / 3));
+                        foreach (var (name, create) in surfaces)
+                        {
+                            var dialog = create();
+                            dialog.ShowActivated = false;
+                            dialog.Owner = over;
+                            LayoutAuditWindows.AllowAnySize(dialog);
+                            try
+                            {
+                                dialog.Show();
+                                LayoutAuditWindows.Idle(dialog);
+                                void Inside(string when, Rectangle work)
+                                {
+                                    var bounds = LayoutAuditWindows.Bounds(dialog);
+                                    if (!work.Contains(bounds)) outside.Add($"{name}, {layoutName}, over a window {(fills ? "filling" : "in the corner of")} {Describe(monitor)}, {when}: {Describe(bounds)} is outside {Describe(work)}");
+                                }
+                                Inside("on opening", area);
+                                if (!fills) continue;
+
+                                // A larger scale, then a taskbar twice as tall, then the old layout again.
+                                var larger = monitor with { Dpi = new Dpi(monitor.Dpi.Value + 48) };
+                                Simulate([.. monitors.Select(item => item == monitor ? larger : item)]);
+                                LayoutAuditWindows.SetDpi(dialog, larger.Dpi.Value);
+                                Inside("after its scale grew", area);
+                                var shorter = Rectangle.FromLTRB(area.Left, area.Top, area.Right, area.Bottom - 160);
+                                Simulate([.. monitors.Select(item => item == monitor ? larger with { WorkArea = shorter } : item)]);
+                                LayoutAuditWindows.WorkAreaChanged(dialog);
+                                Inside("after its work area shrank", shorter);
+                                Simulate(monitors);
+                                LayoutAuditWindows.SetDpi(dialog, monitor.Dpi.Value);
+                                LayoutAuditWindows.WorkAreaChanged(dialog);
+                                Inside("after the old layout came back", area);
+                            }
+                            finally
+                            {
+                                Simulate(monitors);
+                                dialog.Close();
+                            }
+                        }
+                    }
+                    owner.Close();
+                }
+            }
+        }
+        finally
+        {
+            MonitorLayout.Simulated = null;
+            owner?.Close();
+            folder.Delete(recursive: true);
+        }
+        Report("windows outside their monitor's work area in a simulated layout", outside);
+    }
+
+    /// <summary>In a simulated layout a window takes the scale of the monitor it was moved to, as Windows would tell it.</summary>
+    private static void Simulate(MonitorDescription[] monitors) => MonitorLayout.Simulated = new(monitors, handle =>
+    {
+        if (System.Windows.Interop.HwndSource.FromHwnd(handle)?.RootVisual is not Window window) return;
+        if (MonitorLayout.MonitorNearest(MonitorLayout.GetBounds(handle)) is { } monitor) LayoutAuditWindows.ApplyDpi(window, monitor.Dpi.Value);
+    });
+
+    /// <summary>B16: a session's own window opens, and stays, wholly on one monitor; its dialogs open over it.</summary>
+    public static void SessionWindows()
+    {
+        var outside = new List<string>();
+        foreach (var monitor in MonitorLayout.GetMonitors())
+        {
+            var area = monitor.WorkArea;
+            foreach (var (where, start) in new[]
+                     {
+                         ("the top left corner", area.Location),
+                         ("the bottom right corner", new System.Drawing.Point(area.Right - 200, area.Bottom - 120)),
+                         ("above the top edge", new System.Drawing.Point(area.Left + 40, area.Top - 8))
+                     })
+            {
+                var window = new SessionWindow(new SessionView(), "Finance database", null)
+                    { Width = monitor.Dpi.ToLogical(area.Width), Height = monitor.Dpi.ToLogical(area.Height), ShowActivated = false, ShowInTaskbar = false };
+                WindowPlacer.Track(window, _ => start);
+                try
+                {
+                    window.Show();
+                    LayoutAuditWindows.Idle(window);
+                    var bounds = LayoutAuditWindows.Bounds(window);
+                    if (!area.Contains(bounds)) outside.Add($"a session window from {where} of {Describe(monitor)}: {Describe(bounds)} is outside {Describe(area)}");
+                    var dialog = new SettingsDialog("System", false, _ => { }, _ => { }, _ => { }) { Owner = window, ShowActivated = false };
+                    dialog.Show();
+                    LayoutAuditWindows.Idle(dialog);
+                    bounds = LayoutAuditWindows.Bounds(dialog);
+                    dialog.Close();
+                    if (!area.Contains(bounds)) outside.Add($"a dialog over that session window on {Describe(monitor)}: {Describe(bounds)} is outside {Describe(area)}");
+                }
+                finally
+                {
+                    window.Release();
+                }
+            }
+        }
+        Report("session windows outside their monitor's work area", outside);
+    }
+
+    /// <summary>
+    /// The same layouts for the windows that aren't dialogs: a session window opens inside, keeps a snapped size, fits after
+    /// its monitor is unplugged while it is maximised, and Go to stays on its owner's monitor wherever the owner's edge is.
+    /// </summary>
+    public static void SimulatedWindows()
+    {
+        // The frame Windows reports: the ordinary invisible border, then one left from before a restore, which isn't used.
+        var whole = new Rectangle(-8, 0, 976, 1048);
+        Check(MonitorLayout.VisibleBounds(whole, new Rectangle(0, 0, 960, 1040)) == new Rectangle(0, 0, 960, 1040), "a snapped window's visible frame");
+        Check(MonitorLayout.VisibleBounds(whole, new Rectangle(0, 0, 640, 480)) == whole && MonitorLayout.VisibleBounds(whole, default) == whole
+            && MonitorLayout.VisibleBounds(whole, new Rectangle(0, 0, 1920, 1040)) == whole, "a frame of another size isn't this window's");
+
+        var problems = new List<string>();
+        try
+        {
+            foreach (var (layoutName, monitors) in Layouts())
+            {
+                foreach (var monitor in monitors)
+                {
+                    Simulate(monitors);
+                    var area = monitor.WorkArea;
+                    var session = new SessionWindow(new SessionView(), "Finance database", null) { ShowActivated = false, ShowInTaskbar = false };
+                    WindowPlacer.Track(session, _ => new System.Drawing.Point(area.Right - 200, area.Bottom - 120));
+                    LayoutAuditWindows.AllowAnySize(session);
+                    try
+                    {
+                        session.Show();
+                        LayoutAuditWindows.Idle(session);
+                        void Inside(string when, params MonitorDescription[] any)
+                        {
+                            var seen = MonitorLayout.GetVisibleBounds(new System.Windows.Interop.WindowInteropHelper(session).Handle);
+                            if (!any.Any(item => item.WorkArea.Contains(seen))) problems.Add($"a session window, {layoutName}, {Describe(monitor)}, {when}: {Describe(seen)} is not inside one monitor");
+                        }
+                        // From a corner it belongs to the monitor that would hold most of it, which can be the next one.
+                        Inside("on opening", monitors);
+
+                        // Snapped to the left half: what a person sees fills the work area; Windows' invisible border hangs over it.
+                        var (bounds, visible) = (LayoutAuditWindows.Bounds(session), MonitorLayout.GetVisibleBounds(new System.Windows.Interop.WindowInteropHelper(session).Handle));
+                        var snapped = new Rectangle(area.Left - (visible.Left - bounds.Left), area.Top - (visible.Top - bounds.Top),
+                            area.Width / 2 + bounds.Width - visible.Width, area.Height + bounds.Height - visible.Height);
+                        LayoutAuditWindows.SetBounds(session, snapped);
+                        // This PC's own monitors may send their scale during the move, so the simulated one comes after it.
+                        LayoutAuditWindows.SetDpi(session, monitor.Dpi.Value);
+                        LayoutAuditWindows.SetBounds(session, snapped);
+                        LayoutAuditWindows.WorkAreaChanged(session);
+                        void Stays(string what, Rectangle expected)
+                        {
+                            var kept = LayoutAuditWindows.Bounds(session);
+                            if (new[] { kept.Left - expected.Left, kept.Top - expected.Top, kept.Width - expected.Width, kept.Height - expected.Height }.Any(change => Math.Abs(change) > 1))
+                                problems.Add($"{what}, {layoutName}, {Describe(monitor)}: {Describe(expected)} became {Describe(kept)}");
+                        }
+                        Stays("a snapped session window", snapped);
+                        session.WindowState = WindowState.Minimized;
+                        LayoutAuditWindows.Idle(session);
+                        session.WindowState = WindowState.Normal;
+                        LayoutAuditWindows.Idle(session);
+                        Stays("a snapped session window, minimised and restored", snapped);
+                        // Dropped partly off the monitor by the user: it comes back there too.
+                        var dropped = new Rectangle(area.Right - area.Width / 4, area.Bottom - area.Height / 4, area.Width / 2, area.Height / 2);
+                        LayoutAuditWindows.SetBounds(session, dropped);
+                        LayoutAuditWindows.SetDpi(session, monitor.Dpi.Value);
+                        LayoutAuditWindows.SetBounds(session, dropped);
+                        session.WindowState = WindowState.Minimized;
+                        LayoutAuditWindows.Idle(session);
+                        session.WindowState = WindowState.Normal;
+                        LayoutAuditWindows.Idle(session);
+                        Stays("a session window over the edge, minimised and restored", dropped);
+                        if (monitor == monitors[0]) continue;
+
+                        session.WindowState = WindowState.Maximized;
+                        LayoutAuditWindows.Idle(session);
+                        Simulate([monitors[0]]);
+                        LayoutAuditWindows.WorkAreaChanged(session);
+                        session.WindowState = WindowState.Normal;
+                        LayoutAuditWindows.Idle(session);
+                        Inside("restored after its monitor was unplugged", monitors[0]);
+                    }
+                    finally
+                    {
+                        session.Release();
+                    }
+                }
+
+                // Go to, over a window across the edge between the two monitors, mostly on one and then on the other.
+                foreach (var (most, other) in new[] { (monitors[0], monitors[1]), (monitors[1], monitors[0]) })
+                {
+                    Simulate(monitors);
+                    var shared = Rectangle.Intersect(Rectangle.Inflate(most.Bounds, 1, 1), Rectangle.Inflate(other.Bounds, 1, 1));
+                    var size = new System.Drawing.Size(Math.Min(1000, most.WorkArea.Width - 80), Math.Min(700, most.WorkArea.Height - 40));
+                    var centre = new System.Drawing.Point(shared.Left + shared.Width / 2, shared.Top + shared.Height / 2);
+                    // A third of it hangs over the edge that the monitors share.
+                    var start = shared.Width > shared.Height
+                        ? new System.Drawing.Point(centre.X - size.Width / 2, most.Bounds.Top < other.Bounds.Top ? centre.Y - size.Height * 2 / 3 : centre.Y - size.Height / 3)
+                        : new System.Drawing.Point(most.Bounds.Left < other.Bounds.Left ? centre.X - size.Width * 2 / 3 : centre.X - size.Width / 3, centre.Y - size.Height / 2);
+                    var owner = new Window { Content = new Grid(), ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual };
+                    LayoutAuditWindows.AllowAnySize(owner);
+                    CommandPalette? palette = null;
+                    try
+                    {
+                        owner.Show();
+                        LayoutAuditWindows.SetBounds(owner, new Rectangle(start, size));
+                        LayoutAuditWindows.Idle(owner);
+                        PaletteItem[] items = [.. Enumerable.Range(1, 60).Select(index => new PaletteItem(PaletteItemKind.Command, $"Command {index:00}", null, "", "Command", null, () => { }, [], true))];
+                        palette = new CommandPalette(items, 0) { Owner = owner, ShowActivated = false };
+                        var moves = 0;
+                        palette.LocationChanged += (_, _) =>
+                        {
+                            if (++moves == 60) palette.Close();
+                        };
+                        palette.PlaceOver((FrameworkElement)owner.Content);
+                        palette.Show();
+                        LayoutAuditWindows.Idle(palette);
+                        var where = $"{layoutName}, over a window mostly on {Describe(most)}";
+                        if (moves >= 60)
+                        {
+                            problems.Add($"Go to, {where}, moves back and forth");
+                            continue;
+                        }
+                        var opened = LayoutAuditWindows.Bounds(palette);
+                        if (!most.WorkArea.Contains(opened)) problems.Add($"Go to, {where}: {Describe(opened)} is outside {Describe(most.WorkArea)}");
+                        ((TextBox)palette.FindName("QueryBox")).Text = "Command 07";
+                        LayoutAuditWindows.Idle(palette);
+                        var shorter = LayoutAuditWindows.Bounds(palette);
+                        if (!most.WorkArea.Contains(shorter)) problems.Add($"Go to, {where}, with one result: {Describe(shorter)} is outside {Describe(most.WorkArea)}");
+                    }
+                    finally
+                    {
+                        palette?.Close();
+                        owner.Close();
+                    }
+                }
+            }
+        }
+        finally
+        {
+            MonitorLayout.Simulated = null;
+        }
+        Report("problems with windows that aren't dialogs in a simulated layout", problems);
+    }
+
+    /// <summary>
+    /// A dialog opened while a session's own window is in use belongs to that window, wherever the code that opens it is.
+    /// Two windows stay with the main window on purpose: Go to, which is placed over it, and the backup, which isn't modal.
+    /// </summary>
+    public static void DialogOwners()
+    {
+        var folder = Path.Combine(ReadmeChecks.RepositoryRoot(), "src", "RDPlex", "MainWindow");
+        var toMain = Directory.GetFiles(folder, "MainWindow*.cs")
+            .SelectMany(file => File.ReadAllLines(file).Select((line, index) => (File: Path.GetFileName(file), Line: index + 1, Text: line)))
+            .Where(item => System.Text.RegularExpressions.Regex.IsMatch(item.Text, @"\bOwner = this\b"))
+            .Select(item => item.File).ToArray();
+        Check(toMain.SequenceEqual(["MainWindow.Commands.cs", "MainWindow.WorkspaceBackup.cs"]),
+            $"only Go to and the backup are owned by the main window by name; the others use DialogOwner: {string.Join(", ", toMain)}");
+    }
+
+    // ----- What is in them -----
+
+    /// <summary>Every dialog with nothing, ordinary and very long content, at every scale, at its smallest, default and largest size.</summary>
+    public static void Dialogs()
+    {
+        var folder = Directory.CreateTempSubdirectory("rdplex-layout-");
+        var problems = new List<string>();
+        try
+        {
+            foreach (var amount in Enum.GetValues<Amount>())
+            {
+                foreach (var (name, create) in Surfaces(folder.FullName, amount))
+                {
+                    var window = create();
+                    window.ShowActivated = false;
+                    window.ShowInTaskbar = false;
+                    window.WindowStartupLocation = WindowStartupLocation.Manual;
+                    LayoutAuditWindows.AllowAnySize(window);
+                    try
+                    {
+                        MonitorLayout.Simulated = new(OneScreen(96), _ => { });
+                        window.Show();
+                        LayoutAuditWindows.Idle(window);
+                        Audit(window, name, amount, problems);
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
+                }
+            }
+        }
+        finally
+        {
+            MonitorLayout.Simulated = null;
+            folder.Delete(recursive: true);
+        }
+        // A fault that was fixed leaves the list, so the list can't hide the next one.
+        problems.AddRange(Waiting.Where(item => !Found.Contains(item)).Select(item => $"{item.Surface} no longer has '{item.Rule}': take it off the waiting list"));
+        Report("layout problems", problems);
+    }
+
+    /// <summary>A 1920 x 1080 screen at a scale, whatever the PC running the checks has.</summary>
+    private static MonitorDescription[] OneScreen(int dpi) => [new(new(0, 0, 1920, 1080), new(0, 0, 1920, 1032), new Dpi(dpi), true)];
+
+    private static void Audit(Window window, string name, Amount amount, List<string> problems)
+    {
+        var (width, height) = (window.Width, window.Height);
+        var fixedSize = window.ResizeMode is ResizeMode.NoResize or ResizeMode.CanMinimize;
+        foreach (var dpi in Scales)
+        {
+            // The largest size is a 1920 x 1080 screen's work area at this scale; the height limit every dialog has applies.
+            var (screenWidth, screenHeight) = (1920 * 96d / dpi, 1032 * 96d / dpi);
+            MonitorLayout.Simulated = new(OneScreen(dpi), _ => { });
+            LayoutAuditWindows.SetDpi(window, dpi);
+            LayoutAuditWindows.WorkAreaChanged(window);
+            foreach (var size in fixedSize ? ["default"] : new[] { "default", "smallest", "largest" })
+            {
+                window.MaxHeight = screenHeight;
+                if (!fixedSize)
+                {
+                    (window.Width, window.Height) = size switch
+                    {
+                        "smallest" => (window.MinWidth, window.MinHeight),
+                        "largest" => (screenWidth, screenHeight),
+                        _ => (Math.Min(width, screenWidth), Math.Min(height, screenHeight))
+                    };
+                }
+                LayoutAuditWindows.Idle(window);
+                if (System.Windows.Media.VisualTreeHelper.GetDpi(window).PixelsPerInchX != dpi)
+                {
+                    // This PC's own monitor under the window sent its scale.
+                    LayoutAuditWindows.SetDpi(window, dpi);
+                    LayoutAuditWindows.Idle(window);
+                    Check(System.Windows.Media.VisualTreeHelper.GetDpi(window).PixelsPerInchX == dpi, $"{name} is measured at {dpi * 100 / 96}%");
+                }
+                // A form fits without scrolling at its default size up to 150%; a list of unknown length may scroll.
+                var pagesMustFit = size == "default" && dpi <= 144 && amount != Amount.Long && !LongResults.Contains(name);
+                problems.AddRange(LayoutAudit.Problems((FrameworkElement)window.Content, pagesMustFit)
+                    .Where(problem => !IsWaiting(name, problem))
+                    .Select(problem => $"{name} ({amount} content, {dpi * 100 / 96}%, {size} size): {problem}"));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Known faults that wait for the dialog's new pages (Phase 10 Part 3), by rule. A fault that isn't here fails; the list
+    /// must be empty before a release.
+    /// </summary>
+    private static readonly (string Surface, string Rule)[] Waiting =
+    [
+        ("Connection editor", "the page scrolls"), ("Connection editor", "label beside its field"),
+        ("Edit selected connections", "the page scrolls"), ("Add several connections", "the page scrolls"), ("Export connections", "the page scrolls"),
+        ("Settings", "the page scrolls")
+    ];
+
+    private static readonly HashSet<(string Surface, string Rule)> Found = [];
+
+    private static bool IsWaiting(string surface, string problem)
+    {
+        var item = Waiting.FirstOrDefault(item => item.Surface == surface && problem.StartsWith(item.Rule, StringComparison.Ordinal));
+        if (item.Surface is null) return false;
+        Found.Add(item);
+        return true;
+    }
+
+    /// <summary>Long results: their length is unknown, so they scroll while their summary and buttons stay in view.</summary>
+    private static readonly string[] LongResults = ["Keyboard shortcuts", "Connection security"];
+
+    internal static (string Name, Func<Window> Create)[] Surfaces(string folder, Amount amount)
+    {
+        if (amount == Amount.Typical) return DialogTemplateChecks.Dialogs(folder);
+
+        var text = amount == Amount.Long;
+        var longName = "Melbourne disaster recovery reporting database server, second instance (read only)";
+        var longGroup = "Asia Pacific/Australia/New South Wales/Sydney/Data centre two/Production/Database servers";
+        ConnectionProfile[] profiles = text
+            ? [.. Enumerable.Range(1, 40).Select(index => new ConnectionProfile
+            {
+                Name = $"{longName} {index}",
+                Host = $"reporting-database-replica-{index:00}.production.sydney.apac.corporate.example.com",
+                Username = "CORPORATE-SERVICES\\administrator.reporting.database",
+                Group = $"{longGroup}/{index}",
+                Tags = [.. Enumerable.Range(1, 12).Select(tag => $"maintenance window {tag}")],
+                Notes = string.Join(Environment.NewLine, Enumerable.Repeat("Restart the reporting service after a failover.", 20))
+            })]
+            : [];
+        var groups = profiles.Select(profile => profile.Group).ToArray();
+        var templates = profiles.Take(12).Select(profile => new ConnectionTemplate(Guid.NewGuid(), profile.Name, 3390, profile.Group)).ToArray();
+        var views = profiles.Take(12).Select(profile => new SavedView(Guid.NewGuid(), profile.Name, $"group:\"{profile.Group}\" tag:\"maintenance window 1\"", ConnectionListMode.All)).ToArray();
+        var one = profiles.FirstOrDefault() ?? new ConnectionProfile { Name = "A", Host = "a.example.test", Group = "" };
+        ConnectionProfile[] some = profiles.Length > 0 ? profiles : [one];
+        var message = text ? string.Join(" ", Enumerable.Repeat("The computer didn't answer, so nothing was changed. Check its name and try again.", 6)) : "Nothing was changed.";
+        return
+        [
+            ("Message", () => ChoiceDialog.CreateMessage(text ? $"{longName} couldn't be opened because its settings changed" : "Done", message,
+                ChoiceDialogKind.Error, text ? string.Join(Environment.NewLine, Enumerable.Repeat(message, 5)) : null)),
+            ("Confirmation", () => new ChoiceDialog(text ? $"Save changes to {longName}?" : "Save?", message,
+                [new("Save; keep session", "Save and keep the session", true), new("Save & reconnect", "Save and reconnect"), new("Cancel", "Cancel the change")])),
+            ("Quick Connect", () => new QuickConnectDialog()),
+            ("Connection editor", () => new ProfileDialog(text ? one : null, profiles, templates: text ? null : templates)),
+            ("Edit selected connections", () => new BulkEditDialog(some, groups)),
+            ("Move to group", () => new MoveToGroupDialog(some, GroupPath.Tree(groups))),
+            ("Add several connections", () => new AddSeveralDialog(GroupPath.Tree(groups))),
+            ("Export connections", () => new ExportDialog(some, some)),
+            ("Review import", () => new ProfileReviewDialog(ProfileChangePlan.Import([], some))),
+            ("Restore profiles", () => new ProfileReviewDialog([], _ => throw new InvalidOperationException("No synthetic recovery point."))),
+            ("Saved views", () => new SavedViewsDialog(new SavedViewStore(Path.Combine(folder, $"views-{amount}.json")), views, "",
+                ConnectionListMode.All, views.FirstOrDefault()?.Id, groups, [], [])),
+            ("Saved view editor", () => new SavedViewEditorDialog(text ? "Edit saved view" : "Save current view",
+                views.FirstOrDefault() ?? new SavedView(Guid.NewGuid(), "", "", ConnectionListMode.All), views, groups, [])),
+            ("Filters", () => new SearchFiltersDialog(groups, [])),
+            ("Manage tags", () => new TagManagerDialog(some, (_, _) => false)),
+            ("Template editor", () => new TemplateEditorDialog("New template", templates)),
+            ("Templates", () => new TemplateManagerDialog(new TemplateStore(Path.Combine(folder, $"templates-{amount}.json")), templates, text ? 12 : 0))
+        ];
+    }
+
+    // ----- Reporting -----
+
+    private static string Describe(MonitorDescription monitor) => $"the {monitor.Bounds.Width}x{monitor.Bounds.Height} monitor at {monitor.Dpi.Percent}%";
+
+    private static string Describe(Rectangle rectangle) => $"({rectangle.Left}, {rectangle.Top}) {rectangle.Width}x{rectangle.Height}";
+
+    /// <summary>Every problem goes to the log, grouped; the failure itself keeps to the first few.</summary>
+    private static void Report(string what, List<string> problems)
+    {
+        if (problems.Count == 0) return;
+        foreach (var problem in problems) Console.WriteLine($"  LAYOUT {problem}");
+        throw new InvalidOperationException($"{problems.Count} {what}: {string.Join(" | ", problems.Take(4))}");
+    }
+
+    private static void Check(bool okay, string scenario)
+    {
+        if (!okay) throw new InvalidOperationException(scenario);
+    }
+}

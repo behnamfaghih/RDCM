@@ -57,7 +57,7 @@ public partial class MainWindow
     {
         var selected = SelectedProfiles;
         if (selected.Count < 2 || !CanModifyProfiles()) return;
-        var dialog = new BulkEditDialog(selected, Profiles.Select(profile => profile.Group)) { Owner = this };
+        var dialog = new BulkEditDialog(selected, Profiles.Select(profile => profile.Group)) { Owner = DialogOwner };
         if (dialog.ShowDialog() != true || dialog.Edit is not { IsEmpty: false } edit) return;
         var ids = selected.Select(profile => profile.Id).ToArray();
         ReviewBulkChange(() => _store.PreviewBulkEdit(Profiles, ids, edit), "Edit unavailable");
@@ -122,7 +122,7 @@ public partial class MainWindow
     {
         if (BulkConnectPrompt is { } prompt) return prompt(count);
         var dialog = CreateBulkConnectDialog(count, what);
-        dialog.Owner = this;
+        dialog.Owner = DialogOwner;
         return dialog.ShowDialog() == true && dialog.SelectedChoice == 0;
     }
 
@@ -221,7 +221,7 @@ public partial class MainWindow
     {
         var selected = SelectedProfiles;
         if (selected.Count == 0 || !CanModifyProfiles()) return;
-        var dialog = new MoveToGroupDialog(selected, GroupPath.Tree(Profiles.Select(profile => profile.Group))) { Owner = this };
+        var dialog = new MoveToGroupDialog(selected, GroupPath.Tree(Profiles.Select(profile => profile.Group))) { Owner = DialogOwner };
         if (dialog.ShowDialog() != true || dialog.Group is not { } group) return;
         var ids = selected.Select(profile => profile.Id).ToArray();
         ReviewBulkChange(() => _store.PreviewMoveToGroup(Profiles, ids, group), "Move unavailable");
@@ -373,7 +373,7 @@ public partial class MainWindow
     {
         try
         {
-            var review = new ProfileReviewDialog(preview()) { Owner = this };
+            var review = new ProfileReviewDialog(preview()) { Owner = DialogOwner };
             if (review.ShowDialog() == true && review.Plan is { CanApply: true } plan)
             {
                 ApplyBulkChange(plan);
@@ -381,15 +381,15 @@ public partial class MainWindow
         }
         catch (ArgumentException exception)
         {
-            ChoiceDialog.ShowMessage(this, unavailableTitle, exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, unavailableTitle, exception.Message, ChoiceDialogKind.Warning);
         }
         catch (ProfileSourceChangedException exception)
         {
-            ChoiceDialog.ShowMessage(this, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
         {
-            ChoiceDialog.ShowMessage(this, unavailableTitle,
+            ChoiceDialog.ShowMessage(DialogOwner, unavailableTitle,
                 "The current profiles could not be read or verified. Check file access and try again.", ChoiceDialogKind.Warning);
         }
     }
@@ -399,7 +399,7 @@ public partial class MainWindow
         // The list must still be the one that was reviewed; otherwise nothing is written.
         if (Profiles.Count != plan.Before.Count || Profiles.Where((profile, index) => profile.Id != plan.Before[index].Id).Any())
         {
-            ChoiceDialog.ShowMessage(this, "Profiles changed",
+            ChoiceDialog.ShowMessage(DialogOwner, "Profiles changed",
                 "The connection list changed while you were reviewing. Nothing was saved. Select the connections and try again.",
                 ChoiceDialogKind.Warning);
             return;
@@ -414,17 +414,17 @@ public partial class MainWindow
         }
         catch (ProfileSourceChangedException exception)
         {
-            ChoiceDialog.ShowMessage(this, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
             return;
         }
         catch (NotSupportedException exception)
         {
-            ChoiceDialog.ShowMessage(this, "Profile change could not be saved", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Profile change could not be saved", exception.Message, ChoiceDialogKind.Warning);
             return;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
         {
-            ChoiceDialog.ShowMessage(this, "Profile change could not be saved",
+            ChoiceDialog.ShowMessage(DialogOwner, "Profile change could not be saved",
                 "RDPlex could not save the profiles and their recovery point. Check file access and free disk space, then try again.",
                 ChoiceDialogKind.Error);
             return;

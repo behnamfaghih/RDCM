@@ -23,7 +23,7 @@ public partial class SavedViewEditorDialog : Window
         InitializeComponent();
         Title = title;
         ThemeManager.TrackWindow(this);
-        MonitorLayout.LimitHeightToMonitorWorkArea(this);
+        WindowPlacer.TrackDialog(this);
         ViewNameBox.Text = seed.Name;
         ViewSearchBox.Text = seed.Search;
         ViewModeBox.ItemsSource = Enum.GetValues<ConnectionListMode>()

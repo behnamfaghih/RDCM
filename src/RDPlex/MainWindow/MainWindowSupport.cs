@@ -29,13 +29,13 @@ public partial class MainWindow
         try
         {
             var store = new TemplateStore(_templateStore.WorkspaceFilePath);
-            var dialog = new TemplateManagerDialog(store, store.Load(), selected.Count) { Owner = this };
+            var dialog = new TemplateManagerDialog(store, store.Load(), selected.Count) { Owner = DialogOwner };
             dialog.ShowDialog();
             apply = dialog.ApplyRequested;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
         {
-            ChoiceDialog.ShowMessage(this, "Templates unavailable", TemplateManagerDialog.TemplateError(exception), ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Templates unavailable", TemplateManagerDialog.TemplateError(exception), ChoiceDialogKind.Warning);
             return;
         }
         if (apply is not null) ApplyTemplateToSelected(apply, selected);
@@ -107,7 +107,7 @@ public partial class MainWindow
         try
         {
             var plan = jsonExport ? _store.PreviewImport(Profiles, paths[0]) : _store.PreviewRdpImport(Profiles, paths);
-            var preview = new ProfileReviewDialog(plan) { Owner = this };
+            var preview = new ProfileReviewDialog(plan) { Owner = DialogOwner };
             // Apply what was reviewed, including each Skip, Add or Add as copy choice; it keeps the reviewed revision.
             if (preview.ShowDialog() == true && preview.Plan is { CanApply: true } reviewed)
             {
@@ -116,20 +116,20 @@ public partial class MainWindow
         }
         catch (ProfileSourceChangedException exception)
         {
-            ChoiceDialog.ShowMessage(this, "Import unavailable", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Import unavailable", exception.Message, ChoiceDialogKind.Warning);
         }
         catch (InvalidDataException exception)
         {
-            ChoiceDialog.ShowMessage(this, "Import unavailable", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Import unavailable", exception.Message, ChoiceDialogKind.Warning);
         }
         catch (JsonException)
         {
-            ChoiceDialog.ShowMessage(this, "Import unavailable",
+            ChoiceDialog.ShowMessage(DialogOwner, "Import unavailable",
                 "The selected file is not a valid RDPlex profile export.", ChoiceDialogKind.Warning);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            ChoiceDialog.ShowMessage(this, "Import unavailable",
+            ChoiceDialog.ShowMessage(DialogOwner, "Import unavailable",
                 "The selected file or the current profiles could not be read. Check file access and try again.",
                 ChoiceDialogKind.Warning);
         }
@@ -141,12 +141,12 @@ public partial class MainWindow
     private void AddSeveral()
     {
         if (!CanModifyProfiles()) return;
-        var dialog = new AddSeveralDialog(GroupPath.Tree(Profiles.Select(profile => profile.Group))) { Owner = this };
+        var dialog = new AddSeveralDialog(GroupPath.Tree(Profiles.Select(profile => profile.Group))) { Owner = DialogOwner };
         if (dialog.ShowDialog() != true) return;
         try
         {
             var review = new ProfileReviewDialog(_store.PreviewAddSeveral(Profiles, dialog.Entries, dialog.Group, dialog.Username))
-                { Owner = this };
+                { Owner = DialogOwner };
             if (review.ShowDialog() == true && review.Plan is { CanApply: true } reviewed)
             {
                 ApplyReviewedProfileChange(reviewed);
@@ -154,11 +154,11 @@ public partial class MainWindow
         }
         catch (ProfileSourceChangedException exception)
         {
-            ChoiceDialog.ShowMessage(this, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
         {
-            ChoiceDialog.ShowMessage(this, "Add unavailable",
+            ChoiceDialog.ShowMessage(DialogOwner, "Add unavailable",
                 "The current profiles could not be read or verified. Check file access and try again.", ChoiceDialogKind.Warning);
         }
     }
@@ -172,19 +172,19 @@ public partial class MainWindow
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            ChoiceDialog.ShowMessage(this, "Restore unavailable",
+            ChoiceDialog.ShowMessage(DialogOwner, "Restore unavailable",
                 "RDPlex could not read the recovery point folder. Check file access and try again.", ChoiceDialogKind.Warning);
             return;
         }
         if (points.Count == 0)
         {
-            ChoiceDialog.ShowMessage(this, "Restore connection profiles",
+            ChoiceDialog.ShowMessage(DialogOwner, "Restore connection profiles",
                 "Apply an import, restore, or inventory-wide tag change to create a recovery point.",
                 ChoiceDialogKind.Information);
             return;
         }
 
-        var preview = new ProfileReviewDialog(points, point => _store.PreviewRestore(Profiles, point)) { Owner = this };
+        var preview = new ProfileReviewDialog(points, point => _store.PreviewRestore(Profiles, point)) { Owner = DialogOwner };
         if (preview.ShowDialog() == true && preview.Plan is { } plan)
         {
             ApplyReviewedProfileChange(plan);
@@ -202,17 +202,17 @@ public partial class MainWindow
         }
         catch (ProfileSourceChangedException exception)
         {
-            ChoiceDialog.ShowMessage(this, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Profiles changed", exception.Message, ChoiceDialogKind.Warning);
             return;
         }
         catch (NotSupportedException exception)
         {
-            ChoiceDialog.ShowMessage(this, "Profile change could not be saved", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Profile change could not be saved", exception.Message, ChoiceDialogKind.Warning);
             return;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
         {
-            ChoiceDialog.ShowMessage(this, "Profile change could not be saved",
+            ChoiceDialog.ShowMessage(DialogOwner, "Profile change could not be saved",
                 "RDPlex could not save the profiles and their recovery point. Check file access and free disk space, then try again.",
                 ChoiceDialogKind.Error);
             return;
@@ -268,7 +268,7 @@ public partial class MainWindow
     private void Export_Click(object sender, RoutedEventArgs e)
     {
         if (DemoFilesUnavailable()) return;
-        var choice = new ExportDialog(Profiles.ToArray(), SelectedProfilesOnScreen) { Owner = this };
+        var choice = new ExportDialog(Profiles.ToArray(), SelectedProfilesOnScreen) { Owner = DialogOwner };
         if (choice.ShowDialog() != true) return;
         var chosen = choice.Chosen;
         if ((ExportPathPrompt is { } prompt ? prompt(choice.Format) : AskExportPath(choice.Format)) is not { } path) return;
@@ -279,7 +279,7 @@ public partial class MainWindow
         }
         if (IsWorkspaceFile(path))
         {
-            ChoiceDialog.ShowMessage(this, "Export unavailable",
+            ChoiceDialog.ShowMessage(DialogOwner, "Export unavailable",
                 "Choose a different file. RDPlex uses this file for its own saved data.", ChoiceDialogKind.Warning);
             return;
         }
@@ -292,7 +292,7 @@ public partial class MainWindow
         }
         catch (InvalidDataException exception)
         {
-            ChoiceDialog.ShowMessage(this, "Export failed", exception.Message, ChoiceDialogKind.Warning);
+            ChoiceDialog.ShowMessage(DialogOwner, "Export failed", exception.Message, ChoiceDialogKind.Warning);
         }
         catch (IOException exception)
         {
@@ -312,7 +312,7 @@ public partial class MainWindow
     {
         if (chosen.Any(profile => IsWorkspaceFile(Path.Combine(folder, RdpFileExport.BaseName(profile.Name) + ".rdp"))))
         {
-            ChoiceDialog.ShowMessage(this, "Export unavailable",
+            ChoiceDialog.ShowMessage(DialogOwner, "Export unavailable",
                 "Choose a different folder. RDPlex uses this folder for its own saved data.", ChoiceDialogKind.Warning);
             return;
         }
@@ -326,7 +326,7 @@ public partial class MainWindow
         const int listed = 10;
         var lines = failed.Take(listed).Select(result => $"• {result.Profile.Name}: {result.Error}")
             .Concat(failed.Length > listed ? [$"• and {failed.Length - listed} more"] : []);
-        ChoiceDialog.ShowMessage(this, "Some files weren't written",
+        ChoiceDialog.ShowMessage(DialogOwner, "Some files weren't written",
             $"RDPlex wrote {written} of {results.Count} .rdp files to {folder}. These connections have no file:\n\n{string.Join("\n", lines)}",
             ChoiceDialogKind.Warning);
     }

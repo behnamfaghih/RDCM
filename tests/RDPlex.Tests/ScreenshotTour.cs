@@ -95,7 +95,7 @@ internal static class ScreenshotTour
     }
 
     /// <summary>The demo data set through RDCM's own JSON import, then the saved views, pins, favourites and recents.</summary>
-    private static void Seed(string folder, string demoData)
+    internal static void Seed(string folder, string demoData)
     {
         var store = new ProfileStore(Path.Combine(folder, "connections.json"));
         // As RDCM does: the import is reviewed against the inventory it loaded (here an empty one).
@@ -545,7 +545,7 @@ internal static class ScreenshotTour
         }
     }
 
-    private static Drawing.Bitmap Capture(IntPtr handle)
+    internal static Drawing.Bitmap Capture(IntPtr handle)
     {
         var (outer, frame) = Bounds(handle);
         using var whole = new Drawing.Bitmap(outer.Width, outer.Height, Drawing.Imaging.PixelFormat.Format24bppRgb);
@@ -658,7 +658,7 @@ internal static class ScreenshotTour
         Console.WriteLine("SHOT social-preview.png 1280 x 640");
     }
 
-    private static string RepositoryRoot()
+    internal static string RepositoryRoot()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {

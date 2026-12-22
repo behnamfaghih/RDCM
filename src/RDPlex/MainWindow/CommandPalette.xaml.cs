@@ -93,11 +93,8 @@ public partial class CommandPalette : Window
         MaxHeight = monitor.Dpi.ToLogical(monitor.WorkArea.Height);
         var topCenter = anchor.PointToScreen(new Point(anchor.ActualWidth / 2, 8));
 
-        // Move the HWND onto the owner's monitor before measuring, then clamp the sized window.
-        void Position() => MonitorLayout.PositionAtTopCenter(this, monitor.WorkArea, topCenter);
-        SourceInitialized += (_, _) => Position();
-        Loaded += (_, _) => Position();
-        SizeChanged += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, Position);
+        // It stays centred there while its list grows and shrinks.
+        WindowPlacer.Track(this, size => new((int)Math.Round(topCenter.X) - size.Width / 2, (int)Math.Round(topCenter.Y)), keepPosition: true);
     }
 
     private void UpdateResults()

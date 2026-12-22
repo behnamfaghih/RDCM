@@ -65,7 +65,7 @@ public partial class ProfileReviewDialog : Window
     {
         InitializeComponent();
         ThemeManager.TrackWindow(this);
-        MonitorLayout.LimitHeightToMonitorWorkArea(this);
+        WindowPlacer.TrackDialog(this);
         Title = restore ? "Restore connection profiles" : "Review profile import";
         DescriptionText.Text = restore
             ? "RDPlex saves your current profiles before restoring. Removed profiles leave Favourites and Recent. Open sessions stay connected."

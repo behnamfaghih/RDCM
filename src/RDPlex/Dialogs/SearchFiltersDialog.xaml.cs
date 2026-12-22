@@ -11,7 +11,7 @@ public partial class SearchFiltersDialog : Window
     {
         InitializeComponent();
         ThemeManager.TrackWindow(this);
-        MonitorLayout.LimitHeightToMonitorWorkArea(this);
+        WindowPlacer.TrackDialog(this);
         FilterGroupBox.ItemsSource = groups;
         FilterTagBox.ItemsSource = tags;
         Loaded += (_, _) => FilterGroupBox.Focus();

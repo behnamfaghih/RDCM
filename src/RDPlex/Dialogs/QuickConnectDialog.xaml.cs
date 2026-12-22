@@ -12,7 +12,7 @@ public partial class QuickConnectDialog : Window
     {
         InitializeComponent();
         ThemeManager.TrackWindow(this);
-        MonitorLayout.LimitHeightToMonitorWorkArea(this);
+        WindowPlacer.TrackDialog(this);
         Loaded += (_, _) => ComputerBox.Focus();
     }
 

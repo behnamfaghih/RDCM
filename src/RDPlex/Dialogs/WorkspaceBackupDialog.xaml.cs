@@ -29,9 +29,7 @@ public partial class WorkspaceBackupDialog : Window
         InitializeComponent();
         _plaintextNotice = PlaintextWarning.Text;
         ThemeManager.TrackWindow(this);
-        MonitorLayout.LimitHeightToMonitorWorkArea(this);
-        ContentRendered += (_, _) => MonitorLayout.KeepInsideMonitorWorkArea(this);
-        DpiChanged += (_, _) => Dispatcher.InvokeAsync(() => MonitorLayout.KeepInsideMonitorWorkArea(this), DispatcherPriority.Loaded);
+        WindowPlacer.TrackDialog(this);
         Loaded += Prepare;
     }
 

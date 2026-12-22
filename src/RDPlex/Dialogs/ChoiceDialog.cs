@@ -37,10 +37,10 @@ public sealed class ChoiceDialog : Window
         Style = (Style)Application.Current.FindResource("AppWindowStyle");
         Width = 460;
         SizeToContent = SizeToContent.Height;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
         ThemeManager.TrackWindow(this);
+        WindowPlacer.TrackDialog(this);
 
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -147,10 +147,6 @@ public sealed class ChoiceDialog : Window
         if (owner is { IsVisible: true })
         {
             dialog.Owner = owner;
-        }
-        else
-        {
-            MonitorLayout.CenterOnMonitorWithCursor(dialog);
         }
         dialog.ShowDialog();
     }
