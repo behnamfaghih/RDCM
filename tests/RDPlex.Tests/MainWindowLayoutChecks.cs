@@ -27,7 +27,7 @@ internal static class MainWindowLayoutChecks
     private static readonly (string Element, string Name)[] KeptNames =
     [
         ("NewButton", "Create new connection"),
-        ("CommandPaletteButton", "Open command palette"),
+        ("CommandPaletteButton", "Go to…"),
         ("ListRemoveMenuItem", "Remove selected connection"),
         ("ImportMenuItem", "Import connections"),
         ("ExportMenuItem", "Export connections"),

@@ -318,7 +318,7 @@ public partial class MainWindow
         // View
         _commands.Add(new AppCommand
         {
-            Id = "view.palette", Title = "Command palette", Category = ViewCategory, Icon = "\uE721",
+            Id = "view.palette", Title = "Go to…", Category = ViewCategory, Icon = "\uE721",
             Shortcut = new(Key.P, ModifierKeys.Control | ModifierKeys.Shift), ShowInPalette = false,
             Execute = () => ShowCommandPalette()
         });

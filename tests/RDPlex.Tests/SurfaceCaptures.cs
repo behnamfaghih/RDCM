@@ -188,10 +188,15 @@ internal static class SurfaceCaptures
     {
         var data = Directory.CreateDirectory(Path.Combine(folder, Guid.NewGuid().ToString("N"))).FullName;
         var settings = new AppSettingsStore(Path.Combine(data, "settings.json"));
-        // A main window applies its own theme when it's made, so it gets the one that is measured or pictured now.
+        // A main window applies its own theme when it's made. It gets the one in use now, and then every colour is put back,
+        // because a check may have set the application's colours itself.
         var dark = ((System.Windows.Media.SolidColorBrush)Application.Current.Resources["WindowBackground"]).Color == ThemeManager.GetPalette("Dark")["WindowBackground"];
         settings.Save(new AppSettings { Appearance = dark ? "Dark" : "Light" });
+        ResourceDictionary[] dictionaries = [Application.Current.Resources, ThemeManager.SelectionColors];
+        var before = dictionaries.Select(dictionary => dictionary.Keys.Cast<object>().ToDictionary(key => key, key => dictionary[key])).ToArray();
         var main = new MainWindow(new ProfileStore(Path.Combine(data, "connections.json")), settings);
+        for (var index = 0; index < dictionaries.Length; index++)
+            foreach (var (key, value) in before[index]) dictionaries[index][key] = value;
         return [.. ((CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(main)!).Commands];
     }
 

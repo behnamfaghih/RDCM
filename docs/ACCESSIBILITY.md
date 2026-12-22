@@ -4,7 +4,7 @@ RDPlex aims to make connection management usable with keyboard navigation and Wi
 
 ## Using RDPlex
 
-- Press `F1` for keyboard shortcuts. The list takes focus so you can use `Page Down` and `Page Up` immediately. `Tab` moves to **Close**. Press `Esc` to return to the previous window. Use `Ctrl+Shift+P` for the command palette.
+- Press `F1` for keyboard shortcuts. The list takes focus so you can use `Page Down` and `Page Up` immediately. `Tab` moves to **Close**. Press `Esc` to return to the previous window. Use `Ctrl+Shift+P` for **Go to…**.
 - RDPlex respects Windows High Contrast and adapts its interface to each monitor’s display scaling. [Display scaling](USER-GUIDE.md#monitors-with-different-scaling)
 - Pinned saved views are named buttons in a group named "Pinned saved views": one Tab stop, arrow keys between them, Enter or Space to open, and **Unpin** on each one's context menu (Menu key or Shift+F10). Each button's help text says what the view shows. In **Saved views…**, **Pin** / **Unpin** (`Alt+P`) acts on the selected view and the status line announces the change; at 10 pins it's unavailable and its help text says why. Not yet verified: Narrator, High Contrast, and 100% and 175% monitors.
 - While you search the connection list, each row's matched text is bold on a highlight background, so it isn't shown by colour alone; the match colours reach 4.5:1 in Light and Dark, and High Contrast uses the system Highlight and HighlightText colours. The row's text and accessible name don't change. Not yet verified: what Narrator reads in a highlighted row, a live High Contrast theme, and 100% and 175% monitors.

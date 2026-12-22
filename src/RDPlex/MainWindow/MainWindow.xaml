@@ -386,7 +386,7 @@
             <Button x:Name="CommandPaletteButton" Style="{StaticResource IconButton}" Width="32" Height="32" Margin="4,0,0,0"
                     local:UiAssist.Icon="&#xE721;" Click="CommandPalette_Click"
                     ToolTip="Go to a connection, open session, or command (Ctrl+Shift+P)"
-                    AutomationProperties.Name="Open command palette"
+                    AutomationProperties.Name="Go to…"
                     AutomationProperties.AcceleratorKey="Ctrl+Shift+P" />
         </StackPanel>
 
