@@ -108,7 +108,6 @@ internal static class BulkConnectChecks
             changes.AddValueChanged(status, Hear);
             command.Execute();
             Idle(window);
-            changes.RemoveValueChanged(status, Hear);
             Require(window.Tabs.Count == 2 && TabOf("Web 1") is { } web1 && ReferenceEquals(tabs.SelectedItem, web1.Container) &&
                     said.Contains("Opened 2 tabs for 2 selected connections."),
                 $"Both open, the first in the list is shown ({window.Tabs.Count} tabs; {status.Text}).");
@@ -145,12 +144,13 @@ internal static class BulkConnectChecks
             Require(RaiseContextMenu(header, keyboard: false) && header.ContextMenu is { IsOpen: true, Placement: PlacementMode.MousePoint },
                 "A right-click on the header opens the group menu at the pointer.");
             var item = header.ContextMenu!.Items.OfType<MenuItem>().Single();
+            said.Clear();
             ((IInvokeProvider)new MenuItemAutomationPeer(item).GetPattern(PatternInterface.Invoke)!).Invoke();
             Idle(window);
             Require(asked.Count == 0 && declined.SequenceEqual(new[] { "Prod DB" }) && window.Tabs.Count == 3 &&
                     TabOf("Lab one") is { } labOne && ReferenceEquals(tabs.SelectedItem, labOne.Container) && TabOf("Prod DB") is null &&
-                    status.Text == "Opened 1 tab for the Lab group, 2 already open, 1 not connected." && header.ContextMenu!.IsOpen == false,
-                $"The group opens what isn't open, asks about Production, and shows its first ({status.Text}; asked {asked.Count}; " +
+                    said.Contains("Opened 1 tab for the Lab group, 2 already open, 1 not connected.") && header.ContextMenu!.IsOpen == false,
+                $"The group opens what isn't open, asks about Production, and shows its first ({string.Join(" | ", said)}; asked {asked.Count}; " +
                 $"shown {window.Tabs.FirstOrDefault(tab => ReferenceEquals(tabs.SelectedItem, tab.Container))?.Identity.Name}).");
             Require(!RaiseContextMenu(row, keyboard: false),
                 "A connection row keeps the connection menu: the group menu is only on headers.");
@@ -167,11 +167,13 @@ internal static class BulkConnectChecks
             window.Profiles.Add(Profile("Aardvark", "Bulk"));
             Idle(window);
             Select("Web 1", "Aardvark");
+            said.Clear();
             command.Execute();
             Idle(window);
+            changes.RemoveValueChanged(status, Hear);
             Require(TabOf("Aardvark") is { } aardvark && ReferenceEquals(tabs.SelectedItem, aardvark.Container) &&
-                    status.Text == "Opened 1 tab for 2 selected connections, 1 already open.",
-                $"The top selected row in the list is shown first ({status.Text}).");
+                    said.Contains("Opened 1 tab for 2 selected connections, 1 already open."),
+                $"The top selected row in the list is shown first ({string.Join(" | ", said)}).");
 
             // The confirmation itself: Cancel is the default, so Enter or Esc never opens the tabs.
             var dialog = MainWindow.CreateBulkConnectDialog(11, "12 selected connections");
