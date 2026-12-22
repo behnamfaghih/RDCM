@@ -77,14 +77,6 @@
     </Style>
 
     <!--
-        Section expanders (for example the editor's Tags and Local resources) take the theme text colour instead of
-        the Windows control-text default, which was near-black on dark surfaces. High Contrast maps it to WindowText.
-    -->
-    <Style TargetType="Expander">
-        <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
-    </Style>
-
-    <!--
         Check box captions (for example Settings and Filters) likewise take the theme text colour instead of the
         Windows control-text default, which was near-black on dark surfaces. The box is RDPlex's own: Windows' template
         brings its dotted focus box back whatever the style says.
@@ -186,6 +178,44 @@
         <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
         <Setter Property="FontSize" Value="{DynamicResource FontSizeIcon}" />
         <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!--
+        Section expanders (for example the editor's Tags and Local resources) take the theme text colour instead of
+        the Windows control-text default, which was near-black on dark surfaces. High Contrast maps it to WindowText.
+    -->
+    <Style TargetType="Expander">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Expander">
+                    <StackPanel>
+                        <ToggleButton x:Name="HeaderSite" IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                      Foreground="{TemplateBinding Foreground}" FocusVisualStyle="{StaticResource FocusRing}" HorizontalAlignment="Left"
+                                      AutomationProperties.Name="{TemplateBinding Header}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}" Padding="8,6,12,6" Margin="-8,0,0,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <local:Glyph x:Name="Chevron" Style="{StaticResource IconGlyph}" Text="&#xE76C;" FontSize="10" Foreground="{DynamicResource SecondaryText}" Width="12" Margin="0,0,8,0" />
+                                            <TextBlock Text="{Binding Header, RelativeSource={RelativeSource AncestorType=Expander}}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Chevron" Property="Text" Value="&#xE70D;" /></Trigger>
+                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ControlHover}" /></Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                        <ContentPresenter x:Name="ExpandSite" Visibility="Collapsed" />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsExpanded" Value="True"><Setter TargetName="ExpandSite" Property="Visibility" Value="Visible" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style x:Key="FieldErrorText" TargetType="TextBlock">
@@ -472,6 +502,11 @@
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Padding" Value="4,0" />
         <Setter Property="MinHeight" Value="20" />
+    </Style>
+
+    <!-- An action in words that waits for the user, at the height of the buttons beside it. -->
+    <Style x:Key="QuietButton" TargetType="Button" BasedOn="{StaticResource SubtleButton}">
+        <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
     </Style>
 
     <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource SubtleButton}">
@@ -1581,8 +1616,8 @@
                         <!-- The strip is the window's title bar on Windows 11; the window sets the room for its icon and buttons. -->
                         <local:TabStripPanel x:Name="TabStrip" Height="{DynamicResource TabStripHeight}" Margin="{DynamicResource TabStripInset}">
                             <ScrollViewer x:Name="TabScroller" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
-                                          Focusable="False" VerticalAlignment="Bottom" KeyboardNavigation.TabIndex="1">
-                                <StackPanel Orientation="Horizontal" IsItemsHost="True" />
+                                          CanContentScroll="True" Focusable="False" VerticalAlignment="Bottom" KeyboardNavigation.TabIndex="1">
+                                <local:SessionTabsPanel IsItemsHost="True" />
                             </ScrollViewer>
                             <Button x:Name="NewSessionButton" Style="{StaticResource IconButton}" Width="32" Height="32"
                                     Command="{x:Static local:WorkspaceTabCommands.QuickConnect}" local:UiAssist.Icon="&#xE710;" local:UiAssist.IconSize="12"
@@ -1911,34 +1946,5 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
-    </Style>
-
-    <!-- Small coloured dot for session state; Tag carries the indicator key -->
-    <Style x:Key="StateDot" TargetType="Ellipse">
-        <Setter Property="Width" Value="8" />
-        <Setter Property="Height" Value="8" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="Fill" Value="{DynamicResource TertiaryText}" />
-        <Setter Property="Visibility" Value="Collapsed" />
-        <Style.Triggers>
-            <Trigger Property="Tag" Value="Connected">
-                <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
-                <Setter Property="Visibility" Value="Visible" />
-            </Trigger>
-            <Trigger Property="Tag" Value="Busy">
-                <Setter Property="Fill" Value="{DynamicResource WarningBrush}" />
-                <Setter Property="Visibility" Value="Visible" />
-            </Trigger>
-            <Trigger Property="Tag" Value="Failed">
-                <Setter Property="Fill" Value="{DynamicResource ErrorBrush}" />
-                <Setter Property="Visibility" Value="Visible" />
-            </Trigger>
-            <Trigger Property="Tag" Value="Idle">
-                <Setter Property="Fill" Value="{StaticResource TransparentBrush}" />
-                <Setter Property="Stroke" Value="{DynamicResource TertiaryText}" />
-                <Setter Property="StrokeThickness" Value="1.5" />
-                <Setter Property="Visibility" Value="Visible" />
-            </Trigger>
-        </Style.Triggers>
     </Style>
 </ResourceDictionary>

@@ -19,7 +19,7 @@ internal static class LayoutAuditChecks
 {
     internal enum Amount { Empty, Typical, Long }
 
-    private static readonly int[] Scales = [96, 120, 144, 168, 192];
+    internal static readonly int[] Scales = [96, 120, 144, 168, 192];
 
     // ----- The rules themselves: each must report a planted fault, and pass a tidy window -----
 
@@ -567,9 +567,9 @@ internal static class LayoutAuditChecks
     }
 
     /// <summary>A 1920 x 1080 screen at a scale, whatever the PC running the checks has.</summary>
-    private static MonitorDescription[] OneScreen(int dpi) => [new(new(0, 0, 1920, 1080), new(0, 0, 1920, 1032), new Dpi(dpi), true)];
+    internal static MonitorDescription[] OneScreen(int dpi) => [new(new(0, 0, 1920, 1080), new(0, 0, 1920, 1032), new Dpi(dpi), true)];
 
-    private static void Audit(Window window, string name, Amount amount, int[] scales, List<string> problems)
+    internal static void Audit(Window window, string name, Amount amount, int[] scales, List<string> problems, bool formMustFit = true)
     {
         var (width, height) = (window.Width, window.Height);
         var fixedSize = window.ResizeMode is ResizeMode.NoResize or ResizeMode.CanMinimize;
@@ -603,7 +603,7 @@ internal static class LayoutAuditChecks
                 }
                 // A form fits without scrolling at its default size up to 150%; a list of unknown length may scroll. With
                 // Windows' largest text a form may need more than the screen has.
-                var pagesMustFit = size == "default" && dpi <= 144 && amount != Amount.Long && !LongResults.Contains(name) && TextScale.Factor == 1;
+                var pagesMustFit = formMustFit && size == "default" && dpi <= 144 && amount != Amount.Long && !LongResults.Contains(name) && TextScale.Factor == 1;
                 var before = new Size(window.ActualWidth, window.ActualHeight);
                 for (var page = 0; page < Math.Max(1, pages?.Items.Count ?? 1); page++)
                 {
@@ -702,7 +702,7 @@ internal static class LayoutAuditChecks
     private static string Describe(Rectangle rectangle) => $"({rectangle.Left}, {rectangle.Top}) {rectangle.Width}x{rectangle.Height}";
 
     /// <summary>Every problem goes to the log, grouped; the failure itself keeps to the first few.</summary>
-    private static void Report(string what, List<string> problems)
+    internal static void Report(string what, List<string> problems)
     {
         if (problems.Count == 0) return;
         foreach (var problem in problems) Console.WriteLine($"  LAYOUT {problem}");

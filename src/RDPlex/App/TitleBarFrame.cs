@@ -21,6 +21,7 @@ internal sealed class TitleBarFrame
     private const int WmNcHitTest = 0x0084;
     private const int HtClient = 1;
     private const int HtCaption = 2;
+    private const int HtSysMenu = 3;
     private const int HtTop = 12;
     private const int SmCySizeFrame = 33;
     private const int SmCxPaddedBorder = 92;
@@ -122,7 +123,9 @@ internal sealed class TitleBarFrame
         if (point.Y >= _height()) return HtClient;
         var scale = VisualTreeHelper.GetDpi(_window).DpiScaleY;
         if (!IsZoomed(_handle) && point.Y * scale < BorderHeight() / 2d) return HtTop;
-        return IsInteractive(_window.InputHitTest(point) as DependencyObject) ? HtClient : HtCaption;
+        var element = _window.InputHitTest(point) as DependencyObject;
+        // The window's icon: click for the system menu, double-click to close.
+        return element is System.Windows.Controls.Image ? HtSysMenu : IsInteractive(element) ? HtClient : HtCaption;
     }
 
     private bool IsInteractive(DependencyObject? element)

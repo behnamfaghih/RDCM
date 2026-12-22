@@ -29,7 +29,10 @@ internal static class ToolbarLayoutChecks
         {
             var settings = new AppSettingsStore(Path.Combine(directory.FullName, "settings.json"));
             settings.Save(new AppSettings { MainWindow = WindowPlacementSettings.CenteredOn(monitor, MinimumWidth, 590) });
-            window = new MainWindow(new ProfileStore(Path.Combine(directory.FullName, "connections.json")), settings)
+            // Without a connection the welcome takes the header's place.
+            var profiles = new ProfileStore(Path.Combine(directory.FullName, "connections.json"));
+            profiles.Save([new ConnectionProfile { Name = "Web 01", Host = "web-01.example.test" }]);
+            window = new MainWindow(profiles, settings)
                 { ShowActivated = false, ShowInTaskbar = false };
             window.Show();
             Require((int)Math.Round(VisualTreeHelper.GetDpi(window).PixelsPerInchX) == monitor.Dpi.Value,

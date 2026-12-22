@@ -36,6 +36,17 @@ public sealed class EnvironmentBadge : Border
         set => SetValue(EnvironmentProperty, value);
     }
 
+    /// <summary>False where another dot is close by (a tab's state): the word in its colour is enough there.</summary>
+    public bool ShowsDot
+    {
+        get => Dot.Visibility == Visibility.Visible;
+        set
+        {
+            Dot.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            Label.Margin = new Thickness(value ? 6 : 0, 0, 0, 0);
+        }
+    }
+
     internal TextBlock Label { get; }
 
     private EnvironmentDot Dot { get; } = new();

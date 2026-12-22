@@ -112,8 +112,8 @@ internal static class PinnedViewChecks
             window.Activate();
             var pins = Buttons(pinned);
             pins[0].Focus();
-            pins[0].MoveFocus(new TraversalRequest(FocusNavigationDirection.Right));
-            Require(ReferenceEquals(FocusManager.GetFocusedElement(window), pins[1]), "Right arrow moves to the next pin.");
+            pins[0].MoveFocus(new TraversalRequest(FocusNavigationDirection.Down));
+            Require(ReferenceEquals(FocusManager.GetFocusedElement(window), pins[1]), "Down arrow moves to the next pin.");
             pins[1].MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
             Require(FocusManager.GetFocusedElement(window) is not Button { DataContext: SavedView }, "Tab leaves the pins.");
 

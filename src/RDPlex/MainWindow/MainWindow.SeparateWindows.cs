@@ -175,28 +175,26 @@ public partial class MainWindow
     private FrameworkElement CreateSeparatePlaceholder(WorkspaceTab tab)
     {
         var label = SessionLabel(tab);
-        var title = new TextBlock
-        {
-            Text = $"{label} is in its own window",
-            TextAlignment = TextAlignment.Center,
-            TextWrapping = TextWrapping.Wrap
-        };
-        title.SetResourceReference(StyleProperty, "SubtitleText");
-        var show = new Button { Content = "Show window", MinWidth = 96, Margin = new Thickness(0, 0, 8, 0) };
-        show.SetResourceReference(StyleProperty, "AccentButton");
+        var title = new TextBlock { Text = $"{label} is in its own window", TextWrapping = TextWrapping.Wrap };
+        title.SetResourceReference(StyleProperty, "TitleText");
+        AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level1);
+        var about = new TextBlock { Text = "Its tab stays here, so you can bring the window to the front or move the session back.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
+        about.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryText");
+        var show = new Button { Content = "Show window", Margin = new Thickness(0, 0, 8, 0) };
+        show.SetResourceReference(StyleProperty, "DialogAccentButton");
         AutomationProperties.SetName(show, $"Show {label} window");
         show.Click += (_, _) => ShowSeparateWindow(tab);
-        var back = new Button { Content = "Move back to tabs", MinWidth = 96 };
+        var back = new Button { Content = "Move back to tabs" };
+        back.SetResourceReference(StyleProperty, "DialogButton");
         AutomationProperties.SetName(back, $"Move {label} back to tabs");
         back.Click += (_, _) => MoveBackToTabs(tab);
-        var actions = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, HorizontalAlignment = System.Windows.HorizontalAlignment.Center, Margin = new Thickness(0, 18, 0, 0)
-        };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 24, 0, 0) };
         actions.Children.Add(show);
         actions.Children.Add(back);
-        var panel = new StackPanel { VerticalAlignment = System.Windows.VerticalAlignment.Center, HorizontalAlignment = System.Windows.HorizontalAlignment.Center, MaxWidth = 480 };
+        // The same place and width as the panel of a session that isn't connected.
+        var panel = new StackPanel { VerticalAlignment = System.Windows.VerticalAlignment.Center, MaxWidth = 560, Margin = new Thickness(24) };
         panel.Children.Add(title);
+        panel.Children.Add(about);
         panel.Children.Add(actions);
         var root = new Grid();
         root.SetResourceReference(Panel.BackgroundProperty, "SurfaceBackground");

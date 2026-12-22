@@ -59,6 +59,7 @@ internal static class BulkConnectChecks
         var window = new MainWindow(profiles, new AppSettingsStore(Path.Combine(folder.FullName, "settings.json")))
             { ShowInTaskbar = false };
         window.Show();
+        window.ShowConnections(home: false);
         var asked = new List<int>();
         var declined = new List<string>();
         window.ProductionPrompt = profile => { declined.Add(profile.Name); return false; };

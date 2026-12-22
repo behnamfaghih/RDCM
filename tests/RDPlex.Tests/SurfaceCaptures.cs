@@ -343,9 +343,12 @@ internal static class SurfaceCaptures
         while (tab.Session.HasActiveSession && DateTime.UtcNow < deadline) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(200));
     }
 
+    /// <summary>A saved connection from the demo data, at another address, so what a session offers for it is all there.</summary>
     private static WorkspaceTab Open(MainWindow window, string name, string host, int port)
     {
-        Invoke(window, "OpenTab", [typeof(ConnectionProfile)], new ConnectionProfile { Name = name, Host = host, Port = port, Environment = "Staging" });
+        var saved = window.Profiles.FirstOrDefault(profile => profile.Name == name);
+        if (saved is not null) (saved.Host, saved.Port) = (host, port);
+        Invoke(window, "OpenTab", [typeof(ConnectionProfile)], saved ?? new ConnectionProfile { Name = name, Host = host, Port = port, Environment = "Staging" });
         LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
         return window.Tabs[^1];
     }

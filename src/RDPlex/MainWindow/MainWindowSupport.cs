@@ -352,6 +352,11 @@ public partial class MainWindow
 
     private void SystemParameters_StaticPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        Dispatcher.BeginInvoke(new Action(() => ThemeManager.Apply(_settings.Appearance)));
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            ThemeManager.Apply(_settings.Appearance);
+            // High Contrast uses Windows' own title bar; the tabs move to and from it as it's turned on and off.
+            _titleBar?.Update();
+        }));
     }
 }

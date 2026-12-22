@@ -791,9 +791,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         if (WorkspaceTabs.SelectedItem == tab.Container)
         {
-            // A Quick Connect session's address is private, and the message can name it, so its state is shown instead.
-            StatusText.Text = tab.Identity.IsTransient ? $"{SessionLabel(tab)}: {PublicStatus(tab, snapshot)}"
-                : $"{tab.Identity.Name} ({tab.Identity.Address}): {snapshot.Message}";
+            StatusText.Text = $"{SessionLabel(tab)}: {PublicStatus(tab, snapshot)}";
         }
         else if (previousState != snapshot.State &&
                  (snapshot.State is RdpSessionState.Failed or RdpSessionState.AutoReconnecting ||
@@ -810,21 +808,22 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    private StackPanel CreateTabHeader(WorkspaceTab tab, SessionIdentity identity)
+    /// <summary>State, name, environment and close. The name gives way when the strip is short of room (<see cref="TabStripPanel"/>).</summary>
+    private Grid CreateTabHeader(WorkspaceTab tab, SessionIdentity identity)
     {
-        var header = new StackPanel
+        var header = new Grid { VerticalAlignment = VerticalAlignment.Center };
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.ColumnDefinitions.Add(new ColumnDefinition());
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        void Add(UIElement part, int column)
         {
-            Orientation = Orientation.Horizontal,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        tab.HeaderDot = new Ellipse
-        {
-            Style = (Style)FindResource("StateDot"),
-            Width = 7,
-            Height = 7,
-            Margin = new Thickness(0, 0, 8, 0)
-        };
-        header.Children.Add(tab.HeaderDot);
+            Grid.SetColumn(part, column);
+            header.Children.Add(part);
+        }
+
+        tab.HeaderMark = new SessionMark { Margin = new Thickness(0, 0, 8, 0) };
+        Add(tab.HeaderMark, 0);
 
         tab.HeaderLabel = new TextBlock
         {
@@ -833,11 +832,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             MaxWidth = 180,
             TextTrimming = TextTrimming.CharacterEllipsis
         };
-        header.Children.Add(tab.HeaderLabel);
+        Add(tab.HeaderLabel, 1);
 
         // A15: the environment as text after the name (collapsed when none).
-        tab.HeaderBadge = new EnvironmentBadge { Environment = identity.Environment, Margin = new Thickness(6, 0, 0, 0) };
-        header.Children.Add(tab.HeaderBadge);
+        tab.HeaderBadge = new EnvironmentBadge { Environment = identity.Environment, ShowsDot = false, Margin = new Thickness(8, 0, 0, 0) };
+        Add(tab.HeaderBadge, 2);
 
         var closeButton = new Button
         {
@@ -848,7 +847,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         };
         AutomationProperties.SetName(closeButton, $"Close {identity.Name} session tab");
         closeButton.Click += CloseTab_Click;
-        header.Children.Add(closeButton);
+        Add(closeButton, 3);
         return header;
     }
 
@@ -1370,7 +1369,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     /// <summary>What the status bar says about a session: its message, or only its state when the message could name a private address.</summary>
     private static string PublicStatus(WorkspaceTab tab, RdpSessionSnapshot snapshot) =>
-        tab.Identity.IsTransient ? SessionIndicator.Describe(SessionIndicator.For(snapshot.State)) : snapshot.Message;
+        tab.Identity.IsTransient ? SessionIndicator.Describe(SessionIndicator.For(snapshot.State))
+        // In the words of the session's own panel; what Windows reported can be several lines long.
+        : snapshot is { State: RdpSessionState.Failed, Failure: { } failure }
+            ? RdpFailureClassifier.Describe(failure.Category, snapshot.EndReason, snapshot.Identity.Port).Title
+        : snapshot.Message;
 
     private static System.Windows.Controls.MenuItem CreateMenuItem(
         string text,
@@ -1397,10 +1400,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private static void UpdateSessionControls(WorkspaceTab tab)
     {
         var state = tab.Snapshot?.State ?? RdpSessionState.Created;
-        if (tab.HeaderDot is not null)
-        {
-            tab.HeaderDot.Tag = SessionIndicator.For(state);
-        }
+        if (tab.HeaderMark is not null) tab.HeaderMark.State = SessionIndicator.For(state);
         if (tab.FullScreenButton is not null)
         {
             var fullScreenReason = FullScreenUnavailableReason(tab);
@@ -1651,6 +1651,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         // The view's count is the filtered count, so the profiles are filtered only once per refresh.
         var filtered = _profileView.Count;
         var narrowed = !_searchQuery.IsEmpty || _listMode != ConnectionListMode.All || (_onHome && _groupFilter is not null);
+        // Beside a session the sections already show how many there are.
+        ConnectionCountText.Visibility = narrowed || _onHome ? Visibility.Visible : Visibility.Collapsed;
         ConnectionCountText.Text = narrowed ? $"{filtered} of {Profiles.Count}" : $"{Profiles.Count}";
         AutomationProperties.SetName(ConnectionCountText, narrowed
             ? $"Showing {filtered} of {Profiles.Count} profiles"
@@ -1977,7 +1979,7 @@ public sealed class WorkspaceTab(SessionIdentity identity, EmbeddedRdpControl se
 
     /// <summary>A15: the environment badge after the tab name.</summary>
     public EnvironmentBadge? HeaderBadge { get; set; }
-    public Ellipse? HeaderDot { get; set; }
+    public SessionMark? HeaderMark { get; set; }
     public Button? FullScreenButton { get; set; }
     public Button? AppControlsButton { get; set; }
     public ComboBox? ResolutionPicker { get; set; }

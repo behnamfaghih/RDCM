@@ -23,7 +23,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <Ellipse x:Name="StateDot" Style="{StaticResource StateDot}" Margin="0,0,10,0" />
+                <local:SessionMark x:Name="StateMark" Margin="0,0,10,0" />
                 <TextBlock x:Name="SessionTitle" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,16,0"
                            ToolTip="{Binding ToolTip, RelativeSource={RelativeSource AncestorType=UserControl}}"><Run x:Name="SessionName" FontWeight="SemiBold" /><Run x:Name="SessionAddress" Foreground="{DynamicResource SecondaryText}" /></TextBlock>
                 <!-- The panel below says the same while there is no picture, so this shows only beside one. -->
@@ -161,9 +161,9 @@
                                     <TextBlock x:Name="RecoveryResults" Style="{StaticResource CaptionText}" Foreground="{DynamicResource PrimaryText}"
                                                TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,12,4" Visibility="Collapsed"
                                                AutomationProperties.LiveSetting="Polite" />
-                                    <Button x:Name="CheckConnectionButton" Grid.Column="1" Style="{StaticResource SubtleButton}" Content="Check connection"
+                                    <Button x:Name="CheckConnectionButton" Grid.Column="1" Style="{StaticResource QuietButton}" Content="Check connection"
                                             ToolTip="Check once whether the computer name is found and the port answers. Takes up to 5 seconds." />
-                                    <Button x:Name="CancelCheckButton" Grid.Column="1" Style="{StaticResource SubtleButton}" Content="Cancel check" Visibility="Collapsed"
+                                    <Button x:Name="CancelCheckButton" Grid.Column="1" Style="{StaticResource QuietButton}" Content="Cancel check" Visibility="Collapsed"
                                             ToolTip="Stop the connection check" />
                                 </Grid>
                             </StackPanel>
@@ -182,7 +182,7 @@
                             <Button x:Name="EditProfileButton" Grid.Column="2" Style="{StaticResource DialogButton}" Content="Edit connection" Margin="0,0,8,0"
                                     Visibility="Collapsed" ToolTipService.ShowOnDisabled="True" />
                             <Button x:Name="PanelCloseButton" Grid.Column="3" Style="{StaticResource DialogButton}" Content="Close tab" />
-                            <Button x:Name="PanelCopyButton" Grid.Column="4" Style="{StaticResource SubtleButton}" HorizontalAlignment="Right" Content="Copy details"
+                            <Button x:Name="PanelCopyButton" Grid.Column="4" Style="{StaticResource QuietButton}" HorizontalAlignment="Right" Content="Copy details"
                                     Click="PanelCopyButton_Click" Visibility="Collapsed"
                                     ToolTip="Copy error codes and versions for a support request. Connection, computer, and user names are left out."
                                     AutomationProperties.Name="Copy diagnostic details" />
@@ -223,7 +223,7 @@
                                 </Grid>
                             </Border>
                             <Expander x:Name="ReportedDetail" Header="What Windows reported" Margin="0,16,0,0" Visibility="Collapsed">
-                                <TextBlock x:Name="ReportedText" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="24,8,0,0" />
+                                <TextBlock x:Name="ReportedText" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="20,4,0,0" />
                             </Expander>
                         </StackPanel>
                     </StackPanel>

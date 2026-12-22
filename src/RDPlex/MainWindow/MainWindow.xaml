@@ -131,14 +131,14 @@
                         </MultiBinding>
                     </Button.Tag>
                 </Button>
-                <Ellipse Grid.Column="4" Style="{StaticResource StateDot}" Margin="8,0,2,0">
-                    <Ellipse.Tag>
+                <local:SessionMark Grid.Column="4" Margin="8,0,2,0">
+                    <local:SessionMark.State>
                         <MultiBinding Converter="{StaticResource SessionIndicatorConverter}">
                             <Binding Path="Id" />
                             <Binding Path="DataContext.SessionIndicators" RelativeSource="{RelativeSource AncestorType=ListBox}" />
                         </MultiBinding>
-                    </Ellipse.Tag>
-                </Ellipse>
+                    </local:SessionMark.State>
+                </local:SessionMark>
             </Grid>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Username}" Value="">
@@ -241,14 +241,14 @@
                 <local:EnvironmentBadge Grid.Column="4" Environment="{Binding Environment}" HorizontalAlignment="Left" />
                 <!-- At rest: open now, or when it was last used. Hovered, focused or selected: what can be done with it. -->
                 <StackPanel x:Name="RowStatus" Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0">
-                    <Ellipse Style="{StaticResource StateDot}" Margin="0,0,8,0">
-                        <Ellipse.Tag>
+                    <local:SessionMark Margin="0,0,8,0">
+                        <local:SessionMark.State>
                             <MultiBinding Converter="{StaticResource SessionIndicatorConverter}">
                                 <Binding Path="Id" />
                                 <Binding Path="DataContext.SessionIndicators" RelativeSource="{RelativeSource AncestorType=ListBox}" />
                             </MultiBinding>
-                        </Ellipse.Tag>
-                    </Ellipse>
+                        </local:SessionMark.State>
+                    </local:SessionMark>
                     <TextBlock x:Name="LastUsed" Style="{StaticResource CaptionText}" VerticalAlignment="Center">
                         <TextBlock.Text>
                             <MultiBinding Converter="{StaticResource LastUsedConverter}">
@@ -282,7 +282,8 @@
                     <Setter TargetName="GroupColumn" Property="Width" Value="0" />
                     <Setter TargetName="NameColumn" Property="Width" Value="1.7*" />
                     <Setter TargetName="HomeGroup" Property="Visibility" Value="Collapsed" />
-                    <Setter TargetName="EnvironmentColumn" Property="Width" Value="108" />
+                    <Setter TargetName="EnvironmentColumn" Property="Width" Value="104" />
+                    <Setter TargetName="LastUsed" Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Text, ElementName=LastUsed}" Value="Open now"><Setter TargetName="RowConnectButton" Property="Content" Value="Show" /></DataTrigger>
                 <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
@@ -329,7 +330,7 @@
         </TabControl>
 
         <Image x:Name="StripIcon" Source="../Assets/RDCM.ico" Width="20" Height="20" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="14,0,0,0"
-               RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False" />
+               RenderOptions.BitmapScalingMode="HighQuality" />
         <StackPanel x:Name="StripActions" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" KeyboardNavigation.TabIndex="3">
             <Button x:Name="SidebarToggleButton" Style="{StaticResource IconButton}" Width="32" Height="32" Visibility="Collapsed"
                     local:UiAssist.Icon="&#xE90C;" Click="ToggleSidebar_Click"

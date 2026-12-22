@@ -79,7 +79,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
         _snapshot = snapshot;
         ApplyServerAuthentication(snapshot.ServerAuthentication);
         var indicator = SessionIndicator.For(snapshot.State);
-        StateDot.Tag = indicator;
+        StateMark.State = indicator;
         StatusTextBlock.SetResourceReference(TextBlock.ForegroundProperty,
             snapshot.State == RdpSessionState.Failed ? "ErrorBrush" : "PrimaryText");
         // The bar follows the busy state; its template (bound to MotionPolicy) decides whether it shows and moves.

@@ -437,6 +437,11 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         LayoutAuditChecks.Dialogs);
     Run("Layout audit appearances: every dialog and page in Dark, in High Contrast's colours and at Windows' largest text size keeps the same rules",
         LayoutAuditChecks.Appearances);
+    Run("Layout audit main window: Home, its narrow list, the tabs, a session's toolbar and panel and its own window, empty, typical and very long, at 100 to 200%, smallest, default and largest, in Light, Dark, High Contrast and Windows' largest text",
+        LayoutAuditMainWindow.Verify);
+    Run("Home: the tab comes first and stays in view, a group narrows only Home, favourites are cards, a row's Connect opens it, Ctrl+0 goes back and closing the last tab returns to it",
+        HomeChecks.Verify);
+    Run("Home: the title bar keeps dragging, double-click, the system menu and Windows' own buttons, and Windows' title bar returns when it's off", HomeChecks.TitleBar);
     Run("S14 shortcut reference: the named list takes focus, Page Down and Page Up scroll it and Tab reaches Close",
         DialogTemplateChecks.ShortcutPaging);
     Run("S14 accessibility audit: the auditor reports unnamed focusable controls, type names and buttons outside the Tab order, honours recorded exceptions and passes a clean window",

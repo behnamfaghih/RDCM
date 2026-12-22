@@ -31,6 +31,7 @@ internal static class GroupDragChecks
         var window = new MainWindow(profiles, new AppSettingsStore(Path.Combine(folder.FullName, "settings.json")))
             { ShowInTaskbar = false };
         window.Show();
+        window.ShowConnections(home: false);
         try
         {
             var list = (ListBox)window.FindName("ConnectionsList");
