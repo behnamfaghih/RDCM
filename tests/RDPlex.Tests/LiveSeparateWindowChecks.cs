@@ -1,0 +1,126 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Interop;
+using RDCM;
+
+internal static partial class LiveScenarioChecks
+{
+    // ------------------------------------------------------------------------------------------------------------
+    // B16 (TD-15): Go to's Move session to new window and Move session back to tabs, five times, the window moved to another
+    // monitor where there is one (the owner PC's monitors use different scaling). Recorded: connection state and
+    // OnConnected events, the control's window handle, whether a click puts the keyboard in the session, display updates
+    // sent, and process handles and GDI/USER objects. The spike before the feature moved the view by hand and also closed a
+    // window with the session inside (it stayed connected; TD-15). Synthetic clicks; nothing on the remote screen is read.
+    // ------------------------------------------------------------------------------------------------------------
+
+    private const int SpikeRounds = 5;
+
+    private static void SeparateWindowSpike(string host, string user, ScenarioResult result)
+    {
+        using var lab = Lab.Open(host, user);
+        var tab = lab.Connect(result);
+        if (tab is null)
+        {
+            return;
+        }
+        using var observer = new RawObserver(Ocx(tab.Session)!);
+        result.Note("login", WaitForLogin(observer, () => lab.LoginCount(tab) > 0));
+        var window = lab.Window;
+        var display = (RemoteDisplayCoordinator)typeof(EmbeddedRdpControl).GetField("_display", NonPublicInstance)!.GetValue(tab.Session)!;
+        var control = tab.Session.Handle;
+        var connectedEvents = observer.ConnectedEntries;
+        var monitors = MonitorLayout.GetMonitors();
+        var mainMonitor = monitors.OrderBy(monitor => Distance(monitor, window)).First();
+        var other = monitors.FirstOrDefault(monitor => monitor != mainMonitor) ?? mainMonitor;
+        result.Note("monitors", string.Join("; ", monitors.Select(monitor => $"{monitor.Bounds.Width}x{monitor.Bounds.Height} at {monitor.Dpi.Percent}%")));
+        var (handles0, gdi0, user0) = SpikeResources();
+        var updates0 = display.UpdatesSent;
+        var problems = new List<string>();
+        var commands = (CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(window)!;
+
+        for (var round = 1; round <= SpikeRounds; round++)
+        {
+            LiveLabChecks.Enter($"b16: round {round} out", TimeSpan.FromSeconds(60));
+            var target = round % 2 == 1 ? other : mainMonitor;
+            commands.Get("session.newwindow").Execute();
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
+            if (tab.SeparateWindow is not { } separate)
+            {
+                problems.Add($"round {round}: Move session to new window opened no window");
+                break;
+            }
+            var separateHandle = new WindowInteropHelper(separate).Handle;
+            SetWindowPos(separateHandle, IntPtr.Zero, target.WorkArea.Left + 40, target.WorkArea.Top + 40,
+                Math.Min(1200, target.WorkArea.Width - 80), Math.Min(800, target.WorkArea.Height - 80), 0x0014); // NOZORDER | NOACTIVATE
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(4));
+            var keyboardOnMove = SessionHasKeyboard(tab.Session);
+            SyntheticInput.ClickCenterOf(tab.Session.Handle);
+            var keyboard = LiveLabChecks.PumpUntil(() => SessionHasKeyboard(tab.Session), TimeSpan.FromSeconds(3));
+            var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(separate).PixelsPerDip * 100;
+            var outState = $"{tab.Session.Snapshot.State}, same control {tab.Session.Handle == control}, in the separate window " +
+                           $"{Win.IsInside(separateHandle, tab.Session.Handle)}, keyboard after the move {keyboardOnMove}, after a click {keyboard}, window at {dpi:0}%, " +
+                           $"updates {display.UpdatesSent - updates0}";
+            result.Note($"round {round} out", outState);
+            if (tab.Session.Snapshot.State != RdpSessionState.Connected || tab.Session.Handle != control ||
+                !Win.IsInside(separateHandle, tab.Session.Handle) || !keyboardOnMove || !keyboard)
+            {
+                problems.Add($"round {round} out: {outState}");
+            }
+
+            LiveLabChecks.Enter($"b16: round {round} back", TimeSpan.FromSeconds(60));
+            commands.Get("session.backtotabs").Execute();
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(4));
+            var mainHandle = new WindowInteropHelper(window).Handle;
+            var keyboardBackOnMove = SessionHasKeyboard(tab.Session);
+            SyntheticInput.ClickCenterOf(tab.Session.Handle);
+            var keyboardBack = LiveLabChecks.PumpUntil(() => SessionHasKeyboard(tab.Session), TimeSpan.FromSeconds(3));
+            var backState = $"{tab.Session.Snapshot.State}, same control {tab.Session.Handle == control}, in the main window " +
+                            $"{Win.IsInside(mainHandle, tab.Session.Handle)}, keyboard after the move {keyboardBackOnMove}, after a click {keyboardBack}, updates {display.UpdatesSent - updates0}";
+            result.Note($"round {round} back", backState);
+            if (tab.Session.Snapshot.State != RdpSessionState.Connected || tab.Session.Handle != control ||
+                !Win.IsInside(mainHandle, tab.Session.Handle) || !keyboardBackOnMove || !keyboardBack)
+            {
+                problems.Add($"round {round} back: {backState}");
+            }
+        }
+
+        var (handles1, gdi1, user1) = SpikeResources();
+        result.Note("resources", $"handles {handles0} -> {handles1}, GDI {gdi0} -> {gdi1}, USER {user0} -> {user1}");
+        result.Note("events", $"OnConnected {observer.ConnectedEntries - connectedEvents} more; raw {string.Join(", ", observer.Events.TakeLast(12))}");
+        result.Note("display updates", $"{display.UpdatesSent - updates0} over {SpikeRounds} rounds");
+        if (observer.ConnectedEntries != connectedEvents) problems.Add("the control connected again during the moves");
+
+        if (problems.Count == 0)
+        {
+            result.Pass($"{SpikeRounds} moves to a new window and back to tabs: still connected, same control, no new OnConnected, " +
+                        $"keyboard in the session after each move and after a click, {display.UpdatesSent - updates0} display updates, " +
+                        $"handles {handles1 - handles0:+0;-0}, GDI {gdi1 - gdi0:+0;-0}, USER {user1 - user0:+0;-0} (synthetic clicks)");
+        }
+        else
+        {
+            result.Fail(string.Join("; ", problems));
+        }
+    }
+
+    private static double Distance(MonitorDescription monitor, Window window)
+    {
+        Win.RectOf(new WindowInteropHelper(window).Handle, out var left, out var top, out var right, out var bottom);
+        var (x, y) = ((left + right) / 2, (top + bottom) / 2);
+        return monitor.Bounds.Contains(x, y) ? 0 : 1 + Math.Abs(monitor.Bounds.X - x) + Math.Abs(monitor.Bounds.Y - y);
+    }
+
+    private static (int Handles, int Gdi, int User) SpikeResources()
+    {
+        using var process = Process.GetCurrentProcess();
+        process.Refresh();
+        return (process.HandleCount, (int)GetGuiResources(process.Handle, 0), (int)GetGuiResources(process.Handle, 1));
+    }
+
+    [DllImport("user32.dll")]
+    private static extern uint GetGuiResources(IntPtr process, uint flags);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+}

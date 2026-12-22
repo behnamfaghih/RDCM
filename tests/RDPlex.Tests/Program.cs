@@ -328,6 +328,8 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         TabOrderChecks.Desktop);
     Run("Tab focus UI: Ctrl+Tab, Ctrl+Shift+Tab and Ctrl+1…9 leave keyboard focus on the tab they select, not its toolbar, and focus outside the tabs where it is; a click on a tab that isn't connected, or the end of a drag of such a tab that wasn't selected, keeps focus on the tab",
         TabOrderChecks.FocusAfterSwitch);
+    Run("B16 separate window UI: Move to new window and Move back to tabs, in Go to and the tab menu, move a session's view with its Production label and toolbar into a window of its own and back with the same session; closing that window closes the tab, closing RDPlex closes it, and a Quick Connect session's window shows only its private label",
+        TabOrderChecks.SeparateWindow);
     Run("C8 context Go to: with nothing typed the current item's actions come first; Actions mode lists only them, unavailable ones too, and typing filters them",
         ContextPaletteChecks.Ordering);
     Run("C8 context Go to UI: the selected connection's or focused session's actions lead, Actions for … names the item (never a Quick Connect address), announces the mode and switches back",

@@ -1,0 +1,199 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using Button = System.Windows.Controls.Button;
+using Orientation = System.Windows.Controls.Orientation;
+using Panel = System.Windows.Controls.Panel;
+using Point = System.Windows.Point;
+
+namespace RDCM;
+
+/// <summary>
+/// B16: a session in a window of its own. The tab stays in the strip, in the same place, with a placeholder that brings the
+/// window forward or moves the session back; the session's view (toolbar, environment label and remote desktop) moves into
+/// the window and back without a reconnect. Closing the window closes the tab, with the tab's rules. Startup reopens tabs,
+/// not windows.
+/// </summary>
+public partial class MainWindow
+{
+    private const double SeparateWindowOffset = 48;
+    private const double SeparateWindowMinWidth = 640;
+    private const double SeparateWindowMinHeight = 480;
+
+    /// <summary>Whether the session's view is on screen: in its own window, or in the selected tab.</summary>
+    private bool IsShown(WorkspaceTab tab) =>
+        tab.SeparateWindow is not null || ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container);
+
+    /// <summary>The window that shows the session's view.</summary>
+    private Window HostWindow(WorkspaceTab tab) => (Window?)tab.SeparateWindow ?? this;
+
+    /// <summary>Why the session can't move to a window of its own now, or null when it can.</summary>
+    private static string? SeparateWindowUnavailableReason(WorkspaceTab tab) =>
+        MoveUnavailableReason(tab) ?? (tab.View is null ? "This session has no view to move." : null);
+
+    /// <summary>
+    /// Why the session can't move between windows now. The Windows Security dialog and the full-screen window belong to the
+    /// window that shows the session, so it stays until they close.
+    /// </summary>
+    private static string? MoveUnavailableReason(WorkspaceTab tab) =>
+        tab.PendingClose ? "This tab is closing."
+        : tab.Session?.IsNativeDialogOpen == true ? "Finish the Windows Security window first."
+        : tab.FullScreenTarget?.IsFullScreen == true ? "Leave full screen first."
+        : null;
+
+    private void MoveToSeparateWindow(WorkspaceTab tab)
+    {
+        if (tab.SeparateWindow is not null)
+        {
+            ShowSeparateWindow(tab);
+            return;
+        }
+        if (!Tabs.Contains(tab) || tab.View is not { } view)
+        {
+            return;
+        }
+        if (SeparateWindowUnavailableReason(tab) is { } reason)
+        {
+            StatusText.Text = $"{SessionLabel(tab)}: {reason}";
+            return;
+        }
+        var origin = WindowState == WindowState.Normal ? new Point(Left, Top) : new Point(RestoreBounds.Left, RestoreBounds.Top);
+        // An inactive main window restores its last focused element when activated again; that must not be in the moved view
+        // (only a selected tab's view is in the window).
+        if (ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container))
+        {
+            System.Windows.Input.FocusManager.SetFocusedElement(this, tab.Container);
+        }
+        tab.Container.Content = CreateSeparatePlaceholder(tab);
+        var window = new SessionWindow(view, SessionLabel(tab), Icon)
+        {
+            Width = Math.Max(WorkspaceTabs.ActualWidth, SeparateWindowMinWidth),
+            Height = Math.Max(WorkspaceTabs.ActualHeight, SeparateWindowMinHeight) + SystemParameters.WindowCaptionHeight,
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = origin.X + SeparateWindowOffset,
+            Top = origin.Y + SeparateWindowOffset
+        };
+        window.CloseRequested += () => CloseTab(tab, confirm: true);
+        tab.SeparateWindow = window;
+        view.MoveBackButton.Visibility = Visibility.Visible;
+        window.Show();
+        window.Activate();
+        FocusAfterMove(tab, view);
+        StatusText.Text = $"{SessionLabel(tab)} is in its own window.";
+        AppLog.Information($"Session {tab.Identity.SessionId}: moved to its own window.");
+    }
+
+    private void MoveBackToTabs(WorkspaceTab tab)
+    {
+        if (tab.SeparateWindow is not { } window)
+        {
+            return;
+        }
+        if (MoveUnavailableReason(tab) is { } reason)
+        {
+            StatusText.Text = $"{SessionLabel(tab)}: {reason}";
+            return;
+        }
+        // The main window remembers its focused element; it must not be in the view that comes back.
+        System.Windows.Input.FocusManager.SetFocusedElement(this, tab.Container);
+        tab.SeparateWindow = null;
+        window.Release();
+        if (tab.View is { } view)
+        {
+            view.MoveBackButton.Visibility = Visibility.Collapsed;
+            tab.Container.Content = view;
+        }
+        WorkspaceTabs.SelectedItem = tab.Container;
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+        Activate();
+        if (tab.View is { } back)
+        {
+            FocusAfterMove(tab, back);
+        }
+        StatusText.Text = $"{SessionLabel(tab)} is back in its tab.";
+        AppLog.Information($"Session {tab.Identity.SessionId}: moved back to its tab.");
+    }
+
+    /// <summary>
+    /// As after a click on a tab: a connected session gets the keyboard; otherwise focus goes to Move back to tabs in the
+    /// separate window, or to the tab.
+    /// </summary>
+    private void FocusAfterMove(WorkspaceTab tab, SessionView view) =>
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (!Tabs.Contains(tab) || System.Windows.Interop.ComponentDispatcher.IsThreadModal)
+            {
+                return;
+            }
+            if (tab.Session.Snapshot.State == RdpSessionState.Connected && !tab.Session.IsFullScreen)
+            {
+                tab.Session.FocusRemoteDesktop();
+            }
+            else if (tab.SeparateWindow is not null)
+            {
+                view.MoveBackButton.Focus();
+            }
+            else
+            {
+                tab.Container.Focus();
+            }
+        }, System.Windows.Threading.DispatcherPriority.Input);
+
+    private static void ShowSeparateWindow(WorkspaceTab tab)
+    {
+        if (tab.SeparateWindow is not { } window)
+        {
+            return;
+        }
+        if (window.WindowState == WindowState.Minimized)
+        {
+            window.WindowState = WindowState.Normal;
+        }
+        window.Activate();
+    }
+
+    /// <summary>The session's tab is closing, or RDPlex is: its window goes too (the session has already been released).</summary>
+    private static void CloseSeparateWindow(WorkspaceTab tab)
+    {
+        if (tab.SeparateWindow is { } window)
+        {
+            tab.SeparateWindow = null;
+            window.Release();
+        }
+    }
+
+    private FrameworkElement CreateSeparatePlaceholder(WorkspaceTab tab)
+    {
+        var label = SessionLabel(tab);
+        var title = new TextBlock
+        {
+            Text = $"{label} is in its own window",
+            TextAlignment = TextAlignment.Center,
+            TextWrapping = TextWrapping.Wrap
+        };
+        title.SetResourceReference(StyleProperty, "SubtitleText");
+        var show = new Button { Content = "Show window", MinWidth = 96, Margin = new Thickness(0, 0, 8, 0) };
+        show.SetResourceReference(StyleProperty, "AccentButton");
+        AutomationProperties.SetName(show, $"Show {label} window");
+        show.Click += (_, _) => ShowSeparateWindow(tab);
+        var back = new Button { Content = "Move back to tabs", MinWidth = 96 };
+        AutomationProperties.SetName(back, $"Move {label} back to tabs");
+        back.Click += (_, _) => MoveBackToTabs(tab);
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, HorizontalAlignment = System.Windows.HorizontalAlignment.Center, Margin = new Thickness(0, 18, 0, 0)
+        };
+        actions.Children.Add(show);
+        actions.Children.Add(back);
+        var panel = new StackPanel { VerticalAlignment = System.Windows.VerticalAlignment.Center, HorizontalAlignment = System.Windows.HorizontalAlignment.Center, MaxWidth = 480 };
+        panel.Children.Add(title);
+        panel.Children.Add(actions);
+        var root = new Grid();
+        root.SetResourceReference(Panel.BackgroundProperty, "SurfaceBackground");
+        root.Children.Add(panel);
+        return root;
+    }
+}

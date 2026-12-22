@@ -407,6 +407,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
         ResolutionLabel.Visibility = labelVisibility;
         ScaleLabel.Visibility = labelVisibility;
         ScalePicker.Margin = new Thickness(compact ? 6 : 0, 0, 0, 0);
+        MoveBackButton.Content = compact ? null : "Back to tabs";
         FullScreenButton.Content = compact ? null : "Full screen";
         ReconnectButton.Content = compact ? null : "Reconnect";
         DisconnectButton.Content = compact ? null : "Disconnect";
