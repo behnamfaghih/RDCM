@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using RDCM;
 using Button = System.Windows.Controls.Button;
@@ -314,24 +315,26 @@ internal static class TemplateChecks
             Check(!Find<Button>(manager, "ApplyTemplateButton").IsVisible, "without a selection the manager offers no Apply");
             WithModal<TemplateEditorDialog>(manager, () => Click(manager, "NewTemplateButton"), editor =>
             {
-                foreach (var name in new[] { "TemplateUsernameBox", "TemplateTagsBox", "TemplateClipboardBox", "TemplateDrivesBox",
+                foreach (var name in new[] { "TemplateUsernameBox", "TemplateClipboardBox", "TemplateDrivesBox",
                              "TemplatePrintersBox", "TemplateMicrophoneBox", "TemplateResolutionBox", "TemplateScaleBox", "TemplateFullScreenBox",
                              "TemplateEnvironmentBox" })
                 {
                     Check(AutomationProperties.GetName(Find<FrameworkElement>(editor, name)).Length > 0, $"{name} is named for UI Automation");
                 }
-                Check(Find<ComboBox>(editor, "TemplateClipboardBox").SelectedItem is RedirectionPreference.Default &&
+                Check(Find<Selector>(editor, "TemplateClipboardBox").SelectedItem is RedirectionPreference.Default &&
                       Equals(Find<ComboBox>(editor, "TemplateResolutionBox").SelectedItem, RemoteDisplayOptions.Resolutions[0]) &&
-                      Equals(Find<ComboBox>(editor, "TemplateEnvironmentBox").SelectedItem, "None"),
+                      Equals(Find<Selector>(editor, "TemplateEnvironmentBox").SelectedItem, "None"),
                     "a new template starts with the defaults");
-                Check(Find<ComboBox>(editor, "TemplateEnvironmentBox").Items.Cast<string>()
+                Check(Find<Selector>(editor, "TemplateEnvironmentBox").Items.Cast<string>()
                         .SequenceEqual(["None", "Production", "Staging", "Test", "Development"]),
                     "the environment choices are None and the four listed environments");
-                Find<ComboBox>(editor, "TemplateEnvironmentBox").SelectedItem = "Production";
+                Find<Selector>(editor, "TemplateEnvironmentBox").SelectedItem = "Production";
                 Find<TextBox>(editor, "TemplateNameBox").Text = "Synthetic rich";
                 Find<TextBox>(editor, "TemplateUsernameBox").Text = "ops";
-                Find<TextBox>(editor, "TemplateTagsBox").Text = "web; db";
-                Find<ComboBox>(editor, "TemplateClipboardBox").SelectedItem = RedirectionPreference.Block;
+                var tags = Find<TagField>(editor, "TemplateTagsField");
+                Check(AutomationProperties.GetName(tags.Input) == "Template tags", "the tag field is named for UI Automation");
+                tags.Input.Text = "web; db";
+                Find<Selector>(editor, "TemplateClipboardBox").SelectedItem = RedirectionPreference.Block;
                 Find<ComboBox>(editor, "TemplateResolutionBox").SelectedItem = RemoteDisplayOptions.Resolutions.Single(item => item.Width == 1280);
                 Find<CheckBox>(editor, "TemplateFullScreenBox").IsChecked = true;
                 Click(editor, "TemplateSaveButton");
@@ -367,18 +370,17 @@ internal static class TemplateChecks
         ShowModal(profileEditor, editor =>
         {
             Find<TextBox>(editor, "UsernameBox").Text = "typed";
-            var picker = Find<ComboBox>(editor, "ProfileTemplateBox");
-            picker.SelectedItem = plain;
-            Click(editor, "CopyTemplateButton");
-            Check(Find<TextBox>(editor, "UsernameBox").Text == "typed" && Find<ItemsControl>(editor, "AssignedTags").Items.Count == 0 &&
-                  !Find<TextBlock>(editor, "ProfileTemplateValues").Text.Contains("Also copied", StringComparison.Ordinal),
-                "a template without a username or tags keeps what was typed");
-            picker.SelectedItem = rich;
-            Click(editor, "CopyTemplateButton");
-            Check(Find<TextBox>(editor, "UsernameBox").Text == "ops" && Equals(Find<ComboBox>(editor, "EnvironmentBox").SelectedItem, "Production") &&
-                  Find<TextBlock>(editor, "ProfileTemplateValues").Text.Contains(
-                      "Also copied: username, 2 tags, local resources, display preferences, Production environment", StringComparison.Ordinal),
-                "the preview says what else the template copied");
+            var tags = Find<TagField>(editor, "TagsField").Tags;
+            var status = Find<TextBlock>(editor, "TemplateStatus");
+            editor.UseTemplate(plain);
+            Check(Find<TextBox>(editor, "UsernameBox").Text == "typed" && tags.Count == 0 && status.Text == "From Plain: port 3390, group Lab",
+                $"a template without a username or tags keeps what was typed: {status.Text}");
+            editor.UseTemplate(rich);
+            Check(Find<TextBox>(editor, "UsernameBox").Text == "ops" && Equals(Find<Selector>(editor, "EnvironmentBox").SelectedItem, "Production") &&
+                  status.Text.Contains("username, 2 tags, local resources, display preferences, Production environment", StringComparison.Ordinal),
+                $"the status says what else the template copied: {status.Text}");
+            Check(((ListBox)editor.FindName("PageList")).Items.OfType<PageItem>().Where(page => page.IsInUse).Select(page => (string)page.Content)
+                .SequenceEqual(["Display", "Devices"]), "the pages the template changed are marked");
             Find<TextBox>(editor, "NameBox").Text = "Synthetic copy";
             Find<TextBox>(editor, "HostBox").Text = "copy.example.invalid";
             Click(editor, "SaveProfileButton");
@@ -393,40 +395,22 @@ internal static class TemplateChecks
         var crowded = new ProfileDialog(existingProfiles: [], templates: [rich]) { ShowInTaskbar = false };
         ShowModal(crowded, editor =>
         {
-            Find<Expander>(editor, "TagsExpander").IsExpanded = true;
-            Idle(editor);
-            for (var index = 1; index < ProfileTags.MaxCount; index++)
-            {
-                Find<ComboBox>(editor, "TagBox").Text = $"t{index:00}";
-                Click(editor, "AddTagButton");
-            }
-            Find<ComboBox>(editor, "ProfileTemplateBox").SelectedItem = rich;
-            Click(editor, "CopyTemplateButton");
-            var assigned = Find<ItemsControl>(editor, "AssignedTags").Items.Cast<string>().ToArray();
-            var preview = Find<TextBlock>(editor, "ProfileTemplateValues").Text;
+            var tags = Find<TagField>(editor, "TagsField").Tags;
+            var status = Find<TextBlock>(editor, "TemplateStatus");
+            for (var index = 1; index < ProfileTags.MaxCount; index++) Check(Find<TagField>(editor, "TagsField").Insert($"t{index:00}"), "a tag that fits is added");
+            editor.UseTemplate(rich);
+            var assigned = tags.ToArray();
             Check(assigned.Length == ProfileTags.MaxCount && assigned.Contains("db") && !assigned.Contains("web"),
                 "only the template tags that fit are added");
-            Check(preview.Contains($"1 of 2 tags (1 not added: a connection can have up to {ProfileTags.MaxCount} tags)", StringComparison.Ordinal) &&
-                  !preview.Contains("2 tags,", StringComparison.Ordinal),
-                $"the preview reports the tags actually copied: {preview}");
-            Check(Find<TextBlock>(editor, "TagStatus").Text.Contains("Not added from the template: web", StringComparison.Ordinal),
-                $"the tag status names the tag that wasn't added: {Find<TextBlock>(editor, "TagStatus").Text}");
+            Check(status.Text.Contains($"1 of 2 tags (1 not added: a connection can have up to {ProfileTags.MaxCount} tags)", StringComparison.Ordinal) &&
+                  status.Text.Contains("Not added: web", StringComparison.Ordinal),
+                $"the status reports the tags actually copied and names the one that wasn't: {status.Text}");
             // The first copy filled the last slot with db. A second copy cannot add either tag.
-            var templatePicker = Find<ComboBox>(editor, "ProfileTemplateBox");
-            Check(Find<Button>(editor, "CopyTemplateButton").IsEnabled,
-                $"the second copy is available; rich template selected: {Equals(templatePicker.SelectedItem, rich)}");
-            Check(Equals(templatePicker.SelectedItem, rich),
-                "the first copy keeps the rich template selected for the repeated copy");
-            Click(editor, "CopyTemplateButton");
-            var repeatedPreview = Find<TextBlock>(editor, "ProfileTemplateValues").Text;
-            Check(Equals(templatePicker.SelectedItem, rich),
-                $"the repeated copy keeps the rich template selected; preview: {repeatedPreview}");
-            Check(Find<ItemsControl>(editor, "AssignedTags").Items.Cast<string>().SequenceEqual(assigned),
-                "copying again keeps the full tag list unchanged without duplicating db");
-            Check(repeatedPreview.Contains($"0 of 2 tags (1 already assigned, 1 not added: a connection can have up to {ProfileTags.MaxCount} tags)", StringComparison.Ordinal),
-                $"the repeated copy distinguishes existing db from excluded web: {repeatedPreview}");
-            Check(Find<TextBlock>(editor, "TagStatus").Text.Contains("Not added from the template: web", StringComparison.Ordinal),
-                "the repeated copy keeps the capacity warning for web");
+            editor.UseTemplate(rich);
+            Check(tags.SequenceEqual(assigned), "copying again keeps the full tag list unchanged without duplicating db");
+            Check(status.Text.Contains($"0 of 2 tags (1 already assigned, 1 not added: a connection can have up to {ProfileTags.MaxCount} tags)", StringComparison.Ordinal) &&
+                  status.Text.Contains("Not added: web", StringComparison.Ordinal),
+                $"the repeated copy distinguishes existing db from excluded web: {status.Text}");
             Find<TextBox>(editor, "NameBox").Text = "Synthetic crowded";
             Find<TextBox>(editor, "HostBox").Text = "crowded.example.invalid";
             Click(editor, "SaveProfileButton");

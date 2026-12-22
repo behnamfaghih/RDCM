@@ -223,10 +223,12 @@ internal static class DiagnosticsChecks
             var window = owner;
             Modal(owner, () => ClickSettings(window), dialog =>
             {
-                var heading = (TextBlock)dialog.FindName("TroubleshootingHeading");
+                var pages = (ListBox)dialog.FindName("PageList");
+                pages.SelectedIndex = 2;
+                Idle(dialog);
                 var box = (CheckBox)dialog.FindName("DiagnosticLogBox");
                 var open = (Button)dialog.FindName("OpenDiagnosticsButton");
-                Check(AutomationProperties.GetHeadingLevel(heading) == AutomationHeadingLevel.Level2, "Troubleshooting is a level 2 heading");
+                Check((string)((PageItem)pages.SelectedItem).Content == "Help and diagnostics" && box.IsVisible && open.IsVisible, "the log and its folder are on the Help and diagnostics page");
                 Check(box.IsChecked == false && new CheckBoxAutomationPeer(box).GetName() == "Keep a diagnostic log" &&
                       AutomationProperties.GetHelpText(box).Length > 0 && box.IsTabStop && box.Focusable,
                     "the opt-in is unchecked, named, explained and keyboard reachable");

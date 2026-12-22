@@ -57,11 +57,11 @@ internal static class SaveQuickConnectChecks
                 // Pre-filled, and Cancel saves nothing.
                 WithModal<ProfileDialog>(owner, command.Execute, dialog =>
                 {
-                    Check(dialog.Title == "Save as connection" && dialog.HeadingText.Text == "Save as connection" &&
+                    Check(dialog.Title == "Save as connection" && dialog.HeadingText.Text == "127.0.0.1" &&
                           dialog.NameBox.Text == "127.0.0.1" && dialog.HostBox.Text == "127.0.0.1" && dialog.PortBox.Text == port.ToString() &&
                           dialog.UsernameBox.Text == "lab\\synthetic" && dialog.SaveAndConnectButton.Visibility == Visibility.Collapsed &&
                           dialog.DuplicateWarning.Visibility != Visibility.Visible,
-                        $"the editor opens pre-filled without Save & connect (title {dialog.Title}, name {dialog.NameBox.Text}, user {dialog.UsernameBox.Text})");
+                        $"the editor opens pre-filled without Save and connect (title {dialog.Title}, heading {dialog.HeadingText.Text}, name {dialog.NameBox.Text}, user {dialog.UsernameBox.Text})");
                     Check(dialog.NotesKeysHint.Text == "Enter starts a new line. Ctrl+Enter saves." &&
                           AutomationProperties.GetHelpText(dialog.NotesBox) == "Optional. Enter starts a new line. Ctrl+Enter saves.",
                         $"the form never says it connects (hint: {dialog.NotesKeysHint.Text})");

@@ -8,6 +8,7 @@ using Button = System.Windows.Controls.Button;
 using HorizontalAlignment = System.Windows.HorizontalAlignment;
 using Orientation = System.Windows.Controls.Orientation;
 using Rectangle = System.Drawing.Rectangle;
+using Size = System.Windows.Size;
 using TextBox = System.Windows.Controls.TextBox;
 
 /// <summary>
@@ -93,6 +94,16 @@ internal static class LayoutAuditChecks
         });
 
         Expect("cut off", new Canvas { Children = { Make("Wider than its window", 900) } });
+        // The words of a list's item, in a panel that gives them all the width they ask for, in an item that doesn't have it.
+        ListBox Choices(double width) => new()
+        {
+            Items = { Row(new TextBlock { Text = "Development" }) }, ItemContainerStyle = (Style)Application.Current.FindResource("NavListItem"), Width = width, HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top
+        };
+        var tight = Choices(60);
+        ScrollViewer.SetHorizontalScrollBarVisibility(tight, ScrollBarVisibility.Disabled);
+        Expect("cut off", tight);
+        Expect("", Choices(200));
         Expect("overlap", new Grid { Children = { Make("One"), Make("Two") } });
 
         FrameworkElement Field(Thickness boxMargin, bool beside)
@@ -495,17 +506,49 @@ internal static class LayoutAuditChecks
 
     // ----- What is in them -----
 
-    /// <summary>Every dialog with nothing, ordinary and very long content, at every scale, at its smallest, default and largest size.</summary>
+    /// <summary>Every dialog and each of its pages with nothing, ordinary and very long content, at every scale, at its smallest, default and largest size.</summary>
     public static void Dialogs()
     {
-        var folder = Directory.CreateTempSubdirectory("rdplex-layout-");
         var problems = new List<string>();
+        AuditDialogs("", Enum.GetValues<Amount>(), Scales, problems);
+        // A fault that was fixed leaves the list, so the list can't hide the next one.
+        problems.AddRange(Waiting.Where(item => !Found.Contains(item)).Select(item => $"{item.Surface} no longer has '{item.Rule}': take it off the waiting list"));
+        Report("layout problems", problems);
+    }
+
+    /// <summary>The same rules in the dark theme, in High Contrast's colours and at Windows' largest text size.</summary>
+    public static void Appearances()
+    {
+        var problems = new List<string>();
+        var resources = Application.Current.Resources;
+        Amount[] amounts = [Amount.Typical, Amount.Long];
         try
         {
-            foreach (var amount in Enum.GetValues<Amount>())
+            ThemeManager.Apply("Dark");
+            AuditDialogs("Dark, ", amounts, [96, 168], problems);
+            AccessibilityAuditChecks.WithHighContrastColours(() => AuditDialogs("High Contrast, ", amounts, [96, 168], problems));
+            ThemeManager.Apply("Light");
+            TextScale.Apply(resources, TextScale.Largest);
+            AuditDialogs("Largest text, ", amounts, [96, 144, 192], problems);
+        }
+        finally
+        {
+            TextScale.Apply(resources, 1);
+            ThemeManager.Apply("System");
+        }
+        Report("layout problems in other appearances", problems);
+    }
+
+    private static void AuditDialogs(string appearance, Amount[] amounts, int[] scales, List<string> problems)
+    {
+        var folder = Directory.CreateTempSubdirectory("rdplex-layout-");
+        try
+        {
+            foreach (var amount in amounts)
             {
                 foreach (var (name, create) in Surfaces(folder.FullName, amount))
                 {
+                    MonitorLayout.Simulated = new(OneScreen(96), _ => { });
                     var window = create();
                     window.ShowActivated = false;
                     window.ShowInTaskbar = false;
@@ -513,10 +556,11 @@ internal static class LayoutAuditChecks
                     LayoutAuditWindows.AllowAnySize(window);
                     try
                     {
-                        MonitorLayout.Simulated = new(OneScreen(96), _ => { });
                         window.Show();
                         LayoutAuditWindows.Idle(window);
-                        Audit(window, name, amount, problems);
+                        var found = new List<string>();
+                        Audit(window, name, amount, scales, found);
+                        problems.AddRange(found.Select(problem => appearance + problem));
                     }
                     finally
                     {
@@ -530,19 +574,17 @@ internal static class LayoutAuditChecks
             MonitorLayout.Simulated = null;
             folder.Delete(recursive: true);
         }
-        // A fault that was fixed leaves the list, so the list can't hide the next one.
-        problems.AddRange(Waiting.Where(item => !Found.Contains(item)).Select(item => $"{item.Surface} no longer has '{item.Rule}': take it off the waiting list"));
-        Report("layout problems", problems);
     }
 
     /// <summary>A 1920 x 1080 screen at a scale, whatever the PC running the checks has.</summary>
     private static MonitorDescription[] OneScreen(int dpi) => [new(new(0, 0, 1920, 1080), new(0, 0, 1920, 1032), new Dpi(dpi), true)];
 
-    private static void Audit(Window window, string name, Amount amount, List<string> problems)
+    private static void Audit(Window window, string name, Amount amount, int[] scales, List<string> problems)
     {
         var (width, height) = (window.Width, window.Height);
         var fixedSize = window.ResizeMode is ResizeMode.NoResize or ResizeMode.CanMinimize;
-        foreach (var dpi in Scales)
+        var pages = window.FindName("PageList") as System.Windows.Controls.ListBox;
+        foreach (var dpi in scales)
         {
             // The largest size is a 1920 x 1080 screen's work area at this scale; the height limit every dialog has applies.
             var (screenWidth, screenHeight) = (1920 * 96d / dpi, 1032 * 96d / dpi);
@@ -569,11 +611,26 @@ internal static class LayoutAuditChecks
                     LayoutAuditWindows.Idle(window);
                     Check(System.Windows.Media.VisualTreeHelper.GetDpi(window).PixelsPerInchX == dpi, $"{name} is measured at {dpi * 100 / 96}%");
                 }
-                // A form fits without scrolling at its default size up to 150%; a list of unknown length may scroll.
-                var pagesMustFit = size == "default" && dpi <= 144 && amount != Amount.Long && !LongResults.Contains(name);
-                problems.AddRange(LayoutAudit.Problems((FrameworkElement)window.Content, pagesMustFit)
-                    .Where(problem => !IsWaiting(name, problem))
-                    .Select(problem => $"{name} ({amount} content, {dpi * 100 / 96}%, {size} size): {problem}"));
+                // A form fits without scrolling at its default size up to 150%; a list of unknown length may scroll. With
+                // Windows' largest text a form may need more than the screen has.
+                var pagesMustFit = size == "default" && dpi <= 144 && amount != Amount.Long && !LongResults.Contains(name) && TextScale.Factor == 1;
+                var before = new Size(window.ActualWidth, window.ActualHeight);
+                for (var page = 0; page < Math.Max(1, pages?.Items.Count ?? 1); page++)
+                {
+                    var where = name;
+                    if (pages is not null)
+                    {
+                        pages.SelectedIndex = page;
+                        LayoutAuditWindows.Idle(window);
+                        where = $"{name}, {((ContentControl)pages.SelectedItem).Content} page";
+                        if (Math.Abs(window.ActualWidth - before.Width) > 1 || Math.Abs(window.ActualHeight - before.Height) > 1)
+                            problems.Add($"{where} ({dpi * 100 / 96}%, {size} size): the window changed from {before} to {window.ActualWidth}x{window.ActualHeight}");
+                    }
+                    problems.AddRange(LayoutAudit.Problems((FrameworkElement)window.Content, pagesMustFit)
+                        .Where(problem => !IsWaiting(name, problem))
+                        .Select(problem => $"{where} ({amount} content, {dpi * 100 / 96}%, {size} size): {problem}"));
+                }
+                if (pages is not null) pages.SelectedIndex = 0;
             }
         }
     }
@@ -584,9 +641,6 @@ internal static class LayoutAuditChecks
     /// </summary>
     private static readonly (string Surface, string Rule)[] Waiting =
     [
-        ("Connection editor", "the page scrolls"), ("Connection editor", "label beside its field"),
-        ("Edit selected connections", "the page scrolls"), ("Add several connections", "the page scrolls"), ("Export connections", "the page scrolls"),
-        ("Settings", "the page scrolls")
     ];
 
     private static readonly HashSet<(string Surface, string Rule)> Found = [];
@@ -631,7 +685,7 @@ internal static class LayoutAuditChecks
             ("Message", () => ChoiceDialog.CreateMessage(text ? $"{longName} couldn't be opened because its settings changed" : "Done", message,
                 ChoiceDialogKind.Error, text ? string.Join(Environment.NewLine, Enumerable.Repeat(message, 5)) : null)),
             ("Confirmation", () => new ChoiceDialog(text ? $"Save changes to {longName}?" : "Save?", message,
-                [new("Save; keep session", "Save and keep the session", true), new("Save & reconnect", "Save and reconnect"), new("Cancel", "Cancel the change")])),
+                [new("Save", "Save, and keep the open session unchanged", true), new("Save and reconnect", "Save and reconnect with the new settings"), new("Cancel", "Cancel the change")])),
             ("Quick Connect", () => new QuickConnectDialog()),
             ("Connection editor", () => new ProfileDialog(text ? one : null, profiles, templates: text ? null : templates)),
             ("Edit selected connections", () => new BulkEditDialog(some, groups)),

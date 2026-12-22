@@ -292,7 +292,7 @@ internal static class BulkEditChecks
             // Cancel in the review writes nothing.
             Drive(owner, registry.Get("connection.bulkedit").Execute, window =>
             {
-                Find<TextBox>(window, "AddTagsBox").Text = "prod";
+                Find<TagField>(window, "AddTagsField").Input.Text = "prod";
                 Click(Expect<BulkEditDialog>(window), "ReviewButton");
             }, window =>
             {
@@ -327,7 +327,7 @@ internal static class BulkEditChecks
             // Apply: mixed values the edit doesn't set stay mixed; a recovery point holds the profiles before it.
             Drive(owner, registry.Get("connection.bulkedit").Execute, window =>
             {
-                Find<TextBox>(window, "AddTagsBox").Text = "prod";
+                Find<TagField>(window, "AddTagsField").Input.Text = "prod";
                 Find<CheckBox>(window, "ChangeUsername").IsChecked = true;
                 Find<TextBox>(window, "UsernameBox").Text = "ops";
                 Find<ComboBox>(window, "ClipboardChoice").SelectedIndex = 3;

@@ -209,7 +209,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
         {
             WaitButton.Focus();
         }
-        var editHelp = editUnavailableReason ?? "Edit this connection's saved profile. Save & connect tries again in this tab.";
+        var editHelp = editUnavailableReason ?? "Edit this connection's saved profile. Save and connect tries again in this tab.";
         EditProfileButton.IsEnabled = editUnavailableReason is null;
         EditProfileButton.ToolTip = editHelp;
         AutomationProperties.SetHelpText(EditProfileButton, editHelp);

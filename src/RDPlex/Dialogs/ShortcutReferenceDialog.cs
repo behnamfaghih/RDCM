@@ -19,7 +19,6 @@ public sealed class ShortcutReferenceDialog : Window
         Height = 600;
         MinWidth = 420;
         MinHeight = 320;
-        ResizeMode = ResizeMode.CanResizeWithGrip;
         ShowInTaskbar = false;
         ThemeManager.TrackWindow(this);
         WindowPlacer.TrackDialog(this);
@@ -28,7 +27,7 @@ public sealed class ShortcutReferenceDialog : Window
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        var list = new StackPanel { Margin = new Thickness(24) };
+        var list = new StackPanel { Margin = new Thickness(24, 20, 24, 16) };
         var heading = new TextBlock
         {
             Text = "Keyboard shortcuts",
@@ -54,14 +53,16 @@ public sealed class ShortcutReferenceDialog : Window
             {
                 Text = category.Key,
                 Style = (Style)Application.Current.FindResource("BodyStrongText"),
-                Margin = new Thickness(0, 14, 0, 4)
+                Margin = new Thickness(0, 16, 0, 8)
             };
             AutomationProperties.SetHeadingLevel(header, AutomationHeadingLevel.Level2);
             list.Children.Add(header);
-            foreach (var command in category)
+            var rows = new StackPanel();
+            foreach (var command in category) rows.Children.Add(CreateRow(command.Title, command.DisplayShortcut!));
+            list.Children.Add(new Border
             {
-                list.Children.Add(CreateRow(command.Title, command.DisplayShortcut!));
-            }
+                Style = (Style)Application.Current.FindResource("Card"), Padding = new Thickness(20, 8, 16, 8), Child = rows
+            });
         }
 
         var scroll = new ScrollViewer
@@ -93,7 +94,7 @@ public sealed class ShortcutReferenceDialog : Window
 
     private static Grid CreateRow(string title, string shortcut)
     {
-        var row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
+        var row = new Grid { Margin = new Thickness(0, 5, 0, 5) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var label = new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };

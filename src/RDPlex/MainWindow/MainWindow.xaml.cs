@@ -337,11 +337,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (activeTabs.Count > 0 && !dialog.ConnectAfterSave && !tagsOnly)
         {
             var choice = new ChoiceDialog(
-                "Profile changed",
-                $"The saved profile “{current.Name}” has an active session. Keep the current session on {activeTabs[0].Identity.Address}, reconnect it using the updated profile, or cancel the change?",
+                $"Save changes to “{current.Name}”?",
+                $"It has an open session to {activeTabs[0].Identity.Address}. Save keeps that session as it is; Save and reconnect uses the new settings now.",
                 [
-                    new("Save; keep session", "Save profile changes and keep the current session unchanged", true),
-                    new("Save & reconnect", "Save changes and reconnect using updated profile settings"),
+                    new("Save", "Save, and keep the open session unchanged", true),
+                    new("Save and reconnect", "Save and reconnect with the new settings"),
                     new("Cancel", "Cancel profile changes")
                 ],
                 ChoiceDialogKind.Information) { Owner = DialogOwner };
@@ -416,11 +416,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (activeTabs.Count > 0)
         {
             var choice = new ChoiceDialog(
-                "Remove connection profile",
-                $"“{profile.Name}” has {activeTabs.Count} active session(s). Removing the saved profile does not have to end those sessions.",
+                $"Remove “{profile.Name}”?",
+                activeTabs.Count == 1
+                    ? "It has an open session. Remove keeps that session open; Remove and disconnect ends it."
+                    : $"It has {activeTabs.Count} open sessions. Remove keeps them open; Remove and disconnect ends them.",
                 [
-                    new("Remove; keep sessions", "Remove saved profile and keep active sessions open", true),
-                    new("Remove & disconnect", "Remove profile and disconnect affected sessions"),
+                    new("Remove", "Remove the saved connection, and keep its sessions open", true),
+                    new("Remove and disconnect", "Remove and disconnect its sessions"),
                     new("Cancel", "Cancel profile removal")
                 ]) { Owner = DialogOwner };
             if (choice.ShowDialog() != true || choice.SelectedChoice == 2)

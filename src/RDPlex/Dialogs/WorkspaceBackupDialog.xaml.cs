@@ -47,13 +47,13 @@ public partial class WorkspaceBackupDialog : Window
             await Task.Run(() => snapshot.Validate(notesIncluded: false, readingArchive: false, operation.Token));
             operation.Token.ThrowIfCancellationRequested();
             _snapshot = snapshot;
-            BackupCounts.Text = $"Profiles  {snapshot.Profiles.Length:N0}\nTemplates  {snapshot.Templates.Templates.Length:N0}\n" +
-                $"Saved Views  {snapshot.SavedViews.Views.Length:N0}\nFavourites  {snapshot.Preferences.FavoriteProfileIds.Length:N0}";
-            ShowReview("Review the workspace captured when this backup opened.");
+            BackupCounts.Text = string.Join(" · ", Count(snapshot.Profiles.Length, "connection"), Count(snapshot.Templates.Templates.Length, "template"),
+                Count(snapshot.SavedViews.Views.Length, "saved view"), Count(snapshot.Preferences.FavoriteProfileIds.Length, "favourite"));
+            ShowReview("Everything as it was when this window opened.");
             FocusManager.SetFocusedElement(this, BackupCounts);
             BackupCounts.Focus();
         }
-        catch (OperationCanceledException) { Finish("Workspace backup cancelled."); }
+        catch (OperationCanceledException) { Finish("Backup cancelled. No file was saved."); }
         catch (WorkspaceBackupException exception) { Finish(exception.Message); }
         finally
         {
@@ -105,9 +105,7 @@ public partial class WorkspaceBackupDialog : Window
 
         var notes = IncludeNotes.IsChecked == true;
         using var operation = Begin("Preparing backup…");
-        Review.Visibility = Visibility.Collapsed;
-        PlaintextWarning.Visibility = Visibility.Collapsed;
-        ChooseLocation.Visibility = Visibility.Collapsed;
+        ShowReviewing(false);
         CancelBackup.Focus();
         var progress = new Progress<BackupProgress>(stage =>
         {
@@ -125,7 +123,7 @@ public partial class WorkspaceBackupDialog : Window
             await Task.Run(() => _export(destination, snapshot, notes, passphrase, operation.Token, progress, operation.TryBeginPublication));
             Finish(passphrase is null ? "Workspace backup created and verified." : "Encrypted workspace backup created and verified.");
         }
-        catch (OperationCanceledException) { Finish("Workspace backup cancelled."); }
+        catch (OperationCanceledException) { Finish("Backup cancelled. No file was saved."); }
         catch (WorkspaceBackupException exception)
         {
             if (exception.Problem is BackupProblem.DestinationExists or BackupProblem.LocalPath or BackupProblem.Limit or
@@ -198,11 +196,23 @@ public partial class WorkspaceBackupDialog : Window
     {
         CancelBackup.IsEnabled = true;
         BackupProgressBar.Visibility = Visibility.Collapsed;
-        Review.Visibility = Visibility.Visible;
-        PlaintextWarning.Visibility = Visibility.Visible;
-        ChooseLocation.Visibility = Visibility.Visible;
+        ShowReviewing(true);
         Announce(message);
     }
+
+    /// <summary>The review with its status under the title, or the status alone in the middle.</summary>
+    private void ShowReviewing(bool reviewing)
+    {
+        var show = reviewing ? Visibility.Visible : Visibility.Collapsed;
+        (Review.Visibility, PlaintextWarning.Visibility, ChooseLocation.Visibility) = (show, show, show);
+        WorkingState.Visibility = reviewing ? Visibility.Collapsed : Visibility.Visible;
+        (reviewing ? WorkingStatus : ReviewStatus).Child = null;
+        (reviewing ? ReviewStatus : WorkingStatus).Child = BackupStatus;
+        BackupStatus.TextAlignment = reviewing ? TextAlignment.Left : TextAlignment.Center;
+        BackupStatus.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, reviewing ? "SecondaryText" : "PrimaryText");
+    }
+
+    private static string Count(int count, string what) => $"{count:N0} {what}{(count == 1 ? "" : "s")}";
 
     private void Finish(string message)
     {
@@ -211,6 +221,7 @@ public partial class WorkspaceBackupDialog : Window
         PassphraseConfirmation.Clear();
         CancelBackup.IsEnabled = true;
         BackupProgressBar.Visibility = Visibility.Collapsed;
+        ShowReviewing(false);
         CancelBackup.Content = "_Close";
         Announce(message);
         CancelBackup.Focus();

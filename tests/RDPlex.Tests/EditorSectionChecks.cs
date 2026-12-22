@@ -12,34 +12,29 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using RDCM;
-using Point = System.Windows.Point;
+using Size = System.Windows.Size;
 
 /// <summary>
-/// S12 (C3): the connection editor's sections. Synthetic profiles and templates only; no Remote Desktop control or host
-/// is involved, and nothing outside a temporary folder is read or written.
+/// S12 (C3), Phase 10: the connection editor's pages. Synthetic profiles and templates only; no Remote Desktop control or
+/// host is involved, and nothing outside a temporary folder is read or written.
 /// </summary>
 internal static class EditorSectionChecks
 {
     private const BindingFlags NonPublicInstance = BindingFlags.Instance | BindingFlags.NonPublic;
     private const double Tolerance = 0.5;
 
-    // "General fits without scrolling at 100%": the smallest common display, 1280 × 720 at 100%, less a 48-pixel taskbar.
+    // The smallest common display, 1280 × 720 at 100%, less a 48-pixel taskbar: the whole editor has to fit it.
     private const double SmallWorkAreaHeight = 672;
 
-    private static readonly string[] SectionNames = ["General", "Sign-in", "RD Gateway", "Wake-on-LAN", "Display", "Local resources", "Notes"];
-    private static readonly int NotesIndex = Array.IndexOf(SectionNames, "Notes");
-
-    private static readonly (string Section, string Target)[] Sections =
+    private static readonly (string Name, string Page, string First)[] Pages =
     [
-        ("GeneralSection", "NameBox"), ("SignInSection", "UsernameBox"), ("GatewayExpander", "GatewayBox"), ("WakeExpander", "WakeMacBox"),
-        ("DisplayExpander", "DisplayResolution"), ("LocalResourcesExpander", "ClipboardPreference"), ("NotesSection", "NotesBox")
+        ("Connection", "ConnectionPage", "HostBox"), ("RD Gateway", "GatewayPage", "GatewayBox"), ("Display", "DisplayPage", "DisplayResolution"),
+        ("Devices", "DevicesPage", "ClipboardPreference"), ("Advanced", "AdvancedPage", "WakeMacBox"), ("Notes", "NotesPage", "NotesBox")
     ];
+    private static readonly int NotesIndex = Array.FindIndex(Pages, page => page.Name == "Notes");
 
-    private static readonly (string Heading, string Text)[] TextHeadings =
-        [("GeneralHeading", "General"), ("SignInHeading", "Sign-in"), ("NotesHeading", "Notes")];
-
-    /// <summary>Headings, the section list, keyboard routes into every section, and General's fit, on each monitor scale.</summary>
-    public static void SectionsAndHeadings()
+    /// <summary>Six pages in one window size, none of which scrolls, with keyboard routes to each, on each monitor scale.</summary>
+    public static void PagesAndKeyboard()
     {
         foreach (var monitor in MonitorLayout.GetMonitors().DistinctBy(monitor => monitor.Dpi))
         {
@@ -51,78 +46,74 @@ internal static class EditorSectionChecks
                 () => new ProfileDialog(existingProfiles: owner.Profiles.ToList(), templates: [template]) { Owner = owner }.ShowDialog(),
                 editor =>
                 {
-                    var list = Find<ListBox>(editor, "SectionList");
+                    var list = Find<ListBox>(editor, "PageList");
+                    var scroller = Find<ScrollViewer>(editor, "PageScroller");
                     Check((int)Math.Round(VisualTreeHelper.GetDpi(editor).PixelsPerInchX) == monitor.Dpi.Value,
                         $"the editor opens at its owner's DPI {context}");
-                    Check(Find<FrameworkElement>(editor, "TemplatePanel").IsVisible,
-                        $"a new connection with templates shows the template picker in General {context}");
+                    Check(Find<Button>(editor, "TemplateButton").IsVisible, $"a new connection with templates offers them in the header {context}");
+                    Check(HeadingLevel(Find<TextBlock>(editor, "HeadingText")) == AutomationHeadingLevel.Level1, "the editor title is a level 1 heading");
+                    Check(list.Items.OfType<PageItem>().Select(row => row.Content as string).SequenceEqual(Pages.Select(page => page.Name)),
+                        "the list shows Connection, RD Gateway, Display, Devices, Advanced and Notes, in that order");
+                    Check(new ListBoxAutomationPeer(list).GetName() == "Connection editor pages", "the list of pages is named");
+                    Check(Find<TextBox>(editor, "HostBox").IsKeyboardFocused && list.SelectedIndex == 0,
+                        $"a new connection opens on Connection with focus in Computer {context}");
 
-                    // Announced as headings: the title at level 1, every section at level 2.
-                    Check(HeadingLevel(Find<TextBlock>(editor, "HeadingText")) == AutomationHeadingLevel.Level1,
-                        "the editor title is a level 1 heading");
-                    foreach (var (name, text) in TextHeadings)
-                    {
-                        var heading = Find<TextBlock>(editor, name);
-                        var peer = UIElementAutomationPeer.CreatePeerForElement(heading);
-                        Check(heading.Text == text && heading.IsVisible && peer.IsControlElement() &&
-                              peer.GetHeadingLevel() == AutomationHeadingLevel.Level2,
-                            $"the {text} section starts with a visible level 2 heading");
-                    }
-                    foreach (var name in new[] { "GatewayExpander", "WakeExpander", "DisplayExpander", "LocalResourcesExpander" })
-                    {
-                        Check(HeadingLevel(Find<Expander>(editor, name)) == AutomationHeadingLevel.Level2,
-                            $"{name} is its section's level 2 heading");
-                    }
+                    Check(editor.ActualHeight <= SmallWorkAreaHeight, $"the editor is {editor.ActualHeight:0} DIP tall, more than a 720p display at 100% has");
+                    Check(editor.ResizeMode == ResizeMode.NoResize, "the editor has one size");
+                    var size = new Size(editor.ActualWidth, editor.ActualHeight);
+                    var fits = monitor.Dpi.ToLogical(monitor.WorkArea.Height) >= editor.Height;
 
-                    // The section list names the sections in form order.
-                    Check(list.Items.OfType<ListBoxItem>().Select(row => row.Content as string).SequenceEqual(SectionNames),
-                        "the section list shows General, Sign-in, Display, Local resources and Notes, in that order");
-                    Check(new ListBoxAutomationPeer(list).GetName() == "Connection editor sections" &&
-                          AutomationProperties.GetHelpText(list).Contains("Enter", StringComparison.Ordinal),
-                        "the section list is named and says how to use it");
-                    var panel = Find<StackPanel>(editor, "SectionsPanel");
-                    Check(Sections.Select(entry => panel.Children.IndexOf(Find<UIElement>(editor, entry.Section)))
-                            .SequenceEqual(Enumerable.Range(0, Sections.Length)),
-                        "the form's sections are in the list's order");
-                    Check(Find<TextBox>(editor, "NameBox").IsKeyboardFocused && list.SelectedIndex == 0,
-                        $"the editor opens on General with focus in Name {context}");
-
-                    RequireGeneralFits(editor, monitor, context);
-
-                    // Keyboard: Shift+Tab from Name reaches the list; Enter on a row goes to that section.
-                    MoveUntil(() => list.IsKeyboardFocusWithin, FocusNavigationDirection.Previous,
-                        $"Shift+Tab from Name reaches the section list {context}");
-                    for (var index = 0; index < Sections.Length; index++)
+                    // Shift+Tab from the first field reaches the list; Enter on a row goes to that page's first field.
+                    MoveUntil(() => list.IsKeyboardFocusWithin, FocusNavigationDirection.Previous, $"Shift+Tab from Computer reaches the pages {context}");
+                    for (var index = 0; index < Pages.Length; index++)
                     {
                         GoTo(editor, index);
-                        var section = Find<FrameworkElement>(editor, Sections[index].Section);
-                        var target = Find<Control>(editor, Sections[index].Target);
-                        var scroller = Find<ScrollViewer>(editor, "EditorScroller");
-                        var top = section.TranslatePoint(new Point(), scroller).Y;
-                        Check(editor.IsVisible, $"Enter in the section list goes to {SectionNames[index]} and doesn't save");
-                        Check(target.IsKeyboardFocusWithin && list.SelectedIndex == index,
-                            $"Enter on {SectionNames[index]} moves focus to {Sections[index].Target} {context}");
-                        Check(section is not Expander expander || expander.IsExpanded,
-                            $"going to {SectionNames[index]} opens it");
-                        Check(top >= -Tolerance && top < scroller.ViewportHeight,
-                            $"{SectionNames[index]}'s heading is in view after Enter {context}: {top:0.#} of {scroller.ViewportHeight:0.#}");
+                        var (name, page, first) = Pages[index];
+                        Check(editor.IsVisible, $"Enter in the list goes to {name} and doesn't save");
+                        Check(Find<UIElement>(editor, first).IsKeyboardFocusWithin && list.SelectedIndex == index,
+                            $"Enter on {name} moves focus to {first} {context}");
+                        Check(Pages.All(other => Find<FrameworkElement>(editor, other.Page).IsVisible == (other.Page == page)), $"only {name} is shown");
+                        Check(!fits || scroller.ScrollableHeight < Tolerance, $"{name} doesn't scroll {context}: {scroller.ScrollableHeight:0.#} DIP too tall");
+                        Check(new Size(editor.ActualWidth, editor.ActualHeight) == size, $"the window keeps its size on {name} {context}");
                     }
 
-                    // Tab, access keys and validation move focus without the list; the list follows the current section.
-                    Find<TextBox>(editor, "HostBox").Focus();
+                    // Ctrl+Tab and Ctrl+Page Up change page from anywhere, and Alt+letter reaches a field on another page.
+                    var pages = (PageNavigator)typeof(ProfileDialog).GetField("_pages", NonPublicInstance)!.GetValue(editor)!;
+                    Check(pages.HandleKey(Key.Tab, ModifierKeys.Control) && list.SelectedIndex == 0 && Find<TextBox>(editor, "HostBox").IsKeyboardFocused,
+                        "Ctrl+Tab after the last page returns to the first and its first field");
+                    Check(pages.HandleKey(Key.PageUp, ModifierKeys.Control) && list.SelectedIndex == NotesIndex, "Ctrl+Page Up goes to the page before");
+                    Check(pages.HandleKey(Key.F, ModifierKeys.Alt) && list.SelectedIndex == 2 && Find<CheckBox>(editor, "DisplayStartFullScreen").IsKeyboardFocused,
+                        "Alt+F opens Display and moves to Start in full screen");
+                    Check(!pages.HandleKey(Key.F, ModifierKeys.Alt), "an access key on the page shown is left to WPF");
+                    list.SelectedIndex = 0;
+                    Check(Find<CheckBox>(editor, "DisplayStartFullScreen").IsChecked == true && pages.HandleKey(Key.F, ModifierKeys.Alt) &&
+                          Find<CheckBox>(editor, "DisplayStartFullScreen").IsChecked == false, "from another page an access key does what it does on its own page");
+                    list.SelectedIndex = 1;
+                    Check(!pages.HandleKey(Key.O, ModifierKeys.Alt) && list.SelectedIndex == 1, "a key for something the page hides does nothing");
+                    ((PageItem)list.Items[1]).IsSelected = false;
+                    Check(list.SelectedIndex == 1, "the list always has its page, also after Ctrl+click");
+
+                    // A click on a setting's name lands on the text itself, which isn't a Visual.
+                    list.SelectedIndex = 2;
                     Idle(editor);
-                    Check(list.SelectedIndex == 0, "focus in Computer selects General in the list");
-                    Find<TextBox>(editor, "UsernameBox").Focus();
-                    Idle(editor);
-                    Check(list.SelectedIndex == 1, "focus in Username selects Sign-in in the list");
-                    Check(IsUnchanged(editor), "going to sections and opening them is not an unsaved change");
+                    var fullScreen = Find<CheckBox>(editor, "DisplayStartFullScreen");
+                    var before = fullScreen.IsChecked;
+                    DependencyObject part = fullScreen;
+                    while (part is not SettingRow) part = VisualTreeHelper.GetParent(part);
+                    part = (DependencyObject)((SettingRow)part).Template.FindName("Title", (SettingRow)part);
+                    while (part is not TextBlock) part = VisualTreeHelper.GetChild(part, 0);
+                    ((TextBlock)part).Inlines.FirstInline.RaiseEvent(
+                        new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = Mouse.MouseUpEvent });
+                    Check(fullScreen.IsChecked != before && fullScreen.IsKeyboardFocused, "a click on a setting's name turns its switch");
+                    fullScreen.IsChecked = before;
+                    Check(IsUnchanged(editor), "looking at pages is not an unsaved change");
                     editor.Close();
-                    Check(!editor.IsVisible, "closing after only moving between sections asks nothing");
+                    Check(!editor.IsVisible, "closing after only looking at pages asks nothing");
                 });
         }
     }
 
-    /// <summary>Validation errors and the unsaved-changes prompt work as before, across sections.</summary>
+    /// <summary>Validation opens the page with the problem and marks every page that has one; unsaved changes still ask.</summary>
     public static void ValidationAndUnsavedChanges()
     {
         var monitor = MonitorLayout.GetMonitors().OrderByDescending(monitor => monitor.IsPrimary).First();
@@ -132,32 +123,56 @@ internal static class EditorSectionChecks
         var commands = (CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(owner)!;
         Modal<ProfileDialog>(owner, commands.Get("connection.edit").Execute, editor =>
         {
-            var list = Find<ListBox>(editor, "SectionList");
+            var list = Find<ListBox>(editor, "PageList");
             var name = Find<TextBox>(editor, "NameBox");
             var username = Find<TextBox>(editor, "UsernameBox");
+            var gateway = Find<TextBox>(editor, "GatewayBox");
             var save = Find<Button>(editor, "SaveProfileButton");
-            MoveUntil(() => list.IsKeyboardFocusWithin, FocusNavigationDirection.Previous, "Shift+Tab from Name reaches the section list");
+            Check(name.IsKeyboardFocused, "editing starts on Name");
             GoTo(editor, NotesIndex);
 
             name.Text = "";
             Invoke(save);
             Check(editor.IsVisible && Find<TextBlock>(editor, "NameError").Text == "Enter a connection name." &&
                   name.IsKeyboardFocused && list.SelectedIndex == 0,
-                "an empty name is reported on Name, which takes focus, and the list returns to General");
+                "an empty name is reported on Name, and its page opens with focus there");
 
+            // Two pages with a problem: both are marked, in the list and for a screen reader, and the first one opens.
             name.Text = "Synthetic edited";
             username.Text = "synthetic\nline";
+            gateway.Text = "not a gateway";
+            GoTo(editor, NotesIndex);
             Invoke(save);
             Check(editor.IsVisible && Find<TextBlock>(editor, "UsernameError").Text == "Username cannot contain line breaks." &&
-                  username.IsKeyboardFocused && list.SelectedIndex == 1,
-                "a username error is reported on Username and the list shows Sign-in");
+                  username.IsKeyboardFocused && list.SelectedIndex == 0,
+                "the first page with a problem opens, with focus on the field");
+            Check(list.Items.OfType<PageItem>().Where(item => item.HasProblem).Select(item => (string)item.Content).SequenceEqual(["Connection", "RD Gateway"]) &&
+                  AutomationProperties.GetName((PageItem)list.Items[1]) == "RD Gateway, needs attention" &&
+                  Find<TextBlock>(editor, "GatewayError").Text.Length > 0,
+                "every page with a problem is marked, and says so to a screen reader");
             username.Text = "";
+            Invoke(save);
+            Check(editor.IsVisible && gateway.IsKeyboardFocused && list.SelectedIndex == 1, "saving again opens the next page with a problem");
+            gateway.Text = "";
+
+            // A tag that can't be added is one of the problems: it doesn't hide the others, and its page is marked.
+            var tags = Find<TagField>(editor, "TagsField");
+            tags.Input.Text = new string('x', 200);
+            gateway.Text = "not a gateway";
+            GoTo(editor, NotesIndex);
+            Invoke(save);
+            Check(editor.IsVisible && tags.Input.IsKeyboardFocusWithin && tags.Error == ProfileTags.Limits && Find<TextBlock>(editor, "GatewayError").Text.Length > 0 &&
+                  list.Items.OfType<PageItem>().Where(item => item.HasProblem).Select(item => (string)item.Content).SequenceEqual(["Connection", "RD Gateway"]),
+                "a tag that can't be used is reported with the other problems");
+            tags.Input.Text = "";
+            gateway.Text = "";
+            Check(list.Items.OfType<PageItem>().All(item => !item.HasProblem), "correcting the fields clears every mark");
 
             Modal<ChoiceDialog>(editor, () => Invoke(FindButton(editor, "Cancel")), confirm => Invoke(FindButton(confirm, "Keep editing")));
             Check(editor.IsVisible, "Cancel with unsaved changes still asks, and Keep editing keeps the form");
             Invoke(save);
         });
-        Check(fixture.Profiles.Load().Single() is { Name: "Synthetic edited", Username: "" },
+        Check(fixture.Profiles.Load().Single() is { Name: "Synthetic edited", Username: "", Gateway: null },
             "the corrected edit saves through the existing path");
     }
 
@@ -365,37 +380,14 @@ internal static class EditorSectionChecks
         public RdpLocalResources? LocalResources { get; set; }
     }
 
-    private static void RequireGeneralFits(ProfileDialog editor, MonitorDescription monitor, string context)
-    {
-        var scroller = Find<ScrollViewer>(editor, "EditorScroller");
-        var general = Find<FrameworkElement>(editor, "GeneralSection");
-        var footer = Find<FrameworkElement>(editor, "EditorFooter");
-        var root = (FrameworkElement)editor.Content;
-        Check(Math.Abs(scroller.VerticalOffset) < Tolerance, $"the form opens at its top {context}");
-
-        // Measured in device-independent units, so the budget is the same at every scale: title bar, title, General
-        // (including the template picker) and the buttons must fit a 100% work area of 672 DIP.
-        var generalBottom = general.TranslatePoint(new Point(0, general.ActualHeight), root).Y;
-        var needed = (editor.ActualHeight - root.ActualHeight) + generalBottom + footer.ActualHeight;
-        Check(needed <= SmallWorkAreaHeight,
-            $"General, the title and the buttons need {needed:0} DIP, more than the {SmallWorkAreaHeight} DIP of a 720p display at 100%");
-
-        // Where this monitor's work area is at least that tall, General is fully visible in the real window.
-        var workArea = monitor.Dpi.ToLogical(monitor.WorkArea.Height);
-        var inView = general.TranslatePoint(new Point(0, general.ActualHeight), scroller).Y;
-        Check(workArea < SmallWorkAreaHeight || inView <= scroller.ViewportHeight + Tolerance,
-            $"General is visible without scrolling {context}: it ends at {inView:0.#} of {scroller.ViewportHeight:0.#} DIP");
-        Console.WriteLine($"S12 EDITOR dpi={monitor.Dpi.Value} general-budget={needed:0} work-area={workArea:0} viewport={scroller.ViewportHeight:0}");
-    }
-
-    // Arrow keys select a row (as SelectedIndex does here); Enter on the focused row goes to the section.
+    // Arrow keys select a row (as SelectedIndex does here); Enter on the focused row goes to the page.
     private static void GoTo(ProfileDialog editor, int index)
     {
-        var list = Find<ListBox>(editor, "SectionList");
+        var list = Find<ListBox>(editor, "PageList");
         list.SelectedIndex = index;
         Idle(editor);
-        var row = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(index);
-        Check(row.Focus(), $"the {SectionNames[index]} row takes keyboard focus");
+        var row = (PageItem)list.Items[index];
+        Check(row.Focus(), $"the {Pages[index].Name} row takes keyboard focus");
         Press(row, Key.Enter);
         Idle(editor);
     }

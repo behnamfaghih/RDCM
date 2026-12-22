@@ -19,6 +19,7 @@ public sealed record BulkResourceChoice(RedirectionPreference? Value, string Lab
 public partial class BulkEditDialog : Window
 {
     private readonly (ComboBox Box, RdpResource Resource)[] _resources;
+    private readonly PageNavigator _pages;
 
     /// <summary>The change to review, set only when the user chooses Review changes with a valid change.</summary>
     public BulkProfileEdit? Edit { get; private set; }
@@ -28,6 +29,7 @@ public partial class BulkEditDialog : Window
         InitializeComponent();
         ThemeManager.TrackWindow(this);
         WindowPlacer.TrackDialog(this);
+        _pages = new PageNavigator(this, PageList, PageScroller, DetailsPage, DevicesPage);
         var shared = SharedProfileValues.From(selected);
         SelectionSummary.Text = $"{selected.Count} connections selected. Fields you leave unchanged keep each connection's own value. " +
             "You review every change before it's saved.";
@@ -49,8 +51,15 @@ public partial class BulkEditDialog : Window
                 : "");
         AutomationProperties.SetHelpText(GroupBox, GroupCurrent.Text);
         AutomationProperties.SetHelpText(ChangeUsername, UsernameCurrent.Text);
-        AutomationProperties.SetHelpText(AddTagsBox, $"Separate tags with commas. {TagsCurrent.Text}");
-        AutomationProperties.SetHelpText(RemoveTagsBox, $"Separate tags with commas. {TagsCurrent.Text}");
+        RemoveTagsField.MaxTags = int.MaxValue;
+        UiAssist.SetPlaceholder(RemoveTagsField.Input, "Tag to remove");
+        foreach (var (field, name) in new[] { (AddTagsField, "Add tags"), (RemoveTagsField, "Remove tags") })
+        {
+            field.Input.ItemsSource = shared.AnyTags;
+            AutomationProperties.SetName(field.Input, name);
+            AutomationProperties.SetHelpText(field.Input, $"Type a tag and press Enter, or several separated by commas. {TagsCurrent.Text}");
+            field.Changed += (_, _) => ShowProblem(null, null);
+        }
 
         _resources =
         [
@@ -61,6 +70,7 @@ public partial class BulkEditDialog : Window
         {
             box.ItemsSource = Choices(resource, shared.Resources[resource]);
             box.SelectedIndex = 0;
+            box.SelectionChanged += (_, _) => _pages.Pages[1].IsInUse = _resources!.Any(item => item.Box.SelectedIndex > 0);
         }
         Loaded += (_, _) => GroupBox.Focus();
     }
@@ -94,19 +104,17 @@ public partial class BulkEditDialog : Window
     private void Review_Click(object sender, RoutedEventArgs e)
     {
         ShowProblem(null, null);
-        var add = SplitTags(AddTagsBox.Text);
-        var remove = SplitTags(RemoveTagsBox.Text);
-        foreach (var (tags, box) in new[] { (add, AddTagsBox), (remove, RemoveTagsBox) })
+        foreach (var field in new[] { AddTagsField, RemoveTagsField })
         {
-            if (tags.Any(tag => !ProfileTags.TryNormalizeName(tag, out _)))
-            {
-                ShowProblem(ProfileTags.Limits, box);
-                return;
-            }
+            if (field.Commit()) continue;
+            _pages.GoTo(field.Input);
+            return;
         }
+        var add = AddTagsField.Tags.ToArray();
+        var remove = RemoveTagsField.Tags.ToArray();
         if (add.Any(tag => remove.Contains(tag, ProfileTags.Comparer)))
         {
-            ShowProblem("A tag can't be added and removed in the same change.", RemoveTagsBox);
+            ShowProblem("A tag can't be added and removed in the same change.", RemoveTagsField.Input);
             return;
         }
         var group = GroupBox.Text.Trim();
@@ -133,7 +141,7 @@ public partial class BulkEditDialog : Window
     {
         EditProblem.Text = message ?? "";
         if (message is null || field is null) return;
-        field.Focus();
+        _pages.GoTo(field);
         UIElementAutomationPeer.CreatePeerForElement(EditProblem)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 }

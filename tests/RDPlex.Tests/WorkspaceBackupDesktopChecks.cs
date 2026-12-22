@@ -79,10 +79,9 @@ internal static partial class WorkspaceBackupChecks
             var warning = Find<TextBlock>(dialog, "PlaintextWarning");
             var notesCheck = Find<CheckBox>(dialog, "IncludeNotes");
             var choose = Find<Button>(dialog, "ChooseLocation");
-            Require(GetName(counts).Contains("Profiles  1") && GetName(counts).Contains("Templates  1") &&
-                    GetName(counts).Contains("Saved Views  1") && GetName(counts).Contains("Favourites  1"));
+            Require(GetName(counts) == "1 connection · 1 template · 1 saved view · 1 favourite");
             Require(GetName(settings).Contains("collapsed groups") && GetName(exclusions).Contains("stored credentials") &&
-                    GetName(warning).Contains("plaintext") && GetName(warning).Contains("Windows account names"));
+                    GetName(warning).Contains("isn't encrypted") && GetName(warning).Contains("Windows account names"));
             Require(warning.IsVisible && warning.ActualWidth < dialog.ActualWidth && warning.TextWrapping == TextWrapping.Wrap);
             if (dialog.IsActive || dialog.Activate())
             {
@@ -99,7 +98,7 @@ internal static partial class WorkspaceBackupChecks
                     "The background review has the correct logical keyboard focus targets.");
             }
             var toggle = (IToggleProvider)new CheckBoxAutomationPeer(notesCheck);
-            Require(toggle.ToggleState == ToggleState.Off && GetName(notesCheck) == "Include profile Notes");
+            Require(toggle.ToggleState == ToggleState.Off && GetName(notesCheck) == "Include notes of the connections");
             toggle.Toggle();
             WaitUntil(() => Find<TextBlock>(dialog, "NotesWarning").IsVisible);
             Require(toggle.ToggleState == ToggleState.On);
@@ -220,19 +219,19 @@ internal static partial class WorkspaceBackupChecks
             var choose = Find<Button>(dialog, "ChooseLocation");
             WaitUntil(() => choose.IsVisible);
             var protect = Find<CheckBox>(dialog, "ProtectWithPassphrase");
-            var fields = Find<StackPanel>(dialog, "PassphraseFields");
+            var fields = Find<Border>(dialog, "PassphraseFields");
             var first = Find<PasswordBox>(dialog, "Passphrase");
             var second = Find<PasswordBox>(dialog, "PassphraseConfirmation");
             var error = Find<TextBlock>(dialog, "PassphraseError");
             var warning = Find<TextBlock>(dialog, "PlaintextWarning");
-            Require(protect.IsChecked == false && !fields.IsVisible && GetName(warning).Contains("plaintext"), "Protection starts off.");
+            Require(protect.IsChecked == false && !fields.IsVisible && GetName(warning).Contains("isn't encrypted"), "Protection starts off.");
             Require(GetName(protect) == "Protect with a passphrase" && GetName(first) == "Passphrase" && GetName(second) == "Confirm passphrase" &&
                     AutomationProperties.GetHelpText(protect).Contains("can't be recovered") &&
                     first.MaxLength == BackupPassphrase.MaxLength && second.MaxLength == BackupPassphrase.MaxLength,
                 "The passphrase controls are named, explained and limited to what the recovery prompt accepts.");
             ((IToggleProvider)new CheckBoxAutomationPeer(protect)).Toggle();
             WaitUntil(() => fields.IsVisible);
-            Require(GetName(warning).Contains("encrypted") && !GetName(warning).Contains("plaintext"), "The footer says the backup is encrypted.");
+            Require(GetName(warning).Contains("is encrypted") && !GetName(warning).Contains("isn't encrypted"), "The footer says the backup is encrypted.");
             ApplyBackupHighContrast();
             foreach (var field in new[] { first, second })
                 Require(SameColour(field.Foreground, dialog.FindResource("PrimaryText")) &&

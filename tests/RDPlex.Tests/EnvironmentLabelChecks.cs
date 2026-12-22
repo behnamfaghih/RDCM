@@ -61,7 +61,7 @@ internal static class EnvironmentLabelChecks
             Labels);
         run("S18 storage: no label writes no Environment member (TD-01), a label round-trips, an unknown label makes the profile invalid, and the confirmation preference is saved only while off",
             Storage);
-        run("S18 confirmation: on by default, asked only for Production, Connect first and Cancel the default and Esc",
+        run("S18 confirmation: on by default, asked only for Production, Connect at the right and Cancel the default and Esc",
             DesktopResult(Confirmation));
         run("S18 badges: text on the environment colour, collapsed for none, and text only (WindowText on Window) with the High Contrast tokens",
             DesktopResult(Badges));
@@ -112,12 +112,8 @@ internal static class EnvironmentLabelChecks
         Check(ProfileEnvironment.TryNormalize(" production ", out var production) && production == "Production" &&
               ProfileEnvironment.Normalize("STAGING") == "Staging",
             "case and spacing normalise to the label's own spelling");
-        Check(!ProfileEnvironment.TryNormalize("Prod", out var unknown) && unknown is null && ProfileEnvironment.ShortLabel("Prod") == "",
+        Check(!ProfileEnvironment.TryNormalize("Prod", out var unknown) && unknown is null,
             "an unknown value isn't a label");
-        Check(ProfileEnvironment.ShortLabel("Production") == "PROD" && ProfileEnvironment.ShortLabel("Staging") == "STAGE" &&
-              ProfileEnvironment.ShortLabel("Test") == "TEST" && ProfileEnvironment.ShortLabel("Development") == "DEV" &&
-              ProfileEnvironment.ShortLabel(null) == "",
-            "badges show PROD, STAGE, TEST and DEV");
         Check(ProfileEnvironment.AccessibleName("test") == "Test environment" && ProfileEnvironment.AccessibleName(null) == "",
             "screen readers hear the full label");
 
@@ -202,9 +198,9 @@ internal static class EnvironmentLabelChecks
             dialog.Show();
             Idle(dialog);
             var buttons = Descendants<Button>(dialog).Where(button => button.Content is "Connect" or "Cancel").ToArray();
-            Check(buttons.Length == 2 && (string)buttons[0].Content == "Connect" && (string)buttons[1].Content == "Cancel",
-                "Connect comes first and Cancel last");
-            Check(!buttons[0].IsDefault && !buttons[0].IsCancel && buttons[1].IsDefault && buttons[1].IsCancel,
+            Check(buttons.Length == 2 && (string)buttons[0].Content == "Cancel" && (string)buttons[1].Content == "Connect",
+                "Cancel comes first and Connect last, as in every dialog");
+            Check(!buttons[1].IsDefault && !buttons[1].IsCancel && buttons[0].IsDefault && buttons[0].IsCancel,
                 "Enter and Esc both cancel, so neither connects by accident");
             Check(dialog.Title == ProductionConfirmation.Title && dialog.SelectedChoice == -1 &&
                   ProductionConfirmation.Message("Synthetic prod", "prod.example.invalid").Contains("Settings", StringComparison.Ordinal),
@@ -212,6 +208,9 @@ internal static class EnvironmentLabelChecks
         }
         finally { dialog.Close(); }
     }
+
+    private static Color? DotColour(EnvironmentBadge badge) =>
+        (Descendants<EnvironmentDot>(badge).Single().Background as SolidColorBrush)?.Color;
 
     private static void Badges()
     {
@@ -221,31 +220,31 @@ internal static class EnvironmentLabelChecks
         Check(badge.Visibility == Visibility.Collapsed && badge.Label.Text == "" &&
               ProfileEnvironment.AccessibleName("Unknown") == "", "an unknown value shows nothing");
 
-        // High Contrast: the contrast palette maps every environment token to Window and WindowText (DesignTokenChecks).
+        // High Contrast: the contrast palette maps every environment token to WindowText (DesignTokenChecks).
         var host = new Window { ShowActivated = false, ShowInTaskbar = false, Width = 200, Height = 80, Content = badge };
         foreach (var environment in ProfileEnvironment.All)
         {
-            host.Resources[ProfileEnvironment.BrushKey(environment)] = SystemColors.WindowBrush;
+            host.Resources[ProfileEnvironment.BrushKey(environment)] = SystemColors.WindowTextBrush;
             host.Resources[ProfileEnvironment.TextBrushKey(environment)] = SystemColors.WindowTextBrush;
         }
         try
         {
             host.Show();
-            foreach (var (environment, text) in new[] { ("Production", "PROD"), ("Staging", "STAGE"), ("Test", "TEST"), ("Development", "DEV") })
+            foreach (var environment in ProfileEnvironment.All)
             {
                 badge.Environment = environment;
                 Idle(host);
-                Check(badge.Visibility == Visibility.Visible && badge.Label.Text == text &&
+                Check(badge.Visibility == Visibility.Visible && badge.Label.Text == environment &&
                       AutomationProperties.GetName(badge.Label) == $"{environment} environment" && !badge.Focusable,
-                    $"{environment} shows {text} with its accessible name");
-                Check(badge.Background is SolidColorBrush fill && fill.Color == SystemColors.WindowColor &&
+                    $"{environment} shows its name with its accessible name");
+                Check(DotColour(badge) == SystemColors.WindowTextColor &&
                       badge.Label.Foreground is SolidColorBrush ink && ink.Color == SystemColors.WindowTextColor,
-                    $"{environment} in High Contrast is WindowText on Window, so the text carries the meaning");
+                    $"{environment} in High Contrast is WindowText, so the name carries the meaning");
             }
             host.Resources[ProfileEnvironment.BrushKey("Production")] = new SolidColorBrush(Color.FromRgb(0xC4, 0x2B, 0x1C));
             badge.Environment = "Production";
             Idle(host);
-            Check(badge.Background is SolidColorBrush themed && themed.Color == Color.FromRgb(0xC4, 0x2B, 0x1C),
+            Check(DotColour(badge) == Color.FromRgb(0xC4, 0x2B, 0x1C),
                 "the badge follows its colour token, so a theme change applies at once");
             badge.Environment = null;
             Check(badge.Visibility == Visibility.Collapsed && badge.Label.Text == "" && badge.ToolTip is null, "clearing the label hides the badge");
@@ -282,7 +281,7 @@ internal static class EnvironmentLabelChecks
             var dev = window.Profiles.Single(profile => profile.Name == "Synthetic dev");
 
             var prodRow = Row(list, prod);
-            Check(Descendants<EnvironmentBadge>(prodRow).Single().Label.Text == "PROD" &&
+            Check(Descendants<EnvironmentBadge>(prodRow).Single().Label.Text == "Production" &&
                   AutomationProperties.GetItemStatus(prodRow).StartsWith("Production environment", StringComparison.Ordinal),
                 "the Production row shows PROD and screen readers hear Production environment");
 
@@ -310,7 +309,7 @@ internal static class EnvironmentLabelChecks
             connect.Execute();
             Idle(window);
             var devTab = window.Tabs.Single();
-            Check(asked.Count == 4 && devTab.HeaderBadge?.Label.Text == "DEV" && devTab.View?.EnvironmentBadge.Label.Text == "DEV" &&
+            Check(asked.Count == 4 && devTab.HeaderBadge?.Label.Text == "Development" && devTab.View?.EnvironmentBadge.Label.Text == "Development" &&
                   devTab.View.ProductionStripe.Visibility == Visibility.Collapsed,
                 "Development connects without asking and shows DEV on the tab and toolbar, without the Production line");
             CloseTab(window, devTab);
@@ -320,8 +319,8 @@ internal static class EnvironmentLabelChecks
             connect.Execute();
             Idle(window);
             var prodTab = window.Tabs.Single();
-            Check(asked.Count == 5 && prodTab.Identity.Environment == "Production" && prodTab.HeaderBadge?.Label.Text == "PROD" &&
-                  prodTab.View?.EnvironmentBadge.Label.Text == "PROD" && prodTab.View.ProductionStripe.Visibility == Visibility.Visible &&
+            Check(asked.Count == 5 && prodTab.Identity.Environment == "Production" && prodTab.HeaderBadge?.Label.Text == "Production" &&
+                  prodTab.View?.EnvironmentBadge.Label.Text == "Production" && prodTab.View.ProductionStripe.Visibility == Visibility.Visible &&
                   AutomationProperties.GetName(prodTab.Container).Contains("Production environment", StringComparison.Ordinal),
                 "Connect after confirming opens a tab labelled PROD on the tab and toolbar, named for screen readers");
             connect.Execute();
@@ -411,7 +410,7 @@ internal static class EnvironmentLabelChecks
             () => typeof(MainWindow).GetMethod("Edit_Click", Instance)!.Invoke(window, [window, new RoutedEventArgs()]),
             dialog =>
             {
-                var box = Find<ComboBox>(dialog, "EnvironmentBox");
+                var box = Find<System.Windows.Controls.Primitives.Selector>(dialog, "EnvironmentBox");
                 Check((string)box.SelectedItem == "None", "the saved profile starts without a label");
                 box.SelectedItem = environment;
                 typeof(ProfileDialog).GetMethod("SaveAndConnect_Click", Instance)!.Invoke(dialog, [dialog, new RoutedEventArgs()]);
@@ -494,14 +493,14 @@ internal static class EnvironmentLabelChecks
         var editor = new ProfileDialog(labelled, [labelled]) { ShowActivated = false, ShowInTaskbar = false };
         try
         {
-            var box = Find<ComboBox>(editor, "EnvironmentBox");
+            var box = Find<System.Windows.Controls.Primitives.Selector>(editor, "EnvironmentBox");
             Check(box.Items.Cast<string>().SequenceEqual(["None", "Production", "Staging", "Test", "Development"]),
                 "the editor offers None and the four labels");
             Check((string)box.SelectedItem == "Staging" && editor.Profile.Environment == "Staging", "editing keeps the saved label selected");
         }
         finally { editor.Close(); }
         var created = new ProfileDialog { ShowActivated = false, ShowInTaskbar = false };
-        try { Check((string)Find<ComboBox>(created, "EnvironmentBox").SelectedItem == "None", "a new connection starts with no label"); }
+        try { Check((string)Find<System.Windows.Controls.Primitives.Selector>(created, "EnvironmentBox").SelectedItem == "None", "a new connection starts with no label"); }
         finally { created.Close(); }
 
         var copy = typeof(MainWindow).GetMethod("CopyProfile", BindingFlags.Static | BindingFlags.NonPublic,

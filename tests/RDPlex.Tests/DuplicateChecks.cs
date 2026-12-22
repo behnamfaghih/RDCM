@@ -416,7 +416,7 @@ internal static class DuplicateChecks
             ((TextBox)editor.FindName("HostBox")).Text = "WEB.example.test";
             ((TextBox)editor.FindName("UsernameBox")).Text = @"lab\OPS";
             Check(warning.Visibility == Visibility.Visible &&
-                  ((TextBlock)editor.FindName("DuplicateText")).Text == "Already saved as “Web” with the same computer, port and username." &&
+                  ((TextBlock)editor.FindName("DuplicateText")).Text == "Already saved as “Web”, with the same computer, port and username." &&
                   AutomationProperties.GetName(open) == "Open it: edit the saved connection Web" && (string)open.Content == "_Open it",
                 "The editor warns with a named Open it button.");
             ((TextBox)editor.FindName("PortBox")).Text = "3390";

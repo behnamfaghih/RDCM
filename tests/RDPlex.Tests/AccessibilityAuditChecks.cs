@@ -119,23 +119,40 @@ internal static class AccessibilityAuditChecks
     /// </summary>
     public static void HighContrastDialogs()
     {
-        var contrast = (IReadOnlyDictionary<string, System.Windows.Media.Color>)typeof(ThemeManager)
-            .GetMethod("HighContrastPalette", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, null)!;
-        Check(contrast.Count > 0, "the High Contrast palette has colours");
-        var resources = Application.Current.Resources;
-        var prior = contrast.Keys.ToDictionary(key => key, key => resources.Contains(key) ? (true, resources[key]) : (false, (object?)null));
         var folder = Directory.CreateTempSubdirectory("rdcm-s14-contrast-");
         var problems = new List<string>();
         try
         {
-            foreach (var (key, colour) in contrast) resources[key] = new SolidColorBrush(colour);
-            problems.AddRange(AuditDialogs(folder.FullName, (name, window) =>
+            WithHighContrastColours(() => problems.AddRange(AuditDialogs(folder.FullName, (name, window) =>
             {
                 // The palette must still be the one in effect while the dialog is shown, or this audit proves nothing.
-                var changed = contrast.Where(pair => (Application.Current.Resources[pair.Key] as SolidColorBrush)?.Color != pair.Value)
+                var changed = HighContrastColours().Where(pair => (Application.Current.Resources[pair.Key] as SolidColorBrush)?.Color != pair.Value)
                     .Select(pair => pair.Key).ToArray();
                 return changed.Length == 0 ? [] : [$"the High Contrast palette was replaced while shown ({string.Join(", ", changed)})"];
-            }));
+            })));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+        Check(problems.Count == 0, $"High Contrast accessibility audit found {problems.Count} problem(s): {string.Join("; ", problems)}");
+    }
+
+    private static IReadOnlyDictionary<string, System.Windows.Media.Color> HighContrastColours() =>
+        (IReadOnlyDictionary<string, System.Windows.Media.Color>)typeof(ThemeManager)
+            .GetMethod("HighContrastPalette", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, null)!;
+
+    /// <summary>Runs a check with RDPlex's High Contrast palette in the application's resources, and puts the colours back.</summary>
+    internal static void WithHighContrastColours(Action action)
+    {
+        var contrast = HighContrastColours();
+        Check(contrast.Count > 0, "the High Contrast palette has colours");
+        var resources = Application.Current.Resources;
+        var prior = contrast.Keys.ToDictionary(key => key, key => resources.Contains(key) ? (true, resources[key]) : (false, (object?)null));
+        try
+        {
+            foreach (var (key, colour) in contrast) resources[key] = new SolidColorBrush(colour);
+            action();
         }
         finally
         {
@@ -144,13 +161,11 @@ internal static class AccessibilityAuditChecks
                 if (existed) resources[key] = value!;
                 else resources.Remove(key);
             }
-            folder.Delete(recursive: true);
         }
         Check(prior.All(pair => pair.Value.Item1
                 ? ReferenceEquals(resources[pair.Key], pair.Value.Item2)
                 : !resources.Contains(pair.Key)),
             "the application resources are restored after the High Contrast audit");
-        Check(problems.Count == 0, $"High Contrast accessibility audit found {problems.Count} problem(s): {string.Join("; ", problems)}");
     }
 
     /// <summary>
@@ -281,6 +296,17 @@ internal static class AccessibilityAuditChecks
             if (button.Focusable && System.Windows.Input.KeyboardNavigation.GetIsTabStop(button)) continue;
             if (TabOrderExceptions.ContainsKey(button.Name)) continue;
             problems.Add($"{button.GetType().Name} '{button.Name}' ({button.Content}) is outside the Tab order");
+        }
+
+        // What people see is what they say to reach it: a control's name includes its visible label.
+        var labels = VisualDescendants(window).OfType<System.Windows.Controls.Label>().Where(label => label.Target is not null).Select(label => (Text: label.Content as string, Target: (UIElement?)label.Target))
+            .Concat(VisualDescendants(window).OfType<SettingRow>().Select(row => (Text: row.Title, Target: row.Content as UIElement)));
+        foreach (var (text, target) in labels)
+        {
+            if (text is null || target is null || AutomationProperties.GetName(target) is not { Length: > 0 } name) continue;
+            // A page of the template editor says "Template" first, so its fields differ from the connection editor's.
+            var label = text.Replace("_", "", StringComparison.Ordinal);
+            if (!name.Contains(label, StringComparison.OrdinalIgnoreCase)) problems.Add($"the control labelled '{label}' is named '{name}'");
         }
         return problems.ToArray();
     }

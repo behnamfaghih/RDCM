@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -7,7 +6,6 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using Control = System.Windows.Controls.Control;
-using ComboBox = System.Windows.Controls.ComboBox;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using TextBoxBase = System.Windows.Controls.Primitives.TextBoxBase;
 
@@ -17,16 +15,11 @@ public partial class ProfileDialog : Window
 {
     private readonly IReadOnlyCollection<ConnectionProfile> _existingProfiles;
     private readonly (Control Input, TextBlock Error)[] _fields;
+    private readonly PageNavigator _pages;
+    private readonly PageItem _gatewayItem, _displayItem, _devicesItem, _advancedItem, _notesItem;
+    private readonly IReadOnlyList<ConnectionTemplate> _templates;
+    private readonly string _newName = "New connection";
     private string _initialValues = "";
-    private ConnectionTemplate? _copiedTemplate;
-    private int _copiedTemplateTags;
-    private int _existingTemplateTags;
-    private readonly ObservableCollection<string> _assignedTags = [];
-
-    // C3: each entry of SectionList, in order: the section (a panel starting with its heading, or an expander that is its
-    // own heading) and the field that going to the section focuses.
-    private readonly (FrameworkElement Section, Control Target)[] _sections;
-    private bool _followingFocus;
 
     public ConnectionProfile Profile { get; private set; } = new();
     public bool ConnectAfterSave { get; private set; }
@@ -56,13 +49,9 @@ public partial class ProfileDialog : Window
             (UsernameBox, UsernameError), (GroupBox, GroupError), (NotesBox, NotesError), (GatewayBox, GatewayError),
             (ReconnectAttemptsBox, ReconnectAttemptsError), (WakeMacBox, WakeMacError), (WakeBroadcastBox, WakeBroadcastError)
         ];
-        _sections =
-        [
-            (GeneralSection, NameBox), (SignInSection, UsernameBox), (GatewayExpander, GatewayBox), (WakeExpander, WakeMacBox),
-            (DisplayExpander, DisplayResolution), (LocalResourcesExpander, ClipboardPreference), (NotesSection, NotesBox)
-        ];
-        SectionList.SelectedIndex = 0;
-        SectionsPanel.GotKeyboardFocus += SectionsPanel_GotKeyboardFocus;
+        _pages = new PageNavigator(this, PageList, PageScroller, ConnectionPage, GatewayPage, DisplayPage, DevicesPage, AdvancedPage, NotesPage);
+        (_gatewayItem, _displayItem, _devicesItem, _advancedItem, _notesItem) = (_pages.Pages[1], _pages.Pages[2], _pages.Pages[3], _pages.Pages[4], _pages.Pages[5]);
+        _templates = templates ?? [];
 
         GroupBox.ItemsSource = _existingProfiles
             .Select(existing => existing.Group?.Trim())
@@ -71,22 +60,19 @@ public partial class ProfileDialog : Window
             .Order(StringComparer.OrdinalIgnoreCase)
             .ToList();
         GroupBox.Text = "General";
-        TagBox.ItemsSource = ProfileTags.Catalog(_existingProfiles);
-        AssignedTags.ItemsSource = _assignedTags;
+        TagsField.Input.ItemsSource = ProfileTags.Catalog(_existingProfiles);
 
         if (profile is not null)
         {
             if (duplicate)
             {
                 Title = "Duplicate connection";
-                HeadingText.Text = "Duplicate connection";
-                SubheadingText.Text = "Creates a new connection with these settings. The original connection isn't changed.";
+                SubheadingText.Text = "Creates a new connection. The original isn't changed.";
             }
             else
             {
                 Title = "Edit connection";
-                HeadingText.Text = "Edit connection";
-                SubheadingText.Text = "Changes apply to new sessions. Open sessions keep their current endpoint until reconnected.";
+                SubheadingText.Text = "Changes apply to new sessions. Open sessions keep their current computer until reconnected.";
             }
             Profile = new ConnectionProfile
             {
@@ -112,16 +98,11 @@ public partial class ProfileDialog : Window
             UsernameBox.Text = Profile.Username;
             GroupBox.Text = Profile.Group;
             NotesBox.Text = Profile.Notes;
-            foreach (var tag in Profile.Tags ?? []) _assignedTags.Add(tag);
+            foreach (var tag in Profile.Tags ?? []) TagsField.Tags.Add(tag);
         }
-        else if (templates is { Count: > 0 })
+        else if (_templates.Count > 0)
         {
             TemplatePanel.Visibility = Visibility.Visible;
-            ProfileTemplateBox.ItemsSource = templates;
-            PortBox.TextChanged += (_, _) => UpdateTemplatePreview();
-            GroupBox.AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, _) =>
-                Dispatcher.BeginInvoke(UpdateTemplatePreview, System.Windows.Threading.DispatcherPriority.DataBind)));
-            UpdateTemplatePreview();
         }
 
         SetResourcePreferences(Profile.LocalResources ?? RdpLocalResources.Defaults);
@@ -133,29 +114,54 @@ public partial class ProfileDialog : Window
         GatewayBox.Text = Profile.Gateway?.Address ?? "";
         GatewayBypassBox.IsChecked = Profile.Gateway?.BypassForLocalAddresses ?? false;
         GatewayShareBox.IsChecked = Profile.Gateway?.UseGatewaySignInForComputer ?? true;
-        GatewayExpander.IsExpanded = Profile.Gateway is not null;
         ReconnectAttemptsBox.Text = Profile.ReconnectAttempts?.ToString(CultureInfo.InvariantCulture) ?? "";
         // A13: the broadcast field is empty for 255.255.255.255 on port 9.
         WakeMacBox.Text = Profile.WakeOnLan?.MacAddress ?? "";
         WakeBroadcastBox.Text = Profile.WakeOnLan?.Destination ?? "";
-        WakeExpander.IsExpanded = Profile.WakeOnLan is not null;
-        UpdateTagCount(announce: false);
         foreach (var (input, error) in _fields)
         {
-            input.AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, _) => ClearError(input, error)));
+            input.AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, _) =>
+            {
+                ClearError(input, error);
+                UpdatePages();
+            }));
         }
+        TagsField.Input.AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, _) => UpdatePages()));
+        TagsField.Changed += (_, _) => UpdatePages();
         foreach (var box in new[] { HostBox, PortBox, UsernameBox })
         {
             box.TextChanged += (_, _) => UpdateDuplicateWarning();
         }
         UpdateDuplicateWarning(announce: false);
+        NameBox.TextChanged += (_, _) => UpdateHeader();
+        HostBox.TextChanged += (_, _) => UpdateHeader();
+        PortBox.TextChanged += (_, _) => UpdateHeader();
+        EnvironmentBox.SelectionChanged += (_, _) => { ClearError(EnvironmentBox, EnvironmentError); UpdateHeader(); UpdatePages(); };
+        foreach (var choice in new Selector[]
+                 {
+                     DisplayResolution, DisplayScale, DisplayWindowsKeys, DisplayMonitors,
+                     ClipboardPreference, DrivePreference, PrinterPreference, MicrophonePreference
+                 })
+        {
+            choice.SelectionChanged += (_, _) =>
+            {
+                ResourcesError.Text = "";
+                UpdatePages();
+            };
+        }
+        DisplayStartFullScreen.Click += (_, _) => UpdatePages();
+        AdminSessionBox.Click += (_, _) => UpdatePages();
+        UpdateHeader();
+        UpdatePages();
         PreviewKeyDown += ProfileDialog_PreviewKeyDown;
         Closing += ProfileDialog_Closing;
         Loaded += (_, _) =>
         {
             _initialValues = CurrentValues();
-            NameBox.Focus();
-            NameBox.SelectAll();
+            // A new connection starts with its computer; an existing one, or a copy of one, with its name.
+            var first = Profile.Host.Length == 0 ? HostBox : NameBox;
+            first.Focus();
+            first.SelectAll();
         };
     }
 
@@ -174,7 +180,7 @@ public partial class ProfileDialog : Window
         if (ReferenceEquals(match, _duplicate) && (match is null) == (DuplicateWarning.Visibility != Visibility.Visible)) return;
         _duplicate = match;
         DuplicateWarning.Visibility = match is null ? Visibility.Collapsed : Visibility.Visible;
-        DuplicateText.Text = match is null ? "" : $"Already saved as “{match.Name}” with the same computer, port and username.";
+        DuplicateText.Text = match is null ? "" : $"Already saved as “{match.Name}”, with the same computer, port and username.";
         AutomationProperties.SetName(OpenDuplicateButton, match is null ? "Open it" : $"Open it: edit the saved connection {match.Name}");
         AutomationProperties.SetHelpText(OpenDuplicateButton,
             "Closes this form and opens the saved connection in the editor. Unsaved changes here are confirmed first.");
@@ -191,112 +197,70 @@ public partial class ProfileDialog : Window
         if (IsVisible) OpenRequested = null;
     }
 
-    /// <summary>
-    /// C3: choosing a section in the list (arrow keys) scrolls it to the top of the form without moving focus, so the
-    /// list stays usable; Enter or a click then goes to the section: an expander opens and its first field takes focus.
-    /// </summary>
-    private void SectionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    /// <summary>The header follows the fields, so it always names the connection being edited.</summary>
+    private void UpdateHeader()
     {
-        if (_followingFocus || !IsLoaded || SectionList.SelectedIndex < 0) return;
-        ShowSection(SectionList.SelectedIndex);
+        var name = NameBox.Text.Trim();
+        var host = HostBox.Text.Trim();
+        var port = PortBox.Text.Trim();
+        HeadingText.Text = name.Length > 0 ? name : _newName;
+        AddressText.Text = host.Length == 0 ? "Enter a computer to connect to"
+            : int.TryParse(port, out var number) ? ConnectionProfile.FormatAddress(host, number) : host;
+        var environment = ProfileEnvironment.FromChoice(EnvironmentBox.SelectedItem);
+        HeaderEnvironment.Environment = environment;
+        EnvironmentHint.Text = ProfileEnvironment.IsProduction(environment)
+            ? "RDPlex can ask before it connects to a Production computer."
+            : environment is null ? "An optional label for the connection and its tabs." : "The label shows on the connection and its tabs.";
     }
 
-    private void SectionList_PreviewKeyDown(object sender, KeyEventArgs e)
+    /// <summary>A page is marked when it has settings other than the defaults, or a field to correct.</summary>
+    private void UpdatePages()
     {
-        if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.None || SectionList.SelectedIndex < 0) return;
-        // Enter here goes to the section; it doesn't press the default Save button.
-        GoToSection(SectionList.SelectedIndex);
-        e.Handled = true;
-    }
-
-    private void SectionList_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
-    {
-        if (e.OriginalSource is not DependencyObject source ||
-            ItemsControl.ContainerFromElement(SectionList, source) is not ListBoxItem item) return;
-        // The click selects the row first; go to the section once that has happened.
-        Dispatcher.BeginInvoke(() =>
+        _gatewayItem.IsInUse = !string.IsNullOrWhiteSpace(GatewayBox.Text);
+        _displayItem.IsInUse = ReadDisplayPreferences() is not null;
+        _devicesItem.IsInUse = ReadResourcePreferences() != RdpLocalResources.Defaults;
+        _advancedItem.IsInUse = AdminSessionBox.IsChecked == true ||
+            new[] { WakeMacBox, WakeBroadcastBox, ReconnectAttemptsBox }.Any(box => !string.IsNullOrWhiteSpace(box.Text));
+        _notesItem.IsInUse = !string.IsNullOrWhiteSpace(NotesBox.Text);
+        foreach (var page in _pages.Pages)
         {
-            var index = SectionList.ItemContainerGenerator.IndexFromContainer(item);
-            if (index >= 0) GoToSection(index);
-        }, System.Windows.Threading.DispatcherPriority.Input);
-    }
-
-    private void GoToSection(int index)
-    {
-        var (section, target) = _sections[index];
-        if (section is Expander expander) expander.IsExpanded = true;
-        UpdateLayout();
-        ShowSection(index);
-        target.Focus();
-    }
-
-    private void ShowSection(int index)
-    {
-        var (section, _) = _sections[index];
-        if (!section.IsVisible) return;
-        var top = section.TranslatePoint(new System.Windows.Point(), SectionsPanel).Y + SectionsPanel.Margin.Top;
-        EditorScroller.ScrollToVerticalOffset(index == 0 ? 0 : top);
-    }
-
-    // Tab, access keys and validation move focus without the list; the list follows so it always names the current section.
-    private void SectionsPanel_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
-    {
-        if (e.NewFocus is not System.Windows.Media.Visual focused) return;
-        var index = Array.FindIndex(_sections, entry => ReferenceEquals(entry.Section, focused) || entry.Section.IsAncestorOf(focused));
-        if (index < 0 || index == SectionList.SelectedIndex) return;
-        _followingFocus = true;
-        try
-        {
-            SectionList.SelectedIndex = index;
-        }
-        finally
-        {
-            _followingFocus = false;
+            page.HasProblem = _fields.Any(field => field.Error.Text.Length > 0 && _pages.PageOf(field.Input) == page) ||
+                page == _pages.Pages[0] && (EnvironmentError.Text.Length > 0 || TagsField.Error.Length > 0) || page == _devicesItem && ResourcesError.Text.Length > 0;
         }
     }
 
-    private void ProfileTemplate_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
-        CopyTemplateButton.IsEnabled = ProfileTemplateBox.SelectedItem is ConnectionTemplate;
-
-    private void CopyTemplate_Click(object sender, RoutedEventArgs e)
+    private void TemplateButton_Click(object sender, RoutedEventArgs e)
     {
-        if (ProfileTemplateBox.SelectedItem is not ConnectionTemplate template)
+        var menu = new System.Windows.Controls.ContextMenu { PlacementTarget = TemplateButton, Placement = PlacementMode.Bottom };
+        foreach (var template in _templates)
         {
-            return;
+            // A text block, so an underscore in the name isn't an access key.
+            var item = new System.Windows.Controls.MenuItem { Header = new TextBlock { Text = template.Name } };
+            AutomationProperties.SetName(item, template.Name);
+            item.Click += (_, _) => UseTemplate(template);
+            menu.Items.Add(item);
         }
-        _copiedTemplate = template;
+        TemplateButton.ContextMenu = menu;
+        menu.IsOpen = true;
+    }
+
+    /// <summary>A8: copies the template's values into this new connection. What the template doesn't hold stays as typed.</summary>
+    internal void UseTemplate(ConnectionTemplate template)
+    {
         PortBox.Text = template.Port.ToString(CultureInfo.InvariantCulture);
         GroupBox.Text = template.Group;
-        // A8: the template's other values are copied only when it holds them, so what was typed otherwise stays.
         // A username is the sign-in name only; no credential is copied or stored.
         if (template.Username is { } username) UsernameBox.Text = username;
         if (template.Environment is { } environment) EnvironmentBox.SelectedItem = environment;
         var skipped = new List<string>();
-        _copiedTemplateTags = 0;
-        _existingTemplateTags = 0;
+        var copied = 0;
+        var existing = 0;
         foreach (var tag in template.Tags ?? [])
         {
-            if (_assignedTags.Any(value => ProfileTags.Comparer.Equals(value, tag)))
-            {
-                _existingTemplateTags++;
-                continue;
-            }
-            // Tags beyond a connection's limit aren't added; they're named so the preview and tag status can say so.
-            if (_assignedTags.Count == ProfileTags.MaxCount)
-            {
-                skipped.Add(tag);
-                continue;
-            }
-            var index = 0;
-            while (index < _assignedTags.Count && ProfileTags.Comparer.Compare(_assignedTags[index], tag) < 0) index++;
-            _assignedTags.Insert(index, tag);
-            _copiedTemplateTags++;
-        }
-        if (template.Tags is not null)
-        {
-            UpdateTagCount(skipped.Count == 0 ? null
-                : $"{_assignedTags.Count} tags assigned. Not added from the template: {string.Join(", ", skipped)}. " +
-                  $"A connection can have up to {ProfileTags.MaxCount} tags.", announce: false);
+            if (TagsField.Tags.Contains(tag, ProfileTags.Comparer)) existing++;
+            else if (TagsField.Insert(tag)) copied++;
+            // Tags beyond a connection's limit aren't added; the status names them.
+            else skipped.Add(tag);
         }
         if (template.LocalResources is { } resources)
         {
@@ -310,125 +274,22 @@ public partial class ProfileDialog : Window
             });
         }
         if (template.Display is not null) SetDisplayPreferences(template.Display);
-        UpdateTemplatePreview();
+        UpdatePages();
+        var summary = $"From {template.Name}: port {template.Port}, group {template.Group}";
+        if (template.DescribeExtras(copied, existing) is { Length: > 0 } extras) summary += $", {extras}";
+        if (skipped.Count > 0) summary += $". Not added: {string.Join(", ", skipped)}. A connection can have up to {ProfileTags.MaxCount} tags.";
+        TemplateStatus.Text = summary;
+        UIElementAutomationPeer.CreatePeerForElement(TemplateStatus)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
 
         static RedirectionPreference Pick(RedirectionPreference fromTemplate, RedirectionPreference current) =>
             fromTemplate == RedirectionPreference.Default ? current : fromTemplate;
     }
 
-    private void UpdateTemplatePreview()
-    {
-        var port = PortBox.Text.Trim();
-        var group = string.IsNullOrWhiteSpace(GroupBox.Text) ? "General" : GroupBox.Text.Trim();
-        var portSource = port == _copiedTemplate?.Port.ToString(CultureInfo.InvariantCulture) ? "Template"
-            : _copiedTemplate is null && port == "3389" ? "Default" : "Profile";
-        var groupSource = group == _copiedTemplate?.Group ? "Template"
-            : _copiedTemplate is null && group == "General" ? "Default" : "Profile";
-        var summary = $"Port {port} · {portSource}{Environment.NewLine}Group {group} · {groupSource}";
-        if (_copiedTemplate?.DescribeExtras(_copiedTemplateTags, _existingTemplateTags) is { Length: > 0 } extras) summary += $"{Environment.NewLine}Also copied: {extras}";
-        if (ProfileTemplateValues.Text == summary)
-        {
-            return;
-        }
-        ProfileTemplateValues.Text = summary;
-        UIElementAutomationPeer.FromElement(ProfileTemplateValues)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
-    }
-
     private string CurrentValues() => string.Join("\u001F",
         NameBox.Text, HostBox.Text, PortBox.Text, UsernameBox.Text, GroupBox.Text, NotesBox.Text,
-        ReadResourcePreferences(), TagBox.Text, string.Join("\u001F", _assignedTags), ReadDisplayPreferences(),
+        ReadResourcePreferences(), TagsField.Input.Text, string.Join("\u001F", TagsField.Tags), ReadDisplayPreferences(),
         EnvironmentBox.SelectedItem, AdminSessionBox.IsChecked, GatewayBox.Text, GatewayBypassBox.IsChecked, GatewayShareBox.IsChecked,
         ReconnectAttemptsBox.Text, WakeMacBox.Text, WakeBroadcastBox.Text);
-
-    private void AddTag_Click(object sender, RoutedEventArgs e) => AddTag();
-
-    private bool AddTag()
-    {
-        if (!ProfileTags.TryNormalizeName(TagBox.Text, out var tag))
-        {
-            UpdateTagCount(ProfileTags.Limits);
-            TagBox.Focus();
-            return false;
-        }
-        if (_assignedTags.FirstOrDefault(value => ProfileTags.Comparer.Equals(value, tag)) is { } existing)
-        {
-            TagBox.SelectedItem = null;
-            TagBox.Text = "";
-            AssignedTags.SelectedItem = existing;
-            UpdateTagCount("This tag is already assigned.");
-            TagBox.Focus();
-            return true;
-        }
-        if (_assignedTags.Count == ProfileTags.MaxCount)
-        {
-            UpdateTagCount(ProfileTags.Limits);
-            TagBox.Focus();
-            return false;
-        }
-        var index = 0;
-        while (index < _assignedTags.Count && ProfileTags.Comparer.Compare(_assignedTags[index], tag) < 0) index++;
-        _assignedTags.Insert(index, tag);
-        AssignedTags.SelectedItem = tag;
-        TagBox.SelectedItem = null;
-        TagBox.Text = "";
-        UpdateTagCount();
-        TagBox.Focus();
-        return true;
-    }
-
-    private void RemoveTag_Click(object sender, RoutedEventArgs e) => RemoveTag();
-
-    private void RemoveTag()
-    {
-        if (AssignedTags.SelectedItem is not string removed) return;
-        var index = AssignedTags.SelectedIndex;
-        _assignedTags.RemoveAt(index);
-        AssignedTags.SelectedIndex = Math.Min(index, _assignedTags.Count - 1);
-        if (_assignedTags.Count == 0)
-        {
-            TagBox.Focus();
-            UpdateTagCount($"Removed {removed}. No tags assigned.");
-            return;
-        }
-
-        var selected = AssignedTags.SelectedItem;
-        if (AssignedTags.ItemContainerGenerator.ContainerFromItem(selected) is null)
-        {
-            AssignedTags.ScrollIntoView(selected);
-            AssignedTags.UpdateLayout();
-        }
-        if (AssignedTags.ItemContainerGenerator.ContainerFromItem(selected) is not ListBoxItem row || !row.Focus())
-            AssignedTags.Focus();
-        UpdateTagCount($"Removed {removed}.");
-    }
-
-    private void AssignedTags_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (RemoveTagButton is null) return;
-        var tag = AssignedTags.SelectedItem as string;
-        AutomationProperties.SetName(RemoveTagButton, tag is null ? "Remove tag" : $"Remove tag {tag}");
-        RemoveTagButton.IsEnabled = tag is not null;
-    }
-
-    private void AssignedTags_PreviewKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Delete || Keyboard.Modifiers != ModifierKeys.None) return;
-        RemoveTag();
-        e.Handled = true;
-    }
-
-    private void UpdateTagCount(string? message = null, bool announce = true)
-    {
-        TagsExpander.Header = _assignedTags.Count == 0 ? "Tags" : $"Tags ({_assignedTags.Count})";
-        TagStatus.Text = message ?? (_assignedTags.Count switch
-        {
-            0 => "No tags assigned.",
-            1 => "1 tag assigned.",
-            _ => $"{_assignedTags.Count} tags assigned."
-        });
-        if (announce)
-            UIElementAutomationPeer.CreatePeerForElement(TagStatus)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
-    }
 
     private void SetResourcePreferences(RdpLocalResources preferences)
     {
@@ -489,7 +350,7 @@ public partial class ProfileDialog : Window
         (DisplayWindowsKeys.SelectedItem as WindowsKeyChoice)?.Target ?? WindowsKeyTarget.FullScreen,
         (DisplayMonitors.SelectedItem as MonitorChoice)?.Monitors ?? FullScreenMonitors.Current);
 
-    private static RedirectionPreference ReadPreference(ComboBox box) =>
+    private static RedirectionPreference ReadPreference(Selector box) =>
         box.SelectedItem is RedirectionPreference choice ? choice : (RedirectionPreference)(-1);
 
     /// <summary>Confirms before unsaved edits are thrown away by Cancel, Esc, or the title bar close button.</summary>
@@ -524,11 +385,6 @@ public partial class ProfileDialog : Window
     /// </summary>
     internal bool HandleEditorKey(Key key, ModifierKeys modifiers)
     {
-        if (key == Key.Enter && modifiers == ModifierKeys.None && TagBox.IsKeyboardFocusWithin && !TagBox.IsDropDownOpen)
-        {
-            AddTag();
-            return true;
-        }
         if (key == Key.Enter && modifiers == ModifierKeys.Control)
         {
             Save(connect: true);
@@ -543,7 +399,7 @@ public partial class ProfileDialog : Window
 
     private void Save(bool connect)
     {
-        if (!string.IsNullOrWhiteSpace(TagBox.Text) && !AddTag()) return;
+        var tagsValid = TagsField.Commit();
         ResourcesError.Text = "";
         foreach (var (input, error) in _fields)
         {
@@ -580,7 +436,7 @@ public partial class ProfileDialog : Window
             // A14: lines typed with Enter (CR LF) are kept as "\n", like loaded notes, so an unedited box is unchanged.
             Notes = ReadEditedText(ConnectionProfile.NormalizeLineBreaks(NotesBox.Text), Profile.Notes),
             LocalResources = resources == RdpLocalResources.Defaults ? null : resources,
-            Tags = _assignedTags.ToArray(),
+            Tags = TagsField.Tags.ToArray(),
             Display = ReadDisplayPreferences(),
             Environment = ProfileEnvironment.FromChoice(EnvironmentBox.SelectedItem),
             AdminSession = AdminSessionBox.IsChecked == true,
@@ -588,58 +444,45 @@ public partial class ProfileDialog : Window
             ReconnectAttempts = reconnectAttempts,
             WakeOnLan = wake
         };
-        var issue = ProfileValidation.Validate(candidate, _existingProfiles);
-        if (issue is not null)
+        // Every problem is shown and its page marked; focus goes to the first, in the order of the pages.
+        var problems = ProfileValidation.Issues(candidate, _existingProfiles).Select(ProblemFor).ToList();
+        if (!gatewayValid) problems.Add((GatewayBox, GatewayError, ProfileGateway.Limits));
+        if (wakeMacError is not null) problems.Add((WakeMacBox, WakeMacError, wakeMacError));
+        if (wakeBroadcastError is not null) problems.Add((WakeBroadcastBox, WakeBroadcastError, wakeBroadcastError));
+        foreach (var (input, error, message) in problems) ShowValidationError(message, input, error);
+        // The tag field already says what's wrong, beside the tag.
+        if (!tagsValid) problems.Add((TagsField.Input, TagsField.ErrorText, TagsField.Error));
+        UpdatePages();
+        if (problems.OrderBy(problem => _pages.PageOf(problem.Input) is { } page ? PageList.Items.IndexOf(page) : 0).FirstOrDefault() is { Input: { } first } problem)
         {
-            if (issue.Field == "environment")
-            {
-                ShowValidationError(issue.Message, EnvironmentBox, EnvironmentError);
-                return;
-            }
-            if (issue.Field == "resources")
-            {
-                LocalResourcesExpander.IsExpanded = true;
-                ResourcesError.Text = issue.Message;
-                var invalid = new[] { ClipboardPreference, DrivePreference, PrinterPreference, MicrophonePreference }
-                    .First(box => box.SelectedItem is null);
-                invalid.Focus();
-                UIElementAutomationPeer.FromElement(ResourcesError)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
-                return;
-            }
-            var (control, error) = issue.Field switch
-            {
-                "host" => _fields[1],
-                "port" => _fields[2],
-                "username" => _fields[3],
-                "group" => _fields[4],
-                "notes" => _fields[5],
-                "gateway" => _fields[6],
-                "reconnect" => _fields[7],
-                "wake" => _fields[8],
-                _ => _fields[0]
-            };
-            if (issue.Field == "gateway") GatewayExpander.IsExpanded = true;
-            if (issue.Field == "wake") ExpandForError(WakeExpander);
-            ShowValidationError(issue.Message, control, error);
-            return;
-        }
-        if (!gatewayValid)
-        {
-            GatewayExpander.IsExpanded = true;
-            ShowValidationError(ProfileGateway.Limits, GatewayBox, GatewayError);
-            return;
-        }
-        if (wakeMacError is not null || wakeBroadcastError is not null)
-        {
-            ExpandForError(WakeExpander);
-            if (wakeMacError is not null) ShowValidationError(wakeMacError, WakeMacBox, WakeMacError);
-            else ShowValidationError(wakeBroadcastError!, WakeBroadcastBox, WakeBroadcastError);
+            _pages.GoTo(first);
+            if (problem.Error != TagsField.ErrorText) UIElementAutomationPeer.CreatePeerForElement(problem.Error)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
             return;
         }
 
         Profile = candidate;
         ConnectAfterSave = connect && _connectOffered;
         DialogResult = true;
+    }
+
+    private (Control Input, TextBlock Error, string Message) ProblemFor(ProfileValidationIssue issue)
+    {
+        var (input, error) = issue.Field switch
+        {
+            "host" => (HostBox, HostError),
+            "port" => (PortBox, PortError),
+            "username" => (UsernameBox, UsernameError),
+            "group" => (GroupBox, GroupError),
+            "notes" => (NotesBox, NotesError),
+            "environment" => (EnvironmentBox, EnvironmentError),
+            "resources" => (new[] { ClipboardPreference, DrivePreference, PrinterPreference, MicrophonePreference }
+                .FirstOrDefault(box => box.SelectedItem is null) ?? ClipboardPreference, ResourcesError),
+            "gateway" => (GatewayBox, GatewayError),
+            "reconnect" => (ReconnectAttemptsBox, ReconnectAttemptsError),
+            "wake" => (WakeMacBox, WakeMacError),
+            _ => ((Control)NameBox, NameError)
+        };
+        return (input, error, issue.Message);
     }
 
     private static string ReadEditedText(string text, string original) => text == original ? original : text.Trim();
@@ -654,10 +497,11 @@ public partial class ProfileDialog : Window
             new ConnectionProfile { Name = session.Host, Host = session.Host, Port = session.Port, Username = session.Username },
             existingProfiles,
             duplicate: true);
-        dialog.Title = dialog.HeadingText.Text = "Save as connection";
-        dialog.SubheadingText.Text = "Saves this Quick Connect session's computer, port and user name as a new connection. The open session isn't changed.";
+        dialog.Title = "Save as connection";
+        dialog.SubheadingText.Text = "Saves this Quick Connect session as a connection. The open session isn't changed.";
         dialog.Profile.Name = dialog.NameBox.Text = session.Host;
         dialog.SaveAndConnectButton.Visibility = Visibility.Collapsed;
+        dialog.SaveProfileButton.Style = (Style)dialog.FindResource("DialogAccentButton");
         dialog._connectOffered = false;
         const string notesKeys = "Enter starts a new line. Ctrl+Enter saves.";
         dialog.NotesKeysHint.Text = notesKeys;
@@ -676,19 +520,11 @@ public partial class ProfileDialog : Window
         AutomationProperties.SetHelpText(control, control.Tag as string ?? "");
     }
 
-    // A13: a field in a closed section can take focus only once the section is open and laid out.
-    private static void ExpandForError(Expander section)
-    {
-        section.IsExpanded = true;
-        section.UpdateLayout();
-    }
-
     private static void ShowValidationError(string message, Control control, TextBlock errorText)
     {
         control.Tag ??= AutomationProperties.GetHelpText(control);
         errorText.Text = message;
         UiAssist.SetHasError(control, true);
         AutomationProperties.SetHelpText(control, message);
-        control.Focus();
     }
 }

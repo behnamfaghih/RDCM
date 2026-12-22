@@ -5,10 +5,10 @@ using System.Windows.Controls;
 namespace RDCM;
 
 /// <summary>
-/// A15: a profile's environment as text (PROD, STAGE, TEST, DEV) on its environment colour, never colour alone. The
-/// brushes are references to the C6 environment tokens, so a theme change applies at once; in High Contrast those tokens
-/// are WindowText on Window, so the badge is text only. Collapsed when there is no label. Not focusable: screen readers
-/// hear "Production environment" through the text, and rows and tabs also carry it in their accessible names.
+/// A15: a profile's environment as its name beside a dot in its colour, never colour alone. The brushes are references to
+/// the C6 environment tokens, so a theme change applies at once; in High Contrast both are WindowText. Collapsed when there
+/// is no environment. Not focusable: screen readers hear "Production environment" through the text, and rows and tabs also
+/// carry it in their accessible names.
 /// </summary>
 public sealed class EnvironmentBadge : Border
 {
@@ -18,11 +18,12 @@ public sealed class EnvironmentBadge : Border
 
     public EnvironmentBadge()
     {
-        Label = new TextBlock { FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        Label = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
         Label.SetResourceReference(TextBlock.FontSizeProperty, "FontSizeCaption");
-        Child = Label;
-        CornerRadius = new CornerRadius(3);
-        Padding = new Thickness(5, 0, 5, 1);
+        var content = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
+        content.Children.Add(Dot);
+        content.Children.Add(Label);
+        Child = content;
         VerticalAlignment = VerticalAlignment.Center;
         Focusable = false;
         Update();
@@ -37,6 +38,8 @@ public sealed class EnvironmentBadge : Border
 
     internal TextBlock Label { get; }
 
+    private EnvironmentDot Dot { get; } = new();
+
     private void Update()
     {
         if (!ProfileEnvironment.TryNormalize(Environment, out var environment) || environment is null)
@@ -45,12 +48,11 @@ public sealed class EnvironmentBadge : Border
             Label.Text = "";
             ToolTip = null;
             AutomationProperties.SetName(Label, "");
-            ClearValue(BackgroundProperty);
             Label.ClearValue(TextBlock.ForegroundProperty);
             return;
         }
-        Label.Text = ProfileEnvironment.ShortLabel(environment);
-        SetResourceReference(BackgroundProperty, ProfileEnvironment.BrushKey(environment));
+        Label.Text = environment;
+        Dot.Environment = environment;
         Label.SetResourceReference(TextBlock.ForegroundProperty, ProfileEnvironment.TextBrushKey(environment));
         var name = ProfileEnvironment.AccessibleName(environment);
         AutomationProperties.SetName(Label, name);

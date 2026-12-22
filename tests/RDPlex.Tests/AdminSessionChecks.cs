@@ -183,7 +183,7 @@ internal static class AdminSessionChecks
                 var box = (CheckBox)dialog.FindName("AdminSessionBox");
                 Require(new CheckBoxAutomationPeer(box).GetName() == "Connect to the administrative session" &&
                         AutomationProperties.GetHelpText(box).Contains("/admin", StringComparison.Ordinal) &&
-                        Equals(box.Content, "Connect to the administrative _session") && box.Focusable && box.IsTabStop,
+                        ReferenceEquals(PageNavigator.AccessKeyTarget(dialog, 'S'), box) && box.Focusable && box.IsTabStop,
                     "The choice is named, explained, has an access key and is keyboard reachable.");
                 Require(box.IsChecked == true, "The saved choice is shown.");
                 box.IsChecked = false;

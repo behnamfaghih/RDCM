@@ -908,8 +908,12 @@ public sealed class ProfileChangePlan
         if (display.StartFullScreen) parts.Add("start in full screen");
         if (display.WindowsKeys != WindowsKeyTarget.FullScreen)
         {
-            var choice = RemoteDisplayOptions.WindowsKeyChoices.FirstOrDefault(item => item.Target == display.WindowsKeys);
-            parts.Add(choice is null ? "Windows key combinations set by a later version" : $"Windows key combinations {choice.Label.ToLowerInvariant()}");
+            parts.Add("Windows key combinations " + display.WindowsKeys switch
+            {
+                WindowsKeyTarget.Remote => "on the remote computer",
+                WindowsKeyTarget.Local => "on this computer",
+                _ => "set by a later version"
+            });
         }
         if (display.Monitors != FullScreenMonitors.Current)
         {

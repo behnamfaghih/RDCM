@@ -53,22 +53,12 @@ public static class ProfileEnvironment
 
     public static bool IsProduction(string? value) => Normalize(value) == Production;
 
-    /// <summary>The badge text: PROD, STAGE, TEST or DEV; empty for none.</summary>
-    public static string ShortLabel(string? value) => Normalize(value) switch
-    {
-        Production => "PROD",
-        Staging => "STAGE",
-        Test => "TEST",
-        Development => "DEV",
-        _ => ""
-    };
-
     /// <summary>What screen readers hear for the badge, for example "Production environment"; empty for none.</summary>
     public static string AccessibleName(string? value) => TryNormalize(value, out var environment) && environment is not null ? $"{environment} environment" : "";
 
-    /// <summary>The C6 fill token, for example EnvironmentProductionBrush. High Contrast maps it to Window.</summary>
+    /// <summary>The C6 dot token, for example EnvironmentProductionBrush. High Contrast maps it to WindowText.</summary>
     public static string BrushKey(string environment) => $"Environment{environment}Brush";
 
-    /// <summary>The C6 badge text token, for example EnvironmentProductionTextBrush. High Contrast maps it to WindowText.</summary>
+    /// <summary>The C6 text token, for example EnvironmentProductionTextBrush. High Contrast maps it to WindowText.</summary>
     public static string TextBrushKey(string environment) => $"Environment{environment}TextBrush";
 }

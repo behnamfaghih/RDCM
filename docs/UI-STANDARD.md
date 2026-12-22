@@ -1,0 +1,92 @@
+# RDPlex interface standard
+
+Every window, dialog and page follows this. It is based on Microsoft's [Windows 11 design guidance](https://learn.microsoft.com/windows/apps/design/) and on the tokens in `Themes/Colors.xaml` and `Themes/Controls.xaml`. The reasons behind the direction are in [UI-UX-DESIGN.md](UI-UX-DESIGN.md); where the two differ, this page is right.
+
+**Fewer, calmer elements.** A light grey window, white cards, thin borders and one blue accent. Hierarchy comes from size and space, not from more boxes and lines.
+
+## Space and size
+
+- Spacing goes in steps of 4: **4** between an icon and its button's edge, **8** from a label to its field and between buttons, **4** between setting rows, **12** between other cards, **16** between fields, **20** to **24** inside a card, **24** at the edge of a dialog and between blocks, **32** at the edge of Home.
+- Fields and buttons are **36** high (**32** in a toolbar), and a button in a dialog is at least **96** wide. A settings row is at least **68**, a list row **52** (**32** when compact), the tab strip **44**.
+- Corners: **6** on controls, **8** on cards and popups.
+
+## Type
+
+| Use | Size | Style |
+|---|---|---|
+| Page title (Home, welcome) | 28 | `DisplayText` |
+| Dialog title, failure title | 22 | `TitleText` |
+| Section | 18 | `SubtitleText` |
+| Text, fields, buttons | 14 | `BodyText` |
+| Supporting text | 12 | `CaptionText`, `FieldHintText` |
+
+Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `DynamicResource`, because they follow **Text size** in Windows' accessibility settings and dialogs grow with them. Never write a size or a colour into a window.
+
+## Forms
+
+- The label is above its field, always. Short related fields share a row.
+- Help is one short line under the field. Anything longer is a tooltip.
+- A setting is a row: name, one short line, and the control at the right. On or off is a switch; two or three choices are a segmented control; more are a list.
+- Tags are chips inside their field.
+- An error is under its field, in words, and says how to put it right. Its page is opened, and every page with a problem is marked.
+
+## Buttons
+
+- **One filled button on a screen:** the thing most people came to do.
+- A dialog has one footer: one row, one height, 8 between buttons, at the right. Cancel comes first and the main action last. The footer never wraps, stretches or scrolls.
+- A button that acts on a list, or on the item chosen in it, is with the list, not in the footer.
+- When actions don't fit, the least used go into a **More** menu. They never go onto a second row.
+- An icon alone needs a tooltip and an accessible name, and has to be one people know. If in doubt, use the word.
+
+## Dialogs
+
+- A dialog keeps one size on all its pages, and opens wholly inside one monitor's work area, over the window that opened it (`WindowPlacer`).
+- Nothing scrolls at the default size at 100% to 150%. On a small screen or with large text only the content scrolls; the title and the footer stay.
+- Esc cancels. Enter runs the main action, except in the connection editor: there it saves, as it always has, and Ctrl+Enter saves and connects. Focus starts on the first thing to fill in, or on the safe choice of a warning.
+- One size per kind: a question 440–480 wide, a short task 480–520, a list or a result 600–780, pages 820–940.
+
+## Colour
+
+- Blue is for the one main action, selection and focus, and for the dot beside "Development".
+- Red, amber and purple name an environment (Production, Staging, Test) and nothing else. Development's dot is blue. **The word is always beside the colour.**
+- A problem has a warning sign as well as its colour. Nothing is told by colour alone.
+- High Contrast uses Windows' own colours, and Windows' own title bar.
+
+## Icons
+
+Segoe Fluent Icons (Segoe MDL2 Assets on Windows 10), 16 px, in the colour of the text beside them. An icon has one meaning in the whole app, and a row of plain items has none. Every window has the RDPlex icon.
+
+## Empty states
+
+Say what belongs here in one sentence and offer the one thing that fills it. An empty search says what was searched for and offers to clear it.
+
+## Words
+
+- Say "connection", not "profile"; "computer", not "host"; "sign in", not "log on". Use the same words for a command in its button, its menu and Go to….
+- Sentence case. A command that asks for more before it does anything ends in "…", in a menu and on a button. The buttons in a footer don't.
+- Say what happened, then what to do. No codes in the first sentence, no blame, no "please", no exclamation marks.
+
+## Which pattern each screen uses
+
+| Screen | Pattern | Why |
+|---|---|---|
+| Home | Page: favourites as cards, every connection as a list, groups at the side | Finding a computer and choosing Connect is the main job, so it gets the whole window |
+| Connections beside a session (Ctrl+B) | Narrow list with the same search, sections and menus | People who switch computers often keep the list in view |
+| Tabs | In the title bar on Windows 11, with Home first; directly below it on Windows 10 and in High Contrast | A session gets almost the whole window |
+| Session | One toolbar row: name and address, then icons, then a menu with everything else | Nothing can be drawn over a remote desktop, so its chrome has to be small |
+| Session that isn't connected | One column: what happened, what is known, one next step, other ways back | One clear thing to do; details only for those who want them |
+| Session in its own window | The same view in a standard window | The same controls in the same places |
+| Connection editor, template editor | Pages with navigation | Many settings in groups; the first page alone makes an ordinary connection |
+| Settings, edit together | Pages with navigation | Many settings in groups |
+| Templates, saved views, tags | List with the selected item's details beside it | Comparing and changing without opening another dialog |
+| Quick Connect, move to group, export, filters, saved view | One compact page | A short task |
+| Add several connections | One page whose list takes the space | The length of the list isn't known |
+| Import review, restore, connection check, workspace check | A list that scrolls, with its summary and buttons fixed | The length of the result isn't known |
+| Security details | One column of facts that scrolls | Read, not filled in |
+| Workspace backup | One page that says what is included, then its result in the same place | One decision, and it can take a while |
+| Questions and warnings | One sentence, one explanation, two or three buttons | Read in a second |
+| Go to… | Search with results | The keyboard way to everything |
+
+## Checking a change
+
+`RDPlex.Tests` runs the layout audit on every dialog and page at 100% to 200%, in Light, Dark and High Contrast, with Windows' largest text and with very long names, and checks where every window opens. Look at the changed windows as well: `RDPlex.Tests.exe --surfaces <folder> 100,175 "<name>"` takes pictures of them with fictional data.

@@ -1,79 +1,109 @@
 <Window x:Class="RDCM.TemplateEditorDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Width="450" SizeToContent="Height" ResizeMode="NoResize"
+        xmlns:local="clr-namespace:RDCM"
+        Width="940" Height="600" ResizeMode="NoResize"
         ShowInTaskbar="False" Style="{StaticResource AppWindowStyle}">
-    <!-- Named elements and handlers must match TemplateEditorDialog.xaml.cs; RDCM.Tests compares them with the compiled class. -->
+    <!-- Named elements and handlers must match TemplateEditorDialog.xaml.cs; RDPlex.Tests compares them with the compiled class. -->
     <Grid>
-        <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="24">
-                <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
-                           Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
-                <Label Content="_Template name" Target="{Binding ElementName=TemplateNameBox}" Margin="0,12,0,4" />
-                <TextBox x:Name="TemplateNameBox" AutomationProperties.Name="Template name" />
-                <Label Content="_Port" Target="{Binding ElementName=TemplatePortBox}" Margin="0,12,0,4" />
-                <TextBox x:Name="TemplatePortBox" AutomationProperties.Name="Template port" />
-                <Label Content="_Group" Target="{Binding ElementName=TemplateGroupBox}" Margin="0,12,0,4" />
-                <TextBox x:Name="TemplateGroupBox" AutomationProperties.Name="Template group" />
-                <Label Content="_Username (optional)" Target="{Binding ElementName=TemplateUsernameBox}" Margin="0,12,0,4" />
-                <TextBox x:Name="TemplateUsernameBox" AutomationProperties.Name="Template username"
-                         AutomationProperties.HelpText="The sign-in name copied into profiles. Leave empty to keep each profile's own. RDPlex never stores passwords." />
-                <Label Content="Tag_s (optional)" Target="{Binding ElementName=TemplateTagsBox}" Margin="0,12,0,4" />
-                <TextBox x:Name="TemplateTagsBox" AutomationProperties.Name="Template tags"
-                         AutomationProperties.HelpText="Separate tags with commas or semicolons. They are added to each profile's own tags." />
-                <Label Content="En_vironment (optional)" Target="{Binding ElementName=TemplateEnvironmentBox}" Margin="0,12,0,4" />
-                <ComboBox x:Name="TemplateEnvironmentBox" AutomationProperties.Name="Template environment"
-                          AutomationProperties.HelpText="The environment copied into profiles. None keeps each profile's own." />
-
-                <Expander x:Name="TemplateResourcesExpander" Header="Local resources" Margin="0,16,0,0"
-                          AutomationProperties.Name="Local resources the template sets"
-                          AutomationProperties.HeadingLevel="Level2">
-                    <StackPanel Margin="0,8,0,0">
-                        <TextBlock Text="Default keeps each profile's own preference." Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
-                        <Label Content="Clipboard" Target="{Binding ElementName=TemplateClipboardBox}" Margin="0,8,0,0" />
-                        <ComboBox x:Name="TemplateClipboardBox" AutomationProperties.Name="Template clipboard redirection" />
-                        <Label Content="Local drives" Target="{Binding ElementName=TemplateDrivesBox}" Margin="0,8,0,0" />
-                        <ComboBox x:Name="TemplateDrivesBox" AutomationProperties.Name="Template local drive redirection" />
-                        <Label Content="Printers" Target="{Binding ElementName=TemplatePrintersBox}" Margin="0,8,0,0" />
-                        <ComboBox x:Name="TemplatePrintersBox" AutomationProperties.Name="Template printer redirection" />
-                        <Label Content="Microphone" Target="{Binding ElementName=TemplateMicrophoneBox}" Margin="0,8,0,0" />
-                        <ComboBox x:Name="TemplateMicrophoneBox" AutomationProperties.Name="Template microphone redirection" />
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <DockPanel Margin="24,18,24,16">
+            <Border Width="48" Height="48" CornerRadius="10" Background="{DynamicResource AccentButtonBackground}" Margin="0,0,16,0">
+                <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE8A5;" FontSize="22" Foreground="{DynamicResource AccentForeground}" HorizontalAlignment="Center" />
+            </Border>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="TemplateHeading" Style="{StaticResource TitleText}" TextTrimming="CharacterEllipsis"
+                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock Text="Fills in new connections, or adds its values to the ones you select." Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+            </StackPanel>
+        </DockPanel>
+        <Grid Grid.Row="1" Margin="12,0,0,0">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <ListBox x:Name="PageList" Style="{StaticResource PageNavigation}" VerticalAlignment="Top" Margin="0,0,20,0" AutomationProperties.Name="Template pages">
+                <local:PageItem Content="Template" Icon="&#xE8A5;" />
+                <local:PageItem Content="Display" Icon="&#xE70A;" />
+                <local:PageItem Content="Devices" Icon="&#xE772;" />
+            </ListBox>
+            <ScrollViewer x:Name="PageScroller" Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <Grid Margin="0,0,24,16">
+                    <Border x:Name="TemplatePage" Style="{StaticResource Card}" VerticalAlignment="Top">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="96" /></Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <Label Content="_Template name" Target="{Binding ElementName=TemplateNameBox}" />
+                                    <TextBox x:Name="TemplateNameBox" AutomationProperties.Name="Template name" local:UiAssist.Placeholder="e.g. Web tier" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <Label Content="_Port" Target="{Binding ElementName=TemplatePortBox}" />
+                                    <TextBox x:Name="TemplatePortBox" AutomationProperties.Name="Template port" />
+                                </StackPanel>
+                            </Grid>
+                            <Grid Margin="0,16,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <Label Content="_Group" Target="{Binding ElementName=TemplateGroupBox}" />
+                                    <TextBox x:Name="TemplateGroupBox" AutomationProperties.Name="Template group" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <Label Content="_Username" Target="{Binding ElementName=TemplateUsernameBox}" />
+                                    <TextBox x:Name="TemplateUsernameBox" AutomationProperties.Name="Template username" local:UiAssist.Placeholder="Optional"
+                                             AutomationProperties.HelpText="The sign-in name copied into profiles. Leave empty to keep each profile's own. RDPlex never stores passwords." />
+                                </StackPanel>
+                            </Grid>
+                            <Label Content="Tag_s" Target="{Binding Input, ElementName=TemplateTagsField}" Margin="0,16,0,8" />
+                            <local:TagField x:Name="TemplateTagsField" SplitsLists="True" />
+                            <Label Content="En_vironment" Target="{Binding ElementName=TemplateEnvironmentBox}" Margin="0,16,0,8" />
+                            <local:SegmentedList x:Name="TemplateEnvironmentBox" ItemsPanel="{StaticResource FullWidthSegments}" ItemTemplate="{StaticResource EnvironmentChoice}"
+                                                 AutomationProperties.Name="Template environment"
+                                                 AutomationProperties.HelpText="The environment copied into profiles. None keeps each profile's own." />
+                        </StackPanel>
+                    </Border>
+                    <StackPanel x:Name="DisplayPage">
+                        <local:SettingRow Icon="&#xE740;" Title="R_esolution" Description="Fit to tab keeps each connection's own">
+                            <ComboBox x:Name="TemplateResolutionBox" MinWidth="180" DisplayMemberPath="Label" AutomationProperties.Name="Template resolution for new tabs" />
+                        </local:SettingRow>
+                        <local:SettingRow Icon="&#xE8E9;" Title="_DPI scale" Description="100% keeps each connection's own">
+                            <ComboBox x:Name="TemplateScaleBox" MinWidth="180" DisplayMemberPath="Label" AutomationProperties.Name="Template DPI scale for new tabs" />
+                        </local:SettingRow>
+                        <local:SettingRow Icon="&#xE8A9;" Title="Start in _full screen" Description="When a new session first connects">
+                            <CheckBox x:Name="TemplateFullScreenBox" Style="{StaticResource Switch}" AutomationProperties.Name="Template start in full screen" />
+                        </local:SettingRow>
+                        <local:SettingRow Icon="&#xE7F4;" Title="Fu_ll screen on" Description="The monitors a full-screen session covers">
+                            <local:SegmentedList x:Name="TemplateMonitorsBox" DisplayMemberPath="Label" AutomationProperties.Name="Template full screen on" />
+                        </local:SettingRow>
+                        <local:SettingRow Icon="&#xE765;" Title="_Windows key combinations" Description="Where Alt+Tab and similar keys go">
+                            <local:SegmentedList x:Name="TemplateWindowsKeysBox" DisplayMemberPath="Label" AutomationProperties.Name="Template Windows key combinations" />
+                        </local:SettingRow>
                     </StackPanel>
-                </Expander>
-
-                <Expander x:Name="TemplateDisplayExpander" Header="Display" Margin="0,16,0,0"
-                          AutomationProperties.Name="Display preferences the template sets for new tabs"
-                          AutomationProperties.HeadingLevel="Level2">
-                    <StackPanel Margin="0,8,0,0">
-                        <TextBlock Text="Defaults keep each profile's own preferences." Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
-                        <Label Content="R_esolution" Target="{Binding ElementName=TemplateResolutionBox}" Margin="0,8,0,0" />
-                        <ComboBox x:Name="TemplateResolutionBox" DisplayMemberPath="Label"
-                                  AutomationProperties.Name="Template resolution for new tabs" />
-                        <Label Content="_DPI scale" Target="{Binding ElementName=TemplateScaleBox}" Margin="0,8,0,0" />
-                        <ComboBox x:Name="TemplateScaleBox" DisplayMemberPath="Label"
-                                  AutomationProperties.Name="Template DPI scale for new tabs" />
-                        <CheckBox x:Name="TemplateFullScreenBox" Content="Start in _full screen" Margin="0,12,0,0"
-                                  AutomationProperties.Name="Template start in full screen" />
-                        <Label Content="_Windows key combinations" Target="{Binding ElementName=TemplateWindowsKeysBox}" Margin="0,12,0,0" />
-                        <ComboBox x:Name="TemplateWindowsKeysBox" DisplayMemberPath="Label"
-                                  AutomationProperties.Name="Template Windows key combinations" />
-                        <Label Content="Fu_ll screen monitors" Target="{Binding ElementName=TemplateMonitorsBox}" Margin="0,12,0,0" />
-                        <ComboBox x:Name="TemplateMonitorsBox" DisplayMemberPath="Label"
-                                  AutomationProperties.Name="Template full screen monitors" />
+                    <StackPanel x:Name="DevicesPage">
+                        <local:SettingRow Icon="&#xE77F;" Title="Clipboard" Description="Copy and paste between the computers">
+                            <local:SegmentedList x:Name="TemplateClipboardBox" AutomationProperties.Name="Template clipboard redirection" />
+                        </local:SettingRow>
+                        <local:SettingRow Icon="&#xEDA2;" Title="Local drives" Description="The session can open files on this PC">
+                            <local:SegmentedList x:Name="TemplateDrivesBox" AutomationProperties.Name="Template local drives redirection" />
+                        </local:SettingRow>
+                        <local:SettingRow Icon="&#xE749;" Title="Printers" Description="Print from the session on this PC's printers">
+                            <local:SegmentedList x:Name="TemplatePrintersBox" AutomationProperties.Name="Template printers redirection" />
+                        </local:SettingRow>
+                        <local:SettingRow Icon="&#xE720;" Title="Microphone" Description="Use this PC's microphone in the session">
+                            <local:SegmentedList x:Name="TemplateMicrophoneBox" AutomationProperties.Name="Template microphone redirection" />
+                        </local:SettingRow>
+                        <TextBlock Text="Default keeps each connection's own preference." Style="{StaticResource FieldHintText}" />
                     </StackPanel>
-                </Expander>
-
-                <TextBlock x:Name="TemplateErrorText" Style="{StaticResource FieldErrorText}" TextWrapping="Wrap"
+                </Grid>
+            </ScrollViewer>
+        </Grid>
+        <Border Grid.Row="2" Style="{StaticResource DialogFooter}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Cancel" IsCancel="True" Style="{StaticResource DialogButton}" />
+                    <Button x:Name="TemplateSaveButton" Content="Save template" Click="Save_Click" IsDefault="True" Margin="8,0,0,0"
+                            Style="{StaticResource DialogAccentButton}" />
+                </StackPanel>
+                <TextBlock x:Name="TemplateErrorText" Style="{StaticResource FieldErrorText}" VerticalAlignment="Center" Margin="0,0,16,0"
                            AutomationProperties.LiveSetting="Polite" />
-            </StackPanel>
-        </ScrollViewer>
-        <Border Grid.Row="1" Style="{StaticResource DialogFooter}">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="TemplateSaveButton" Content="Save template" Click="Save_Click" IsDefault="True"
-                        Style="{StaticResource DialogAccentButton}" />
-                <Button Content="Cancel" IsCancel="True" Margin="8,0,0,0" Style="{StaticResource DialogButton}" />
-            </StackPanel>
+            </DockPanel>
         </Border>
     </Grid>
 </Window>

@@ -1,41 +1,58 @@
 <Window x:Class="RDCM.TagManagerDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Manage tags" Width="480" Height="415" MinWidth="410" MinHeight="350"
+        xmlns:local="clr-namespace:RDCM"
+        Title="Manage tags" Width="760" Height="460" MinWidth="620" MinHeight="380"
         ShowInTaskbar="False" Style="{StaticResource AppWindowStyle}">
     <Grid>
-        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <StackPanel Margin="24,24,24,12">
-            <TextBlock Text="Manage tags" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
-            <TextBlock x:Name="TagManagerStatus" Style="{StaticResource CaptionText}" Margin="0,6,0,0"
-                       AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <StackPanel Margin="24,20,24,16">
+            <TextBlock Text="Tags" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
+            <TextBlock x:Name="TagManagerStatus" Style="{StaticResource CaptionText}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
         </StackPanel>
-        <ListBox x:Name="ManagedTags" Grid.Row="1" Margin="24,0,24,10" SelectionChanged="Selection_Changed"
-                 AutomationProperties.Name="Tags and usage" ScrollViewer.CanContentScroll="True"
-                 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
-            <ListBox.ItemContainerStyle>
-                <Style TargetType="ListBoxItem" BasedOn="{StaticResource NavListItem}">
-                    <Setter Property="AutomationProperties.Name" Value="{Binding Display}" />
-                </Style>
-            </ListBox.ItemContainerStyle>
-            <ListBox.ItemTemplate>
-                <DataTemplate>
-                    <TextBlock Text="{Binding Display}" TextWrapping="Wrap" />
-                </DataTemplate>
-            </ListBox.ItemTemplate>
-        </ListBox>
-        <StackPanel Grid.Row="2" Margin="24,0,24,12">
-            <Label Content="_New tag name" Target="{Binding ElementName=RenameTagBox}" />
-            <TextBox x:Name="RenameTagBox" AutomationProperties.Name="New tag name" />
-            <TextBlock x:Name="TagManagerError" Style="{StaticResource FieldErrorText}" TextWrapping="Wrap"
-                       AutomationProperties.LiveSetting="Polite" />
-        </StackPanel>
-        <Border Grid.Row="3" Style="{StaticResource DialogFooter}">
-            <DockPanel LastChildFill="False">
-                <Button x:Name="DoneTagsButton" Content="Done" IsCancel="True" DockPanel.Dock="Right" Style="{StaticResource DialogButton}" />
-                <Button x:Name="RenameTagButton" Content="_Rename" Click="Rename_Click" Margin="0,0,8,0" Style="{StaticResource DialogButton}" />
-                <Button x:Name="DeleteTagButton" Content="_Delete…" Click="Delete_Click" Style="{StaticResource DialogButton}" />
-            </DockPanel>
+        <Grid Grid.Row="1" Margin="24,0,24,16">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="232" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <ListBox x:Name="ManagedTags" SelectionChanged="Selection_Changed"
+                     AutomationProperties.Name="Tags and usage" ScrollViewer.CanContentScroll="True"
+                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource NavListItem}">
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Display}" />
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Count, Mode=OneTime}" Style="{StaticResource CaptionText}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                            <TextBlock Text="{Binding Name, Mode=OneTime}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Display, Mode=OneTime}" />
+                        </DockPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <Border Grid.Column="1" Style="{StaticResource DetailCard}" Margin="16,0,0,0">
+                <StackPanel x:Name="TagDetails">
+                    <DockPanel Margin="0,0,0,16">
+                        <Button x:Name="DeleteTagButton" DockPanel.Dock="Right" Content="_Delete…" Click="Delete_Click" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE74D;"
+                                VerticalAlignment="Center" Margin="12,0,-8,0" ToolTip="Remove this tag from every connection" />
+                        <StackPanel>
+                            <TextBlock x:Name="TagHeading" Style="{StaticResource SubtitleText}" TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.HeadingLevel="Level2" />
+                            <TextBlock x:Name="TagUse" Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+                    <Label Content="_New name" Target="{Binding ElementName=RenameTagBox}" />
+                    <DockPanel>
+                        <Button x:Name="RenameTagButton" DockPanel.Dock="Right" Content="_Rename" Click="Rename_Click" Margin="8,0,0,0" Style="{StaticResource DialogButton}" />
+                        <TextBox x:Name="RenameTagBox" AutomationProperties.Name="New name for the tag" />
+                    </DockPanel>
+                    <TextBlock x:Name="TagManagerError" Style="{StaticResource FieldErrorText}" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+            </Border>
+        </Grid>
+        <Border Grid.Row="2" Style="{StaticResource DialogFooter}">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="DoneTagsButton" Content="Done" IsCancel="True" Style="{StaticResource DialogButton}" />
+            </StackPanel>
         </Border>
     </Grid>
 </Window>

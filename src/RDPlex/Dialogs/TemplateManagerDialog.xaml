@@ -4,19 +4,19 @@
         xmlns:local="clr-namespace:RDCM"
         Title="Connection templates" Width="780" Height="540" MinWidth="660" MinHeight="400"
         ShowInTaskbar="False" Style="{StaticResource AppWindowStyle}">
-    <!-- Named elements and handlers must match TemplateManagerDialog.xaml.cs; RDCM.Tests compares them with the compiled class. -->
+    <!-- Named elements and handlers must match TemplateManagerDialog.xaml.cs; RDPlex.Tests compares them with the compiled class. -->
     <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <DockPanel Margin="24,24,24,16">
+        <DockPanel Margin="24,20,24,16">
             <Button x:Name="NewTemplateButton" DockPanel.Dock="Right" Content="New template…" Click="New_Click" Style="{StaticResource DialogButton}"
                     local:UiAssist.Icon="&#xE710;" VerticalAlignment="Center" Margin="16,0,0,0" AutomationProperties.Name="New template" />
             <StackPanel>
                 <TextBlock Text="Connection templates" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
                 <TextBlock Text="Start new connections with the right settings. A connection keeps its copy when a template changes."
-                           Style="{StaticResource CaptionText}" Margin="0,6,0,0" TextWrapping="Wrap" />
+                           Style="{StaticResource CaptionText}" Margin="0,4,0,0" TextWrapping="Wrap" />
             </StackPanel>
         </DockPanel>
-        <Grid Grid.Row="1" Margin="24,0,24,24">
+        <Grid Grid.Row="1" Margin="24,0,24,16">
             <!-- On a small screen the list gives way first, so the actions beside it stay in view. -->
             <Grid.ColumnDefinitions><ColumnDefinition Width="1000*" MinWidth="140" MaxWidth="232" /><ColumnDefinition Width="*" MinWidth="376" /></Grid.ColumnDefinitions>
             <DockPanel>
@@ -62,10 +62,10 @@
         <!-- Template edits save immediately. Apply to selected opens a review when connections are selected. Done or Esc closes the manager. -->
         <Border Grid.Row="2" Style="{StaticResource DialogFooter}">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="ApplyTemplateButton" Content="Apply to selected…" Click="Apply_Click" Style="{StaticResource DialogAccentButton}"
-                        Margin="0,0,8,0" Visibility="Collapsed"
-                        AutomationProperties.HelpText="Copies this template's values into the connections selected in the main window. You review every change before it's saved." />
                 <Button Content="Done" IsCancel="True" Style="{StaticResource DialogButton}" />
+                <Button x:Name="ApplyTemplateButton" Content="Apply to selected…" Click="Apply_Click" Style="{StaticResource DialogAccentButton}"
+                        Margin="8,0,0,0" Visibility="Collapsed"
+                        AutomationProperties.HelpText="Copies this template's values into the connections selected in the main window. You review every change before it's saved." />
             </StackPanel>
         </Border>
     </Grid>

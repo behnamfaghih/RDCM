@@ -92,7 +92,7 @@ public partial class MainWindow
         var selectedIds = SelectedProfiles.Select(profile => profile.Id).ToHashSet();
         var previous = Profiles.ToDictionary(profile => profile.Id);
         var restoredIds = plan.After.Select(profile => profile.Id).Where(id => !previous.ContainsKey(id)).ToHashSet();
-        // As the editor's Save; keep session: open sessions keep their settings and offer a reconnect.
+        // As the editor's Save: open sessions keep their settings and offer a reconnect.
         foreach (var profile in plan.After)
         {
             if (!previous.TryGetValue(profile.Id, out var current) || !ConnectionSettingsDiffer(current, profile)) continue;

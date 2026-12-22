@@ -10,7 +10,7 @@ public partial class TagManagerDialog : Window
     private readonly Func<string, string?, bool> _change;
     private sealed record TagUsage(string Name, int Count)
     {
-        public string Display => $"{Name} · {Count} {(Count == 1 ? "profile" : "profiles")}";
+        public string Display => $"{Name} · {Count} {(Count == 1 ? "connection" : "connections")}";
     }
 
     public TagManagerDialog(IEnumerable<ConnectionProfile> profiles, Func<string, string?, bool> change)
@@ -30,7 +30,7 @@ public partial class TagManagerDialog : Window
             .Select(group => new TagUsage(group.Key, group.Count())).OrderBy(tag => tag.Name, ProfileTags.Comparer).ToArray();
         ManagedTags.ItemsSource = tags;
         ManagedTags.SelectedItem = tags.FirstOrDefault(tag => ProfileTags.Comparer.Equals(tag.Name, selected)) ?? tags.FirstOrDefault();
-        TagManagerStatus.Text = tags.Length == 0 ? "No tags yet. Add tags from a connection profile."
+        TagManagerStatus.Text = tags.Length == 0 ? "No tags yet. Add them to a connection in its editor."
             : "Renaming or removing a tag applies to every connection with that tag.";
         UIElementAutomationPeer.FromElement(TagManagerStatus)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         UpdateSelection();
@@ -42,6 +42,9 @@ public partial class TagManagerDialog : Window
     {
         if (RenameTagButton is null) return;
         var current = ManagedTags.SelectedItem as TagUsage;
+        TagDetails.Visibility = current is null ? Visibility.Collapsed : Visibility.Visible;
+        TagHeading.Text = current?.Name ?? "";
+        TagUse.Text = current is null ? "" : current.Count == 1 ? "On 1 connection" : $"On {current.Count} connections";
         RenameTagBox.Text = current?.Name ?? "";
         RenameTagBox.IsEnabled = RenameTagButton.IsEnabled = DeleteTagButton.IsEnabled = current is not null;
         TagManagerError.Text = "";
@@ -67,8 +70,8 @@ public partial class TagManagerDialog : Window
     private void Delete_Click(object sender, RoutedEventArgs e)
     {
         if (ManagedTags.SelectedItem is not TagUsage current) return;
-        var confirm = new ChoiceDialog("Delete tag", $"Remove “{current.Name}” from {current.Count} {(current.Count == 1 ? "profile" : "profiles")}?",
-            [new("Delete tag", "Remove this tag from the affected profiles"), new("Cancel", "Keep this tag", true, true)]) { Owner = this };
+        var confirm = new ChoiceDialog("Delete tag", $"Remove “{current.Name}” from {current.Count} {(current.Count == 1 ? "connection" : "connections")}?",
+            [new("Delete tag", "Remove this tag from the affected connections"), new("Cancel", "Keep this tag", true, true)]) { Owner = this };
         if (confirm.ShowDialog() == true && confirm.SelectedChoice == 0 && _change(current.Name, null))
         {
             UpdateTags();
