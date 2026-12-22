@@ -107,6 +107,17 @@ internal static class LayoutAuditMainWindow
         return window;
     }
 
+    /// <summary>What hides an element, for a check that fails on a computer nobody can look at.</summary>
+    private static string Hidden(FrameworkElement element)
+    {
+        for (DependencyObject? node = element; node is not null; node = System.Windows.Media.VisualTreeHelper.GetParent(node) ?? LogicalTreeHelper.GetParent(node))
+        {
+            if (node is UIElement { Visibility: not Visibility.Visible } hidden) return $"{hidden.GetType().Name} '{(hidden as FrameworkElement)?.Name}' is {hidden.Visibility}";
+            if (node is Window) return "nothing up to its window is hidden";
+        }
+        return "it isn't in a window";
+    }
+
     /// <summary>What opens from a chosen row, each a window of its own: every tooltip, and the menu of its … button.</summary>
     private static void FromChosenRow(MainWindow window, ListBox list, string where, List<string> found)
     {
@@ -279,7 +290,8 @@ internal static class LayoutAuditMainWindow
         var commands = (CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(window)!;
         Set(RdpSessionState.Failed, RdpFailureCategory.TimedOut, "Remote Desktop can't connect to the remote computer for one of these reasons.");
         // The connection has a MAC address, so this panel has everything it can have.
-        Check(tab.View!.WakeButton.IsVisible, "the failed session offers Wake and reconnect");
+        Check(tab.View!.WakeButton.IsVisible, $"the failed session offers Wake and reconnect ({Hidden(tab.View.WakeButton)}; the {tab.Snapshot?.State} tab {(ReferenceEquals(tabs.SelectedItem, tab.Container) ? "is" : "isn't")} selected, " +
+            $"waiting: {tab.Recovery.Wait is not null}, saved: {window.Profiles.FirstOrDefault(profile => profile.Id == tab.Identity.ProfileId)?.WakeOnLan is not null}, own window: {tab.SeparateWindow is not null})");
         Check(System.Windows.Automation.AutomationProperties.GetName(tab.View.AppControlsButton).StartsWith((string)tab.View.AppControlsButton.Content, StringComparison.Ordinal),
             "the name of Release keyboard starts with the words on it, for voice control");
         Look("a failed session with every action", form: true);

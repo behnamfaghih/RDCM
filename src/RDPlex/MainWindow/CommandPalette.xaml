@@ -52,7 +52,7 @@
         </DockPanel>
 
         <StackPanel x:Name="SessionFilters" DockPanel.Dock="Top" Margin="12,0,12,8" Visibility="Collapsed">
-            <TextBlock x:Name="SessionCountsText" Style="{StaticResource CaptionText}" Margin="0,0,0,6" />
+            <TextBlock x:Name="SessionCountsText" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,0,0,6" />
             <DockPanel>
                 <ComboBox x:Name="StateFilter" DockPanel.Dock="Left" MinWidth="135" Margin="0,0,10,0"
                           KeyboardNavigation.TabIndex="3" AutomationProperties.Name="Filter by session state" />

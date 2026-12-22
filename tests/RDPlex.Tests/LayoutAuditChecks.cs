@@ -119,6 +119,20 @@ internal static class LayoutAuditChecks
         Expect("label out of line", Field(new Thickness(12, 0, 0, 0), beside: false));
         Expect("", Field(default, beside: false));
 
+        // A picture for review is refused when nothing was drawn below the title bar.
+        using (var picture = new System.Drawing.Bitmap(400, 300))
+        using (var pen = System.Drawing.Graphics.FromImage(picture))
+        {
+            pen.Clear(System.Drawing.Color.Black);
+            pen.FillRectangle(System.Drawing.Brushes.White, 0, 0, 230, 170);
+            pen.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+            using var font = new System.Drawing.Font("Segoe UI", 12);
+            pen.DrawString("Export connections", font, System.Drawing.Brushes.Black, 8, 8);
+            Check(!SurfaceCaptures.IsDrawn(picture, 100), "a window with only its title is an empty picture");
+            pen.DrawString("RDPlex never stores passwords", font, System.Drawing.Brushes.Black, 8, 90);
+            Check(SurfaceCaptures.IsDrawn(picture, 100), "a window with text is not");
+        }
+
         Button Spoken(string words, string name)
         {
             var button = new Button { Content = words, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, FocusVisualStyle = (Style)Application.Current.FindResource("FocusRing") };

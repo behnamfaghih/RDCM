@@ -36,6 +36,8 @@ internal static class SurfaceCaptures
     {
         (_output, _only, _scales) = (Path.GetFullPath(folder), only, [.. scales.Split(',').Select(int.Parse)]);
         Directory.CreateDirectory(_output);
+        // Without the graphics card, which stops drawing while the screen is off.
+        System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
         var workspace = Directory.CreateTempSubdirectory("rdplex-surfaces-");
         try
         {
@@ -494,9 +496,23 @@ internal static class SurfaceCaptures
             if (same) break;
         }
         using var final = picture;
+        if (!IsDrawn(picture, scale)) throw new InvalidOperationException($"The picture of {name} ({appearance}, {scale}%) has nothing in it: Windows didn't draw the window.");
         picture.Save(Path.Combine(_output, $"{name} - {appearance} {scale}.png"), System.Drawing.Imaging.ImageFormat.Png);
         _count++;
         Console.WriteLine($"SURFACE {name} - {appearance} {scale}: {picture.Width} x {picture.Height}");
+    }
+
+    /// <summary>
+    /// Whether anything shows below the title bar. With the screen off, WPF can leave a window empty while Windows still draws
+    /// its frame. Any text has dozens of shades at its edges; an empty window has two or three colours.
+    /// </summary>
+    internal static bool IsDrawn(System.Drawing.Bitmap picture, int scale)
+    {
+        var colours = new HashSet<int>();
+        for (var y = Math.Min(48 * scale / 100, picture.Height / 3); y < picture.Height; y += 2)
+            for (var x = 2; x < picture.Width - 2; x++)
+                if (colours.Add(picture.GetPixel(x, y).ToArgb()) && colours.Count >= 16) return true;
+        return false;
     }
 
     private static void Invoke(MainWindow window, string method, Type[] types, params object?[] arguments) =>
