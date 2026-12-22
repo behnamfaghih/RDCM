@@ -153,6 +153,7 @@ internal static class SurfaceCaptures
             ("Connection security", () => new SecurityDetailsDialog(new RdpSessionSnapshot(1, RdpSessionState.Connected, RdpEndReason.None, "Connected", null, SessionIdentity.Capture(sql), null))),
             ("Manage tags", () => new TagManagerDialog(profiles, (_, _) => false)),
             ("Template editor", () => new TemplateEditorDialog("Edit template", templates, templates[0])),
+            ("Template editor, Development", () => new TemplateEditorDialog("Edit template", templates, templates.Single(item => item.Environment == "Development"))),
             ("Templates", () => new TemplateManagerDialog(new TemplateStore(Path.Combine(folder, "templates.json")), templates, 1)),
             ("Workspace backup - preparing", typical["Workspace backup"])
         ];

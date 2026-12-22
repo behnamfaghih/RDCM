@@ -621,6 +621,7 @@
 
                             <ListBox.GroupStyle>
                                 <GroupStyle>
+                                    <GroupStyle.Panel><ItemsPanelTemplate><local:RowPanel /></ItemsPanelTemplate></GroupStyle.Panel>
                                     <GroupStyle.ContainerStyle>
                                         <!-- A9: one level per "/" part. The header shows the last part and counts the
                                              group's children too; the full path keys the collapsed state. A group's own

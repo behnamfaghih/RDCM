@@ -89,4 +89,4 @@ Say what belongs here in one sentence and offer the one thing that fills it. An 
 
 ## Checking a change
 
-`RDPlex.Tests` runs the layout audit on every dialog and page at 100% to 200%, in Light, Dark and High Contrast, with Windows' largest text and with very long names, and checks where every window opens. Look at the changed windows as well: `RDPlex.Tests.exe --surfaces <folder> 100,175 "<name>"` takes pictures of them with fictional data.
+`RDPlex.Tests` runs the layout audit on every window, dialog and page at 100% to 200%, in Light, Dark and High Contrast, with Windows' largest text and with very long names, and checks where every window opens. Look at the changed windows as well: `RDPlex.Tests.exe --surfaces <folder> 100,175 "<name>"` takes pictures of them with fictional data.
