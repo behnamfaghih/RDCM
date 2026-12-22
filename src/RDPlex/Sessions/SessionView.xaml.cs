@@ -15,6 +15,7 @@ public partial class SessionView : System.Windows.Controls.UserControl
 {
     private const double CompactWidth = 760;
     private const double NarrowWidth = 600;
+    private const double SmallestWidth = 520;
     private EmbeddedRdpControl? _session;
     private WindowsFormsHost? _host;
     private RdpSessionSnapshot? _snapshot;
@@ -438,13 +439,17 @@ public partial class SessionView : System.Windows.Controls.UserControl
         _session.SetSessionArea(new SessionAreaMetrics(dpi.ToPhysical(HostContainer.ActualWidth), dpi.ToPhysical(HostContainer.ActualHeight), dpi));
     }
 
-    // What gives way when the toolbar is short of room: the state in words, then the button's words. A lost connection always shows.
+    // What gives way when the toolbar is short of room: the state in words, then the buttons' words, then the buttons whose
+    // commands are in the "…" menu too. A lost connection always shows.
     private void UpdateDensity(double width)
     {
+        width /= TextScale.WindowFactor;
         var state = _snapshot?.State;
         StatusTextBlock.Visibility = state == RdpSessionState.AutoReconnecting || (state == RdpSessionState.Connected && width >= CompactWidth)
             ? Visibility.Visible : Visibility.Collapsed;
         UiAssist.SetIconOnly(MoveBackButton, width < NarrowWidth);
         UiAssist.SetIconOnly(ProfileChangedChip, width < CompactWidth);
+        // Their places collapse, not the buttons: MainWindow decides whether each button applies.
+        MoveBackPlace.Visibility = ProfileChangedPlace.Visibility = FullScreenPlace.Visibility = width < SmallestWidth ? Visibility.Collapsed : Visibility.Visible;
     }
 }

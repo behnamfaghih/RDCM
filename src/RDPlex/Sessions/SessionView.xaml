@@ -31,15 +31,19 @@
                            TextTrimming="CharacterEllipsis" Margin="0,0,16,0" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
                 <!-- A15: the profile's environment as text beside its colour; collapsed when none. -->
                 <local:EnvironmentBadge x:Name="EnvironmentBadge" Grid.Column="3" Margin="0,0,12,0" />
-                <Button x:Name="ProfileChangedChip" Grid.Column="4" Style="{StaticResource SubtleButton}" Visibility="Collapsed" Margin="0,0,8,0"
-                        Foreground="{DynamicResource WarningBrush}" local:UiAssist.Icon="&#xE7BA;" Content="Reconnect to apply changes"
-                        ToolTip="The saved connection was edited. Reconnect to use its new settings."
-                        AutomationProperties.Name="Connection changed. Reconnect to apply" />
+                <Border x:Name="ProfileChangedPlace" Grid.Column="4">
+                    <Button x:Name="ProfileChangedChip" Style="{StaticResource SubtleButton}" Visibility="Collapsed" Margin="0,0,8,0"
+                            Foreground="{DynamicResource WarningBrush}" local:UiAssist.Icon="&#xE7BA;" Content="Reconnect to apply changes"
+                            ToolTip="The saved connection was edited. Reconnect to use its new settings."
+                            AutomationProperties.Name="Connection changed. Reconnect to apply" />
+                </Border>
 
                 <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="MoveBackButton" Style="{StaticResource SubtleButton}" Visibility="Collapsed"
-                            local:UiAssist.Icon="&#xE73F;" Content="Move back to tabs" Margin="0,0,4,0"
-                            ToolTip="Move this session back to a tab in the main window" />
+                    <Border x:Name="MoveBackPlace">
+                        <Button x:Name="MoveBackButton" Style="{StaticResource SubtleButton}" Visibility="Collapsed"
+                                local:UiAssist.Icon="&#xE73F;" Content="Move back to tabs" Margin="0,0,4,0"
+                                ToolTip="Move this session back to a tab in the main window" />
+                    </Border>
                     <ToggleButton x:Name="DisplayButton" Style="{StaticResource IconToggleButton}" Width="32" Height="32" local:UiAssist.Icon="&#xE7F4;"
                                   ToolTip="Remote display: resolution and scale" AutomationProperties.Name="Remote display"
                                   AutomationProperties.HelpText="Opens the resolution and scale of this remote session" />
@@ -68,12 +72,14 @@
                             </Style>
                         </Button.Style>
                     </Button>
-                    <Button x:Name="FullScreenButton" Style="{StaticResource IconButton}" Width="32" Height="32"
-                            local:UiAssist.Icon="&#xE740;" Margin="4,0,0,0"
-                            IsEnabled="False" ToolTipService.ShowOnDisabled="True"
-                            AutomationProperties.Name="Full screen"
-                            AutomationProperties.HelpText="Full screen is available once the session is connected."
-                            ToolTip="Full screen is available once the session is connected." />
+                    <Border x:Name="FullScreenPlace">
+                        <Button x:Name="FullScreenButton" Style="{StaticResource IconButton}" Width="32" Height="32"
+                                local:UiAssist.Icon="&#xE740;" Margin="4,0,0,0"
+                                IsEnabled="False" ToolTipService.ShowOnDisabled="True"
+                                AutomationProperties.Name="Full screen"
+                                AutomationProperties.HelpText="Full screen is available once the session is connected."
+                                ToolTip="Full screen is available once the session is connected." />
+                    </Border>
                     <Button x:Name="MoreButton" Style="{StaticResource IconButton}" Width="32" Height="32"
                             local:UiAssist.Icon="&#xE712;" Margin="4,0,0,0"
                             ToolTip="More: reconnect, disconnect, move to a new window, close"

@@ -202,8 +202,8 @@ internal static class BulkEditChecks
             var menu = list.ContextMenu!.Items.OfType<MenuItem>().ToArray();
             Check(menu.Where(item => Equals(item.Tag, "single")).All(item => !item.IsEnabled) &&
                   Find<MenuItem>(owner, "BulkEditMenuItem").IsEnabled && Find<MenuItem>(owner, "ListRemoveMenuItem").IsEnabled &&
-                  AutomationProperties.GetName(Find<MenuItem>(owner, "ListRemoveMenuItem")) == "Remove 2 selected profiles",
-                "with two selected the menu offers Edit together and 'Remove 2 selected profiles' only");
+                  AutomationProperties.GetName(Find<MenuItem>(owner, "ListRemoveMenuItem")) == "Remove 2 selected connections",
+                "with two selected the menu offers Edit together and 'Remove 2 selected connections' only");
 
             // Enter on a list item with several selected explains instead of connecting.
             var item = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(owner.Profiles.First(profile => profile.Id == alpha.Id));
@@ -222,7 +222,7 @@ internal static class BulkEditChecks
             Check(list.SelectedItems.Count == 3 && count.Text == "3 selected" && count.Visibility == Visibility.Visible,
                 $"selecting every connection announces it: {list.SelectedItems.Count} selected, '{count.Text}'");
             Check(!registry.Get("connection.edit").CanExecute() && !registry.Get("connection.connect").CanExecute() &&
-                  AutomationProperties.GetName(Find<MenuItem>(owner, "ListRemoveMenuItem")) == "Remove 3 selected profiles",
+                  AutomationProperties.GetName(Find<MenuItem>(owner, "ListRemoveMenuItem")) == "Remove 3 selected connections",
                 "with every connection selected Edit and Connect wait for one, and Remove names all three");
 
             // Boundary 2, the Ctrl+A route: the list's own Select All command is available in Extended mode and selects all.

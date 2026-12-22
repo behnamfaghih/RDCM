@@ -38,7 +38,7 @@ internal static class ToolbarLayoutChecks
             Require((int)Math.Round(VisualTreeHelper.GetDpi(window).PixelsPerInchX) == monitor.Dpi.Value,
                 $"Window DPI on a {monitor.Dpi.Value} DPI monitor.");
             // Restore and Backup act on different data, so their visible labels (in the More menu) say which.
-            foreach (var (item, scope) in new[] { ("RestoreProfilesMenuItem", "profiles"), ("WorkspaceBackupMenuItem", "workspace") })
+            foreach (var (item, scope) in new[] { ("RestoreProfilesMenuItem", "connections"), ("WorkspaceBackupMenuItem", "workspace") })
                 Require(((MenuItem)window.FindName(item)).Header is string label && label.Contains(scope, StringComparison.OrdinalIgnoreCase),
                     $"{item}'s visible label doesn't name the {scope} it acts on.");
             foreach (var width in new[] { MinimumWidth, DefaultWidth, MinimumWidth })

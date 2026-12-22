@@ -427,7 +427,7 @@ internal static class HostileFileChecks
 
     private static void JsonImportOversized()
     {
-        const string tooLarge = "Choose a profile export no larger than 32 MiB.";
+        const string tooLarge = "Choose a connection export no larger than 32 MiB.";
         JsonImport(new (string, byte[]?, string?)[]
         {
             ("one byte over its limit", Padded(ExportFile.Value, ProfileStore.MaxImportBytes), tooLarge), ("over 4 GiB", null, tooLarge)

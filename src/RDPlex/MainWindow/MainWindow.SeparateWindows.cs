@@ -16,8 +16,9 @@ namespace RDCM;
 public partial class MainWindow
 {
     private const double SeparateWindowOffset = 48;
-    private const double SeparateWindowMinWidth = 640;
-    private const double SeparateWindowMinHeight = 480;
+    // Enough for a session that couldn't connect: what happened and every way on, without scrolling.
+    private const double SeparateWindowMinWidth = 760;
+    private const double SeparateWindowMinHeight = 640;
 
     /// <summary>Whether the session's view is on screen: in its own window, or in the selected tab.</summary>
     private bool IsShown(WorkspaceTab tab) =>
@@ -76,8 +77,8 @@ public partial class MainWindow
         tab.Container.Content = CreateSeparatePlaceholder(tab);
         var window = new SessionWindow(view, SessionLabel(tab), Icon)
         {
-            Width = Math.Max(WorkspaceTabs.ActualWidth, SeparateWindowMinWidth),
-            Height = Math.Max(WorkspaceTabs.ActualHeight, SeparateWindowMinHeight) + SystemParameters.WindowCaptionHeight
+            Width = Math.Max(WorkspaceTabs.ActualWidth, SeparateWindowMinWidth * TextScale.WindowFactor),
+            Height = Math.Max(WorkspaceTabs.ActualHeight, SeparateWindowMinHeight * TextScale.WindowFactor) + SystemParameters.WindowCaptionHeight
         };
         WindowPlacer.Track(window, _ => SeparateWindowPosition());
         window.CloseRequested += () => CloseTab(tab, confirm: true);
