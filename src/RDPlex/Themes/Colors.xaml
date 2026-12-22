@@ -86,6 +86,8 @@
     <sys:Double x:Key="FontSizeSubtitle">18</sys:Double>
     <sys:Double x:Key="FontSizeTitle">22</sys:Double>
     <sys:Double x:Key="FontSizeDisplay">28</sys:Double>
+    <!-- The tab strip, which is the title bar on Windows 11. -->
+    <sys:Double x:Key="TabStripHeight">44</sys:Double>
     <sys:Double x:Key="FontSizeIcon">16</sys:Double>
 
     <!-- Spacing: 4 px base -->

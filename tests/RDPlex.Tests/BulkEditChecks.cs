@@ -169,7 +169,7 @@ internal static class BulkEditChecks
                 Check(count.Text == ProfileSelection.Announcement(selected) &&
                       count.Visibility == (selected > 1 ? Visibility.Visible : Visibility.Collapsed),
                     $"with {selected} selected the list shows '{count.Text}' ({count.Visibility})");
-                Check(Find<Button>(owner, "EditButton").IsEnabled == (selected == 1) && Find<Button>(owner, "ConnectButton").IsEnabled == (selected == 1),
+                Check(states[selected]["connection.edit"] == (selected == 1) && states[selected]["connection.connect"] == (selected == 1),
                     $"Edit and Connect need exactly one connection ({selected} selected)");
             }
 
@@ -221,7 +221,7 @@ internal static class BulkEditChecks
             Idle(owner);
             Check(list.SelectedItems.Count == 3 && count.Text == "3 selected" && count.Visibility == Visibility.Visible,
                 $"selecting every connection announces it: {list.SelectedItems.Count} selected, '{count.Text}'");
-            Check(!Find<Button>(owner, "EditButton").IsEnabled && !Find<Button>(owner, "ConnectButton").IsEnabled &&
+            Check(!registry.Get("connection.edit").CanExecute() && !registry.Get("connection.connect").CanExecute() &&
                   AutomationProperties.GetName(Find<MenuItem>(owner, "ListRemoveMenuItem")) == "Remove 3 selected profiles",
                 "with every connection selected Edit and Connect wait for one, and Remove names all three");
 

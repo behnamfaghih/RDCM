@@ -393,12 +393,12 @@ internal static class TabOrderChecks
             Idle(window);
             var separate = alpha.SeparateWindow;
             Require(separate is { IsVisible: true } && ReferenceEquals(Window.GetWindow(view), separate) && separate.Title == "Alpha - RDPlex",
-                $"Go to's Move session to new window shows the view in a window named after the tab ({separate?.Title}).");
+                $"Go to's Move to new window shows the view in a window named after the tab ({separate?.Title}).");
             Idle(separate!);
             Require(!ReferenceEquals(alpha.Container.Content, view) && window.Tabs.IndexOf(alpha) == 0 && ReferenceEquals(alpha.Session, control) &&
-                    view.EnvironmentBadge.IsVisible && view.ProductionStripe.IsVisible && view.MoveBackButton.IsVisible && view.ReconnectButton.IsVisible,
+                    view.EnvironmentBadge.IsVisible && view.ProductionStripe.IsVisible && view.MoveBackButton.IsVisible && view.MoreButton.IsVisible,
                 "The tab keeps its place with a placeholder, the session is the same, and the window shows the Production label, " +
-                "the toolbar and Back to tabs.");
+                "the toolbar and Move back to tabs.");
             Require(!commands.Get("session.newwindow").CanExecute() && commands.Get("session.backtotabs").CanExecute(),
                 "In its own window, a session can move back to tabs.");
             var menu = alpha.Container.ContextMenu!;

@@ -35,15 +35,19 @@ public partial class MainWindow
         view.CheckConnectionButton.Click += (_, _) => CheckConnection(tab);
         view.CancelCheckButton.Click += (_, _) => CancelCheckByUser(tab);
         AutomationProperties.SetName(view.CancelCheckButton, $"Cancel connection check for {label}");
-        view.WaitButton.Click += (_, _) => StartWaiting(tab);
+        view.WaitRequested += wait =>
+        {
+            if (wait) StartWaiting(tab);
+            else StopWaiting(tab);
+            // The switch shows whether RDPlex is waiting, not only that it was pressed.
+            ShowRecovery(tab);
+        };
         view.WakeButton.Click += (_, _) => WakeAndWait(tab);
-        view.StopWaitingButton.Click += (_, _) => StopWaiting(tab);
         view.EditProfileButton.Click += (_, _) => EditTabProfile(tab);
         AutomationProperties.SetName(view.CheckConnectionButton, $"Check connection to {label}");
-        AutomationProperties.SetName(view.WaitButton, $"Reconnect {label} when available");
+        AutomationProperties.SetName(view.WaitSwitch, $"Reconnect {label} when it's available");
         AutomationProperties.SetName(view.WakeButton, $"Wake {label} and reconnect when available");
-        AutomationProperties.SetName(view.StopWaitingButton, $"Stop waiting for {label}");
-        AutomationProperties.SetName(view.EditProfileButton, $"Edit {label} profile");
+        AutomationProperties.SetName(view.EditProfileButton, $"Edit {label} connection");
     }
 
     /// <summary>Applied with every snapshot: recovery lasts only while the tab stays failed.</summary>
@@ -69,6 +73,7 @@ public partial class MainWindow
             wait.Cancel();
         }
         tab.Recovery.Results = null;
+        tab.Recovery.Checked = null;
         UpdateRecoveryTimer();
         ShowRecovery(tab);
     }
@@ -181,6 +186,7 @@ public partial class MainWindow
             return;
         }
         tab.Recovery.Check = null;
+        tab.Recovery.Checked = result;
         tab.Recovery.Results = ConnectionRecovery.Describe(result, port);
         ShowRecovery(tab, announce: true);
     }
@@ -195,7 +201,7 @@ public partial class MainWindow
         if (RecoveryWake(tab) is not { } wake)
         {
             // The connection changed since the panel was shown (a restore or import removed its MAC address, or added a
-            // gateway): the action goes, and focus moves to Reconnect when available.
+            // gateway): the action goes, and focus moves to Reconnect when it's available.
             ShowRecovery(tab);
             return;
         }
@@ -236,6 +242,7 @@ public partial class MainWindow
             }
             if (wait.LastResult is { } last)
             {
+                tab.Recovery.Checked = last;
                 tab.Recovery.Results = ConnectionRecovery.Describe(last, endpoint.Port);
             }
             ShowRecovery(tab, announce: attemptStarted);
@@ -311,7 +318,8 @@ public partial class MainWindow
             ? ConnectionRecovery.Waiting(SessionLabel(tab), wait.Attempts, wait.Elapsed)
             : null;
         view.ShowRecovery(tab.Recovery.Results, waiting, tab.Recovery.Check is not null, EditUnavailableReason(tab), announce,
-            canWake: RecoveryWake(tab) is not null);
+            canWake: RecoveryWake(tab) is not null, tab.Recovery.Checked,
+            _settings.RecentConnections.FirstOrDefault(recent => recent.ProfileId == tab.Identity.ProfileId)?.LastConnected);
     }
 
     /// <summary>Cancel check: ends a standalone check at once, says so, and ignores its answer.</summary>

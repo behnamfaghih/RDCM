@@ -1578,32 +1578,33 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
-                        <Border Background="{DynamicResource HeaderBackground}">
-                            <!-- B19: the overflow list sits at the end of the strip, never over the session (TD-09).
-                                 It opens Go to… Sessions, a separate window that lists every tab with its state. -->
-                            <DockPanel>
-                                <Button x:Name="TabOverflowButton" DockPanel.Dock="Right"
-                                        Style="{StaticResource SubtleButton}"
-                                        Command="{x:Static local:WorkspaceTabCommands.ShowAllSessions}"
-                                        local:UiAssist.Icon="&#xE70D;" local:UiAssist.IconSize="10"
-                                        Content="{Binding Items.Count, RelativeSource={RelativeSource TemplatedParent}}"
-                                        Margin="4,0" VerticalAlignment="Center"
-                                        KeyboardNavigation.TabIndex="2"
-                                        ToolTip="All open sessions: find a tab by name or state"
-                                        AutomationProperties.Name="{Binding Items.Count, RelativeSource={RelativeSource TemplatedParent}, StringFormat='All open sessions, {0} tabs'}"
-                                        AutomationProperties.HelpText="Opens a list of every open session that filters as you type" />
-                                <ScrollViewer x:Name="TabScroller" HorizontalScrollBarVisibility="Auto"
-                                              VerticalScrollBarVisibility="Disabled" Focusable="False">
-                                    <StackPanel Orientation="Horizontal" IsItemsHost="True"
-                                                KeyboardNavigation.TabIndex="1" />
-                                </ScrollViewer>
-                            </DockPanel>
-                        </Border>
-                        <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Row="1"
-                                          ContentSource="SelectedContent"
-                                          Margin="{TemplateBinding Padding}"
-                                          KeyboardNavigation.TabIndex="3" />
+                        <!-- The strip is the window's title bar on Windows 11; the window sets the room for its icon and buttons. -->
+                        <local:TabStripPanel x:Name="TabStrip" Height="{DynamicResource TabStripHeight}" Margin="{DynamicResource TabStripInset}">
+                            <ScrollViewer x:Name="TabScroller" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                                          Focusable="False" VerticalAlignment="Bottom" KeyboardNavigation.TabIndex="1">
+                                <StackPanel Orientation="Horizontal" IsItemsHost="True" />
+                            </ScrollViewer>
+                            <Button x:Name="NewSessionButton" Style="{StaticResource IconButton}" Width="32" Height="32"
+                                    Command="{x:Static local:WorkspaceTabCommands.QuickConnect}" local:UiAssist.Icon="&#xE710;" local:UiAssist.IconSize="12"
+                                    Margin="6,6,0,0" VerticalAlignment="Center" KeyboardNavigation.TabIndex="2"
+                                    ToolTip="Quick Connect: open a computer in a new tab without saving it (Ctrl+Shift+N)"
+                                    AutomationProperties.Name="Quick Connect in a new tab" />
+                            <!-- B19: shown when the tabs don't fit. It opens Go to… Sessions, a separate window that lists every tab with its state. -->
+                            <Button x:Name="TabOverflowButton" Style="{StaticResource SubtleButton}"
+                                    Command="{x:Static local:WorkspaceTabCommands.ShowAllSessions}" local:UiAssist.Icon="&#xE70D;" local:UiAssist.IconSize="10"
+                                    Content="{Binding Tabs.Count}" Margin="4,6,0,0" VerticalAlignment="Center" KeyboardNavigation.TabIndex="3"
+                                    ToolTip="All open sessions: find a tab by name or state"
+                                    AutomationProperties.Name="{Binding Tabs.Count, StringFormat='All open sessions, {0} tabs'}"
+                                    AutomationProperties.HelpText="Opens a list of every open session that filters as you type" />
+                        </local:TabStripPanel>
+                        <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Row="1" ContentSource="SelectedContent"
+                                          Margin="{TemplateBinding Padding}" KeyboardNavigation.TabIndex="4" />
                     </Grid>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding ScrollableWidth, ElementName=TabScroller}" Value="0">
+                            <Setter TargetName="TabOverflowButton" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -1612,21 +1613,16 @@
     <Style x:Key="WorkspaceTabItem" TargetType="TabItem">
         <Setter Property="Foreground" Value="{DynamicResource SecondaryText}" />
         <Setter Property="Background" Value="{StaticResource TransparentBrush}" />
-        <Setter Property="Padding" Value="12,0,6,0" />
-        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="Padding" Value="12,0,8,0" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInset}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TabItem">
-                    <Grid>
-                        <Border x:Name="Chrome" Background="{TemplateBinding Background}"
-                                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter ContentSource="Header" VerticalAlignment="Center" />
-                        </Border>
-                        <Border x:Name="Indicator" Height="2" VerticalAlignment="Top"
-                                Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
-                    </Grid>
+                    <!-- As tall as the strip under its top margin, so the selected tab joins the page below it. -->
+                    <Border x:Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="8,8,0,0" Padding="{TemplateBinding Padding}"
+                            BorderBrush="{StaticResource TransparentBrush}" BorderThickness="1,1,1,0" MinHeight="36">
+                        <ContentPresenter ContentSource="Header" VerticalAlignment="Center" />
+                    </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource PanelHover}" />
@@ -1634,13 +1630,189 @@
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource WindowBackground}" />
-                            <Setter TargetName="Indicator" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+                            <Setter Property="TextElement.FontWeight" Value="SemiBold" />
                             <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!-- ===================================================================
+         Home: navigation at the left, favourites as cards, connections as a calm table
+         =================================================================== -->
+    <!-- One of the list's sections (all, favourites, recent) in Home's navigation: icon, name and how many it holds. -->
+    <Style x:Key="NavSection" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="Margin" Value="0,0,0,2" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInset}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}">
+                        <Grid>
+                            <Border x:Name="Pill" Width="3" Height="16" CornerRadius="1.5" HorizontalAlignment="Left"
+                                    Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
+                            <DockPanel Margin="12,0" VerticalAlignment="Center">
+                                <TextBlock Text="{TemplateBinding local:UiAssist.Icon}" Style="{StaticResource IconGlyph}" Margin="0,0,12,0" />
+                                <TextBlock DockPanel.Dock="Right" Text="{TemplateBinding local:UiAssist.Detail}" Style="{StaticResource CaptionText}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                <ContentPresenter x:Name="Content" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource PanelHover}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SelectedBackground}" />
+                            <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Content" Property="TextElement.FontWeight" Value="SemiBold" />
+                            <Setter Property="Foreground" Value="{DynamicResource SelectedText}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The same sections as equal segments above the narrow list beside a session. -->
+    <Style x:Key="PaneSection" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+        <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
+        <Setter Property="MinHeight" Value="26" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInset}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" BorderBrush="{StaticResource TransparentBrush}" BorderThickness="1" CornerRadius="5">
+                        <ContentPresenter x:Name="Content" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource PanelHover}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SegmentBackground}" />
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource BorderBrushColor}" />
+                            <Setter TargetName="Content" Property="TextElement.FontWeight" Value="SemiBold" />
+                            <Setter Property="Foreground" Value="{DynamicResource SegmentText}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- An action in the navigation: Settings, a pinned view. -->
+    <Style x:Key="NavButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInset}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Chrome" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}">
+                        <DockPanel Margin="12,0" VerticalAlignment="Center">
+                            <TextBlock Text="{TemplateBinding local:UiAssist.Icon}" Style="{StaticResource IconGlyph}" Margin="0,0,12,0" />
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource PanelHover}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ControlPressed}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A card that opens something: a favourite, or a first step. -->
+    <Style x:Key="CardButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+        <Setter Property="Background" Value="{DynamicResource CardBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}" />
+        <Setter Property="Padding" Value="16" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInset}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                            CornerRadius="{StaticResource OverlayCornerRadius}" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ControlHover}" />
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource StrongBorderBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ControlPressed}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The tinted square that carries an icon on a card or beside a title. -->
+    <Style x:Key="IconTile" TargetType="Border">
+        <Setter Property="Width" Value="36" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="CornerRadius" Value="{StaticResource OverlayCornerRadius}" />
+        <Setter Property="Background" Value="{DynamicResource ChipBackground}" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource ChipText}" />
+    </Style>
+
+    <!-- A row of Home's table: a thin line below it, and its background inset so it follows the card's round corners. -->
+    <Style x:Key="TableRow" TargetType="ListBoxItem">
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+        <Setter Property="MinHeight" Value="52" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInset}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Grid Background="{StaticResource TransparentBrush}">
+                        <Border x:Name="Chrome" Margin="4,2" Background="{StaticResource TransparentBrush}" CornerRadius="{StaticResource ControlCornerRadius}" />
+                        <ContentPresenter Margin="16,0,12,0" VerticalAlignment="Center" />
+                        <Border Height="1" VerticalAlignment="Bottom" Margin="16,0" Background="{DynamicResource DividerBrush}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource PanelHover}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SelectedBackground}" />
+                            <Setter Property="Foreground" Value="{DynamicResource SelectedText}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The small button on a row that is hovered, focused or selected. -->
+    <Style x:Key="RowButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="MinWidth" Value="84" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Focusable" Value="False" />
     </Style>
 
     <!-- ===================================================================

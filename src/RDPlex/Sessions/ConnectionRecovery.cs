@@ -310,6 +310,67 @@ internal sealed class TabRecovery
     public CancellationTokenSource? Check { get; set; }
     public AvailabilityWait? Wait { get; set; }
     public string? Results { get; set; }
+    public ReachabilityResult? Checked { get; set; }
+}
+
+/// <summary>One line of the failure panel's list: what was looked at and what is known about it. It names the port, never the computer.</summary>
+public sealed record RecoveryCheckRow(string Icon, string Label, string Value, bool IsProblem = false)
+{
+    private const string Good = "\uE73E";
+    private const string Problem = "\uE7BA";
+    private const string Unknown = "\uE9CE";
+    private const string Clock = "\uE823";
+    private const string NotChecked = "Not checked";
+    private const string CouldNotCheck = "Couldn't be checked";
+
+    /// <summary>
+    /// The computer's name, its port and when it last connected. Until a check runs, the first two come from the failure
+    /// itself, and are left out when the failure came after the computer had answered.
+    /// </summary>
+    public static IReadOnlyList<RecoveryCheckRow> For(RdpFailureCategory failure, ReachabilityResult? result, bool checking, int port, DateTimeOffset? lastConnected)
+    {
+        var rows = new List<RecoveryCheckRow>(3);
+        if (checking || result is not null || failure is not (RdpFailureCategory.SignInFailed or RdpFailureCategory.SecurityCheckFailed
+                or RdpFailureCategory.Licensing or RdpFailureCategory.AccessDenied))
+        {
+            var name = result?.Name ?? (failure == RdpFailureCategory.AddressNotFound ? NameCheck.NotFound : null);
+            var answer = result?.Port ?? (failure == RdpFailureCategory.Unreachable ? PortCheck.TimedOut : PortCheck.NotChecked);
+            rows.Add(checking ? new(Unknown, "Computer name", "Checking…") : name switch
+            {
+                NameCheck.Resolved => new(Good, "Computer name", "Found"),
+                NameCheck.Literal => new(Good, "Computer name", "Set by IP address"),
+                NameCheck.NotFound => new(Problem, "Computer name", "Not found", true),
+                NameCheck.TimedOut => new(Problem, "Computer name", "Lookup took too long", true),
+                NameCheck.Missing => new(Problem, "Computer name", "Missing", true),
+                NameCheck.Failed => new(Unknown, "Computer name", CouldNotCheck),
+                _ => new(Unknown, "Computer name", NotChecked)
+            });
+            rows.Add(checking ? new(Unknown, $"Port {port}", "Checking…") : answer switch
+            {
+                PortCheck.Open => new(Good, $"Port {port}", "Answered"),
+                PortCheck.Refused => new(Problem, $"Port {port}", "Refused", true),
+                PortCheck.TimedOut => new(Problem, $"Port {port}", "No answer", true),
+                PortCheck.Unreachable => new(Problem, $"Port {port}", "No network route", true),
+                PortCheck.Failed => new(Unknown, $"Port {port}", CouldNotCheck),
+                _ => new(Unknown, $"Port {port}", NotChecked)
+            });
+        }
+        if (lastConnected is { } connected && Moment(connected) is { } moment) rows.Add(new(Clock, "Last connected", moment));
+        return rows;
+    }
+
+    /// <summary>In the user's own formats; null for a time their calendar can't show (for example from a hand-edited file).</summary>
+    private static string? Moment(DateTimeOffset at)
+    {
+        try
+        {
+            return at.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return null;
+        }
+    }
 }
 
 /// <summary>Limits and plain-language text for B5 and B6. Text names the port, never the host, address or user.</summary>

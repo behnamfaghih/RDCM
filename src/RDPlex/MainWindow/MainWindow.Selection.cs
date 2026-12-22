@@ -231,7 +231,7 @@ public partial class MainWindow
     internal const string ProfileDragFormat = "RDCM.ConnectionProfiles";
 
     private (ConnectionProfile Profile, Point Start, bool Deferred)? _profileDragStart;
-    private ToggleButton? _dropHeader;
+    private System.Windows.Controls.Control? _dropTarget;
 
     internal bool IsProfileDragPending => _profileDragStart is not null;
 
@@ -291,7 +291,7 @@ public partial class MainWindow
         }
         finally
         {
-            SetDropHeader(null);
+            SetDropTarget(null);
         }
     }
 
@@ -300,13 +300,13 @@ public partial class MainWindow
         if (!e.Data.GetDataPresent(ProfileDragFormat)) return;
         var target = DropTarget(e);
         e.Effects = target is null ? DragDropEffects.None : DragDropEffects.Move;
-        SetDropHeader(target?.Header);
+        SetDropTarget(target?.Header);
         e.Handled = true;
     }
 
     private void ConnectionsList_DragLeave(object sender, DragEventArgs e)
     {
-        if (e.Data.GetDataPresent(ProfileDragFormat)) SetDropHeader(null);
+        if (e.Data.GetDataPresent(ProfileDragFormat)) SetDropTarget(null);
     }
 
     /// <summary>A17: a drop on a group header opens the Move to group review once the drag has finished.</summary>
@@ -315,27 +315,29 @@ public partial class MainWindow
         if (!e.Data.GetDataPresent(ProfileDragFormat)) return;
         e.Handled = true;
         var target = DropTarget(e);
-        SetDropHeader(null);
-        if (target is not { Group: var group, Ids: var ids }) return;
-        Dispatcher.BeginInvoke(() =>
-        {
-            if (!CanModifyProfiles()) return;
-            ReviewBulkChange(() => _store.PreviewMoveToGroup(Profiles, ids, group), "Move unavailable");
-        });
+        SetDropTarget(null);
+        if (target is { Group: var group, Ids: var ids }) ReviewDroppedMove(ids, group);
     }
 
-    /// <summary>
-    /// A17: the group header under the pointer and its group, when at least one of the dragged connections still in this
-    /// list isn't already in that group; otherwise null, and the drop is refused there.
-    /// </summary>
-    private (ToggleButton Header, string Group, HashSet<Guid> Ids)? DropTarget(DragEventArgs e)
+    private void ReviewDroppedMove(HashSet<Guid> ids, string group) => Dispatcher.BeginInvoke(() =>
     {
-        if (e.OriginalSource is not DependencyObject source || GroupHeaderOf(source) is not { } header ||
-            HeaderGroup(header) is not { } group || DroppedIds(e) is not { Count: > 0 } ids) return null;
+        if (!CanModifyProfiles()) return;
+        ReviewBulkChange(() => _store.PreviewMoveToGroup(Profiles, ids, group), "Move unavailable");
+    });
+
+    /// <summary>A17: the group header under the pointer and its group; null, and the drop is refused, where nothing would move.</summary>
+    private (ToggleButton Header, string Group, HashSet<Guid> Ids)? DropTarget(DragEventArgs e) =>
+        e.OriginalSource is DependencyObject source && GroupHeaderOf(source) is { } header &&
+        HeaderGroup(header) is { } group && MovableIds(e, group) is { } ids
+            ? (header, group, ids) : null;
+
+    /// <summary>The dragged connections still in this list, when at least one of them isn't already in the group; otherwise null.</summary>
+    private HashSet<Guid>? MovableIds(DragEventArgs e, string group)
+    {
+        if (DroppedIds(e) is not { Count: > 0 } ids) return null;
         var path = GroupPath.Normalize(group);
         return Profiles.Any(profile => ids.Contains(profile.Id) &&
-                   !string.Equals(GroupPath.Normalize(profile.Group), path, StringComparison.Ordinal))
-            ? (header, group, ids) : null;
+            !string.Equals(GroupPath.Normalize(profile.Group), path, StringComparison.Ordinal)) ? ids : null;
     }
 
     private HashSet<Guid>? DroppedIds(DragEventArgs e) =>
@@ -344,12 +346,12 @@ public partial class MainWindow
     private static string? HeaderGroup(ToggleButton header) =>
         header.TemplatedParent is Expander { DataContext: CollectionViewGroup { Name: string group } } ? group : null;
 
-    private void SetDropHeader(ToggleButton? header)
+    private void SetDropTarget(System.Windows.Controls.Control? target)
     {
-        if (ReferenceEquals(_dropHeader, header)) return;
-        if (_dropHeader is not null) UiAssist.SetIsDropTarget(_dropHeader, false);
-        _dropHeader = header;
-        if (header is not null) UiAssist.SetIsDropTarget(header, true);
+        if (ReferenceEquals(_dropTarget, target)) return;
+        if (_dropTarget is not null) UiAssist.SetIsDropTarget(_dropTarget, false);
+        _dropTarget = target;
+        if (target is not null) UiAssist.SetIsDropTarget(target, true);
     }
 
     /// <summary>A8: copies a template's values into the connections selected when Template Manager opened, through the review and a recovery point.</summary>

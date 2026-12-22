@@ -28,6 +28,13 @@ public static class UiAssist
     public static bool GetIconOnly(DependencyObject element) => (bool)element.GetValue(IconOnlyProperty);
     public static void SetIconOnly(DependencyObject element, bool value) => element.SetValue(IconOnlyProperty, value);
 
+    /// <summary>A short text at the end of a navigation item, such as how many connections it holds.</summary>
+    public static readonly DependencyProperty DetailProperty = DependencyProperty.RegisterAttached(
+        "Detail", typeof(string), typeof(UiAssist), new FrameworkPropertyMetadata(null));
+
+    public static string? GetDetail(DependencyObject element) => (string?)element.GetValue(DetailProperty);
+    public static void SetDetail(DependencyObject element, string? value) => element.SetValue(DetailProperty, value);
+
     public static readonly DependencyProperty PlaceholderProperty = DependencyProperty.RegisterAttached(
         "Placeholder", typeof(string), typeof(UiAssist), new FrameworkPropertyMetadata(null));
 

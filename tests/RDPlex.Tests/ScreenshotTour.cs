@@ -128,6 +128,15 @@ internal static class ScreenshotTour
                 new() { ProfileId = Id("Build agent 01"), LastConnected = now.AddDays(-1) },
                 new() { ProfileId = Id("File server"), LastConnected = now.AddDays(-3) }
             ],
+            LastAttempts =
+            [
+                new() { ProfileId = Id("Perth branch server"), At = now.AddMinutes(-12), Outcome = ConnectionAttempt.Connected },
+                new() { ProfileId = Id("SQL 01"), At = now.AddHours(-2), Outcome = ConnectionAttempt.Connected },
+                new() { ProfileId = Id("Web 01"), At = now.AddHours(-5), Outcome = ConnectionAttempt.Connected },
+                new() { ProfileId = Id("Build agent 01"), At = now.AddDays(-1), Outcome = ConnectionAttempt.Connected },
+                new() { ProfileId = Id("File server"), At = now.AddDays(-3), Outcome = ConnectionAttempt.Connected },
+                new() { ProfileId = Id("SQL 02 (replica)"), At = now.AddDays(-4), Outcome = ConnectionAttempt.Failed, Failure = nameof(RdpFailureCategory.Unreachable) }
+            ],
             PinnedViews = [.. views.Select(view => view.Id)],
             CollapsedGroups = ["Development", "Infrastructure", "Lab", "Melbourne"]
         });
@@ -294,7 +303,7 @@ internal static class ScreenshotTour
         Press(view.CheckConnectionButton);
         LiveLabChecks.PumpUntil(() => failed.Recovery.Check is null, TimeSpan.FromSeconds(10));
         Pump(TimeSpan.FromSeconds(1));
-        Press(view.WaitButton);
+        Press(view.WaitSwitch);
         Pump(TimeSpan.FromSeconds(7));
         foreach (var theme in Themes)
         {
@@ -434,9 +443,11 @@ internal static class ScreenshotTour
         Pump(TimeSpan.FromSeconds(1));
     }
 
-    private static void Press(Button button)
+    private static void Press(System.Windows.Controls.Primitives.ButtonBase button)
     {
-        if (button.IsEnabled && button.IsVisible) button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button));
+        if (!button.IsEnabled || !button.IsVisible) return;
+        if (button is ToggleButton toggle) toggle.IsChecked = toggle.IsChecked != true;
+        else button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button));
     }
 
     private static void Invoke(MainWindow window, string method, Type[] parameters, params object?[] arguments)

@@ -218,13 +218,12 @@ internal static class ConnectionRecoveryChecks
         fixture.Apply(tab, RdpSessionState.Failed);
         Require(probe.Calls.Count == 0, "Opening, failing and selecting a tab never probes.");
 
-        Require(view.RecoveryActions.Visibility == Visibility.Visible && view.CheckConnectionButton.IsEnabled &&
-                view.WaitButton.IsEnabled && view.EditProfileButton.IsEnabled, "The failure panel offers the recovery actions.");
+        Require(view.WaitOptions.Visibility == Visibility.Visible && view.CheckCard.IsVisible && view.CheckConnectionButton.IsEnabled &&
+                view.WaitSwitch.IsEnabled && view.EditProfileButton.IsEnabled, "The failure panel offers the recovery actions.");
         Require(Name(view.CheckConnectionButton) == "Check connection to Recovery saved" &&
-                Name(view.WaitButton) == "Reconnect Recovery saved when available" &&
-                Name(view.StopWaitingButton) == "Stop waiting for Recovery saved" && Name(view.EditProfileButton) == "Edit Recovery saved profile",
+                Name(view.WaitSwitch) == "Reconnect Recovery saved when it's available" && Name(view.EditProfileButton) == "Edit Recovery saved connection",
             "Each action has a specific accessible name.");
-        Require(new[] { view.CheckConnectionButton, view.CancelCheckButton, view.WaitButton, view.EditProfileButton, view.StopWaitingButton }
+        Require(new Control[] { view.CheckConnectionButton, view.CancelCheckButton, view.WaitSwitch, view.EditProfileButton }
                 .All(button => button.Focusable && KeyboardNavigation.GetIsTabStop(button)), "Each action is keyboard reachable.");
         Require(AutomationProperties.GetLiveSetting(view.RecoveryResults) == AutomationLiveSetting.Polite &&
                 AutomationProperties.GetLiveSetting(view.WaitingText) == AutomationLiveSetting.Polite, "Results and progress are announced politely.");
@@ -247,7 +246,7 @@ internal static class ConnectionRecoveryChecks
         // Try again's handler (wired by OpenTab for real tabs) is ReconnectTab.
         typeof(MainWindow).GetMethod("ReconnectTab", NonPublicInstance)!.Invoke(owner, [tab]);
         Idle(owner);
-        Require(reconnect.Calls.Count == 1 && probe.Calls[^1].Token.IsCancellationRequested && view.RecoveryActions.Visibility != Visibility.Visible,
+        Require(reconnect.Calls.Count == 1 && probe.Calls[^1].Token.IsCancellationRequested && view.WaitOptions.Visibility != Visibility.Visible,
             "Try again cancels the check and retries the same tab.");
         probe.Complete(probe.Calls.Count - 1, open);
         Idle(owner);
@@ -255,11 +254,11 @@ internal static class ConnectionRecoveryChecks
 
         // Reconnect when available: visible progress, focus kept, connects once on the first open port.
         fixture.Apply(tab, RdpSessionState.Failed);
-        view.WaitButton.Focus();
-        Click(view.WaitButton);
+        view.WaitSwitch.Focus();
+        Click(view.WaitSwitch);
         Idle(owner);
-        Require(view.WaitingPanel.IsVisible && view.RecoveryActions.Visibility != Visibility.Visible && view.StopWaitingButton.IsKeyboardFocused &&
-                view.WaitingText.Text == "Waiting for Recovery saved · checked 1 time · 0:00", "Waiting shows attempts, elapsed time and Cancel.");
+        Require(view.IsWaiting && view.WaitingText.IsVisible && view.CheckConnectionButton.Visibility != Visibility.Visible && view.WaitSwitch.IsKeyboardFocused &&
+                view.WaitingText.Text == "Waiting for Recovery saved · checked 1 time · 0:00", "The switch stays on and focused while waiting, with the attempts and elapsed time.");
         probe.Complete(probe.Calls.Count - 1, refused);
         Idle(owner);
         clock.Advance(TimeSpan.FromSeconds(5));
@@ -268,37 +267,37 @@ internal static class ConnectionRecoveryChecks
                 view.RecoveryResults.Text == ConnectionRecovery.Describe(refused, 3390), "The second attempt and the last result are shown.");
         probe.Complete(probe.Calls.Count - 1, open);
         Idle(owner);
-        Require(reconnect.Calls.Count == 2 && !view.WaitingPanel.IsVisible && tab.Recovery.Wait is null, "Connects once on the first open port.");
+        Require(reconnect.Calls.Count == 2 && !view.IsWaiting && tab.Recovery.Wait is null, "Connects once on the first open port.");
         clock.Advance(TimeSpan.FromMinutes(1));
         Idle(owner);
         Require(reconnect.Calls.Count == 2, "Nothing runs after connecting.");
 
         // Cancel stops at once and returns focus; a late answer is ignored.
         fixture.Apply(tab, RdpSessionState.Failed);
-        Click(view.WaitButton);
+        Click(view.WaitSwitch);
         Idle(owner);
-        view.StopWaitingButton.Focus();
-        Click(view.StopWaitingButton);
-        Require(!view.WaitingPanel.IsVisible && view.WaitButton.IsKeyboardFocused && probe.Calls[^1].Token.IsCancellationRequested &&
+        view.WaitSwitch.Focus();
+        Click(view.WaitSwitch);
+        Require(!view.IsWaiting && view.WaitSwitch.IsKeyboardFocused && probe.Calls[^1].Token.IsCancellationRequested &&
                 view.RecoveryResults.Text == "Stopped waiting after 1 check.", "Cancel stops at once with feedback and focus.");
         probe.Complete(probe.Calls.Count - 1, open);
         Idle(owner);
         Require(reconnect.Calls.Count == 2, "A late open port after Cancel never connects.");
 
         // An edited endpoint never connects from an old probe.
-        Click(view.WaitButton);
+        Click(view.WaitSwitch);
         profile.Host = "recovery-edited-elsewhere.example.invalid";
         probe.Complete(probe.Calls.Count - 1, open);
         Idle(owner);
         Require(reconnect.Calls.Count == 2 && view.RecoveryResults.Text.Contains("didn't connect", StringComparison.Ordinal),
             "A changed endpoint doesn't connect.");
         profile.Host = SavedHost;
-        Click(view.WaitButton);
+        Click(view.WaitSwitch);
         probe.Complete(probe.Calls.Count - 1, refused);
         Idle(owner);
         clock.Advance(AvailabilityWait.GiveUpAfter);
         Idle(owner);
-        Require(!view.WaitingPanel.IsVisible && view.RecoveryResults.Text.Contains("30 minutes", StringComparison.Ordinal) &&
+        Require(!view.IsWaiting && view.RecoveryResults.Text.Contains("30 minutes", StringComparison.Ordinal) &&
                 reconnect.Calls.Count == 2, "Gives up after 30 minutes with a message.");
 
         // Edit… uses the tab's own profile, not the list selection; cancel doesn't connect; Save & connect retries this tab.
@@ -320,7 +319,7 @@ internal static class ConnectionRecoveryChecks
 
         // A closed tab ignores a late answer.
         fixture.Apply(tab, RdpSessionState.Failed);
-        Click(view.WaitButton);
+        Click(view.WaitSwitch);
         fixture.CloseTab(tab);
         Require(probe.Calls[^1].Token.IsCancellationRequested && tab.Recovery.Wait is null && !owner.Tabs.Contains(tab),
             "Closing the tab through its normal teardown cancels its wait.");
@@ -332,11 +331,11 @@ internal static class ConnectionRecoveryChecks
         var quick = new SessionIdentity(Guid.NewGuid(), null, $"Quick Connect · {PrivateHost}", PrivateHost, 3389, PrivateUser, "");
         var quickTab = fixture.Add(quick, new FakeReconnect(), privateNumber: 4);
         var quickView = quickTab.View!;
-        Click(quickView.WaitButton);
+        Click(quickView.WaitSwitch);
         Idle(owner);
         var visible = new[]
         {
-            Name(quickView.CheckConnectionButton), Name(quickView.WaitButton), Name(quickView.StopWaitingButton),
+            Name(quickView.CheckConnectionButton), Name(quickView.WaitSwitch),
             Name(quickView.EditProfileButton), quickView.WaitingText.Text, AutomationProperties.GetHelpText(quickView.EditProfileButton)
         };
         Require(!quickView.EditProfileButton.IsEnabled &&
@@ -344,20 +343,20 @@ internal static class ConnectionRecoveryChecks
                 visible.All(text => !text.Contains(PrivateHost, StringComparison.OrdinalIgnoreCase) && !text.Contains(PrivateUser, StringComparison.OrdinalIgnoreCase)) &&
                 quickView.WaitingText.Text.StartsWith("Waiting for Private Quick Connect 4", StringComparison.Ordinal),
             "Quick Connect can't be edited, says why, and stays private.");
-        Click(quickView.StopWaitingButton);
+        Click(quickView.WaitSwitch);
 
         // A removed profile can't be edited either.
         var removed = fixture.Add(new SessionIdentity(Guid.NewGuid(), Guid.NewGuid(), "Recovery removed", SavedHost, 3389, "", ""), new FakeReconnect());
         Require(!removed.View!.EditProfileButton.IsEnabled &&
                 AutomationProperties.GetHelpText(removed.View.EditProfileButton).Contains("removed", StringComparison.Ordinal), "A removed profile says why.");
 
-        // Narrow width: the actions wrap inside the panel instead of being cut off.
+        // Narrow width: every action stays inside the panel.
         fixture.Select(removed);
         owner.Width = 640;
         Idle(owner);
-        var panel = removed.View.RecoveryActions;
-        Require(panel.ActualWidth > 0 && new[] { removed.View.CheckConnectionButton, removed.View.WaitButton, removed.View.EditProfileButton }
-                .All(button => button.TranslatePoint(new Point(button.ActualWidth, 0), panel).X <= panel.ActualWidth + 0.5),
+        var panel = removed.View.StatePanel;
+        Require(panel.ActualWidth > 0 && new FrameworkElement[] { removed.View.CheckConnectionButton, removed.View.WaitSwitch, removed.View.EditProfileButton }
+                .All(action => action.TranslatePoint(new Point(action.ActualWidth, 0), panel).X <= panel.ActualWidth + 0.5),
             "The actions fit a narrow window.");
         Console.WriteLine($"RECOVERY UI dpi={(int)Math.Round(System.Windows.Media.VisualTreeHelper.GetDpi(owner).PixelsPerInchX)} probes={probe.Calls.Count}");
     }
@@ -385,7 +384,7 @@ internal static class ConnectionRecoveryChecks
         Idle(owner);
         Require(probe.Calls.Count == 0 && view.RecoveryResults.Text == ConnectionRecovery.ThroughGateway,
             "Check connection never contacts the computer behind a gateway, and says why.");
-        Click(view.WaitButton);
+        Click(view.WaitSwitch);
         Idle(owner);
         Require(probe.Calls.Count == 0 && tab.Recovery.Wait is null && view.RecoveryResults.Text == ConnectionRecovery.ThroughGateway,
             "Reconnect when available doesn't wait on the computer behind a gateway either.");
@@ -437,7 +436,7 @@ internal static class ConnectionRecoveryChecks
         Click(view.WakeButton);
         Idle(owner);
         Require(sender.Sent.SequenceEqual([wake]) && probe.Calls.Count == 1 && probe.Calls[0].Host == SavedHost && probe.Calls[0].Port == 3390 &&
-                view.WaitingPanel.IsVisible && view.StopWaitingButton.IsKeyboardFocused && view.RecoveryResults.Text == ConnectionRecovery.WakeSent &&
+                view.IsWaiting && view.WaitSwitch.IsKeyboardFocused && view.RecoveryResults.Text == ConnectionRecovery.WakeSent &&
                 view.WaitingText.Text == "Waiting for Recovery sleeper · checked 1 time · 0:00" &&
                 owner.StatusText.Text == "Wake-up packet sent for Recovery sleeper.",
             "One action sends the packet, then waits on this tab's endpoint, with Cancel focused; the status bar says it was sent.");
@@ -450,15 +449,15 @@ internal static class ConnectionRecoveryChecks
             "The wait checks again 5 seconds later, shows the last result, and doesn't send again.");
         probe.Complete(1, open);
         Idle(owner);
-        Require(reconnect.Calls.Count == 1 && tab.Recovery.Wait is null && !view.WaitingPanel.IsVisible, "It connects once, when the port answers.");
+        Require(reconnect.Calls.Count == 1 && tab.Recovery.Wait is null && !view.IsWaiting, "It connects once, when the port answers.");
 
         fixture.Apply(tab, RdpSessionState.Failed);
         view.WakeButton.Focus();
         Click(view.WakeButton);
         Idle(owner);
-        Click(view.StopWaitingButton);
+        Click(view.WaitSwitch);
         Idle(owner);
-        Require(view.WakeButton.IsKeyboardFocused && probe.Calls[^1].Token.IsCancellationRequested && sender.Sent.Count == 2 &&
+        Require(view.WaitSwitch.IsKeyboardFocused && view.WakeButton.IsVisible && probe.Calls[^1].Token.IsCancellationRequested && sender.Sent.Count == 2 &&
                 view.RecoveryResults.Text == "Stopped waiting after 1 check.", "Cancel stops at once and returns focus to Wake and reconnect.");
 
         sender.Problem = SystemWakeOnLanSender.NoRoute;
@@ -466,7 +465,7 @@ internal static class ConnectionRecoveryChecks
         Click(view.WakeButton);
         Idle(owner);
         Require(sender.Sent.Count == 3 && tab.Recovery.Wait is null && probe.Calls.Count == calls &&
-                view.RecoveryResults.Text == SystemWakeOnLanSender.NoRoute && view.RecoveryActions.IsVisible,
+                view.RecoveryResults.Text == SystemWakeOnLanSender.NoRoute && view.WaitOptions.IsVisible,
             "A packet that couldn't be sent says why and waits for nothing.");
         sender.Problem = null;
 
@@ -517,7 +516,7 @@ internal static class ConnectionRecoveryChecks
         view.WakeButton.Focus();
         Click(view.WakeButton);
         Idle(owner);
-        Require(view.WakeButton.Visibility == Visibility.Collapsed && view.WaitButton.IsKeyboardFocused && sender.Sent.Count == 4 &&
+        Require(view.WakeButton.Visibility == Visibility.Collapsed && view.WaitSwitch.IsKeyboardFocused && sender.Sent.Count == 4 &&
                 tab.Recovery.Wait is null && !command.CanExecute(), "Once the MAC address is removed, it isn't offered and sends nothing.");
     }
 
@@ -567,26 +566,26 @@ internal static class ConnectionRecoveryChecks
         // Palette wait and stop.
         Command("session.reconnectwhenavailable").Execute();
         Idle(owner);
-        Require(view.WaitingPanel.IsVisible && Titles().Contains(Stop), "The palette starts waiting.");
+        Require(view.IsWaiting && Titles().Contains(Stop), "The palette starts waiting.");
         Command("session.stoprecovery").Execute();
-        Require(!view.WaitingPanel.IsVisible && view.RecoveryResults.Text == ConnectionRecovery.Cancelled(1), "The palette stops waiting at once.");
+        Require(!view.IsWaiting && view.RecoveryResults.Text == ConnectionRecovery.Cancelled(1), "The palette stops waiting at once.");
         probe.Complete(probe.Calls.Count - 1, open);
         Idle(owner);
         Require(reconnect.Calls.Count == 0, "A stopped wait never connects.");
 
         // A probe still in flight at 30 minutes: the wait gives up at once with a message, and its late success is ignored.
-        Click(view.WaitButton);
+        Click(view.WaitSwitch);
         var atDeadline = probe.Calls.Count - 1;
         clock.Advance(AvailabilityWait.GiveUpAfter);
         Idle(owner);
-        Require(probe.Calls[atDeadline].Token.IsCancellationRequested && !view.WaitingPanel.IsVisible &&
+        Require(probe.Calls[atDeadline].Token.IsCancellationRequested && !view.IsWaiting &&
                 view.RecoveryResults.Text == ConnectionRecovery.GaveUp(3390), "The deadline ends a wait whose probe hasn't answered.");
         probe.Complete(atDeadline, open);
         Idle(owner);
         Require(reconnect.Calls.Count == 0, "Success after the deadline never connects.");
 
         // The connection list's Edit… cancels the tab's wait before the editor opens; an answer meanwhile never connects.
-        Click(view.WaitButton);
+        Click(view.WaitSwitch);
         var beforeEdit = probe.Calls.Count - 1;
         owner.ConnectionsList.SelectedItem = profile;
         Require(ReferenceEquals(owner.ConnectionsList.SelectedItem, profile), "The profile is selected in the list.");
@@ -628,7 +627,7 @@ internal static class ConnectionRecoveryChecks
                 tab.Snapshot!.State == RdpSessionState.Failed, "A failed save keeps the profile and doesn't connect.");
 
         // Production teardown: closing a tab cancels only its own work, and late successful answers are ignored.
-        Click(view.WaitButton);
+        Click(view.WaitSwitch);
         var closedWait = probe.Calls.Count - 1;
         var quickReconnect = new FakeReconnect();
         var quick = new SessionIdentity(Guid.NewGuid(), null, $"Quick Connect · {PrivateHost}", PrivateHost, 3389, PrivateUser, "");
@@ -655,7 +654,7 @@ internal static class ConnectionRecoveryChecks
         var waitTab = fixture.Add(new SessionIdentity(Guid.NewGuid(), null, "Recovery exit wait", SavedHost, 3389, "", ""), waitReconnect);
         var checkReconnect = new FakeReconnect();
         var exitCheck = fixture.Add(new SessionIdentity(Guid.NewGuid(), null, "Recovery exit check", SavedHost, 3389, "", ""), checkReconnect);
-        Click(waitTab.View!.WaitButton);
+        Click(waitTab.View!.WaitSwitch);
         var exitWait = probe.Calls.Count - 1;
         Click(exitCheck.View!.CheckConnectionButton);
         var exitCheckCall = probe.Calls.Count - 1;
@@ -727,10 +726,10 @@ internal static class ConnectionRecoveryChecks
                 "A listening loopback port is reported as answering.");
 
             // Reconnect when available, with the real clock: the first check finds the port answering and reconnects this tab once.
-            view.WaitButton.Focus();
-            Click(view.WaitButton);
+            view.WaitSwitch.Focus();
+            Click(view.WaitSwitch);
             PumpWhile(() => reconnect.Calls.Count == 0, "Reconnect when available connects once the loopback port answers.");
-            Require(reconnect.Calls.Count == 1 && tab.Recovery.Wait is null && !view.WaitingPanel.IsVisible,
+            Require(reconnect.Calls.Count == 1 && tab.Recovery.Wait is null && !view.IsWaiting,
                 "The answering port reconnects the same tab once and the wait ends.");
 
             fixture.Apply(tab, RdpSessionState.Failed);
@@ -775,8 +774,13 @@ internal static class ConnectionRecoveryChecks
             }
         });
 
-    private static string Name(Button button) => new ButtonAutomationPeer(button).GetName();
-    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
+    private static string Name(System.Windows.Controls.Primitives.ButtonBase button) => UIElementAutomationPeer.CreatePeerForElement(button).GetName();
+    // A switch is turned the way an assistive technology turns it.
+    private static void Click(System.Windows.Controls.Primitives.ButtonBase button)
+    {
+        if (button is System.Windows.Controls.Primitives.ToggleButton toggle) toggle.IsChecked = toggle.IsChecked != true;
+        else button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, button));
+    }
     private static void Idle(Window window) => window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, window.UpdateLayout);
 
     private static void Require(bool okay, string scenario)

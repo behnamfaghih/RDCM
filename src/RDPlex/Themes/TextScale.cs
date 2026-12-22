@@ -14,7 +14,8 @@ internal static class TextScale
     private static readonly (string Token, double Size, double Share)[] Sizes =
     [
         ("FontSizeCaption", 12, 1), ("FontSizeBody", 14, 1), ("FontSizeIcon", 16, 0.8),
-        ("FontSizeSubtitle", 18, 0.8), ("FontSizeTitle", 22, 0.6), ("FontSizeDisplay", 28, 0.5)
+        ("FontSizeSubtitle", 18, 0.8), ("FontSizeTitle", 22, 0.6), ("FontSizeDisplay", 28, 0.5),
+        ("TabStripHeight", 44, 0.5)
     ];
 
     /// <summary>The factor in use: 1 at Windows' default text size.</summary>

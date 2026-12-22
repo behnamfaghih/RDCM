@@ -282,7 +282,7 @@ internal static class SecurityChecks
                 var previous = saved.Session.Snapshot.Security!.AttemptId;
                 window.Profiles.Single().LocalResources = profile.LocalResources! with { Microphone = RedirectionPreference.Block };
                 store.Save(window.Profiles);
-                saved.ReconnectButton!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                saved.View!.ProfileChangedChip.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 WaitForNativeObservation(window, saved, previous);
                 Check(saved.Session.Snapshot.Security?.Native.Resources.Single(resource => resource.Resource == RdpResource.Microphone)
                     is { Requested: RedirectionPreference.Block, ControlValue: 0, RequestAccepted: true });

@@ -186,13 +186,13 @@ public partial class MainWindow
         _commands.Add(new AppCommand
         {
             Id = "session.next", Title = "Next session tab", Category = SessionsCategory, Icon = "\uE76C",
-            Shortcut = new(Key.Tab, ModifierKeys.Control), CanExecute = () => Tabs.Count > 1,
+            Shortcut = new(Key.Tab, ModifierKeys.Control), CanExecute = () => Tabs.Count > (CurrentTab is null ? 0 : 1),
             Execute = () => SelectTabByOffset(1)
         });
         _commands.Add(new AppCommand
         {
             Id = "session.previous", Title = "Previous session tab", Category = SessionsCategory, Icon = "\uE76B",
-            Shortcut = new(Key.Tab, ModifierKeys.Control | ModifierKeys.Shift), CanExecute = () => Tabs.Count > 1,
+            Shortcut = new(Key.Tab, ModifierKeys.Control | ModifierKeys.Shift), CanExecute = () => Tabs.Count > (CurrentTab is null ? 0 : 1),
             Execute = () => SelectTabByOffset(-1)
         });
         // B12: move the current tab one place; the session stays as it is.
@@ -215,15 +215,15 @@ public partial class MainWindow
         // B16: the current session in a window of its own, and back.
         _commands.Add(new AppCommand
         {
-            Id = "session.newwindow", Title = "Move session to new window", Category = SessionsCategory, Icon = "\uE8A7",
-            ActsOnCurrentSession = true, Keywords = "separate window detach undock pop out monitor",
+            Id = "session.newwindow", Title = "Move to new window", Category = SessionsCategory, Icon = "\uE8A7",
+            ActsOnCurrentSession = true, Keywords = "session separate window detach undock pop out monitor",
             CanExecute = () => CurrentTab is { SeparateWindow: null } tab && SeparateWindowUnavailableReason(tab) is null,
             Execute = () => { if (CurrentTab is { } tab) MoveToSeparateWindow(tab); }
         });
         _commands.Add(new AppCommand
         {
-            Id = "session.backtotabs", Title = "Move session back to tabs", Category = SessionsCategory, Icon = "\uE73F",
-            ActsOnCurrentSession = true, Keywords = "separate window attach dock tab",
+            Id = "session.backtotabs", Title = "Move back to tabs", Category = SessionsCategory, Icon = "\uE73F",
+            ActsOnCurrentSession = true, Keywords = "session separate window attach dock tab",
             CanExecute = () => CurrentTab is { SeparateWindow: not null } tab && MoveUnavailableReason(tab) is null,
             Execute = () => { if (CurrentTab is { } tab) MoveBackToTabs(tab); }
         });
@@ -351,7 +351,13 @@ public partial class MainWindow
         {
             Id = "view.sidebar", Title = "Show or hide connections sidebar", Category = ViewCategory, Icon = "\uE90C",
             Shortcut = new(Key.B, ModifierKeys.Control), Keywords = "panel toggle",
+            CanExecute = () => !_onHome, UnavailableReason = () => _onHome ? "Home always shows the connections." : null,
             Execute = () => SetSidebarCollapsed(ProfileSidebar.Visibility == Visibility.Visible)
+        });
+        _commands.Add(new AppCommand
+        {
+            Id = "view.home", Title = "Go to Home", Category = ViewCategory, Icon = "\uE80F",
+            Shortcut = new(Key.D0, ModifierKeys.Control), Keywords = "connections favourites start tab", Execute = ShowHome
         });
         _commands.Add(new AppCommand
         {
@@ -464,8 +470,9 @@ public partial class MainWindow
 
     private void SelectTabByOffset(int offset)
     {
-        var current = WorkspaceTabs.SelectedIndex;
-        SelectTabFromKeyboard(() => WorkspaceTabs.SelectedIndex = (current + offset + Tabs.Count) % Tabs.Count);
+        // From Home, the next session is the first and the previous one the last.
+        var current = CurrentTab is { } tab ? Tabs.IndexOf(tab) : offset > 0 ? -1 : 0;
+        SelectTabFromKeyboard(() => WorkspaceTabs.SelectedItem = Tabs[(current + offset + Tabs.Count) % Tabs.Count].Container);
     }
 
     /// <summary>
@@ -497,20 +504,22 @@ public partial class MainWindow
         if (from < 0 || to < 0 || to >= Tabs.Count || to == from) return;
         Tabs.Move(from, to);
         var items = WorkspaceTabs.Items;
+        // Home is the strip's first item.
+        var home = items.IndexOf(HomeTab) + 1;
         if (ReferenceEquals(WorkspaceTabs.SelectedItem, tab.Container))
         {
             var step = to > from ? 1 : -1;
             for (var index = from + step; index != to + step; index += step)
             {
-                var passed = items[index];
-                items.RemoveAt(index);
-                items.Insert(index - step, passed);
+                var passed = items[index + home];
+                items.RemoveAt(index + home);
+                items.Insert(index + home - step, passed);
             }
         }
         else
         {
             items.Remove(tab.Container);
-            items.Insert(to, tab.Container);
+            items.Insert(to + home, tab.Container);
         }
         StatusText.Text = $"Moved {SessionLabel(tab)} to position {to + 1} of {Tabs.Count}.";
     }

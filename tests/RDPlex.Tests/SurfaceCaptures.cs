@@ -214,6 +214,51 @@ internal static class SurfaceCaptures
         Shoot(seeded, "Main window - connecting", 1280, 800, window => { Open(window, "Perth branch server", "192.0.2.10", 3389); return null; });
         Shoot(seeded, "Main window - failed session", 1280, 800, window => { Fail(window); return null; });
         Shoot(seeded, "Main window - failed session, smallest", 1, 1, window => { Fail(window); return null; });
+        Shoot(seeded, "Main window - name not found", 1280, 800, window =>
+        {
+            window.ReachabilityProbe = new Probe(new(NameCheck.NotFound, PortCheck.NotChecked));
+            Fail(window);
+            Raise(window.Tabs[^1].View!.CheckConnectionButton);
+            return null;
+        });
+        Shoot(seeded, "Main window - waiting to reconnect", 1280, 800, window =>
+        {
+            window.ReachabilityProbe = new Probe(new(NameCheck.Resolved, PortCheck.TimedOut));
+            Fail(window);
+            window.Tabs[^1].View!.WaitSwitch.IsChecked = true;
+            return null;
+        });
+        Shoot(seeded, "Main window - many tabs", 1, 1, window =>
+        {
+            for (var number = 1; number <= 9; number++) Open(window, $"Payments application server {number}", "192.0.2.10", 3389);
+            return null;
+        });
+        Shoot(seeded, "Main window - remote display", 1280, 800, window =>
+        {
+            Fail(window);
+            window.Tabs[^1].View!.DisplayButton.IsChecked = true;
+            return window.Tabs[^1].View!.DisplayPopup;
+        });
+        Shoot(seeded, "Main window - session menu", 1280, 800, window =>
+        {
+            Fail(window);
+            Raise(window.Tabs[^1].View!.MoreButton);
+            return window.Tabs[^1].Container.ContextMenu;
+        });
+        Shoot(seeded, "Main window - more menu", 1280, 800, window =>
+        {
+            var more = (Button)window.FindName("MoreButton");
+            Raise(more);
+            return more.ContextMenu;
+        });
+        Shoot(seeded, "Main window - connection menu", 1280, 800, window =>
+        {
+            Select(window, "SQL 01");
+            var list = (ListBox)window.FindName("ConnectionsList");
+            list.ContextMenu!.PlacementTarget = list;
+            list.ContextMenu.IsOpen = true;
+            return list.ContextMenu;
+        });
         Shoot(seeded, "Session window", 1280, 800, window =>
         {
             Fail(window);
@@ -229,8 +274,8 @@ internal static class SurfaceCaptures
         });
     }
 
-    /// <summary>One window state in both themes at each scale; <paramref name="arrange"/> may return another window to take instead.</summary>
-    private static void Shoot(string data, string name, double width, double height, Func<MainWindow, Window?> arrange)
+    /// <summary>One window state in both themes at each scale; <paramref name="arrange"/> may return another window, a menu or a popup to take instead.</summary>
+    private static void Shoot(string data, string name, double width, double height, Func<MainWindow, object?> arrange)
     {
         if (!Wanted(name)) return;
         var window = new MainWindow(new ProfileStore(Path.Combine(data, "connections.json")), new AppSettingsStore(Path.Combine(data, "settings.json")))
@@ -243,7 +288,8 @@ internal static class SurfaceCaptures
             Invoke(window, "SetAppearance", [typeof(string)], "Light");
             (window.Width, window.Height) = (Math.Max(width, window.MinWidth), Math.Max(height, window.MinHeight));
             Settle(window);
-            var subject = arrange(window) ?? window;
+            var arranged = arrange(window);
+            var subject = arranged as Window ?? window;
             Settle(subject);
             foreach (var appearance in new[] { "Light", "Dark" })
             {
@@ -252,7 +298,14 @@ internal static class SurfaceCaptures
                 {
                     LayoutAuditWindows.SetDpi(subject, 96 * scale / 100);
                     Settle(subject);
-                    Save(subject, name, appearance, scale);
+                    var shown = arranged switch
+                    {
+                        ContextMenu menu => (HwndSource?)PresentationSource.FromVisual(menu),
+                        Popup popup => (HwndSource?)PresentationSource.FromVisual(popup.Child),
+                        _ => (HwndSource?)PresentationSource.FromVisual(subject)
+                    };
+                    if (shown is null) Console.WriteLine($"SURFACE {name}: closed before its picture");
+                    else Save(shown.Handle, name, appearance, scale);
                 }
             }
         }
@@ -263,6 +316,14 @@ internal static class SurfaceCaptures
             window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, () => { });
         }
     }
+
+    /// <summary>The same answer every time, without looking anything up.</summary>
+    private sealed class Probe(ReachabilityResult result) : IReachabilityProbe
+    {
+        public Task<ReachabilityResult> CheckAsync(string host, int port, TimeSpan timeout, CancellationToken cancellation) => Task.FromResult(result);
+    }
+
+    private static void Raise(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button));
 
     private static void Select(MainWindow window, params string[] names)
     {
@@ -313,10 +374,13 @@ internal static class SurfaceCaptures
         LayoutAuditWindows.Idle(window);
     }
 
-    private static void Save(Window window, string name, string appearance, int scale)
+    private static void Save(Window window, string name, string appearance, int scale) =>
+        Save(new WindowInteropHelper(window).Handle, name, appearance, scale);
+
+    private static void Save(IntPtr window, string name, string appearance, int scale)
     {
         LiveLabChecks.Pump(TimeSpan.FromMilliseconds(120));
-        using var picture = ScreenshotTour.Capture(new WindowInteropHelper(window).Handle);
+        using var picture = ScreenshotTour.Capture(window);
         picture.Save(Path.Combine(_output, $"{name} - {appearance} {scale}.png"), System.Drawing.Imaging.ImageFormat.Png);
         _count++;
         Console.WriteLine($"SURFACE {name} - {appearance} {scale}: {picture.Width} x {picture.Height}");

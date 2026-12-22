@@ -125,7 +125,7 @@ internal static class DialogTemplateChecks
             Check(button.ContextMenu is null && owner.FindName("SettingsMenu") is null &&
                   owner.FindName("AppearanceLightMenuItem") is null && owner.FindName("CompactListMenuItem") is null,
                 "the command bar no longer holds Appearance or list density");
-            foreach (var menu in new[] { "MoreButton", "DataButton" })
+            foreach (var menu in new[] { "MoreButton" })
             {
                 Check(Find<Button>(owner, menu).ContextMenu!.Items.OfType<MenuItem>()
                         .All(item => item.Tag is not string id || !id.StartsWith("view.appearance.", StringComparison.Ordinal) && id != "view.compact"),

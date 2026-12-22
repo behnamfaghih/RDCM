@@ -1321,7 +1321,7 @@ internal static partial class LiveScenarioChecks
             Press(tab.View!.CheckConnectionButton);
             LiveLabChecks.Pump(TimeSpan.FromSeconds(6));
             Shot("g10-checked-dark");
-            Press(tab.View.WaitButton);
+            Press(tab.View.WaitSwitch);
             LiveLabChecks.Pump(TimeSpan.FromSeconds(6));
             Shot("g10-waiting-dark");
 
@@ -1354,11 +1354,13 @@ internal static partial class LiveScenarioChecks
         }
     }
 
-    private static void Press(System.Windows.Controls.Button button)
+    private static void Press(System.Windows.Controls.Primitives.ButtonBase button)
     {
         try
         {
-            if (new ButtonAutomationPeer(button).GetPattern(PatternInterface.Invoke) is IInvokeProvider invoke) invoke.Invoke();
+            var peer = UIElementAutomationPeer.CreatePeerForElement(button);
+            if (peer.GetPattern(PatternInterface.Invoke) is IInvokeProvider invoke) invoke.Invoke();
+            else if (peer.GetPattern(PatternInterface.Toggle) is IToggleProvider toggle) toggle.Toggle();
         }
         catch (ElementNotEnabledException)
         {

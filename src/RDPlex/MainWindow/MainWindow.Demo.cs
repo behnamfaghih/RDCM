@@ -31,16 +31,17 @@ public partial class MainWindow
         ThemeManager.TrackWindow(preview);
         WindowPlacer.TrackDialog(preview);
         view.SetEnvironment(identity.Environment);
-        view.SecurityButton.Visibility = view.AppControlsButton.Visibility = Visibility.Collapsed;
-        view.FullScreenButton.Visibility = view.ReconnectButton.Visibility = Visibility.Collapsed;
-        ((StackPanel)view.ResolutionPicker.Parent).Visibility = Visibility.Collapsed;
-        view.DisconnectButton.Visibility = Visibility.Collapsed;
+        view.SetIdentity(identity.IsTransient ? "Quick Connect" : identity.Name, identity);
+        view.SecurityButton.Visibility = view.AppControlsButton.Visibility = view.DisplayButton.Visibility =
+            view.FullScreenButton.Visibility = view.MoreButton.Visibility = Visibility.Collapsed;
         var name = identity.IsTransient ? "Quick Connect" : identity.Name;
         view.Apply(new RdpSessionSnapshot(1, RdpSessionState.Failed, RdpEndReason.ConnectFailed,
             "Demo · Simulated failure", "This is a simulation. Choose Try again to preview recovery. No computer will be contacted.",
             identity, new RdpFailureInfo(RdpFailureCategory.Unreachable)));
         view.StatusTextBlock.Text = "Demo · Simulated failure";
-        view.RecoveryActions.Visibility = view.PanelCopyButton.Visibility = Visibility.Collapsed;
+        view.StateMessage.Text = "This is a simulation. Choose Try again to preview recovery. No computer will be contacted.";
+        view.CheckCard.Visibility = view.WaitOptions.Visibility = view.EditProfileButton.Visibility = view.PanelCopyButton.Visibility = Visibility.Collapsed;
+        view.PanelCloseButton.Visibility = Visibility.Visible;
         view.PanelCloseButton.Content = "Close demo";
         view.PanelCloseButton.IsCancel = true;
         AutomationProperties.SetName(view.PanelCloseButton, "Close demo session");

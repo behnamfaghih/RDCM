@@ -21,6 +21,283 @@
         <local:LastAttemptSource x:Key="LastAttemptSource" />
         <local:GroupExpansionConverter x:Key="GroupExpansionConverter" />
         <local:GroupHeaderNameConverter x:Key="GroupHeaderNameConverter" />
+        <local:GroupPathConverter x:Key="GroupPathConverter" />
+        <local:LastUsedConverter x:Key="LastUsedConverter" />
+        <local:PaneInsetConverter x:Key="PaneInsetConverter" />
+        <!-- The room for the app icon at the left of the tabs and for the buttons at the right; the window sets it. -->
+        <Thickness x:Key="TabStripInset">8,0,96,0</Thickness>
+
+        <!-- The narrow list beside a session: grouped, one or two lines for each connection. -->
+        <Style x:Key="PaneRow" TargetType="ListBoxItem" BasedOn="{StaticResource NavListItem}">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+            <Setter Property="AutomationProperties.HelpText" Value="{Binding Address}" />
+            <Setter Property="AutomationProperties.ItemStatus">
+                <Setter.Value>
+                    <MultiBinding Converter="{StaticResource AutomationStatusConverter}">
+                        <Binding Path="Id" />
+                        <Binding Path="DataContext.SessionIndicators" RelativeSource="{RelativeSource AncestorType=ListBox}" />
+                        <Binding Path="DataContext.FavoriteIds" RelativeSource="{RelativeSource AncestorType=ListBox}" />
+                        <Binding Path="Environment" />
+                        <Binding Path="DataContext.LastAttempts" RelativeSource="{RelativeSource AncestorType=ListBox}" />
+                    </MultiBinding>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.IsCompactList, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
+                    <Setter Property="Padding" Value="{StaticResource ListItemPaddingCompact}" />
+                    <Setter Property="Margin" Value="{StaticResource ListItemMarginCompact}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- One template for both densities; compact mode collapses the second line into an inline host. -->
+        <DataTemplate x:Key="PaneRowTemplate">
+            <Grid x:Name="RowGrid" ToolTipService.InitialShowDelay="900">
+                <!-- A5: the last attempt's outcome and time, for the tooltip's Last attempt line; empty when unknown. -->
+                <Grid.Tag>
+                    <MultiBinding Converter="{StaticResource LastAttemptConverter}">
+                        <Binding Path="Id" />
+                        <Binding Path="DataContext.LastAttempts" RelativeSource="{RelativeSource AncestorType=ListBox}" />
+                    </MultiBinding>
+                </Grid.Tag>
+                <Grid.ToolTip>
+                    <StackPanel MaxWidth="340">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Margin="0,4,0,0" TextWrapping="Wrap">
+                            <Run Text="Host: " Foreground="{DynamicResource SecondaryText}" /><Run Text="{Binding Address, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock x:Name="TipUser" TextWrapping="Wrap">
+                            <Run Text="User: " Foreground="{DynamicResource SecondaryText}" /><Run Text="{Binding Username, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock TextWrapping="Wrap">
+                            <Run Text="Group: " Foreground="{DynamicResource SecondaryText}" /><Run Text="{Binding Group, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock x:Name="TipLastAttempt" TextWrapping="Wrap">
+                            <Run Text="Last attempt: " Foreground="{DynamicResource SecondaryText}" /><Run>
+                                <Run.Text>
+                                    <!-- A tooltip's content can't find the list or a name in this template, so the source is a resource. -->
+                                    <MultiBinding Converter="{StaticResource LastAttemptConverter}" Mode="OneWay">
+                                        <Binding Path="Id" />
+                                        <Binding Path="Attempts" Source="{StaticResource LastAttemptSource}" />
+                                    </MultiBinding>
+                                </Run.Text>
+                            </Run>
+                        </TextBlock>
+                        <TextBlock x:Name="TipNotes" Text="{Binding Notes}" Margin="0,6,0,0"
+                                   TextWrapping="Wrap" Foreground="{DynamicResource SecondaryText}" />
+                    </StackPanel>
+                </Grid.ToolTip>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition x:Name="InlineAddressColumn" Width="Auto" MaxWidth="120" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <local:Glyph x:Name="RowGlyph" Style="{StaticResource IconGlyph}" Text="&#xE7F4;" FontSize="16"
+                           Foreground="{DynamicResource SecondaryText}"
+                           VerticalAlignment="Top" Margin="0,2,10,0" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <!-- A15: the environment badge (text on its colour) after the name; collapsed when none. -->
+                    <DockPanel>
+                        <local:EnvironmentBadge x:Name="RowEnvironmentBadge" DockPanel.Dock="Right"
+                                                Environment="{Binding Environment}" Margin="6,0,0,0" />
+                        <!-- A19: search matches in bold on the match colours. -->
+                        <TextBlock x:Name="RowName" local:SearchHighlight.Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                                   local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}" />
+                    </DockPanel>
+                    <TextBlock x:Name="Subtitle" Style="{StaticResource CaptionText}"
+                               TextTrimming="CharacterEllipsis" Margin="0,1,0,0"
+                               local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}">
+                        <local:SearchHighlight.Text>
+                            <MultiBinding StringFormat="{}{0}  ·  {1}">
+                                <Binding Path="Address" />
+                                <Binding Path="Username" />
+                            </MultiBinding>
+                        </local:SearchHighlight.Text>
+                    </TextBlock>
+                </StackPanel>
+                <TextBlock x:Name="InlineAddress" Grid.Column="2" local:SearchHighlight.Text="{Binding Address}"
+                           local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                           Style="{StaticResource CaptionText}" TextTrimming="CharacterEllipsis"
+                           Margin="8,0,0,0" VerticalAlignment="Center"
+                           Visibility="Collapsed" />
+                <Button x:Name="FavoriteButton" Grid.Column="3" Style="{StaticResource RowFavoriteButton}"
+                        Margin="6,0,0,0" VerticalAlignment="Center" Click="RowFavorite_Click">
+                    <Button.Tag>
+                        <MultiBinding Converter="{StaticResource IdInSetConverter}">
+                            <Binding Path="Id" />
+                            <Binding Path="DataContext.FavoriteIds" RelativeSource="{RelativeSource AncestorType=ListBox}" />
+                        </MultiBinding>
+                    </Button.Tag>
+                </Button>
+                <Ellipse Grid.Column="4" Style="{StaticResource StateDot}" Margin="8,0,2,0">
+                    <Ellipse.Tag>
+                        <MultiBinding Converter="{StaticResource SessionIndicatorConverter}">
+                            <Binding Path="Id" />
+                            <Binding Path="DataContext.SessionIndicators" RelativeSource="{RelativeSource AncestorType=ListBox}" />
+                        </MultiBinding>
+                    </Ellipse.Tag>
+                </Ellipse>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Username}" Value="">
+                    <Setter TargetName="Subtitle" Property="local:SearchHighlight.Text" Value="{Binding Address}" />
+                    <Setter TargetName="TipUser" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Notes}" Value="">
+                    <Setter TargetName="TipNotes" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Tag, ElementName=RowGrid}" Value="">
+                    <Setter TargetName="TipLastAttempt" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding DataContext.IsCompactList, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
+                    <Setter TargetName="Subtitle" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="InlineAddressColumn" Property="Width" Value="*" />
+                    <Setter TargetName="InlineAddress" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="RowGlyph" Property="FontSize" Value="14" />
+                    <Setter TargetName="RowGlyph" Property="VerticalAlignment" Value="Center" />
+                    <Setter TargetName="RowGlyph" Property="Margin" Value="0,0,10,0" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                    <Setter TargetName="RowGlyph" Property="Foreground" Value="{DynamicResource SelectedText}" />
+                    <Setter TargetName="Subtitle" Property="Foreground" Value="{DynamicResource SelectedText}" />
+                    <Setter TargetName="InlineAddress" Property="Foreground" Value="{DynamicResource SelectedText}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- Home's table: the same names and states for screen readers as in the narrow list. -->
+        <Style x:Key="HomeRow" TargetType="ListBoxItem" BasedOn="{StaticResource TableRow}">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+            <Setter Property="AutomationProperties.HelpText" Value="{Binding Address}" />
+            <Setter Property="AutomationProperties.ItemStatus">
+                <Setter.Value>
+                    <MultiBinding Converter="{StaticResource AutomationStatusConverter}">
+                        <Binding Path="Id" />
+                        <Binding Path="DataContext.SessionIndicators" RelativeSource="{RelativeSource AncestorType=ListBox}" />
+                        <Binding Path="DataContext.FavoriteIds" RelativeSource="{RelativeSource AncestorType=ListBox}" />
+                        <Binding Path="Environment" />
+                        <Binding Path="DataContext.LastAttempts" RelativeSource="{RelativeSource AncestorType=ListBox}" />
+                    </MultiBinding>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.IsCompactList, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
+                    <Setter Property="MinHeight" Value="40" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <DataTemplate x:Key="HomeRowTemplate">
+            <Grid x:Name="HomeRowGrid" ToolTipService.InitialShowDelay="900">
+                <Grid.Tag>
+                    <MultiBinding Converter="{StaticResource LastAttemptConverter}">
+                        <Binding Path="Id" />
+                        <Binding Path="DataContext.LastAttempts" RelativeSource="{RelativeSource AncestorType=ListBox}" />
+                    </MultiBinding>
+                </Grid.Tag>
+                <Grid.ToolTip>
+                    <StackPanel MaxWidth="340">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Margin="0,4,0,0" TextWrapping="Wrap">
+                            <Run Text="Host: " Foreground="{DynamicResource SecondaryText}" /><Run Text="{Binding Address, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock x:Name="HomeTipUser" TextWrapping="Wrap">
+                            <Run Text="User: " Foreground="{DynamicResource SecondaryText}" /><Run Text="{Binding Username, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock TextWrapping="Wrap">
+                            <Run Text="Group: " Foreground="{DynamicResource SecondaryText}" /><Run Text="{Binding Group, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock x:Name="HomeTipLastAttempt" TextWrapping="Wrap">
+                            <Run Text="Last attempt: " Foreground="{DynamicResource SecondaryText}" /><Run>
+                                <Run.Text>
+                                    <!-- A tooltip's content can't find the list or a name in this template, so the source is a resource. -->
+                                    <MultiBinding Converter="{StaticResource LastAttemptConverter}" Mode="OneWay">
+                                        <Binding Path="Id" />
+                                        <Binding Path="Attempts" Source="{StaticResource LastAttemptSource}" />
+                                    </MultiBinding>
+                                </Run.Text>
+                            </Run>
+                        </TextBlock>
+                        <TextBlock x:Name="HomeTipNotes" Text="{Binding Notes}" Margin="0,6,0,0"
+                                   TextWrapping="Wrap" Foreground="{DynamicResource SecondaryText}" />
+                    </StackPanel>
+                </Grid.ToolTip>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition x:Name="NameColumn" Width="1.3*" />
+                    <ColumnDefinition Width="1.5*" />
+                    <ColumnDefinition x:Name="GroupColumn" Width="1.1*" />
+                    <ColumnDefinition x:Name="EnvironmentColumn" Width="128" />
+                    <ColumnDefinition Width="Auto" MinWidth="148" />
+                </Grid.ColumnDefinitions>
+                <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE7F4;" FontSize="16" Foreground="{DynamicResource SecondaryText}" VerticalAlignment="Center" Margin="0,0,14,0" />
+                <TextBlock x:Name="HomeName" Grid.Column="1" local:SearchHighlight.Text="{Binding Name}" Style="{StaticResource BodyStrongText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,16,0"
+                           local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}" />
+                <TextBlock x:Name="HomeAddress" Grid.Column="2" local:SearchHighlight.Text="{Binding Address}" Foreground="{DynamicResource SecondaryText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,16,0"
+                           local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}" />
+                <TextBlock x:Name="HomeGroup" Grid.Column="3" Text="{Binding Group, Converter={StaticResource GroupPathConverter}}" Foreground="{DynamicResource SecondaryText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,16,0" />
+                <local:EnvironmentBadge Grid.Column="4" Environment="{Binding Environment}" HorizontalAlignment="Left" />
+                <!-- At rest: open now, or when it was last used. Hovered, focused or selected: what can be done with it. -->
+                <StackPanel x:Name="RowStatus" Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0">
+                    <Ellipse Style="{StaticResource StateDot}" Margin="0,0,8,0">
+                        <Ellipse.Tag>
+                            <MultiBinding Converter="{StaticResource SessionIndicatorConverter}">
+                                <Binding Path="Id" />
+                                <Binding Path="DataContext.SessionIndicators" RelativeSource="{RelativeSource AncestorType=ListBox}" />
+                            </MultiBinding>
+                        </Ellipse.Tag>
+                    </Ellipse>
+                    <TextBlock x:Name="LastUsed" Style="{StaticResource CaptionText}" VerticalAlignment="Center">
+                        <TextBlock.Text>
+                            <MultiBinding Converter="{StaticResource LastUsedConverter}">
+                                <Binding Path="Id" />
+                                <Binding Path="DataContext.SessionIndicators" RelativeSource="{RelativeSource AncestorType=ListBox}" />
+                                <Binding Path="DataContext.LastAttempts" RelativeSource="{RelativeSource AncestorType=ListBox}" />
+                            </MultiBinding>
+                        </TextBlock.Text>
+                    </TextBlock>
+                </StackPanel>
+                <StackPanel x:Name="RowActions" Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Hidden">
+                    <Button x:Name="HomeFavoriteButton" Style="{StaticResource RowFavoriteButton}" Width="28" Height="28" Margin="0,0,4,0" Click="RowFavorite_Click">
+                        <Button.Tag>
+                            <MultiBinding Converter="{StaticResource IdInSetConverter}">
+                                <Binding Path="Id" />
+                                <Binding Path="DataContext.FavoriteIds" RelativeSource="{RelativeSource AncestorType=ListBox}" />
+                            </MultiBinding>
+                        </Button.Tag>
+                    </Button>
+                    <Button x:Name="RowConnectButton" Style="{StaticResource RowButton}" Content="Connect" Click="RowConnect_Click"
+                            AutomationProperties.Name="{Binding Name, StringFormat='Connect to {0}'}" />
+                    <Button x:Name="RowMoreButton" Style="{StaticResource IconButton}" Focusable="False" Margin="4,0,0,0" local:UiAssist.Icon="&#xE712;" Click="RowMore_Click"
+                            ToolTip="More actions (Shift+F10)" AutomationProperties.Name="{Binding Name, StringFormat='More actions for {0}'}" />
+                </StackPanel>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Username}" Value=""><Setter TargetName="HomeTipUser" Property="Visibility" Value="Collapsed" /></DataTrigger>
+                <DataTrigger Binding="{Binding Notes}" Value=""><Setter TargetName="HomeTipNotes" Property="Visibility" Value="Collapsed" /></DataTrigger>
+                <DataTrigger Binding="{Binding Tag, ElementName=HomeRowGrid}" Value=""><Setter TargetName="HomeTipLastAttempt" Property="Visibility" Value="Collapsed" /></DataTrigger>
+                <DataTrigger Binding="{Binding DataContext.IsNarrowHome, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
+                    <Setter TargetName="GroupColumn" Property="Width" Value="0" />
+                    <Setter TargetName="NameColumn" Property="Width" Value="1.7*" />
+                    <Setter TargetName="HomeGroup" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="EnvironmentColumn" Property="Width" Value="108" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Text, ElementName=LastUsed}" Value="Open now"><Setter TargetName="RowConnectButton" Property="Content" Value="Show" /></DataTrigger>
+                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                    <Setter TargetName="RowActions" Property="Visibility" Value="Visible" /><Setter TargetName="RowStatus" Property="Visibility" Value="Hidden" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                    <Setter TargetName="RowActions" Property="Visibility" Value="Visible" /><Setter TargetName="RowStatus" Property="Visibility" Value="Hidden" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                    <Setter TargetName="RowActions" Property="Visibility" Value="Visible" /><Setter TargetName="RowStatus" Property="Visibility" Value="Hidden" />
+                    <Setter TargetName="HomeAddress" Property="Foreground" Value="{DynamicResource SelectedText}" />
+                    <Setter TargetName="HomeGroup" Property="Foreground" Value="{DynamicResource SelectedText}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
     </Window.Resources>
 
     <Grid>
@@ -30,248 +307,268 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- ============================== Command bar ============================== -->
-        <Border Background="{DynamicResource HeaderBackground}"
-                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1"
-                Padding="6,5">
-            <local:CommandBarPanel LastChildFill="False">
-                <Button x:Name="SidebarToggleButton" Style="{StaticResource IconButton}"
-                        local:UiAssist.Icon="&#xE90C;" Click="ToggleSidebar_Click"
-                        ToolTip="Hide connections (Ctrl+B)"
-                        AutomationProperties.Name="Hide connections sidebar" />
-                <Border Style="{StaticResource VerticalDivider}" />
-                <!-- C2: daily actions stay visible; Connect is the bar's one accent action. Menu items run registry
-                     commands (Tag = command id), so each keeps its Go to… entry and shortcut. Menus are popups, so
-                     they open above a session. -->
-                <Button x:Name="NewButton" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE710;"
-                        Content="New" Click="Add_Click"
-                        ToolTip="New connection (Ctrl+N)"
-                        AutomationProperties.Name="Create new connection profile" />
-                <Button x:Name="ConnectButton" Style="{StaticResource AccentButton}" local:UiAssist.Icon="&#xE768;"
-                        Content="Connect" Click="Connect_Click" IsEnabled="False" Margin="2,0,0,0"
-                        Padding="8,0" MinHeight="28" FocusVisualStyle="{StaticResource FocusRingInset}"
-                        ToolTip="Connect to the selected profile (Enter or Ctrl+Enter)"
-                        AutomationProperties.Name="Connect selected profile in a workspace tab" />
-                <Button x:Name="EditButton" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE70F;"
-                        Content="Edit" Click="Edit_Click" IsEnabled="False" Margin="2,0,0,0"
-                        ToolTip="Edit the selected profile (F2)"
-                        AutomationProperties.Name="Edit selected connection profile" />
-                <Button x:Name="MoreButton" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE712;"
-                        Content="More" Click="CommandMenuButton_Click" Margin="2,0,0,0"
-                        ToolTip="Duplicate, favourite, remove, Quick Connect and templates"
-                        AutomationProperties.Name="More connection commands"
-                        AutomationProperties.HelpText="Opens a menu">
-                    <Button.ContextMenu>
-                        <ContextMenu x:Name="MoreMenu" Opened="CommandMenu_Opened">
-                            <MenuItem Header="Edit selected together…" Tag="connection.bulkedit" Click="CommandMenuItem_Click"
-                                      local:UiAssist.Icon="&#xE70F;"
-                                      AutomationProperties.Name="Edit the selected profiles together" />
-                            <MenuItem Header="Duplicate…" Tag="connection.duplicate" Click="CommandMenuItem_Click"
-                                      local:UiAssist.Icon="&#xE8C8;"
-                                      AutomationProperties.Name="Duplicate selected profile" />
-                            <MenuItem x:Name="MoreFavoriteMenuItem" Header="Add to favourites" Tag="connection.favorite"
-                                      Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xE734;"
-                                      AutomationProperties.Name="Add selected profile to favourites" />
-                            <MenuItem x:Name="RemoveMenuItem" Header="Remove…" Tag="connection.remove" Click="CommandMenuItem_Click"
-                                      local:UiAssist.Icon="&#xE74D;"
-                                      AutomationProperties.Name="Remove selected connection profile" />
-                            <Separator />
-                            <MenuItem Header="Quick Connect…" Tag="connection.quick" Click="CommandMenuItem_Click"
-                                      local:UiAssist.Icon="&#xE768;"
-                                      AutomationProperties.Name="Quick Connect without saving a profile" />
-                            <MenuItem Header="Manage connection templates…" Tag="connection.templates" Click="CommandMenuItem_Click"
-                                      local:UiAssist.Icon="&#xE8B7;"
-                                      AutomationProperties.Name="Manage connection templates" />
-                        </ContextMenu>
-                    </Button.ContextMenu>
-                </Button>
-                <Border Style="{StaticResource VerticalDivider}" />
-                <Button x:Name="DataButton" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE8B7;"
-                        Content="Data" Click="CommandMenuButton_Click"
-                        ToolTip="Import, export, restore profiles and back up the workspace"
-                        AutomationProperties.Name="Data commands"
-                        AutomationProperties.HelpText="Opens a menu: Import, Export, Restore profiles and Back up workspace">
-                    <Button.ContextMenu>
-                        <ContextMenu x:Name="DataMenu" Opened="CommandMenu_Opened">
-                            <MenuItem x:Name="ImportMenuItem" Header="Import connections…" Tag="connection.import"
-                                      Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xE8B5;"
-                                      ToolTip="Import .rdp files or an RDPlex JSON export (or drop files on the window)"
-                                      AutomationProperties.Name="Import connection profiles" />
-                            <MenuItem x:Name="ExportMenuItem" Header="Export connections…" Tag="connection.export"
-                                      Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xEDE1;"
-                                      ToolTip="Export all, the selected or one group's connections to a JSON or CSV file"
-                                      AutomationProperties.Name="Export connection profiles" />
-                            <Separator />
-                            <MenuItem x:Name="RestoreProfilesMenuItem" Header="Restore profiles…" Tag="connection.restore"
-                                      Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xE81C;"
-                                      ToolTip="Review and restore a profile recovery point"
-                                      AutomationProperties.Name="Restore connection profiles" />
-                            <MenuItem x:Name="WorkspaceBackupMenuItem" Header="Back up workspace…" Tag="workspace.backup"
-                                      Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xE74E;"
-                                      ToolTip="Create workspace backup…"
-                                      AutomationProperties.Name="Create workspace backup" />
-                        </ContextMenu>
-                    </Button.ContextMenu>
-                </Button>
+        <!-- The strip with the tabs. On Windows 11 it is the title bar and Windows paints it, so nothing is painted here. -->
+        <Border x:Name="StripBackground" Height="{DynamicResource TabStripHeight}" Background="{DynamicResource HeaderBackground}" />
+        <Border Grid.Row="1" Background="{DynamicResource WindowBackground}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" />
 
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,2,0">
-                    <Button x:Name="CommandPaletteButton" Style="{StaticResource SubtleButton}"
-                            local:UiAssist.Icon="&#xE721;" Click="CommandPalette_Click"
-                            ToolTip="Go to a connection, open session, or command (Ctrl+Shift+P)"
-                            AutomationProperties.Name="Open command palette"
-                            AutomationProperties.AcceleratorKey="Ctrl+Shift+P">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Go to…" VerticalAlignment="Center" Margin="0,0,10,0" />
-                            <Border Style="{StaticResource Keycap}"><TextBlock Text="Ctrl" /></Border>
-                            <Border Style="{StaticResource Keycap}"><TextBlock Text="Shift" /></Border>
-                            <Border Style="{StaticResource Keycap}" Margin="0"><TextBlock Text="P" /></Border>
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="SettingsButton" Style="{StaticResource SubtleButton}" local:UiAssist.Icon="&#xE713;"
-                            Content="Settings" Click="Settings_Click" Margin="2,0,0,0"
-                            ToolTip="Appearance, list density and keyboard shortcuts (Ctrl+,)"
-                            AutomationProperties.Name="Settings"
-                            AutomationProperties.AcceleratorKey="Ctrl+,"
-                            AutomationProperties.HelpText="Opens Settings: appearance, connection list density and keyboard shortcuts" />
-                </StackPanel>
-            </local:CommandBarPanel>
-        </Border>
+        <!-- ============================== Tabs: Home, then one for each session ============================== -->
+        <TabControl x:Name="WorkspaceTabs" Grid.RowSpan="2"
+                    Style="{StaticResource WorkspaceTabControl}" ItemContainerStyle="{StaticResource WorkspaceTabItem}"
+                    Padding="{Binding Width, ElementName=ProfileColumn, Converter={StaticResource PaneInsetConverter}}"
+                    SelectionChanged="WorkspaceTabs_SelectionChanged" KeyboardNavigation.TabIndex="2"
+                    AutomationProperties.Name="Home and remote sessions">
+            <TabItem x:Name="HomeTab" Style="{StaticResource WorkspaceTabItem}" Padding="12,0,14,0" IsSelected="True"
+                     ToolTip="All connections (Ctrl+0)" AutomationProperties.Name="Home" AutomationProperties.HelpText="All connections">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE80F;" FontSize="14" Margin="0,0,8,0" />
+                        <TextBlock Text="Home" VerticalAlignment="Center" />
+                    </StackPanel>
+                </TabItem.Header>
+            </TabItem>
+        </TabControl>
 
-        <!-- ============================== Main area ============================== -->
-        <Grid Grid.Row="1">
+        <Image x:Name="StripIcon" Source="../Assets/RDCM.ico" Width="20" Height="20" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="14,0,0,0"
+               RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False" />
+        <StackPanel x:Name="StripActions" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" KeyboardNavigation.TabIndex="3">
+            <Button x:Name="SidebarToggleButton" Style="{StaticResource IconButton}" Width="32" Height="32" Visibility="Collapsed"
+                    local:UiAssist.Icon="&#xE90C;" Click="ToggleSidebar_Click"
+                    ToolTip="Hide connections (Ctrl+B)"
+                    AutomationProperties.Name="Hide connections sidebar" />
+            <Button x:Name="CommandPaletteButton" Style="{StaticResource IconButton}" Width="32" Height="32" Margin="4,0,0,0"
+                    local:UiAssist.Icon="&#xE721;" Click="CommandPalette_Click"
+                    ToolTip="Go to a connection, open session, or command (Ctrl+Shift+P)"
+                    AutomationProperties.Name="Open command palette"
+                    AutomationProperties.AcceleratorKey="Ctrl+Shift+P" />
+        </StackPanel>
+
+        <!-- ============================== Connections ============================== -->
+        <!-- One set of controls: on Home it fills the window with navigation, favourites and a table; beside a session it is
+             the narrow list. MainWindow.Home.cs moves the shared parts between the two. -->
+        <Grid Grid.Row="1" KeyboardNavigation.TabIndex="1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="ProfileColumn" Width="318" MinWidth="240" MaxWidth="440" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- Connections sidebar -->
-            <Border x:Name="ProfileSidebar" Background="{DynamicResource PanelBackground}">
-                <DockPanel>
-                    <Grid DockPanel.Dock="Top" Margin="16,12,14,8">
-                        <TextBlock Text="Connections" Style="{StaticResource BodyStrongText}" VerticalAlignment="Center" />
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <!-- A3: "N selected" while more than one connection is selected; a polite live region announces it. -->
-                            <TextBlock x:Name="SelectionCountText" Style="{StaticResource CaptionText}" Margin="0,0,8,0"
-                                       VerticalAlignment="Center" Visibility="Collapsed"
-                                       AutomationProperties.LiveSetting="Polite" />
-                            <TextBlock x:Name="ConnectionCountText" Style="{StaticResource CaptionText}"
-                                       VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Grid>
+            <Border x:Name="ProfileSidebar" Grid.ColumnSpan="3" Background="{DynamicResource WindowBackground}" Margin="0,1,0,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
 
-                    <Grid DockPanel.Dock="Top" Margin="12,0,12,6">
-                        <TextBox x:Name="SearchBox" Padding="8,0,30,0"
-                                 local:UiAssist.Icon="&#xE721;"
-                                 local:UiAssist.Placeholder="Search connections"
-                                 TextChanged="SearchBox_TextChanged"
-                                 PreviewKeyDown="SearchBox_PreviewKeyDown"
-                                 AutomationProperties.Name="Search connection profiles"
-                                 AutomationProperties.HelpText="Search names, hosts, users, groups, tags, and notes. Use Filters to narrow the list."
-                                 ToolTip="Search connections and tags (Ctrl+F)" />
-                        <Button x:Name="SearchClearButton" Style="{StaticResource IconButton}"
-                                Width="24" Height="24" HorizontalAlignment="Right" Margin="0,0,3,0"
-                                local:UiAssist.Icon="&#xE711;" local:UiAssist.IconSize="10"
-                                Click="ClearSearch_Click" Visibility="Collapsed" IsTabStop="False"
-                                ToolTip="Clear search (Esc)"
-                                AutomationProperties.Name="Clear profile search" />
-                    </Grid>
+                    <Border x:Name="HomeNavigation" Width="256" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0">
+                        <Grid Margin="12,16,12,12">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Decorator x:Name="HomeSections" />
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,12,0,0">
+                                <StackPanel>
+                                    <StackPanel Margin="0,0,0,12" Visibility="{Binding Visibility, ElementName=PinnedViewsList}">
+                                        <TextBlock Text="Pinned views" Style="{StaticResource CaptionText}" FontWeight="SemiBold" Margin="12,4,0,8" AutomationProperties.HeadingLevel="Level2" />
+                                        <Decorator x:Name="HomePins" />
+                                    </StackPanel>
+                                    <StackPanel x:Name="GroupsPanel">
+                                        <TextBlock Text="Groups" Style="{StaticResource CaptionText}" FontWeight="SemiBold" Margin="12,4,0,8" AutomationProperties.HeadingLevel="Level2" />
+                                        <ListBox x:Name="GroupsList" KeyboardNavigation.TabNavigation="Once" SelectionChanged="GroupsList_SelectionChanged"
+                                                 ScrollViewer.VerticalScrollBarVisibility="Disabled" PreviewMouseWheel="GroupsList_PreviewMouseWheel"
+                                                 AllowDrop="True" DragOver="GroupsList_DragOver" DragLeave="GroupsList_DragLeave" Drop="GroupsList_Drop"
+                                                 AutomationProperties.Name="Groups" AutomationProperties.HelpText="Shows only the connections in the chosen group.">
+                                            <ListBox.ItemContainerStyle>
+                                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource NavListItem}">
+                                                    <Setter Property="Margin" Value="0,0,0,2" />
+                                                    <Setter Property="Padding" Value="12,8" />
+                                                    <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+                                                    <Setter Property="ToolTip" Value="{Binding Path}" />
+                                                    <Style.Triggers>
+                                                        <Trigger Property="local:UiAssist.IsDropTarget" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource ChipBackground}" />
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </ListBox.ItemContainerStyle>
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border x:Name="GroupDrop" CornerRadius="{StaticResource ControlCornerRadius}" Margin="{Binding Indent}">
+                                                        <DockPanel>
+                                                            <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE8B7;" Foreground="{DynamicResource SecondaryText}" Margin="0,0,12,0" />
+                                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Count, Mode=OneTime}" Style="{StaticResource CaptionText}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                                            <TextBlock Text="{Binding Name, Mode=OneTime}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                        </DockPanel>
+                                                    </Border>
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding (local:UiAssist.IsDropTarget), RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                            <Setter TargetName="GroupDrop" Property="Background" Value="{DynamicResource ChipBackground}" />
+                                                        </DataTrigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                            <Button x:Name="SettingsButton" Grid.Row="2" Style="{StaticResource NavButton}" local:UiAssist.Icon="&#xE713;"
+                                    Content="Settings" Click="Settings_Click" Margin="0,8,0,0"
+                                    ToolTip="Appearance, connections, help and diagnostics (Ctrl+,)"
+                                    AutomationProperties.Name="Settings"
+                                    AutomationProperties.AcceleratorKey="Ctrl+,"
+                                    AutomationProperties.HelpText="Opens Settings: appearance, connection list density and keyboard shortcuts" />
+                        </Grid>
+                    </Border>
 
-                    <StackPanel DockPanel.Dock="Top" Margin="12,0,12,6">
-                        <StackPanel Orientation="Horizontal">
-                            <Button x:Name="ConnectionFiltersButton" Content="Filters…" Click="ConnectionFilters_Click"
-                                    AutomationProperties.Name="Add connection search filters" />
-                            <Button x:Name="SavedViewsButton" Content="Saved views…" Click="SavedViews_Click" Margin="6,0,0,0" />
+                    <Grid x:Name="ConnectionsPage" Grid.Column="1">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Home's header: the page's title, search, and what adds connections. -->
+                        <Grid x:Name="HomeHeader">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Connections" Style="{StaticResource DisplayText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level1"
+                                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                            <Decorator x:Name="HomeSearch" Grid.Column="1" Margin="24,0,4,0" VerticalAlignment="Center" />
+                            <Button x:Name="ImportButton" Grid.Column="2" Content="Import" Click="Import_Click" Margin="8,0,0,0" VerticalAlignment="Center"
+                                    ToolTip="Import .rdp files or an RDPlex JSON export (or drop files on the window)" AutomationProperties.Name="Import connections" />
+                            <Button x:Name="MoreButton" Grid.Column="3" Click="CommandMenuButton_Click" Margin="8,0,0,0" Width="36" Height="36" Padding="0"
+                                    VerticalAlignment="Center" local:UiAssist.Icon="&#xE712;" local:UiAssist.IconOnly="True" Content="More"
+                                    ToolTip="More: add several, Quick Connect, templates, tags, export, restore and back up"
+                                    AutomationProperties.Name="More connection commands" AutomationProperties.HelpText="Opens a menu">
+                                <Button.ContextMenu>
+                                    <ContextMenu x:Name="MoreMenu" Opened="CommandMenu_Opened">
+                                        <MenuItem Header="Add several…" Tag="connection.addseveral" Click="CommandMenuItem_Click"
+                                                  local:UiAssist.Icon="&#xE710;"
+                                                  AutomationProperties.Name="Add several connection profiles" />
+                                        <MenuItem Header="Quick Connect…" Tag="connection.quick" Click="CommandMenuItem_Click"
+                                                  local:UiAssist.Icon="&#xE768;"
+                                                  AutomationProperties.Name="Quick Connect without saving a profile" />
+                                        <MenuItem Header="Manage connection templates…" Tag="connection.templates" Click="CommandMenuItem_Click"
+                                                  local:UiAssist.Icon="&#xE8B7;"
+                                                  AutomationProperties.Name="Manage connection templates" />
+                                        <MenuItem Header="Manage tags…" Tag="view.tags" Click="CommandMenuItem_Click"
+                                                  local:UiAssist.Icon="&#xE8EC;"
+                                                  AutomationProperties.Name="Manage tags" />
+                                        <MenuItem Header="Check workspace…" Tag="view.workspaceCheck" Click="CommandMenuItem_Click"
+                                                  local:UiAssist.Icon="&#xE9D5;"
+                                                  AutomationProperties.Name="Check workspace" />
+                                        <Separator />
+                                        <MenuItem x:Name="ImportMenuItem" Header="Import connections…" Tag="connection.import"
+                                                  Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xE8B5;"
+                                                  ToolTip="Import .rdp files or an RDPlex JSON export (or drop files on the window)"
+                                                  AutomationProperties.Name="Import connection profiles" />
+                                        <MenuItem x:Name="ExportMenuItem" Header="Export connections…" Tag="connection.export"
+                                                  Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xEDE1;"
+                                                  ToolTip="Export all, the selected or one group's connections to a JSON or CSV file"
+                                                  AutomationProperties.Name="Export connection profiles" />
+                                        <Separator />
+                                        <MenuItem x:Name="RestoreProfilesMenuItem" Header="Restore profiles…" Tag="connection.restore"
+                                                  Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xE81C;"
+                                                  ToolTip="Review and restore a profile recovery point"
+                                                  AutomationProperties.Name="Restore connection profiles" />
+                                        <MenuItem x:Name="WorkspaceBackupMenuItem" Header="Back up workspace…" Tag="workspace.backup"
+                                                  Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xE74E;"
+                                                  ToolTip="Create workspace backup…"
+                                                  AutomationProperties.Name="Create workspace backup" />
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                            <Button x:Name="NewButton" Grid.Column="4" Style="{StaticResource AccentButton}" Content="New connection" Click="Add_Click" Margin="8,0,0,0"
+                                    VerticalAlignment="Center" ToolTip="New connection (Ctrl+N)" AutomationProperties.Name="Create new connection profile" />
+                        </Grid>
+
+                        <!-- Beside a session: a small header, search and the sections. -->
+                        <StackPanel x:Name="PaneHeader" Grid.Row="1" Margin="12,10,12,6" Visibility="Collapsed">
+                            <Grid Margin="4,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Connections" Style="{StaticResource BodyStrongText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                                <Decorator x:Name="PaneTools" Grid.Column="1" />
+                            </Grid>
+                            <Decorator x:Name="PaneSearch" />
+                            <Border Background="{DynamicResource TrackBackground}" CornerRadius="{StaticResource OverlayCornerRadius}" Padding="3" Margin="0,8,0,0">
+                                <Decorator x:Name="PaneSections" />
+                            </Border>
+                            <Decorator x:Name="PanePins" Margin="0,6,0,0" />
+                            <Decorator x:Name="PaneStatus" Margin="4,8,4,0" />
                         </StackPanel>
-                        <TextBlock x:Name="CurrentSavedViewText" Style="{StaticResource CaptionText}" Margin="0,4,0,0"
-                                   Visibility="Collapsed" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
-                        <!-- A16: pinned saved views, one click each; one Tab stop with arrows between them; hidden when none.
-                             At most three rows, scrolled, so ten long names can't crowd out the connection list. -->
-                        <ScrollViewer x:Name="PinnedViewsScroller" Margin="0,6,0,0" MaxHeight="96" Focusable="False"
-                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                      Visibility="{Binding Visibility, ElementName=PinnedViewsList}">
-                        <ItemsControl x:Name="PinnedViewsList" Visibility="Collapsed" Focusable="False"
-                                      KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle"
-                                      AutomationProperties.Name="Pinned saved views">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Button Style="{StaticResource SubtleButton}" Margin="0,0,4,2" MaxWidth="200" Click="PinnedView_Click"
-                                            AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding OpenHelp}">
-                                        <Button.ToolTip>
-                                            <StackPanel MaxWidth="340">
-                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                                <TextBlock Text="{Binding OpenHelp}" TextWrapping="Wrap" />
+
+                        <!-- Favourites as cards, one click each. -->
+                        <StackPanel x:Name="FavouritesPanel" Grid.Row="2" Margin="0,24,0,0">
+                            <DockPanel Margin="0,0,0,10">
+                                <Button x:Name="AllFavouritesButton" DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Show all" Click="AllFavourites_Click" AutomationProperties.Name="Show all favourites" />
+                                <TextBlock Text="Favourites" Style="{StaticResource BodyStrongText}" AutomationProperties.HeadingLevel="Level2" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <ItemsControl x:Name="FavouriteCards" Focusable="False" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained" AutomationProperties.Name="Favourites">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><local:CardPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource CardButton}" Click="FavouriteCard_Click" ToolTip="{Binding Address, StringFormat='Connect to {0}'}"
+                                                ContextMenu="{Binding ContextMenu, ElementName=ConnectionsList}" ContextMenuOpening="FavouriteCard_ContextMenuOpening"
+                                                AutomationProperties.Name="{Binding Name, StringFormat='Connect to {0}'}" AutomationProperties.HelpText="{Binding Address}">
+                                            <StackPanel>
+                                                <DockPanel>
+                                                    <Border Style="{StaticResource IconTile}"><local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE7F4;" Foreground="{DynamicResource ChipText}" HorizontalAlignment="Center" /></Border>
+                                                    <local:EnvironmentBadge Environment="{Binding Environment}" HorizontalAlignment="Right" VerticalAlignment="Top" />
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource BodyStrongText}" TextTrimming="CharacterEllipsis" Margin="0,12,0,0" />
+                                                <TextBlock Text="{Binding Address}" Style="{StaticResource CaptionText}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
                                             </StackPanel>
-                                        </Button.ToolTip>
-                                        <Button.ContextMenu>
-                                            <ContextMenu>
-                                                <MenuItem Header="_Unpin from sidebar" Click="UnpinView_Click" />
-                                            </ContextMenu>
-                                        </Button.ContextMenu>
-                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                    </Button>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        </ScrollViewer>
-                    </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
 
-                    <!-- List filter (All / Favourites / Recent) and density toggle -->
-                    <!-- C7: each section shows its size; the segments wrap rather than clip at the narrowest sidebar. -->
-                    <Grid DockPanel.Dock="Top" Margin="12,0,10,6">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <WrapPanel x:Name="ConnectionSections" Orientation="Horizontal"
-                                    KeyboardNavigation.TabNavigation="Once"
-                                    KeyboardNavigation.DirectionalNavigation="Cycle"
-                                    AutomationProperties.Name="Connection list filter">
-                            <RadioButton x:Name="ShowAllButton" Content="All" GroupName="ConnectionFilter" IsChecked="True"
-                                         Style="{StaticResource SegmentButton}" Checked="ConnectionFilter_Checked"
-                                         ToolTip="All connections, by group"
-                                         AutomationProperties.Name="Show all connections" />
-                            <RadioButton x:Name="ShowFavoritesButton" Content="Favourites" GroupName="ConnectionFilter"
-                                         Style="{StaticResource SegmentButton}" Checked="ConnectionFilter_Checked"
-                                         Margin="2,0,0,0" ToolTip="Favourite connections only"
-                                         AutomationProperties.Name="Show favourite connections" />
-                            <RadioButton x:Name="ShowRecentButton" Content="Recent" GroupName="ConnectionFilter"
-                                         Style="{StaticResource SegmentButton}" Checked="ConnectionFilter_Checked"
-                                         Margin="2,0,0,0" ToolTip="Recently connected, most recent first"
-                                         AutomationProperties.Name="Show recent connections" />
-                        </WrapPanel>
-                        <ToggleButton x:Name="CompactListToggle" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top"
-                                      Style="{StaticResource IconToggleButton}" Width="26" Height="26"
-                                      local:UiAssist.Icon="&#xE8FD;" local:UiAssist.IconSize="14"
-                                      Checked="CompactListToggle_Changed" Unchecked="CompactListToggle_Changed"
-                                      ToolTip="Compact list: one line per connection"
-                                      AutomationProperties.Name="Compact connection list" />
-                    </Grid>
+                        <Grid x:Name="ListHeader" Grid.Row="3" Margin="0,20,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" MaxWidth="320" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="ListHeading" Text="All connections" Style="{StaticResource BodyStrongText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.HeadingLevel="Level2" />
+                            <Decorator x:Name="HomeStatus" Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center" />
+                            <Decorator x:Name="HomeTools" Grid.Column="2" />
+                        </Grid>
 
-                    <Grid>
-                        <ListBox x:Name="ConnectionsList" ItemsSource="{Binding ProfileView}" Padding="8,0,8,8"
-                                 SelectionMode="Extended"
-                                 VirtualizingPanel.IsVirtualizing="True"
-                                 VirtualizingPanel.IsVirtualizingWhenGrouping="True"
-                                 VirtualizingPanel.ScrollUnit="Pixel"
-                                 SelectionChanged="ConnectionsList_SelectionChanged"
-                                 PreviewMouseRightButtonDown="ConnectionsList_PreviewMouseRightButtonDown"
-                                 PreviewMouseLeftButtonDown="ConnectionsList_PreviewMouseLeftButtonDown"
-                                 PreviewMouseLeftButtonUp="ConnectionsList_PreviewMouseLeftButtonUp"
-                                 PreviewMouseMove="ConnectionsList_PreviewMouseMove" MouseLeave="ConnectionsList_MouseLeave"
-                                 DragOver="ConnectionsList_DragOver" DragLeave="ConnectionsList_DragLeave"
-                                 Drop="ConnectionsList_Drop"
-                                 MouseDoubleClick="ConnectionsList_MouseDoubleClick"
-                                 KeyDown="ConnectionsList_KeyDown"
-                                 ContextMenuOpening="ConnectionsList_ContextMenuOpening"
-                                 Expander.Expanded="ConnectionGroup_ExpansionChanged"
-                                 Expander.Collapsed="ConnectionGroup_ExpansionChanged"
-                                 AutomationProperties.Name="Connection profiles">
+                        <Border x:Name="ListCard" Grid.Row="4" BorderThickness="1" CornerRadius="{StaticResource OverlayCornerRadius}"
+                                BorderBrush="{DynamicResource CardBorder}" Background="{DynamicResource CardBackground}">
+                        <Grid>
+                        <ListBox x:Name="ConnectionsList" ItemsSource="{Binding ProfileView}" ItemContainerStyle="{StaticResource HomeRow}" ItemTemplate="{StaticResource HomeRowTemplate}"
+                        SelectionMode="Extended" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                        VirtualizingPanel.IsVirtualizing="True"
+                        VirtualizingPanel.IsVirtualizingWhenGrouping="True"
+                        VirtualizingPanel.ScrollUnit="Pixel"
+                        SelectionChanged="ConnectionsList_SelectionChanged"
+                        PreviewMouseRightButtonDown="ConnectionsList_PreviewMouseRightButtonDown"
+                        PreviewMouseLeftButtonDown="ConnectionsList_PreviewMouseLeftButtonDown"
+                        PreviewMouseLeftButtonUp="ConnectionsList_PreviewMouseLeftButtonUp"
+                        PreviewMouseMove="ConnectionsList_PreviewMouseMove" MouseLeave="ConnectionsList_MouseLeave"
+                        DragOver="ConnectionsList_DragOver" DragLeave="ConnectionsList_DragLeave"
+                        Drop="ConnectionsList_Drop"
+                        MouseDoubleClick="ConnectionsList_MouseDoubleClick"
+                        KeyDown="ConnectionsList_KeyDown"
+                        ContextMenuOpening="ConnectionsList_ContextMenuOpening"
+                        Expander.Expanded="ConnectionGroup_ExpansionChanged"
+                        Expander.Collapsed="ConnectionGroup_ExpansionChanged"
+                        AutomationProperties.Name="Connection profiles">
                             <ListBox.ContextMenu>
                                 <ContextMenu>
                                     <!-- A3: Tag "single" items need exactly one selected connection; "selection" items act on all. -->
@@ -371,309 +668,163 @@
                                     </GroupStyle.ContainerStyle>
                                 </GroupStyle>
                             </ListBox.GroupStyle>
-
-                            <ListBox.ItemContainerStyle>
-                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource NavListItem}">
-                                    <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
-                                    <Setter Property="AutomationProperties.HelpText" Value="{Binding Address}" />
-                                    <Setter Property="AutomationProperties.ItemStatus">
-                                        <Setter.Value>
-                                            <MultiBinding Converter="{StaticResource AutomationStatusConverter}">
-                                                <Binding Path="Id" />
-                                                <Binding Path="DataContext.SessionIndicators" RelativeSource="{RelativeSource AncestorType=ListBox}" />
-                                                <Binding Path="DataContext.FavoriteIds" RelativeSource="{RelativeSource AncestorType=ListBox}" />
-                                                <Binding Path="Environment" />
-                                                <Binding Path="DataContext.LastAttempts" RelativeSource="{RelativeSource AncestorType=ListBox}" />
-                                            </MultiBinding>
-                                        </Setter.Value>
-                                    </Setter>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding DataContext.IsCompactList, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
-                                            <Setter Property="Padding" Value="{StaticResource ListItemPaddingCompact}" />
-                                            <Setter Property="Margin" Value="{StaticResource ListItemMarginCompact}" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ListBox.ItemContainerStyle>
-
-                            <!-- One template for both densities; compact mode collapses the second line into an inline host. -->
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <Grid x:Name="RowGrid" ToolTipService.InitialShowDelay="900">
-                                        <!-- A5: the last attempt's outcome and time, for the tooltip's Last attempt line; empty when unknown. -->
-                                        <Grid.Tag>
-                                            <MultiBinding Converter="{StaticResource LastAttemptConverter}">
-                                                <Binding Path="Id" />
-                                                <Binding Path="DataContext.LastAttempts" RelativeSource="{RelativeSource AncestorType=ListBox}" />
-                                            </MultiBinding>
-                                        </Grid.Tag>
-                                        <Grid.ToolTip>
-                                            <StackPanel MaxWidth="340">
-                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                                <TextBlock Margin="0,4,0,0" TextWrapping="Wrap">
-                                                    <Run Text="Host: " Foreground="{DynamicResource SecondaryText}" /><Run Text="{Binding Address, Mode=OneWay}" />
-                                                </TextBlock>
-                                                <TextBlock x:Name="TipUser" TextWrapping="Wrap">
-                                                    <Run Text="User: " Foreground="{DynamicResource SecondaryText}" /><Run Text="{Binding Username, Mode=OneWay}" />
-                                                </TextBlock>
-                                                <TextBlock TextWrapping="Wrap">
-                                                    <Run Text="Group: " Foreground="{DynamicResource SecondaryText}" /><Run Text="{Binding Group, Mode=OneWay}" />
-                                                </TextBlock>
-                                                <TextBlock x:Name="TipLastAttempt" TextWrapping="Wrap">
-                                                    <Run Text="Last attempt: " Foreground="{DynamicResource SecondaryText}" /><Run>
-                                                        <Run.Text>
-                                                            <!-- A tooltip's content can't find the list or a name in this template, so the source is a resource. -->
-                                                            <MultiBinding Converter="{StaticResource LastAttemptConverter}" Mode="OneWay">
-                                                                <Binding Path="Id" />
-                                                                <Binding Path="Attempts" Source="{StaticResource LastAttemptSource}" />
-                                                            </MultiBinding>
-                                                        </Run.Text>
-                                                    </Run>
-                                                </TextBlock>
-                                                <TextBlock x:Name="TipNotes" Text="{Binding Notes}" Margin="0,6,0,0"
-                                                           TextWrapping="Wrap" Foreground="{DynamicResource SecondaryText}" />
-                                            </StackPanel>
-                                        </Grid.ToolTip>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition x:Name="InlineAddressColumn" Width="Auto" MaxWidth="120" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <local:Glyph x:Name="RowGlyph" Style="{StaticResource IconGlyph}" Text="&#xE7F4;" FontSize="16"
-                                                   Foreground="{DynamicResource SecondaryText}"
-                                                   VerticalAlignment="Top" Margin="0,2,10,0" />
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <!-- A15: the environment badge (text on its colour) after the name; collapsed when none. -->
-                                            <DockPanel>
-                                                <local:EnvironmentBadge x:Name="RowEnvironmentBadge" DockPanel.Dock="Right"
-                                                                        Environment="{Binding Environment}" Margin="6,0,0,0" />
-                                                <!-- A19: search matches in bold on the match colours. -->
-                                                <TextBlock x:Name="RowName" local:SearchHighlight.Text="{Binding Name}" TextTrimming="CharacterEllipsis"
-                                                           local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}" />
-                                            </DockPanel>
-                                            <TextBlock x:Name="Subtitle" Style="{StaticResource CaptionText}"
-                                                       TextTrimming="CharacterEllipsis" Margin="0,1,0,0"
-                                                       local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}">
-                                                <local:SearchHighlight.Text>
-                                                    <MultiBinding StringFormat="{}{0}  ·  {1}">
-                                                        <Binding Path="Address" />
-                                                        <Binding Path="Username" />
-                                                    </MultiBinding>
-                                                </local:SearchHighlight.Text>
-                                            </TextBlock>
-                                        </StackPanel>
-                                        <TextBlock x:Name="InlineAddress" Grid.Column="2" local:SearchHighlight.Text="{Binding Address}"
-                                                   local:SearchHighlight.Terms="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                                   Style="{StaticResource CaptionText}" TextTrimming="CharacterEllipsis"
-                                                   Margin="8,0,0,0" VerticalAlignment="Center"
-                                                   Visibility="Collapsed" />
-                                        <Button x:Name="FavoriteButton" Grid.Column="3" Style="{StaticResource RowFavoriteButton}"
-                                                Margin="6,0,0,0" VerticalAlignment="Center" Click="RowFavorite_Click">
-                                            <Button.Tag>
-                                                <MultiBinding Converter="{StaticResource IdInSetConverter}">
-                                                    <Binding Path="Id" />
-                                                    <Binding Path="DataContext.FavoriteIds" RelativeSource="{RelativeSource AncestorType=ListBox}" />
-                                                </MultiBinding>
-                                            </Button.Tag>
-                                        </Button>
-                                        <Ellipse Grid.Column="4" Style="{StaticResource StateDot}" Margin="8,0,2,0">
-                                            <Ellipse.Tag>
-                                                <MultiBinding Converter="{StaticResource SessionIndicatorConverter}">
-                                                    <Binding Path="Id" />
-                                                    <Binding Path="DataContext.SessionIndicators" RelativeSource="{RelativeSource AncestorType=ListBox}" />
-                                                </MultiBinding>
-                                            </Ellipse.Tag>
-                                        </Ellipse>
-                                    </Grid>
-                                    <DataTemplate.Triggers>
-                                        <DataTrigger Binding="{Binding Username}" Value="">
-                                            <Setter TargetName="Subtitle" Property="local:SearchHighlight.Text" Value="{Binding Address}" />
-                                            <Setter TargetName="TipUser" Property="Visibility" Value="Collapsed" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding Notes}" Value="">
-                                            <Setter TargetName="TipNotes" Property="Visibility" Value="Collapsed" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding Tag, ElementName=RowGrid}" Value="">
-                                            <Setter TargetName="TipLastAttempt" Property="Visibility" Value="Collapsed" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding DataContext.IsCompactList, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
-                                            <Setter TargetName="Subtitle" Property="Visibility" Value="Collapsed" />
-                                            <Setter TargetName="InlineAddressColumn" Property="Width" Value="*" />
-                                            <Setter TargetName="InlineAddress" Property="Visibility" Value="Visible" />
-                                            <Setter TargetName="RowGlyph" Property="FontSize" Value="14" />
-                                            <Setter TargetName="RowGlyph" Property="VerticalAlignment" Value="Center" />
-                                            <Setter TargetName="RowGlyph" Property="Margin" Value="0,0,10,0" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
-                                            <Setter TargetName="RowGlyph" Property="Foreground" Value="{DynamicResource SelectedText}" />
-                                            <Setter TargetName="Subtitle" Property="Foreground" Value="{DynamicResource SelectedText}" />
-                                            <Setter TargetName="InlineAddress" Property="Foreground" Value="{DynamicResource SelectedText}" />
-                                        </DataTrigger>
-                                    </DataTemplate.Triggers>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
                         </ListBox>
 
                         <StackPanel x:Name="ProfileEmptyState" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                    Margin="20,0,20,40" Visibility="Collapsed">
+                                    Margin="20" MaxWidth="360" Visibility="Collapsed">
                             <local:Glyph x:Name="ProfileEmptyIcon" Style="{StaticResource IconGlyph}" Text="&#xE7F4;"
                                        FontSize="28" Foreground="{DynamicResource TertiaryText}" HorizontalAlignment="Center" />
                             <TextBlock x:Name="ProfileEmptyTitle" Text="No connections yet" Style="{StaticResource BodyStrongText}"
                                        TextAlignment="Center" TextWrapping="Wrap" Margin="0,12,0,0" />
                             <TextBlock x:Name="ProfileEmptyMessage" Style="{StaticResource CaptionText}"
-                                       TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,14"
+                                       TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,16"
                                        AutomationProperties.LiveSetting="Polite" />
                             <Button x:Name="ProfileEmptyAction" Content="New connection"
                                     Click="ProfileEmptyAction_Click" HorizontalAlignment="Center" />
                         </StackPanel>
+                        </Grid>
+                        </Border>
                     </Grid>
-                </DockPanel>
+
+                    <!-- First run (C1): shown on Home only while no profile exists; nothing about it is stored. -->
+                    <ScrollViewer x:Name="FirstRunWelcome" Grid.Column="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Focusable="False"
+                                  Background="{DynamicResource WindowBackground}" AutomationProperties.Name="Welcome to RDPlex">
+                        <StackPanel Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" VerticalAlignment="Center">
+                            <StackPanel MaxWidth="560" Margin="24">
+                                <TextBlock x:Name="FirstRunTitle" Text="Welcome to RDPlex" Style="{StaticResource DisplayText}" TextWrapping="Wrap"
+                                           AutomationProperties.HeadingLevel="Level1" />
+                                <TextBlock Text="Bring your saved connections over from .rdp or RDPlex files, add the first one, or connect once without saving."
+                                           Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,8,0,24" />
+                                <!-- Reading and Tab order: Import, New connection, Quick Connect. Names and shortcuts come from the command registry. -->
+                                <StackPanel x:Name="FirstRunActions">
+                                <Button x:Name="FirstRunImport" Tag="connection.import" Style="{StaticResource CardButton}" Margin="0,0,0,8" Click="FirstRunAction_Click">
+                                    <DockPanel>
+                                        <Border Style="{StaticResource IconTile}" Margin="0,0,16,0"><local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE8B5;" Foreground="{DynamicResource ChipText}" HorizontalAlignment="Center" /></Border>
+                                        <local:Glyph DockPanel.Dock="Right" Style="{StaticResource IconGlyph}" Text="&#xE76C;" FontSize="12" Foreground="{DynamicResource SecondaryText}" Margin="16,0,0,0" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Import connections" Style="{StaticResource BodyStrongText}" />
+                                            <TextBlock Text="Bring in .rdp files or an RDPlex export." Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                                <Button x:Name="FirstRunNew" Tag="connection.new" Style="{StaticResource CardButton}" Margin="0,0,0,8" Click="FirstRunAction_Click">
+                                    <DockPanel>
+                                        <Border Style="{StaticResource IconTile}" Margin="0,0,16,0"><local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE710;" Foreground="{DynamicResource ChipText}" HorizontalAlignment="Center" /></Border>
+                                        <local:Glyph DockPanel.Dock="Right" Style="{StaticResource IconGlyph}" Text="&#xE76C;" FontSize="12" Foreground="{DynamicResource SecondaryText}" Margin="16,0,0,0" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="New connection" Style="{StaticResource BodyStrongText}" />
+                                            <TextBlock Text="Add a computer by its name or address." Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                                <Button x:Name="FirstRunQuick" Tag="connection.quick" Style="{StaticResource CardButton}" Margin="0,0,0,8" Click="FirstRunAction_Click">
+                                    <DockPanel>
+                                        <Border Style="{StaticResource IconTile}" Margin="0,0,16,0"><local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE768;" Foreground="{DynamicResource ChipText}" HorizontalAlignment="Center" /></Border>
+                                        <local:Glyph DockPanel.Dock="Right" Style="{StaticResource IconGlyph}" Text="&#xE76C;" FontSize="12" Foreground="{DynamicResource SecondaryText}" Margin="16,0,0,0" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Quick Connect" Style="{StaticResource BodyStrongText}" />
+                                            <TextBlock Text="Open a computer once without saving it." Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                                </StackPanel>
+                                <TextBlock x:Name="FirstRunPasswordNote" Style="{StaticResource CaptionText}"
+                                           Text="RDPlex never stores passwords. Windows signs you in and can remember the sign-in."
+                                           TextWrapping="Wrap" Margin="0,12,0,0" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Parts that move between Home and the narrow list; this is only where they are written down. -->
+                    <StackPanel x:Name="SharedParts" Visibility="Collapsed">
+                        <Decorator>
+                            <Grid x:Name="SearchField">
+                                <TextBox x:Name="SearchBox" Padding="8,0,30,0"
+                                         local:UiAssist.Icon="&#xE721;"
+                                         local:UiAssist.Placeholder="Search connections"
+                                         TextChanged="SearchBox_TextChanged"
+                                         PreviewKeyDown="SearchBox_PreviewKeyDown"
+                                         AutomationProperties.Name="Search connection profiles"
+                                         AutomationProperties.HelpText="Search names, hosts, users, groups, tags, and notes. Use Filters to narrow the list."
+                                         ToolTip="Search connections and tags (Ctrl+F)" />
+                                <Button x:Name="SearchClearButton" Style="{StaticResource IconButton}"
+                                        Width="24" Height="24" HorizontalAlignment="Right" Margin="0,0,5,0"
+                                        local:UiAssist.Icon="&#xE711;" local:UiAssist.IconSize="10"
+                                        Click="ClearSearch_Click" Visibility="Collapsed" IsTabStop="False"
+                                        ToolTip="Clear search (Esc)"
+                                        AutomationProperties.Name="Clear profile search" />
+                            </Grid>
+                        </Decorator>
+                        <Decorator>
+                            <UniformGrid x:Name="ConnectionSections" Columns="1" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle"
+                                         AutomationProperties.Name="Connection list filter">
+                                <RadioButton x:Name="ShowAllButton" Content="All connections" GroupName="ConnectionFilter" IsChecked="True" local:UiAssist.Icon="&#xE80A;"
+                                             Checked="ConnectionFilter_Checked" ToolTip="Every connection" AutomationProperties.Name="Show all connections" />
+                                <RadioButton x:Name="ShowFavoritesButton" Content="Favourites" GroupName="ConnectionFilter" local:UiAssist.Icon="&#xE734;"
+                                             Checked="ConnectionFilter_Checked" ToolTip="Favourite connections only" AutomationProperties.Name="Show favourite connections" />
+                                <RadioButton x:Name="ShowRecentButton" Content="Recent" GroupName="ConnectionFilter" local:UiAssist.Icon="&#xE81C;"
+                                             Checked="ConnectionFilter_Checked" ToolTip="Recently connected, most recent first" AutomationProperties.Name="Show recent connections" />
+                            </UniformGrid>
+                        </Decorator>
+                        <Decorator>
+                            <!-- A16: pinned saved views, one click each; one Tab stop with arrows between them; hidden when none. -->
+                            <ScrollViewer x:Name="PinnedViewsScroller" Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                          Visibility="{Binding Visibility, ElementName=PinnedViewsList}">
+                                <ItemsControl x:Name="PinnedViewsList" Visibility="Collapsed" Focusable="False"
+                                              KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle"
+                                              AutomationProperties.Name="Pinned saved views">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource NavButton}" MinHeight="32" local:UiAssist.Icon="&#xE71C;" Click="PinnedView_Click"
+                                                    AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding OpenHelp}">
+                                                <Button.ToolTip>
+                                                    <StackPanel MaxWidth="340">
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                        <TextBlock Text="{Binding OpenHelp}" TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                </Button.ToolTip>
+                                                <Button.ContextMenu>
+                                                    <ContextMenu>
+                                                        <MenuItem Header="_Unpin from sidebar" Click="UnpinView_Click" />
+                                                    </ContextMenu>
+                                                </Button.ContextMenu>
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Decorator>
+                        <Decorator>
+                            <DockPanel x:Name="ListStatus">
+                                <TextBlock x:Name="ConnectionCountText" Style="{StaticResource CaptionText}" VerticalAlignment="Center" />
+                                <!-- A3: "N selected" while more than one connection is selected; a polite live region announces it. -->
+                                <TextBlock x:Name="SelectionCountText" Style="{StaticResource CaptionText}" FontWeight="SemiBold" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"
+                                           AutomationProperties.LiveSetting="Polite" />
+                                <TextBlock x:Name="CurrentSavedViewText" Style="{StaticResource CaptionText}" Margin="12,0,0,0" VerticalAlignment="Center"
+                                           Visibility="Collapsed" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+                            </DockPanel>
+                        </Decorator>
+                        <Decorator>
+                            <StackPanel x:Name="ListTools" Orientation="Horizontal">
+                                <Button x:Name="ConnectionFiltersButton" Style="{StaticResource SubtleButton}" Content="Filters" local:UiAssist.Icon="&#xE71C;" Click="ConnectionFilters_Click"
+                                        ToolTip="Filter by group, tag, environment and more" AutomationProperties.Name="Add connection search filters" />
+                                <Button x:Name="SavedViewsButton" Style="{StaticResource SubtleButton}" Content="Saved views" local:UiAssist.Icon="&#xE728;" Click="SavedViews_Click" Margin="2,0,0,0"
+                                        ToolTip="Saved views: open, save, edit and pin" AutomationProperties.Name="Saved views" />
+                                <ToggleButton x:Name="CompactListToggle" Style="{StaticResource IconToggleButton}" Margin="2,0,0,0"
+                                              local:UiAssist.Icon="&#xE8FD;" local:UiAssist.IconSize="14"
+                                              Checked="CompactListToggle_Changed" Unchecked="CompactListToggle_Changed"
+                                              ToolTip="Compact list: one short line per connection"
+                                              AutomationProperties.Name="Compact connection list" />
+                            </StackPanel>
+                        </Decorator>
+                    </StackPanel>
+                </Grid>
             </Border>
 
-            <GridSplitter x:Name="SidebarSplitter" Grid.Column="1" Style="{StaticResource SidebarSplitter}"
+            <GridSplitter x:Name="SidebarSplitter" Grid.Column="1" Style="{StaticResource SidebarSplitter}" Visibility="Collapsed"
                           Margin="-2,0" Panel.ZIndex="1"
                           AutomationProperties.Name="Resize connections sidebar" />
-
-            <!-- Workspace -->
-            <Grid Grid.Column="2" Background="{DynamicResource WindowBackground}">
-                <TabControl x:Name="WorkspaceTabs"
-                            Style="{StaticResource WorkspaceTabControl}"
-                            ItemContainerStyle="{StaticResource WorkspaceTabItem}"
-                            SelectionChanged="WorkspaceTabs_SelectionChanged"
-                            AutomationProperties.Name="Remote sessions" />
-
-                <Grid x:Name="EmptyWorkspace" Background="{DynamicResource WindowBackground}">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440" Margin="24">
-                        <!-- First run (C1): shown only while no profile exists; nothing about it is stored. -->
-                        <StackPanel x:Name="FirstRunWelcome" Visibility="Collapsed"
-                                    AutomationProperties.Name="Welcome to RDPlex">
-                            <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE7F4;" FontSize="40"
-                                       Foreground="{DynamicResource TertiaryText}" HorizontalAlignment="Center" />
-                            <TextBlock x:Name="FirstRunTitle" Text="Welcome to RDPlex" Style="{StaticResource SubtitleText}"
-                                       HorizontalAlignment="Center" Margin="0,16,0,0"
-                                       AutomationProperties.HeadingLevel="Level1" />
-                            <TextBlock Text="Bring your saved connections over from .rdp or RDPlex files, add the first one, or connect once without saving."
-                                       Foreground="{DynamicResource SecondaryText}" TextAlignment="Center"
-                                       TextWrapping="Wrap" Margin="0,6,0,0" />
-                            <!-- Reading and Tab order: Import, New connection, Quick Connect. Titles, names and shortcuts come from the command registry. -->
-                            <WrapPanel x:Name="FirstRunActions" HorizontalAlignment="Center" Margin="0,20,0,0">
-                                <Button x:Name="FirstRunImport" Tag="connection.import" Margin="4"
-                                        Click="FirstRunAction_Click" />
-                                <Button x:Name="FirstRunNew" Tag="connection.new" Margin="4"
-                                        Style="{StaticResource AccentButton}" Click="FirstRunAction_Click" />
-                                <Button x:Name="FirstRunQuick" Tag="connection.quick" Margin="4"
-                                        Click="FirstRunAction_Click" />
-                            </WrapPanel>
-                            <TextBlock x:Name="FirstRunPasswordNote" Style="{StaticResource CaptionText}"
-                                       Text="RDPlex never stores passwords. Windows signs you in and can remember the sign-in."
-                                       TextAlignment="Center" TextWrapping="Wrap" Margin="0,16,0,0" />
-                        </StackPanel>
-
-                        <StackPanel x:Name="NoSessionsIntro">
-                            <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE7F4;" FontSize="40"
-                                       Foreground="{DynamicResource TertiaryText}" HorizontalAlignment="Center" />
-                            <TextBlock Text="No open sessions" Style="{StaticResource SubtitleText}"
-                                       HorizontalAlignment="Center" Margin="0,16,0,0" />
-                            <TextBlock Text="Double-click a connection or press Enter to open it in a new tab."
-                                       Foreground="{DynamicResource SecondaryText}" TextAlignment="Center"
-                                       TextWrapping="Wrap" Margin="0,6,0,0" />
-                        </StackPanel>
-
-                        <!-- Quick access to recently used connections -->
-                        <StackPanel x:Name="RecentConnectionsPanel" Margin="0,24,0,0" Visibility="Collapsed">
-                            <StackPanel Orientation="Horizontal" Margin="10,0,0,6">
-                                <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE81C;" FontSize="12"
-                                             Foreground="{DynamicResource SecondaryText}" Margin="0,0,6,0" />
-                                <TextBlock Text="Recent" Style="{StaticResource CaptionText}" FontWeight="SemiBold" />
-                            </StackPanel>
-                            <ItemsControl x:Name="RecentConnectionsList" ItemsSource="{Binding RecentProfiles}"
-                                          Focusable="False" AutomationProperties.Name="Recent connections">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Button Style="{StaticResource SubtleButton}" HorizontalContentAlignment="Left"
-                                                Padding="10,0" MinHeight="32" Click="RecentConnection_Click"
-                                                ToolTip="{Binding Address}"
-                                                AutomationProperties.Name="{Binding Name, StringFormat='Connect to {0}'}">
-                                            <StackPanel Orientation="Horizontal">
-                                                <local:Glyph Style="{StaticResource IconGlyph}" Text="&#xE7F4;"
-                                                             Foreground="{DynamicResource SecondaryText}" Margin="0,0,10,0" />
-                                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center"
-                                                           MaxWidth="220" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding Address}" Style="{StaticResource CaptionText}"
-                                                           VerticalAlignment="Center" Margin="10,0,0,0"
-                                                           MaxWidth="160" TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
-                                        </Button>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-
-                        <Grid Margin="0,28,0,0" HorizontalAlignment="Center">
-                            <Grid.Resources>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Foreground" Value="{DynamicResource SecondaryText}" />
-                                    <Setter Property="VerticalAlignment" Value="Center" />
-                                    <Setter Property="Margin" Value="12,4,0,4" />
-                                </Style>
-                            </Grid.Resources>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
-                                <RowDefinition /><RowDefinition /><RowDefinition />
-                            </Grid.RowDefinitions>
-
-                            <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Border Style="{StaticResource Keycap}"><TextBlock Text="Ctrl" Margin="0" /></Border>
-                                <Border Style="{StaticResource Keycap}"><TextBlock Text="N" Margin="0" /></Border>
-                            </StackPanel>
-                            <TextBlock Grid.Row="0" Grid.Column="1" Text="New connection" />
-
-                            <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Border Style="{StaticResource Keycap}"><TextBlock Text="Enter" Margin="0" /></Border>
-                            </StackPanel>
-                            <TextBlock Grid.Row="1" Grid.Column="1" Text="Connect to selected" />
-
-                            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Border Style="{StaticResource Keycap}"><TextBlock Text="Ctrl" Margin="0" /></Border>
-                                <Border Style="{StaticResource Keycap}"><TextBlock Text="F" Margin="0" /></Border>
-                            </StackPanel>
-                            <TextBlock Grid.Row="2" Grid.Column="1" Text="Search connections" />
-
-                            <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Border Style="{StaticResource Keycap}"><TextBlock Text="Ctrl" Margin="0" /></Border>
-                                <Border Style="{StaticResource Keycap}"><TextBlock Text="Shift" Margin="0" /></Border>
-                                <Border Style="{StaticResource Keycap}"><TextBlock Text="P" Margin="0" /></Border>
-                            </StackPanel>
-                            <TextBlock Grid.Row="3" Grid.Column="1" Text="Go to a connection, session, or command" />
-
-                            <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Border Style="{StaticResource Keycap}"><TextBlock Text="Ctrl" Margin="0" /></Border>
-                                <Border Style="{StaticResource Keycap}"><TextBlock Text="Tab" Margin="0" /></Border>
-                            </StackPanel>
-                            <TextBlock Grid.Row="4" Grid.Column="1" Text="Next session tab" />
-
-                            <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Border Style="{StaticResource Keycap}"><TextBlock Text="Ctrl" Margin="0" /></Border>
-                                <Border Style="{StaticResource Keycap}"><TextBlock Text="W" Margin="0" /></Border>
-                            </StackPanel>
-                            <TextBlock Grid.Row="5" Grid.Column="1" Text="Close session tab" />
-
-                            <StackPanel Grid.Row="6" Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Border Style="{StaticResource Keycap}"><TextBlock Text="F1" Margin="0" /></Border>
-                            </StackPanel>
-                            <TextBlock Grid.Row="6" Grid.Column="1" Text="All keyboard shortcuts" />
-                        </Grid>
-                    </StackPanel>
-                    </ScrollViewer>
-                </Grid>
-            </Grid>
         </Grid>
 
         <!-- ============================== Status bar ============================== -->

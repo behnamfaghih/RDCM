@@ -141,6 +141,68 @@ public sealed class GroupHeaderNameConverter : IValueConverter, IMultiValueConve
 }
 
 /// <summary>
+/// A connection's last column on Home: "Open now" while it has a live session, otherwise when it was last used, or that the
+/// last attempt didn't work. Values: [0] profile id, [1] session indicator map, [2] last attempts.
+/// </summary>
+public sealed class LastUsedConverter : IMultiValueConverter
+{
+    internal const string OpenNow = "Open now";
+
+    public object Convert(object[] values, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (values is not [Guid id, IReadOnlyDictionary<Guid, string> sessions, ..]) return "";
+        if (sessions.TryGetValue(id, out var indicator) && indicator is SessionIndicator.Connected or SessionIndicator.Busy) return OpenNow;
+        return values.Length > 2 && values[2] is IReadOnlyDictionary<Guid, ConnectionAttempt> attempts && attempts.TryGetValue(id, out var attempt)
+            ? Describe(attempt, DateTime.Now) : "";
+    }
+
+    /// <summary>"Today, 14:05", "Yesterday" or the date, in the user's own formats.</summary>
+    internal static string Describe(ConnectionAttempt attempt, DateTime now)
+    {
+        if (attempt.Outcome == ConnectionAttempt.Failed) return "Couldn't connect";
+        if (attempt.Outcome == ConnectionAttempt.Cancelled) return "Cancelled";
+        try
+        {
+            var at = attempt.At.ToLocalTime().DateTime;
+            return at.Date == now.Date ? $"Today, {at.ToString("t", CultureInfo.CurrentCulture)}"
+                : at.Date == now.Date.AddDays(-1) ? "Yesterday"
+                : at.ToString("d", CultureInfo.CurrentCulture);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // A time the user's calendar can't show (for example from a hand-edited file); a row must never fail.
+            return "";
+        }
+    }
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>A group's whole path with room around each "/", for the table's group column.</summary>
+public sealed class GroupPathConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is string group ? string.Join(" / ", GroupPath.Segments(group)) : "";
+
+    public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>The room a session leaves for the narrow list at its left, from that column's width.</summary>
+public sealed class PaneInsetConverter : IValueConverter
+{
+    // The line between the list and the session.
+    private const double Line = 1;
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is GridLength { IsAbsolute: true, Value: > 0 and var width } ? new Thickness(width + Line, Line, 0, 0) : new Thickness(0, Line, 0, 0);
+
+    public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>
 /// A9: groups the connection list by one level of a "Parent/Child" path. A group with fewer parts has no name at this
 /// level, so its connections are listed in their own group above its child groups.
 /// </summary>

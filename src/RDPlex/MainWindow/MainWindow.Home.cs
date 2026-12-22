@@ -1,0 +1,335 @@
+using System.Collections;
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using Button = System.Windows.Controls.Button;
+using Control = System.Windows.Controls.Control;
+using DragDropEffects = System.Windows.DragDropEffects;
+using DragEventArgs = System.Windows.DragEventArgs;
+using RadioButton = System.Windows.Controls.RadioButton;
+using VerticalAlignment = System.Windows.VerticalAlignment;
+
+namespace RDCM;
+
+/// <summary>A group in Home's navigation: its whole path, the last part as its name, and how many connections it holds.</summary>
+public sealed record HomeGroup(string Path, string Name, int Depth, int Count)
+{
+    private const double IndentWidth = 16;
+    private const int DeepestIndent = 4;
+
+    public Thickness Indent => new(Math.Clamp(Depth - 1, 0, DeepestIndent) * IndentWidth, 0, 0, 0);
+
+    public string AccessibleName => $"{Name} group, {Count} connection{(Count == 1 ? "" : "s")}";
+}
+
+/// <summary>
+/// Home and the list beside a session are one set of controls with two layouts. Home fills the window: sections, groups and
+/// pinned views at the left, favourites as cards, and every connection as a table sorted by name. Beside a session it is the
+/// narrow list, grouped as a tree. The shared parts (search, sections, tools, the list itself) move between the two, so the
+/// search, the selection and every shortcut carry on.
+/// </summary>
+public partial class MainWindow
+{
+    private const double FavouritesMinHeight = 520;
+    private const double TwoCardRowsMinHeight = 800;
+    private const double NarrowHomeMaxWidth = 720;
+    private const double SearchWidth = 280;
+    private const double NarrowSearchWidth = 196;
+    private const double StripIconWidth = 44;
+    private const double StripEdge = 8;
+    // Empty strip that is always left between the tabs and the buttons, so the window can be dragged however many tabs are open.
+    private const double StripGrip = 40;
+
+    private bool _onHome;
+    private bool _homeReady;
+    private bool _switchingLayout;
+    private string? _groupFilter;
+    private bool _isNarrowHome;
+    private TitleBarFrame? _titleBar;
+
+    /// <summary>Home is shown, rather than a session with the narrow list beside it.</summary>
+    internal bool IsHomeShown => _onHome;
+
+    /// <summary>Home is too narrow for the table's group column.</summary>
+    public bool IsNarrowHome
+    {
+        get => _isNarrowHome;
+        private set
+        {
+            if (_isNarrowHome == value) return;
+            _isNarrowHome = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsNarrowHome)));
+        }
+    }
+
+    private void InitializeHome()
+    {
+        ConnectionsPage.SizeChanged += (_, _) => UpdateHome();
+        _homeReady = true;
+        ShowConnections(home: true);
+    }
+
+    /// <summary>The tabs are the title bar on Windows 11; the strip leaves room for Windows' buttons there.</summary>
+    private void InitializeStrip()
+    {
+        _titleBar = new TitleBarFrame(this, () => StripBackground.ActualHeight);
+        _titleBar.Changed += UpdateStrip;
+        StripActions.SizeChanged += (_, _) => UpdateStrip();
+        StripBackground.SizeChanged += (_, e) =>
+        {
+            if (e.HeightChanged) _titleBar.Update();
+        };
+        UpdateStrip();
+    }
+
+    private void UpdateStrip()
+    {
+        var buttons = _titleBar?.ButtonsWidth ?? 0;
+        if (_titleBar?.IsActive == true) Background = System.Windows.Media.Brushes.Transparent;
+        else ClearValue(BackgroundProperty);
+        StripBackground.Margin = new Thickness(0, 0, buttons, 0);
+        StripActions.Margin = new Thickness(0, 0, buttons + StripEdge, 0);
+        // On one line with Windows' own buttons, which keep to the top of the strip.
+        StripActions.Height = _titleBar is { ButtonsHeight: > 0 and var height } ? Math.Max(height, StripActions.MinHeight) : double.NaN;
+        StripActions.VerticalAlignment = _titleBar?.IsActive == true ? VerticalAlignment.Top : VerticalAlignment.Center;
+        Resources["TabStripInset"] = new Thickness(StripIconWidth, 0, buttons + StripEdge + StripActions.ActualWidth + StripGrip, 0);
+    }
+
+    private void ShowHome()
+    {
+        SelectTabFromKeyboard(() => WorkspaceTabs.SelectedItem = HomeTab);
+        if (!WorkspaceTabs.IsKeyboardFocusWithin) SearchBox.Focus();
+    }
+
+    /// <summary>Lays the connections out for Home or for beside a session.</summary>
+    internal void ShowConnections(bool home)
+    {
+        if (!_homeReady || (_onHome == home && HomeSearch.Child is not null | PaneSearch.Child is not null)) return;
+        var hadFocus = ProfileSidebar.IsKeyboardFocusWithin;
+        var focused = Keyboard.FocusedElement as UIElement;
+        var rowFocused = focused is ListBoxItem && ConnectionsList.IsAncestorOf(focused);
+        _onHome = home;
+        _switchingLayout = true;
+        try
+        {
+            MovePart(SearchField, home ? HomeSearch : PaneSearch);
+            MovePart(ConnectionSections, home ? HomeSections : PaneSections);
+            MovePart(PinnedViewsScroller, home ? HomePins : PanePins);
+            MovePart(ListStatus, home ? HomeStatus : PaneStatus);
+            MovePart(ListTools, home ? HomeTools : PaneTools);
+            ConnectionSections.Columns = home ? 1 : 3;
+            foreach (var section in ConnectionSections.Children.OfType<RadioButton>())
+                section.SetResourceReference(StyleProperty, home ? "NavSection" : "PaneSection");
+            UiAssist.SetIconOnly(ConnectionFiltersButton, !home);
+            UiAssist.SetIconOnly(SavedViewsButton, !home);
+            HomeNavigation.Visibility = HomeHeader.Visibility = ListHeader.Visibility = home ? Visibility.Visible : Visibility.Collapsed;
+            PaneHeader.Visibility = home ? Visibility.Collapsed : Visibility.Visible;
+            FavouritesPanel.Visibility = Visibility.Collapsed;
+            ConnectionsPage.Margin = home ? new Thickness(32, 24, 32, 20) : default;
+            ListCard.BorderThickness = new Thickness(home ? 1 : 0);
+            if (home) ListCard.SetResourceReference(Border.BackgroundProperty, "CardBackground");
+            else ListCard.Background = System.Windows.Media.Brushes.Transparent;
+            ConnectionsList.Padding = home ? new Thickness(0, 4, 0, 4) : new Thickness(8, 0, 8, 8);
+            ConnectionsList.ItemContainerStyle = (Style)FindResource(home ? "HomeRow" : "PaneRow");
+            ConnectionsList.ItemTemplate = (DataTemplate)FindResource(home ? "HomeRowTemplate" : "PaneRowTemplate");
+            Grid.SetColumnSpan(ProfileSidebar, home ? 3 : 1);
+            SidebarToggleButton.Visibility = home ? Visibility.Collapsed : Visibility.Visible;
+            CheckSection();
+            ApplySidebar();
+        }
+        finally
+        {
+            _switchingLayout = false;
+        }
+        ApplyListMode();
+        UpdateFirstRunWelcome();
+        if (ConnectionsList.SelectedItem is { } selected) ConnectionsList.ScrollIntoView(selected);
+        if (!hadFocus) return;
+        // The parts moved, and the rows were made again; keep the keyboard where it was.
+        if (ProfileSidebar.Visibility != Visibility.Visible) (WorkspaceTabs.SelectedItem as TabItem)?.Focus();
+        else if (rowFocused) FocusSelectedConnection();
+        else if (focused is not { IsVisible: true } || !focused.Focus()) SearchBox.Focus();
+    }
+
+    private static void MovePart(UIElement part, Decorator host)
+    {
+        if (ReferenceEquals(host.Child, part)) return;
+        if (System.Windows.Media.VisualTreeHelper.GetParent(part) is Decorator from) from.Child = null;
+        else if (LogicalTreeHelper.GetParent(part) is Decorator before) before.Child = null;
+        host.Child = part;
+    }
+
+    /// <summary>The chosen section. A group chosen on Home takes its place there; the narrow list has no groups to choose.</summary>
+    private void CheckSection()
+    {
+        var chosen = _onHome && _groupFilter is not null ? null : SectionFor(_listMode);
+        foreach (var section in ConnectionSections.Children.OfType<RadioButton>()) section.IsChecked = ReferenceEquals(section, chosen);
+    }
+
+    private RadioButton SectionFor(ConnectionListMode mode) => mode switch
+    {
+        ConnectionListMode.Favorites => ShowFavoritesButton,
+        ConnectionListMode.Recent => ShowRecentButton,
+        _ => ShowAllButton
+    };
+
+    /// <summary>Home's own parts: the groups, the favourites that fit and the list's heading.</summary>
+    private void UpdateHome()
+    {
+        if (!_homeReady || !_onHome || _profileView is null) return;
+        IsNarrowHome = ConnectionsPage.ActualWidth is > 0 and < NarrowHomeMaxWidth;
+        // Import is in the … menu too; the page's title and the search need its room more.
+        ImportButton.Visibility = IsNarrowHome ? Visibility.Collapsed : Visibility.Visible;
+        HomeSearch.Width = IsNarrowHome ? NarrowSearchWidth : SearchWidth;
+        UpdateHomeGroups();
+        UpdateFavouriteCards();
+        ListHeading.Text = _groupFilter is { } group ? group.Replace("/", " / ", StringComparison.Ordinal)
+            : _listMode == ConnectionListMode.Favorites ? "Favourites"
+            : _listMode == ConnectionListMode.Recent ? "Recent connections"
+            : "All connections";
+    }
+
+    private void UpdateHomeGroups()
+    {
+        var groups = GroupPath.Tree(Profiles.Select(profile => profile.Group))
+            .Select(node => new HomeGroup(node.Path, node.Name, node.Depth, node.Count)).ToArray();
+        GroupsPanel.Visibility = groups.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        _switchingLayout = true;
+        try
+        {
+            if (GroupsList.ItemsSource is not HomeGroup[] shown || !shown.SequenceEqual(groups)) GroupsList.ItemsSource = groups;
+            GroupsList.SelectedItem = _groupFilter is null ? null
+                : groups.FirstOrDefault(group => string.Equals(group.Path, _groupFilter, StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            _switchingLayout = false;
+        }
+        if (_groupFilter is not null && GroupsList.SelectedItem is null) SetListMode(ConnectionListMode.All);
+    }
+
+    /// <summary>One row of favourites, or two in a tall window. A search, a section or a group shows the list alone.</summary>
+    private void UpdateFavouriteCards()
+    {
+        var favourites = _listMode == ConnectionListMode.All && _groupFilter is null && _searchQuery.IsEmpty &&
+                         ConnectionsPage.ActualHeight >= FavouritesMinHeight
+            ? Profiles.Where(profile => _favoriteIds.Contains(profile.Id)).OrderBy(profile => profile.Name, StringComparer.CurrentCultureIgnoreCase).ToArray()
+            : [];
+        var room = CardPanel.Columns(ConnectionsPage.ActualWidth) * (ConnectionsPage.ActualHeight >= TwoCardRowsMinHeight ? 2 : 1);
+        var cards = favourites.Take(room).ToArray();
+        if (FavouriteCards.ItemsSource is not ConnectionProfile[] shown || !shown.SequenceEqual(cards)) FavouriteCards.ItemsSource = cards;
+        AllFavouritesButton.Visibility = favourites.Length > cards.Length ? Visibility.Visible : Visibility.Collapsed;
+        FavouritesPanel.Visibility = cards.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void GroupsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_switchingLayout || GroupsList.SelectedItem is not HomeGroup group) return;
+        // A saved view has its own search; the group is chosen among all connections.
+        if (_activeSavedView is not null) ClearDiscoverySearch();
+        _groupFilter = group.Path;
+        _listMode = ConnectionListMode.All;
+        _switchingLayout = true;
+        try { CheckSection(); }
+        finally { _switchingLayout = false; }
+        ApplyListMode();
+    }
+
+    /// <summary>The groups are as tall as they are; the wheel scrolls the navigation around them.</summary>
+    private void GroupsList_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        e.Handled = true;
+        (GroupsList.Parent as UIElement)?.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent, Source = sender });
+    }
+
+    private void GroupsList_DragOver(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(ProfileDragFormat)) return;
+        var target = NavigationDropTarget(e);
+        e.Effects = target is null ? DragDropEffects.None : DragDropEffects.Move;
+        SetDropTarget(target?.Item);
+        e.Handled = true;
+    }
+
+    private void GroupsList_DragLeave(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(ProfileDragFormat)) SetDropTarget(null);
+    }
+
+    private void GroupsList_Drop(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(ProfileDragFormat)) return;
+        e.Handled = true;
+        var target = NavigationDropTarget(e);
+        SetDropTarget(null);
+        if (target is { Group: var group, Ids: var ids }) ReviewDroppedMove(ids, group);
+    }
+
+    private (Control Item, string Group, HashSet<Guid> Ids)? NavigationDropTarget(DragEventArgs e) =>
+        e.OriginalSource is DependencyObject source &&
+        ItemsControl.ContainerFromElement(GroupsList, source) is ListBoxItem { DataContext: HomeGroup group } item &&
+        MovableIds(e, group.Path) is { } ids
+            ? (item, group.Path, ids) : null;
+
+    private void AllFavourites_Click(object sender, RoutedEventArgs e)
+    {
+        SetListMode(ConnectionListMode.Favorites);
+        ShowFavoritesButton.Focus();
+    }
+
+    private void FavouriteCard_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: ConnectionProfile profile }) OpenTab(profile);
+    }
+
+    /// <summary>A card has the list's menu, for its own connection.</summary>
+    private void FavouriteCard_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is not Button { DataContext: ConnectionProfile profile }) return;
+        SelectOnly(profile);
+        UpdateWakeMenuItem();
+    }
+
+    private void RowConnect_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is Button { DataContext: ConnectionProfile profile }) OpenTab(profile);
+    }
+
+    /// <summary>The row's … button: the same menu as a right-click, for the selection when the row is part of it.</summary>
+    private void RowMore_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is not Button { DataContext: ConnectionProfile profile } button || ConnectionsList.ContextMenu is not { } menu) return;
+        if (!ConnectionsList.SelectedItems.Contains(profile)) SelectOnly(profile);
+        UpdateWakeMenuItem();
+        menu.PlacementTarget = button;
+        menu.Placement = PlacementMode.Bottom;
+        menu.Closed += Reset;
+        menu.IsOpen = true;
+
+        void Reset(object? closed, RoutedEventArgs args)
+        {
+            menu.Closed -= Reset;
+            menu.Placement = PlacementMode.MousePoint;
+        }
+    }
+
+    private void SelectOnly(ConnectionProfile profile)
+    {
+        ConnectionsList.UnselectAll();
+        ConnectionsList.SelectedItem = profile;
+    }
+
+    /// <summary>Home's order: by name, whatever the group.</summary>
+    private sealed class NameOrderComparer : IComparer
+    {
+        public static readonly NameOrderComparer Instance = new();
+
+        public int Compare(object? x, object? y) =>
+            string.Compare((x as ConnectionProfile)?.Name, (y as ConnectionProfile)?.Name, StringComparison.CurrentCultureIgnoreCase);
+    }
+}

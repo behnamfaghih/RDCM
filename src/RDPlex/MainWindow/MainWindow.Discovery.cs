@@ -124,7 +124,7 @@ public partial class MainWindow
         try
         {
             SearchBox.Text = view.Search;
-            var modeChanged = _listMode != view.Mode;
+            var modeChanged = _listMode != view.Mode || _groupFilter is not null;
             SetListMode(view.Mode);
             if (!modeChanged) RefreshProfileView();
         }
@@ -142,7 +142,7 @@ public partial class MainWindow
         if (_activeSavedView is not null)
         {
             _activeSavedView = null;
-            var modeChanged = _listMode != ConnectionListMode.All;
+            var modeChanged = _listMode != ConnectionListMode.All || _groupFilter is not null;
             _activatingSavedView = true;
             try
             {
