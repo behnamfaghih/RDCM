@@ -1,4 +1,4 @@
-name: RDCM Microsoft Store submission (optional)
+name: RDPlex Microsoft Store submission (optional)
 
 # Optional, and idle until the owner sets it up (docs/STORE-SUBMISSION.md, "Automatic submissions"). When a GitHub release
 # (not a prerelease) is published, builds the Store upload package for its tag (.github/scripts/New-RdcmMsix.ps1, the identity from the
@@ -112,6 +112,6 @@ jobs:
         if: always() && steps.build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: rdcm-store-submission-${{ github.run_id }}
+          name: rdplex-store-submission-${{ github.run_id }}
           path: ${{ runner.temp }}/msix-store/
           retention-days: 30

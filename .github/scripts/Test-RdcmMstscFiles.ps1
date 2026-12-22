@@ -301,4 +301,4 @@ foreach ($connection in $report.connections) {
     if ($connection.file -like 'gateway*' -and @($connection.gatewayEvents) -notcontains 302) { $failed += "$($connection.file): not through the RD Gateway" }
 }
 if ($failed.Count -gt 0) { $failed | ForEach-Object { Write-Host "FAIL $_" }; exit 1 }
-Write-Host "PASS mstsc opened and connected every file RDCM exported."
+Write-Host "PASS mstsc opened and connected every file RDPlex exported."

@@ -52,8 +52,8 @@
       <_UnexpectedFile Include="@(_PublishedName)" Exclude="@(RdcmShippedFile)" />
       <_MissingFile Include="@(RdcmShippedFile)" Exclude="@(_PublishedName)" />
     </ItemGroup>
-    <Error Condition="'@(_UnexpectedFile)' != ''" Text="Unreviewed file(s) in the RDCM publish output: @(_UnexpectedFile). Add them to RdcmShippedFile and Package.wxs, or remove them." />
-    <Error Condition="'@(_MissingFile)' != ''" Text="Expected file(s) missing from the RDCM publish output: @(_MissingFile)." />
+    <Error Condition="'@(_UnexpectedFile)' != ''" Text="Unreviewed file(s) in the RDPlex publish output: @(_UnexpectedFile). Add them to RdcmShippedFile and Package.wxs, or remove them." />
+    <Error Condition="'@(_MissingFile)' != ''" Text="Expected file(s) missing from the RDPlex publish output: @(_MissingFile)." />
     <!--
       Published files keep their build timestamps, which can be older than the last package (for example after a signed
       build). Marking them as new makes every build package exactly what was just published.

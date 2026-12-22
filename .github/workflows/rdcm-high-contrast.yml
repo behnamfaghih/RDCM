@@ -1,4 +1,4 @@
-name: RDCM genuine High Contrast (opt-in)
+name: RDPlex genuine High Contrast (opt-in)
 
 # Intended location: .github/workflows/rdcm-high-contrast.yml (script: .github/scripts/Test-RdcmHighContrast.ps1).
 # It turns on Windows High Contrast in the hosted runner's own session (SPI_SETHIGHCONTRAST with SPIF_SENDCHANGE,
@@ -81,7 +81,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rdcm-high-contrast-${{ github.run_id }}-${{ github.run_attempt }}-${{ strategy.job-index }}
+          name: rdplex-high-contrast-${{ github.run_id }}-${{ github.run_attempt }}-${{ strategy.job-index }}
           path: ${{ runner.temp }}/rdcm-high-contrast-${{ github.run_id }}-${{ github.run_attempt }}/
           if-no-files-found: warn
           retention-days: 14

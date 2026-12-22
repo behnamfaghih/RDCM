@@ -40,17 +40,19 @@ With these answers the expected result is the lowest rating in each region (for 
 
 ## Submission options and restricted capability
 
-Partner Center asks why the package declares `runFullTrust`. Paste:
+Partner Center asks why the package declares `runFullTrust`. It keeps at most 500 characters and cuts the rest (a check in the test runner counts them). Paste, as entered for the 2.5.0 update:
 
 ```text
-RDPlex is a WPF desktop (Win32) application that hosts the Windows Remote Desktop ActiveX control (mstscax.dll) in its own window to show Remote Desktop sessions in tabs. It needs full trust as a desktop application. It runs without administrator rights, writes only to the user's own profile (the .rdcm folder) and to files the user chooses, such as exports and backups, starts no other programs except File Explorer to show its log folder when asked, and connects only to the Remote Desktop computers the user opens (and sends a Wake-on-LAN packet on the local network when the user asks). It has no services, drivers or background tasks.
+RDPlex (formerly RDCM) is a WPF desktop (Win32) app that hosts the Windows Remote Desktop ActiveX control (mstscax.dll) to show Remote Desktop sessions in tabs, so it needs full trust. It runs without administrator rights, writes only to the user's own profile (the .rdcm folder) and to files the user chooses, starts only File Explorer when asked, and connects only to the computers and RD Gateways the user opens, plus Wake-on-LAN packets the user sends.
 ```
 
 ## Notes for certification
 
-Paste into **Submission options > Notes for certification**:
+Paste into **Submission options > Notes for certification**. The first paragraph was entered for the 2.5.0 update, the one that renamed the app; a later submission can leave it out:
 
 ```text
+This update renames the app from RDCM to RDPlex, a name reserved for this app. The package identity and the user's data folder are unchanged.
+
 No account or sign-in is needed to use RDPlex.
 
 To try it without a Remote Desktop host: choose New connection (Ctrl+N), type a name such as test.example.com and save. Double-click the connection: a tab opens, tries to connect and then shows what went wrong, with Check connection and Reconnect when available. Other features need no host: search, Go to... (Ctrl+Shift+P), environment labels, import of .rdp files, Add several connections (for example web[01-03].example.com), Check workspace and the F1 shortcut list.

@@ -50,8 +50,8 @@ public static class DemoMode
     ];
 
     /// <summary>
-    /// Eight fictional connections with hosts under <c>rdcm.example</c>: the screenshot data set of 1.x, kept as it was. The
-    /// README screenshots now use the larger set in docs/screenshots/demo-profiles.json.
+    /// Eight fictional connections with hosts under <c>rdplex.example</c>: the screenshot data set of 1.x, kept as it was
+    /// apart from the domain. The README screenshots now use the larger set in docs/screenshots/demo-profiles.json.
     /// </summary>
     public static List<ConnectionProfile> Profiles() =>
     [
@@ -69,7 +69,7 @@ public static class DemoMode
     {
         Id = Guid.Parse(id),
         Name = name,
-        Host = $"{host}.rdcm.example",
+        Host = $"{host}.rdplex.example",
         Port = 3389,
         Username = @"EXAMPLE\demo.admin",
         Group = group,

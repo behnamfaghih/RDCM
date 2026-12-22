@@ -1,4 +1,4 @@
-name: RDCM display scale (opt-in)
+name: RDPlex display scale (opt-in)
 
 # PLAN L5, hosted runner part. Sets the runner's single display to 1920x1080 and each scale in turn with
 # .github/scripts/Set-RdcmDisplayScale.ps1 (display-configuration API, read back with GetDpiForMonitor), then runs the full
@@ -76,7 +76,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rdcm-display-scale-${{ github.run_id }}-${{ github.run_attempt }}
+          name: rdplex-display-scale-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/rdcm-display-scale/
           if-no-files-found: warn
           retention-days: 14

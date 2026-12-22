@@ -248,7 +248,7 @@ internal static class ReadmeChecks
                name.EndsWith(".example.net", StringComparison.Ordinal) || name.EndsWith(".test", StringComparison.Ordinal);
     }
 
-    private static string RepositoryRoot()
+    internal static string RepositoryRoot()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {

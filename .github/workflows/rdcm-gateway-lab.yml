@@ -1,4 +1,4 @@
-name: RDCM RD Gateway lab (opt-in)
+name: RDPlex RD Gateway lab (opt-in)
 
 # B13: a disposable GitHub-hosted Windows Server runner becomes its own Remote Desktop host
 # (.github/scripts/Initialize-RdcmLiveLab.ps1: a throwaway account, its sign-in in Windows Credential Manager as a domain
@@ -62,7 +62,7 @@ jobs:
         shell: powershell
         run: ./.github/scripts/Initialize-RdcmGatewayLab.ps1 -LogRoot $env:LAB_LOG -ConfirmDisposableRunner
 
-      - name: RDCM connects through the gateway, then directly (b13)
+      - name: RDPlex connects through the gateway, then directly (b13)
         id: b13
         if: steps.gateway.outcome == 'success'
         timeout-minutes: 10
@@ -84,6 +84,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rdcm-gateway-lab-${{ github.run_id }}-${{ github.run_attempt }}
+          name: rdplex-gateway-lab-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ env.LAB_LOG }}
           if-no-files-found: warn

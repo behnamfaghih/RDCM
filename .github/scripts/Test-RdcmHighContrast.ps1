@@ -336,7 +336,7 @@ internal static class Program
             Signal("ready-for-off");
             string fixedPalette = null;
             if (WaitUntil(() => !SystemParameters.HighContrast && MatchesFixedPalette(app, out fixedPalette)))
-                Pass($"live off: RDCM switched to its {fixedPalette} palette without restart");
+                Pass($"live off: RDPlex switched to its {fixedPalette} palette without restart");
             else
             {
                 Fail($"LIVE_OFF: HighContrast={SystemParameters.HighContrast}; resources match neither the Light nor the Dark palette");
@@ -345,7 +345,7 @@ internal static class Program
 
             Signal("ready-for-on");
             if (WaitUntil(() => SystemParameters.HighContrast && SystemColoursMatch(expected) && HighContrastMismatches(app).Count == 0))
-                Pass("live on: RDCM returned to live Windows system colours without restart");
+                Pass("live on: RDPlex returned to live Windows system colours without restart");
             else
             {
                 var detail = HighContrastMismatches(app);
@@ -553,7 +553,7 @@ internal static class Program
     if (-not (Test-Path -LiteralPath $testsProject)) { throw "BUILD: $testsProject not found" }
     $testsOut = Join-Path $probeDir 'tests'
     & dotnet build $testsProject -c Release --nologo -o $testsOut *> (Join-Path $LogRoot 'tests-build.log')
-    if ($LASTEXITCODE -ne 0) { throw "BUILD: RDCM.Tests build failed ($LASTEXITCODE); see tests-build.log" }
+    if ($LASTEXITCODE -ne 0) { throw "BUILD: RDPlex.Tests build failed ($LASTEXITCODE); see tests-build.log" }
     $testsExe = Join-Path $testsOut 'RDPlex.Tests.exe'
     if (-not (Test-Path -LiteralPath $testsExe)) { throw "BUILD: $testsExe not found" }
     $dirty = git -C $repo status --porcelain --untracked-files=no
@@ -627,12 +627,12 @@ internal static class Program
         if (-not $offSent -and (Test-Path -LiteralPath (Join-Path $signals 'ready-for-off'))) {
             [RdcmHcNative]::Set([uint32]($initial.Flags - ($initial.Flags -band 1)), $Scheme)
             $offSent = $true
-            Step "OS: High Contrast turned off while RDCM ran (flags 0x$('{0:X}' -f [RdcmHcNative]::Get().Flags))"
+            Step "OS: High Contrast turned off while RDPlex ran (flags 0x$('{0:X}' -f [RdcmHcNative]::Get().Flags))"
         }
         elseif ($offSent -and -not $onSent -and (Test-Path -LiteralPath (Join-Path $signals 'ready-for-on'))) {
             [RdcmHcNative]::Set([uint32]($initial.Flags -bor 1), $Scheme)
             $onSent = $true
-            Step "OS: High Contrast turned on again while RDCM ran (flags 0x$('{0:X}' -f [RdcmHcNative]::Get().Flags))"
+            Step "OS: High Contrast turned on again while RDPlex ran (flags 0x$('{0:X}' -f [RdcmHcNative]::Get().Flags))"
         }
         Start-Sleep -Milliseconds 200
     }
@@ -735,7 +735,7 @@ finally {
     $summary | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $LogRoot 'summary.json') -Encoding utf8
     if ($env:GITHUB_STEP_SUMMARY) {
         @(
-            "## RDCM genuine High Contrast: $($summary.result)"
+            "## RDPlex genuine High Contrast: $($summary.result)"
             "Image $($summary.imageOS) $($summary.imageVersion), $($summary.osVersion), session $($summary.sessionId). Restore: $($summary.restore)."
             if ($summary.Contains('error')) { "Error: $($summary.error)" }
             if ($summary.Contains('restoreResidualInformational')) { "Informational residual: $($summary.restoreResidualInformational)" }

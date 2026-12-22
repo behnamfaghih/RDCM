@@ -12,7 +12,7 @@ Everything Partner Center asks for, ready to paste or upload. The steps are in [
 
 ## Where the pictures come from
 
-- **Screenshots:** the README screenshot tour at the Store size: **Actions > RDCM screenshots (manual) > Run workflow**, size **store** (`rdcm-screenshots.yml`, `New-RdcmScreenshots.ps1 -Store`, `RDPlex.Tests --store-screenshots`). It runs on a disposable GitHub-hosted runner at 100 % scale with the fictional demo data set (`docs/screenshots/demo-profiles.json`) and captures RDPlex's own window only, never a remote desktop. The run produces 20 pictures (10 surfaces, dark and light); 10 are kept here. Run 50580997901 made the current set.
+- **Screenshots:** the README screenshot tour at the Store size: **Actions > RDPlex screenshots (manual) > Run workflow**, size **store** (`rdcm-screenshots.yml`, `New-RdcmScreenshots.ps1 -Store`, `RDPlex.Tests --store-screenshots`). It runs on a disposable GitHub-hosted runner at 100 % scale with the fictional demo data set (`docs/screenshots/demo-profiles.json`) and captures RDPlex's own window only, never a remote desktop. The run produces 20 pictures (10 surfaces, dark and light); 10 are kept here. Run 50580997901 made the current set.
 - **Logos:** `.github/scripts/New-RdcmStoreImages.ps1 -StoreDir store/logos` redraws the shapes of `Assets/RDCM.ico` at each size and fails if the drawing drifts from the icon. The package's own tile and Start menu images come from the same script when the package is built.
 
 Regenerate both before each Store update that changes what a screenshot shows, as for the README.
