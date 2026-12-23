@@ -51,6 +51,8 @@ internal static partial class LiveScenarioChecks
                     result.Fail($"{clipboard}: saved {kept}, connected with {connected}, reconnected with {again}; expected {expected}");
                     return;
                 }
+                // With an open session the editor asks whether to reconnect it.
+                CloseTab(lab, tab);
             }
             result.Pass("the clipboard blocked and then allowed in the editor was saved, was there after a restart, and reached the control of the connected session and the fresh control after a reconnect; drives, printers and the microphone stayed blocked");
         }
@@ -71,6 +73,9 @@ internal static partial class LiveScenarioChecks
             ((Button)dialog.FindName("SaveProfileButton")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         });
     }
+
+    private static void CloseTab(Lab lab, WorkspaceTab tab) =>
+        typeof(MainWindow).GetMethod("CloseTab", NonPublicInstance, [typeof(WorkspaceTab), typeof(bool)])!.Invoke(lab.Window, [tab, false]);
 
     private static string SharingOf(WorkspaceTab tab)
     {
@@ -128,7 +133,7 @@ internal static partial class LiveScenarioChecks
             LiveLabChecks.Enter($"window-end: {how}", TimeSpan.FromSeconds(90));
             if (byTab)
             {
-                typeof(MainWindow).GetMethod("CloseTab", NonPublicInstance, [typeof(WorkspaceTab), typeof(bool)])!.Invoke(lab.Window, [tab, false]);
+                CloseTab(lab, tab);
             }
             else
             {
