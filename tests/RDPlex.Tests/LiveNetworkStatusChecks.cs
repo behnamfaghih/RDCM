@@ -229,12 +229,7 @@ internal static partial class LiveScenarioChecks
         {
             using var link = new LiveSlowLink(host, 3389);
             link.Set(delay, rate, held: false);
-            LiveLabChecks.Enter($"nq-slow: {label}, timing the link", TimeSpan.FromSeconds(30));
-            // One small exchange with the listener through the same relay, to show that it does what it says.
-            var probe = link.TimeOneExchangeAsync();
-            LiveLabChecks.PumpUntil(() => probe.IsCompleted, TimeSpan.FromSeconds(20));
-            result.Note($"{label}: one exchange through the relay", probe.IsCompletedSuccessfully
-                ? string.Create(CultureInfo.InvariantCulture, $"{probe.Result.TotalMilliseconds:0} ms") : "no answer");
+            NoteExchange(link, label, result);
             counts.Add(MeasureBareControl(label, folder, host, link.Port, user, null, null, result, (log, session) =>
             {
                 LabRemoteWindow.Start(user);
@@ -247,6 +242,16 @@ internal static partial class LiveScenarioChecks
             }));
         }
         ConcludeBareControl(result, counts);
+    }
+
+    /// <summary>One small exchange with the listener through the same relay, to show that it does what it says.</summary>
+    private static void NoteExchange(LiveSlowLink link, string label, ScenarioResult result)
+    {
+        LiveLabChecks.Enter($"nq: {label}, timing the link", TimeSpan.FromSeconds(30));
+        var exchange = link.TimeOneExchangeAsync();
+        LiveLabChecks.PumpUntil(() => exchange.IsCompleted, TimeSpan.FromSeconds(20));
+        result.Note($"{label}: one exchange through the relay", exchange.IsCompletedSuccessfully
+            ? string.Create(CultureInfo.InvariantCulture, $"{exchange.Result.TotalMilliseconds:0} ms") : "no answer");
     }
 
     private const string HostedLabOnly = "hosted lab only: the slowed link stands in front of the runner's own listener";
@@ -274,14 +279,15 @@ internal static partial class LiveScenarioChecks
         {
             foreach (var (phase, seconds, delay, rate, held) in new[]
                      {
-                         ("1 ordinary", 40, 0, 0, false), ("2 round trip +300 ms", 50, 150, 0, false), ("3 ordinary again", 40, 0, 0, false),
-                         ("4 limited to 400 kbit/s", 50, 0, 400, false), ("5 ordinary again", 40, 0, 0, false),
+                         ("1 ordinary", 40, 0, 0, false), ("2 round trip +300 ms", 240, 150, 0, false), ("3 ordinary again", 40, 0, 0, false),
+                         ("4 limited to 400 kbit/s", 120, 0, 400, false), ("5 ordinary again", 40, 0, 0, false),
                          ("6 held for 10 s", 10, 0, 0, true), ("7 ordinary again", 40, 0, 0, false),
                          ("8 round trip +800 ms at 200 kbit/s", 50, 400, 200, false), ("9 ordinary again", 40, 0, 0, false)
                      })
             {
                 var bytes = link.BytesToClient;
                 link.Set(delay, rate, held);
+                if (!held) NoteExchange(link, phase, result);
                 Measure(log, phase, TimeSpan.FromSeconds(seconds), tab.Session.Handle, move: true, result);
                 result.Note($"{phase}: carried", string.Create(CultureInfo.InvariantCulture,
                     $"{(link.BytesToClient - bytes) * 8 / 1000 / seconds} kbit/s to RDPlex; session {tab.Session.Snapshot.State}"));
