@@ -34,6 +34,10 @@ internal static partial class LiveScenarioChecks
         var mainMonitor = monitors.OrderBy(monitor => Distance(monitor, window)).First();
         var other = monitors.FirstOrDefault(monitor => monitor != mainMonitor) ?? mainMonitor;
         result.Note("monitors", string.Join("; ", monitors.Select(monitor => $"{monitor.Bounds.Width}x{monitor.Bounds.Height} at {monitor.Dpi.Percent}%")));
+        // RDPlex is the program in use from here on. Windows lets no program in the background bring its window forward, and
+        // a scenario that runs alone starts there.
+        ClickSession(tab);
+        result.Note("before the moves", DescribeKeyboard(window, tab.Session));
         var (handles0, gdi0, user0) = SpikeResources();
         var updates0 = display.UpdatesSent;
         var problems = new List<string>();
@@ -55,8 +59,7 @@ internal static partial class LiveScenarioChecks
                 Math.Min(1200, target.WorkArea.Width - 80), Math.Min(800, target.WorkArea.Height - 80), 0x0014); // NOZORDER | NOACTIVATE
             LiveLabChecks.Pump(TimeSpan.FromSeconds(4));
             var keyboardOnMove = SessionHasKeyboard(tab.Session);
-            SyntheticInput.ClickCenterOf(tab.Session.Handle);
-            var keyboard = LiveLabChecks.PumpUntil(() => SessionHasKeyboard(tab.Session), TimeSpan.FromSeconds(3));
+            var keyboard = ClickSession(tab);
             var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(separate).PixelsPerDip * 100;
             var outState = $"{tab.Session.Snapshot.State}, same control {tab.Session.Handle == control}, in the separate window " +
                            $"{Win.IsInside(separateHandle, tab.Session.Handle)}, keyboard after the move {keyboardOnMove}, after a click {keyboard}, window at {dpi:0}%, " +
@@ -74,8 +77,7 @@ internal static partial class LiveScenarioChecks
             LiveLabChecks.Pump(TimeSpan.FromSeconds(4));
             var mainHandle = new WindowInteropHelper(window).Handle;
             var keyboardBackOnMove = SessionHasKeyboard(tab.Session);
-            SyntheticInput.ClickCenterOf(tab.Session.Handle);
-            var keyboardBack = LiveLabChecks.PumpUntil(() => SessionHasKeyboard(tab.Session), TimeSpan.FromSeconds(3));
+            var keyboardBack = ClickSession(tab);
             var backState = $"{tab.Session.Snapshot.State}, same control {tab.Session.Handle == control}, in the main window " +
                             $"{Win.IsInside(mainHandle, tab.Session.Handle)}, keyboard after the move {keyboardBackOnMove}, after a click {keyboardBack}, updates {display.UpdatesSent - updates0}";
             result.Note($"round {round} back", backState);
@@ -106,17 +108,25 @@ internal static partial class LiveScenarioChecks
     }
 
     /// <summary>
+    /// Clicks the remote desktop and waits until it has the keyboard and the click has surely arrived: when the session had the
+    /// keyboard before, the click is still on its way, and it would bring the session's window back in front of the next one.
+    /// </summary>
+    private static bool ClickSession(WorkspaceTab tab)
+    {
+        SyntheticInput.ClickCenterOf(tab.Session.Handle);
+        LiveLabChecks.PumpUntil(() => SessionHasKeyboard(tab.Session), TimeSpan.FromSeconds(3));
+        LiveLabChecks.Pump(TimeSpan.FromMilliseconds(500));
+        return SessionHasKeyboard(tab.Session);
+    }
+
+    /// <summary>
     /// Another window is used for a moment, then the session's again: the session gets the keyboard back, also when the last
     /// element its window remembers is a button that is hidden by now, as Reconnect is once it has connected.
     /// </summary>
     private static void LeaveAndReturn(Window used, WorkspaceTab tab, string where, ScenarioResult result, List<string> problems)
     {
         System.Windows.Input.FocusManager.SetFocusedElement(used, tab.View!.PanelPrimaryButton);
-        SyntheticInput.ClickCenterOf(tab.Session.Handle);
-        var before = LiveLabChecks.PumpUntil(() => SessionHasKeyboard(tab.Session), TimeSpan.FromSeconds(3));
-        // The session had the keyboard from an earlier click already, so this one may still be on its way, and it would bring
-        // the session's window back in front of the next one.
-        LiveLabChecks.Pump(TimeSpan.FromMilliseconds(500));
+        var before = ClickSession(tab);
         var remembered = System.Windows.Input.FocusManager.GetFocusedElement(used)?.GetType().Name ?? "nothing";
         var text = new System.Windows.Controls.TextBox();
         var note = new Window { Content = text, Width = 240, Height = 120, Left = used.Left, Top = used.Top, ShowInTaskbar = false };
