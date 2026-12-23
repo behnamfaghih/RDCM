@@ -302,8 +302,9 @@ internal static class FourthReviewChecks
                 foreach (var part in parts)
                     if (!text.Text.Contains(part, StringComparison.OrdinalIgnoreCase) || !AutomationProperties.GetName(text).Contains(part, StringComparison.OrdinalIgnoreCase)) failed.Add($"a backup's page doesn't say \"{part}\" ({text.Text})");
             }
-            // WorkspaceBackupChecks.EveryFieldIsKept holds the list of what's left out; a template is whole since 2.8.
-            Says(included, "theme", "row density", "whether the list is shown", "collapsed groups", "pinned views", "asks about Production", "reopens sessions");
+            // WorkspaceBackupChecks.EveryFieldIsKept holds the list of what's left out; a template is whole since 2.8, and so
+            // are the three choices on Settings' Connections page, which are named together.
+            Says(included, "theme", "row density", "whether the list is shown", "collapsed groups", "pinned views", "your choices on the Connections page of Settings");
             Says(excluded, "recent history", "open sessions", "window sizes and positions", "recovery points", "diagnostic log");
             if (excluded.Text.Contains("template", StringComparison.OrdinalIgnoreCase)) failed.Add($"a backup's page says that something of a template is left out ({excluded.Text})");
         }
