@@ -24,4 +24,4 @@ body:
     id: rdcm-version
     attributes:
       label: RDPlex version you use
-      placeholder: "2.7.0"
+      placeholder: "2.8.0"
