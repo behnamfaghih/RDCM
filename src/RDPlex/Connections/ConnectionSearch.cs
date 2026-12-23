@@ -25,6 +25,8 @@ public sealed class SearchQuery
 
     public IReadOnlyList<string> Terms => _terms;
     public string? Error { get; }
+    /// <summary>What a filter takes, when its value isn't one of them and is looked for as ordinary text.</summary>
+    public string? Hint { get; private init; }
     public bool HasFilters => _filters.Length > 0;
     public bool UsesFavourites { get; }
     public bool UsesRecents { get; }
@@ -42,6 +44,7 @@ public sealed class SearchQuery
 
         var terms = new List<string>();
         var filters = new List<Filter>();
+        string? hint = null;
         var index = 0;
         while (index < text.Length)
         {
@@ -61,19 +64,23 @@ public sealed class SearchQuery
                 if (value.Length != 0) terms.Add(value);
                 continue;
             }
+            if (field == Field.Environment)
+            {
+                // I6: up to 2.7 env: was ordinary text, and saved views may hold any. What names no environment still is.
+                if (EnvironmentNamed(value) is { } environment) filters.Add(new(field, environment, 0, false));
+                else
+                {
+                    terms.Add(text[start..(start + 4)] + value);
+                    hint = "The env filter takes production, staging, test, development or none.";
+                }
+                continue;
+            }
             if (string.IsNullOrWhiteSpace(value)) return Invalid("Enter a value after the filter name.");
 
             var port = 0;
             var flag = false;
             if (field == Field.Tag && !ProfileTags.TryNormalizeName(value, out value))
                 return Invalid("Enter a valid value for the tag filter.");
-            if (field == Field.Environment)
-            {
-                // I6: the start of a name is enough, so the list narrows while it's typed. No two start alike.
-                if (ProfileEnvironment.Choices.FirstOrDefault(name => name.StartsWith(value.Trim(), StringComparison.OrdinalIgnoreCase)) is not { } environment)
-                    return Invalid("Use production, staging, test, development or none for the env filter.");
-                value = environment;
-            }
             if (field == Field.Port && (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out port) ||
                 port is < 1 or > 65535))
                 return Invalid("Enter a port between 1 and 65535 for the port filter.");
@@ -81,8 +88,16 @@ public sealed class SearchQuery
                 return Invalid("Use true or false for favourite and recent filters.");
             filters.Add(new(field, value, port, flag));
         }
-        return new([.. terms], [.. filters], null);
+        return new([.. terms], [.. filters], null) { Hint = hint };
     }
+
+    /// <summary>The start of a name is enough, so the list narrows while it's typed. No two start alike.</summary>
+    private static string? EnvironmentNamed(string text) => string.IsNullOrWhiteSpace(text) ? null :
+        ProfileEnvironment.Choices.FirstOrDefault(name => name.StartsWith(text.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>A tag such as env:production, which the same words found up to 2.7.</summary>
+    private static bool IsEnvironmentTag(string tag, string environment) =>
+        tag.StartsWith("env:", StringComparison.OrdinalIgnoreCase) && EnvironmentNamed(tag[4..]) == environment;
 
     private static SearchQuery Invalid(string message) => new([], [], message);
 
@@ -128,7 +143,8 @@ public sealed class SearchQuery
                 Field.Tag => ProfileTags.Contains(tags, filter.Value),
                 // A9: a group matches its children too; flat names still need the whole name.
                 Field.Group => GroupPath.IsWithin(group, filter.Value),
-                Field.Environment => ProfileEnvironment.ToChoice(ProfileEnvironment.Normalize(environment)) == filter.Value,
+                Field.Environment => ProfileEnvironment.ToChoice(ProfileEnvironment.Normalize(environment)) == filter.Value ||
+                    tags?.Any(tag => IsEnvironmentTag(tag, filter.Value)) == true,
                 Field.Favourite => favourite == filter.Flag,
                 Field.Recent => recent == filter.Flag,
                 Field.Host => host.Contains(filter.Value, StringComparison.OrdinalIgnoreCase),

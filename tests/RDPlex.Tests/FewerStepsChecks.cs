@@ -26,7 +26,7 @@ internal static class FewerStepsChecks
 
     public static void RunAll(Action<string, Action> run)
     {
-        run("search I6: env: finds an environment by its name or the start of it, env:none those without one, and anything else says what it takes", EnvironmentQuery);
+        run("search I6: env: finds an environment by its name or the start of it and env:none those without one; anything else stays ordinary text, so views saved by earlier versions still open", EnvironmentQuery);
         run("settings I3: the last backup's date is saved only once there is one, and says today, yesterday or the date", LastBackupSetting);
     }
 
@@ -53,9 +53,26 @@ internal static class FewerStepsChecks
                  })
             Check(Found(search) == expected, $"“{search}” finds {expected} (found {Found(search)})");
         Check(SearchQuery.Parse("env:prod") is { HasFilters: true, Error: null, Terms.Count: 0 }, "env: is a filter, not a word to look for");
-        Check(SearchQuery.Parse("env:moon").Error is { } error && error.Contains("production", StringComparison.Ordinal) && error.Contains("none", StringComparison.Ordinal),
-            $"an unknown environment says what the filter takes ({SearchQuery.Parse("env:moon").Error})");
-        Check(SearchQuery.Parse("env:").Error == SearchQuery.Parse("tag:").Error, "an empty filter says so, as the others do");
+        // Up to 2.7 env: was ordinary text, so a saved view may hold any of these.
+        foreach (var (search, term) in new[] { ("env:uat", "env:uat"), ("env:", "env:"), ("Env:\"blue green\"", "Env:blue green"), ("env:\"\"", "env:") })
+            Check(SearchQuery.Parse(search) is { Error: null, HasFilters: false } text && text.Terms.SequenceEqual([term]) && text.Hint is { } hint &&
+                  hint.Contains("production", StringComparison.Ordinal) && hint.Contains("none", StringComparison.Ordinal), $"“{search}” is text, with a hint at what env: takes ({SearchQuery.Parse(search).Hint})");
+        Check(SearchQuery.Parse("env:prod").Hint is null && SearchQuery.Parse("web").Hint is null, "no hint where none is needed");
+        ConnectionProfile Tagged(string tag) => new() { Name = "Server", Host = "server.example.test", Tags = [tag] };
+        Check(ConnectionSearch.Matches(SearchQuery.Parse("env:uat"), Tagged("env:uat")) && ConnectionSearch.Matches(SearchQuery.Parse("env:production"), Tagged("env:production")) &&
+              ConnectionSearch.Matches(SearchQuery.Parse("env:prod"), Tagged("env:production")) && !ConnectionSearch.Matches(SearchQuery.Parse("env:test"), Tagged("env:production")) &&
+              !ConnectionSearch.Matches(SearchQuery.Parse("env:prod"), Tagged("env:")), "a tag written that way is still found");
+
+        var folder = Directory.CreateTempSubdirectory("rdplex-env-view-");
+        try
+        {
+            // The words are put in afterwards, as 2.7 saved them: this version has to read them, or every saved view would be gone.
+            var path = Path.Combine(folder.FullName, "savedviews.json");
+            new SavedViewStore(path).Save([new(Guid.NewGuid(), "Acceptance", "first-text", ConnectionListMode.All), new(Guid.NewGuid(), "Half typed", "second-text", ConnectionListMode.All)]);
+            File.WriteAllText(path, File.ReadAllText(path).Replace("first-text", "env:uat", StringComparison.Ordinal).Replace("second-text", "env:", StringComparison.Ordinal));
+            Check(new SavedViewStore(path).Load().Select(view => view.Search).SequenceEqual(["env:uat", "env:"]), "a file with such views still opens");
+        }
+        finally { folder.Delete(recursive: true); }
     }
 
     private static void LastBackupSetting()
@@ -104,6 +121,15 @@ internal static class FewerStepsChecks
         Check(name.Text == "", "without a computer there is no name to follow");
         host.Text = "db.example.test";
         Check(name.Text == "db.example.test", "and with one there is again");
+
+        // Tab from the computer to the name: what is typed there takes the filled name's place.
+        name.RaiseEvent(new RoutedEventArgs(UIElement.GotFocusEvent));
+        Check(name.SelectedText == "db.example.test", $"a filled name is selected when the box gets the keyboard ({name.SelectedText})");
+        name.SelectedText = "Database";
+        Check(name.Text == "Database", $"typing replaces it ({name.Text})");
+        name.Select(0, 0);
+        name.RaiseEvent(new RoutedEventArgs(UIElement.GotFocusEvent));
+        Check(name.SelectedText == "", "a typed name is left alone");
 
         foreach (var (label, editor) in new[]
                  {
@@ -168,7 +194,7 @@ internal static class FewerStepsChecks
         Press(search, Key.Enter);
         HomeChecks.Idle(window);
         var row = (ListBoxItem)Focused()!;
-        Press(row, Key.Enter, repeat: true, preview: false);
+        if (!Press(row, Key.Enter, repeat: true)) Press(row, Key.Enter, repeat: true, preview: false);
         Check(asked.Count == 0, "Enter still held down doesn't connect to the row it went to");
         Press(row, Key.Enter, preview: false);
         Check(asked.SequenceEqual(["Alpha"]), "a new Enter there does");
@@ -182,6 +208,10 @@ internal static class FewerStepsChecks
         HomeChecks.Idle(window);
         Check(asked.Count == 0 && Focused() is ToggleButton { TemplatedParent: Expander } && list.SelectedItem is null,
             $"in a collapsed group Enter goes to the group and connects to nothing ({string.Join(", ", asked)}; {Focused()})");
+        var header = (ToggleButton)Focused()!;
+        if (!Press(header, Key.Enter, repeat: true)) Press(header, Key.Enter, repeat: true, preview: false);
+        HomeChecks.Idle(window);
+        Check(header.IsChecked != true, "Enter still held down doesn't open the group it went to");
         Check(status.Text.Contains("collapsed", StringComparison.Ordinal) && status.Text.Contains("Melbourne", StringComparison.Ordinal), $"and the status bar says why ({status.Text})");
         Type("");
         Press(search, Key.Down);
@@ -192,6 +222,19 @@ internal static class FewerStepsChecks
         Press(search, Key.Enter);
         Check(asked.SequenceEqual(["Delta"]), $"once the group is open Enter connects ({string.Join(", ", asked)})");
         asked.Clear();
+
+        // One that is there but below the edge of a low list comes into view first; a new Enter connects.
+        Type("delta");
+        var delta = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(list.Items[0]);
+        list.MaxHeight = delta.TranslatePoint(new System.Windows.Point(0, 2), list).Y;
+        HomeChecks.Idle(window);
+        Press(search, Key.Enter);
+        HomeChecks.Idle(window);
+        Check(asked.Count == 0 && Focused() is ListBoxItem { DataContext: ConnectionProfile { Name: "Delta" } }, $"Enter goes to a row that was out of sight and doesn't connect yet ({string.Join(", ", asked)}; {Focused()})");
+        Press((UIElement)Focused()!, Key.Enter, preview: false);
+        Check(asked.SequenceEqual(["Delta"]), "a new Enter there does");
+        asked.Clear();
+        list.ClearValue(FrameworkElement.MaxHeightProperty);
 
         // A row that has no room in the window can't be seen either.
         Type("delta");
@@ -249,12 +292,12 @@ internal static class FewerStepsChecks
         {
             var menu = (ContextMenu)window.FindName("MoreMenu");
             var item = (MenuItem)window.FindName("WorkspaceBackupMenuItem");
-            var shown = (TextBlock)window.FindName("LastBackupNote");
+            string Shown() => UiAssist.GetDetail(item) ?? "";
             var settings = (AppSettings)typeof(MainWindow).GetField("_settings", NonPublicInstance)!.GetValue(window)!;
             void OpenMenu() => typeof(MainWindow).GetMethod("UpdateCommandMenu", NonPublicInstance)!.Invoke(window, [menu]);
             OpenMenu();
-            Check(shown.Text == "No backup recorded on this PC" && AutomationProperties.GetName(item) == "Back up workspace" && AutomationProperties.GetHelpText(item) == shown.Text,
-                $"without a backup the menu says so ({shown.Text})");
+            Check(Shown() == "No backup recorded on this PC" && AutomationProperties.GetName(item) == "Back up workspace" && AutomationProperties.GetHelpText(item) == Shown(),
+                $"without a backup the menu says so ({Shown()})");
 
             string Status(WorkspaceBackupDialog dialog) => Find<TextBlock>(dialog, "BackupStatus").Text;
             WorkspaceBackupDialog Run(string? file, bool fails = false)
@@ -290,7 +333,7 @@ internal static class FewerStepsChecks
             var store = (AppSettingsStore)typeof(MainWindow).GetField("_settingsStore", NonPublicInstance)!.GetValue(window)!;
             Check(new AppSettingsStore(store.FilePath).Load().LastBackupAt == settings.LastBackupAt, "and saved at once");
             OpenMenu();
-            Check(shown.Text.StartsWith("Last backup: ", StringComparison.Ordinal) && AutomationProperties.GetHelpText(item) == shown.Text, $"the menu says when ({shown.Text})");
+            Check(Shown().StartsWith("Last backup: ", StringComparison.Ordinal) && AutomationProperties.GetHelpText(item) == Shown(), $"the menu says when ({Shown()})");
             var again = Run(null);
             Check(Status(again).Contains("Last backup: ", StringComparison.Ordinal), $"and so does the window ({Status(again)})");
             again.Close();
@@ -320,8 +363,7 @@ internal static class FewerStepsChecks
             clear.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             HomeChecks.Idle(window);
             Check(list.SelectedItems.Count == 0 && !clear.IsVisible && !count.IsVisible && filters.IsVisible, $"it clears them and the list's tools are back {where}");
-            Check(FocusManager.GetFocusedElement(window) is UIElement { IsVisible: true, IsEnabled: true } focused && focused is ListBoxItem or TextBox,
-                $"the keyboard is somewhere it can go on from {where} ({FocusManager.GetFocusedElement(window)})");
+            Check(ReferenceEquals(FocusManager.GetFocusedElement(window), Find<TextBox>(window, "SearchBox")), $"the keyboard goes to the search box {where} ({FocusManager.GetFocusedElement(window)})");
         }
     });
 
@@ -345,7 +387,7 @@ internal static class FewerStepsChecks
         var close = commands.Commands.Single(command => command.Shortcut is { Key: Key.F4, Modifiers: ModifierKeys.Control });
         Check(close.CanExecute() && !close.ShowInPalette && close.DisplayShortcut == "Ctrl+W or Ctrl+F4", $"the shortcut list has both keys for closing a tab ({close.DisplayShortcut})");
         Check(commands.Commands.Count(command => command.ShowInReference && command.DisplayShortcut?.Contains("Ctrl+W", StringComparison.Ordinal) == true) == 1 &&
-              commands.Commands.Single(command => command.ShowInReference && command.DisplayShortcut == "Ctrl+1…9").ReferenceTitle!.EndsWith("9 for the last", StringComparison.Ordinal),
+              commands.Commands.Single(command => command.ShowInReference && command.DisplayShortcut == "Ctrl+1…9").ReferenceTitle!.EndsWith("or the last", StringComparison.Ordinal),
             "in one line, and says what Ctrl+9 does");
         var before = window.Tabs.Count;
         Press(opened[7].Container, Key.F4);
@@ -363,12 +405,14 @@ internal static class FewerStepsChecks
         Check(window.Tabs.Count == before && ReferenceEquals(tabs.SelectedItem, selected), "neither key acts on a remote desktop's own keys");
     });
 
-    private static void Press(UIElement element, Key key, bool repeat = false, bool preview = true, Visual? source = null)
+    /// <summary>Raises one key event, and says whether something handled it.</summary>
+    private static bool Press(UIElement element, Key key, bool repeat = false, bool preview = true, Visual? source = null)
     {
         var press = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(source ?? element)!, 0, key)
             { RoutedEvent = preview ? UIElement.PreviewKeyDownEvent : UIElement.KeyDownEvent };
         if (repeat) typeof(KeyEventArgs).GetMethod("SetRepeat", NonPublicInstance)!.Invoke(press, [true]);
         element.RaiseEvent(press);
+        return press.Handled;
     }
 
     private static void Until(Window window, Func<bool> reached)

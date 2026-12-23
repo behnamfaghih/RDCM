@@ -36,7 +36,7 @@ Connections are stored as JSON in `%LOCALAPPDATA%\RDCM\connections.json`. They i
 
 ### Importing and adding connections
 
-**New connection** (`Ctrl+N`) needs only a **Computer**. From 2.8, **Name** is filled in from it until you type a name of your own; clear the name to follow the computer again. A saved connection, a duplicate and a saved Quick Connect session are never renamed.
+**New connection** (`Ctrl+N`) needs only a **Computer**. From 2.8, **Name** is filled in from it until you type a name of your own; clear the name to follow the computer again. If another connection already has that name, type one that tells them apart. A saved connection, a duplicate and a saved Quick Connect session are never renamed.
 
 **Import** previews additions, skipped rows, tags, and explicit resource preferences before you apply a change.
 
@@ -152,13 +152,13 @@ A connection belongs to one group and can have up to 20 tags for overlapping cla
 
 Write a group as `Parent/Child` to nest it; Home shows the groups as a tree beside the connections, and the list beside a session has a header for each group. Counts include children, and older RDCM versions show the path as one flat group name. To open several sessions at once, select the connections and choose **Connect** above the list, beside "3 selected", or press `Ctrl+Shift+Enter`. **Edit** and the **…** menu beside it act on all of them too, and **Clear selection** next to the number chooses none. To connect a whole group, choose it on Home, press `Ctrl+A` and then `Ctrl+Shift+Enter`; or, beside a session, choose **Connect to all in group** in its header's menu (right-click the header, or press `Shift+F10` or the Menu key on it). That opens the connections the group shows, its subgroups included. A tab opens for each connection that isn't open yet and the first one is shown; the status bar says how many opened. More than 10 new tabs asks first, and each Production connection still asks on its own. **Move to group…** moves one or several selected connections after a review. You can also drag connections onto a group's header: a drag that starts on a selected connection takes the whole selection, the header is outlined when the drop would move something, and the drop opens the same review. If the group you type differs from an existing one only by case or spaces around `/`, the move joins the existing group. An exact match always wins, so existing groups that differ only by case, such as `Prod` and `prod`, stay separate.
 
-Search matches tags along with the existing connection fields. Use **Filters** to add group, tag, environment, favourite, or recent filters. Press `Enter` in the search box to connect when one connection is left; when there are more, or when its row is in a collapsed group, `Enter` goes to the list instead. A Production connection still asks first. You can also type them directly. All terms and filters must match.
+Search matches tags along with the existing connection fields. Use **Filters** to add group, tag, environment, favourite, or recent filters, or type them directly. All terms and filters must match. Press `Enter` in the search box to connect when one connection is left and its row is in sight; otherwise `Enter` goes to the list, or to the collapsed group the row is in. A Production connection still asks first.
 
 | Filter | Match |
 | --- | --- |
 | `tag:"North Finance"` | Whole tag |
 | `group:"North Finance"` | Whole group and, for `Parent/Child` groups, its children |
-| `env:production` | Environment: `production`, `staging`, `test`, `development`, or `none` for connections without one. The start is enough, as in `env:prod` (from 2.8; earlier versions look for it as ordinary text) |
+| `env:production` | Environment: `production`, `staging`, `test`, `development`, or `none` for connections without one. The start is enough, as in `env:prod`. From 2.8; earlier versions look for it as ordinary text, as 2.8 does with any other word after `env:`. Tags such as `env:production` are found too |
 | `fav:true` or `fav:false` | Favourite status |
 | `recent:true` or `recent:false` | Presence in Recents |
 | `host:web` | Part of the host |

@@ -558,17 +558,10 @@
                                                   Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xE777;"
                                                   ToolTip="Review and restore a connection recovery point"
                                                   AutomationProperties.Name="Restore connections" />
-                                        <MenuItem x:Name="WorkspaceBackupMenuItem" Tag="workspace.backup"
+                                        <MenuItem x:Name="WorkspaceBackupMenuItem" Header="Back up workspace…" Tag="workspace.backup"
                                                   Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xE74E;"
                                                   ToolTip="Save connections, templates, saved views and preferences to one checked file"
-                                                  AutomationProperties.Name="Back up workspace">
-                                            <MenuItem.Header>
-                                                <StackPanel Margin="0,5">
-                                                    <TextBlock Text="Back up workspace…" />
-                                                    <TextBlock x:Name="LastBackupNote" Style="{StaticResource CaptionText}" />
-                                                </StackPanel>
-                                            </MenuItem.Header>
-                                        </MenuItem>
+                                                  AutomationProperties.Name="Back up workspace" />
                                     </ContextMenu>
                                 </Button.ContextMenu>
                             </Button>
@@ -654,6 +647,7 @@
                         DragOver="ConnectionsList_DragOver" DragLeave="ConnectionsList_DragLeave"
                         Drop="ConnectionsList_Drop"
                         MouseDoubleClick="ConnectionsList_MouseDoubleClick"
+                        PreviewKeyDown="ConnectionsList_PreviewKeyDown"
                         KeyDown="ConnectionsList_KeyDown"
                         ContextMenuOpening="ConnectionsList_ContextMenuOpening"
                         Expander.Expanded="ConnectionGroup_ExpansionChanged"

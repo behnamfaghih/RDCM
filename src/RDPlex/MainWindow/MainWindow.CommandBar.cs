@@ -75,8 +75,9 @@ public partial class MainWindow
     /// <summary>Availability, shortcuts and check marks come from the registry each time a menu opens.</summary>
     internal void UpdateCommandMenu(ContextMenu menu)
     {
-        LastBackupNote.Text = LastBackupText.For(_settings.LastBackupAt, DateTime.Now);
-        AutomationProperties.SetHelpText(WorkspaceBackupMenuItem, LastBackupNote.Text);
+        var lastBackup = LastBackupText.For(_settings.LastBackupAt, DateTime.Now);
+        UiAssist.SetDetail(WorkspaceBackupMenuItem, lastBackup);
+        AutomationProperties.SetHelpText(WorkspaceBackupMenuItem, lastBackup);
         foreach (var item in menu.Items.OfType<MenuItem>())
         {
             if (item.Tag is not string id)

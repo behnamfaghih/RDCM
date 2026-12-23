@@ -503,16 +503,18 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         return false;
     }
 
+    private void ConnectionsList_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        // I2: the Enter that came here from the search box, still held down, neither connects nor opens and closes a group.
+        if (e is { Key: Key.Enter, IsRepeat: true }) e.Handled = true;
+    }
+
     private void ConnectionsList_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None &&
             e.OriginalSource is ListBoxItem)
         {
-            if (e.IsRepeat)
-            {
-                // I2: the Enter that came here from the search box, still held down, doesn't connect too.
-            }
-            else if (SelectedProfile is { } profile)
+            if (SelectedProfile is { } profile)
             {
                 OpenTab(profile);
             }
@@ -1549,11 +1551,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         return null;
     }
 
-    /// <summary>I2: a connection's row is on screen: its group is open, and the list and the window have room for it.</summary>
+    /// <summary>I2: a connection's row is on screen now, without scrolling: its group is open, and the list and the window have room for it.</summary>
     private bool IsInView(ConnectionProfile profile)
     {
         if (CollapsedGroupOf(profile) is not null) return false;
-        ConnectionsList.ScrollIntoView(profile);
         ConnectionsList.UpdateLayout();
         if (ConnectionsList.ItemContainerGenerator.ContainerFromItem(profile) is not ListBoxItem { IsVisible: true, ActualHeight: > 0 } row) return false;
         var middle = new System.Windows.Point(row.ActualWidth / 2, row.ActualHeight / 2);
@@ -1781,7 +1782,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (!_searchQuery.IsEmpty)
         {
             ShowProfileEmptyState("\uE721", "No matching connections",
-                "Try another search or remove a filter.", "Clear search", accent: false);
+                _searchQuery.Hint ?? "Try another search or remove a filter.", "Clear search", accent: false);
         }
         else if (_listMode == ConnectionListMode.Favorites)
         {
