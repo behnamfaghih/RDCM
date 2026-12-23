@@ -4,6 +4,8 @@ The installer, upgrades and removal, the no-install ZIP, building and checking R
 
 ## Install
 
+**Recommended: the [Microsoft Store version](#microsoft-store).** It's signed by Microsoft, so SmartScreen doesn't warn about it, it needs nothing else installed, and the Store keeps it up to date. Choose the MSI below when you can't use the Store or want a new release on the day it's out.
+
 Download `RDPlex-<version>-win-x64.msi` and its matching SHA-256 checksum from the [latest GitHub release](https://github.com/behnamfaghih/RDPlex/releases/latest). The release page includes validation details for the published MSI. The current installer is **unsigned**. Releases 2.4.0 and earlier name their files `RDCM-<version>-...`.
 
 See the [RDPlex 2.7.0 notes](releases/v2.7.0.md) for the current release and the new interface, the [2.6.0 notes](releases/v2.6.0.md) for sessions in their own windows, the [2.5.0 notes](releases/v2.5.0.md) for the rename, the [RDCM 2.4.0 notes](releases/v2.4.0.md) for RD Gateway and mRemoteNG import, the [2.3.0 notes](releases/v2.3.0.md) for RDCMan import, the [2.2.0 notes](releases/v2.2.0.md) for the Microsoft Store package, the [2.1.0 notes](releases/v2.1.0.md) for working with many sessions, the [2.0.2 notes](releases/v2.0.2.md) and [2.0.1 notes](releases/v2.0.1.md) for their fixes and the [2.0.0 notes](releases/v2.0.0.md) for everything new since 1.5.3.
@@ -18,7 +20,7 @@ Requirements: 64-bit Windows 10 or 11 with the built-in Remote Desktop client (`
 
 The installer leaves all data under `%LOCALAPPDATA%\RDCM` in place, including connections, preferences, templates, and recovery points. Before upgrading, export your connections and keep a separate backup of that directory. Older RDCM versions can discard resource restrictions when saving. See the [1.2.0 upgrade and recovery notes](releases/v1.2.0.md#upgrade-and-recovery).
 
-Windows may show an Unknown Publisher or SmartScreen warning for the unsigned MSI. Compare its SHA-256 with the published checksum and keep Windows security protections enabled.
+Windows may show an Unknown Publisher or SmartScreen warning for the unsigned MSI. On Windows 11 with **Smart App Control** on, an unsigned app can be blocked, with no way to let that one app through; use the Store version there. Compare the file's SHA-256 with the published checksum and keep Windows security protections enabled. The [FAQ](FAQ.md#windows-warns-me-about-the-installer-is-it-safe) explains both, with Microsoft's own pages.
 
 ### Upgrading from RDCM
 

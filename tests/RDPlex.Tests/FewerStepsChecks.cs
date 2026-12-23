@@ -38,6 +38,62 @@ internal static class FewerStepsChecks
         run("Workspace backup I3: the menu and the window say when the last backup was made, and only a finished backup counts", LastBackup);
         run("Selection I12: Clear selection beside the number clears it, on Home and beside a session", ClearSelection);
         run("Tab keys O22: Ctrl+9 goes to the last tab and Ctrl+F4 closes one, and neither acts on keys typed in a remote desktop", TabKeys);
+        run("Session names: a session that reconnects after its connection was renamed has the new name in its tab, its page, its menu and its own window", RenamedSession);
+    }
+
+    private static void RenamedSession()
+    {
+        // Bound but not listening, so the connection is refused at once.
+        using var reserved = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp);
+        reserved.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0));
+        HomeChecks.WithWindow((window, _) =>
+        {
+            void Invoke(string method, Type[] types, params object[] arguments) =>
+                typeof(MainWindow).GetMethod(method, NonPublicInstance, types)!.Invoke(window, arguments);
+            Invoke("OpenTab", [typeof(ConnectionProfile)], window.Profiles.Single(profile => profile.Name == "Alpha"));
+            var tab = window.Tabs.Single();
+            try
+            {
+                Until(window, () => tab.Snapshot is { State: RdpSessionState.Failed or RdpSessionState.Disconnected } && !tab.Session.HasActiveSession);
+                void Rename(string name) => Invoke("ApplySnapshot", [typeof(WorkspaceTab), typeof(RdpSessionSnapshot)], tab,
+                    tab.Snapshot! with { Sequence = tab.Snapshot!.Sequence + 1, Identity = tab.Identity with { Name = name } });
+                void NowIs(string name, string before, string where)
+                {
+                    HomeChecks.Idle(window);
+                    var said = Said(tab).ToArray();
+                    var old = said.Where(text => text.Contains(before, StringComparison.Ordinal)).Distinct().ToArray();
+                    Check(old.Length == 0, $"{where}, nothing says “{before}” any more ({string.Join(" | ", old)})");
+                    Check(said.Count(text => text.Contains(name, StringComparison.Ordinal)) >= 15, $"{where}, the parts are named ({said.Count(text => text.Contains(name, StringComparison.Ordinal))})");
+                }
+                Rename("Echo");
+                NowIs("Echo", "Alpha", "in its tab");
+                ((CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(window)!).Get("session.newwindow").Execute();
+                HomeChecks.Idle(window);
+                Check(tab.SeparateWindow is not null, "the session is in its own window");
+                Rename("Foxtrot");
+                NowIs("Foxtrot", "Echo", "in its own window");
+            }
+            finally
+            {
+                Invoke("CloseTab", [typeof(WorkspaceTab), typeof(bool)], tab, false);
+                HomeChecks.Idle(window);
+            }
+        }, "127.0.0.1", ((System.Net.IPEndPoint)reserved.LocalEndPoint!).Port);
+    }
+
+    /// <summary>Everything a tab, its page, its menu and its own window say, on screen and to a screen reader.</summary>
+    private static IEnumerable<string> Said(WorkspaceTab tab)
+    {
+        var seen = new HashSet<DependencyObject>();
+        var open = new Stack<DependencyObject>(new DependencyObject?[] { tab.Container, tab.Container.Header as DependencyObject, tab.Container.Content as DependencyObject, tab.Container.ContextMenu, tab.View, tab.SeparateWindow }.OfType<DependencyObject>());
+        while (open.TryPop(out var part))
+        {
+            if (!seen.Add(part)) continue;
+            foreach (var child in LogicalTreeHelper.GetChildren(part).OfType<DependencyObject>()) open.Push(child);
+            if (part is Visual) for (var index = 0; index < VisualTreeHelper.GetChildrenCount(part); index++) open.Push(VisualTreeHelper.GetChild(part, index));
+            foreach (var text in new[] { AutomationProperties.GetName(part), AutomationProperties.GetHelpText(part), (part as FrameworkElement)?.ToolTip as string, (part as TextBlock)?.Text, (part as Window)?.Title })
+                if (!string.IsNullOrEmpty(text)) yield return text;
+        }
     }
 
     private static void EnvironmentQuery()

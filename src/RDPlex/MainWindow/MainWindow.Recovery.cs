@@ -31,10 +31,8 @@ public partial class MainWindow
         {
             return;
         }
-        var label = SessionLabel(tab);
         view.CheckConnectionButton.Click += (_, _) => CheckConnection(tab);
         view.CancelCheckButton.Click += (_, _) => CancelCheckByUser(tab);
-        AutomationProperties.SetName(view.CancelCheckButton, $"Cancel check of the connection to {label}");
         view.WaitRequested += wait =>
         {
             if (wait) StartWaiting(tab);
@@ -44,10 +42,7 @@ public partial class MainWindow
         };
         view.WakeButton.Click += (_, _) => WakeAndWait(tab);
         view.EditProfileButton.Click += (_, _) => EditTabProfile(tab);
-        AutomationProperties.SetName(view.CheckConnectionButton, $"Check connection to {label}");
-        AutomationProperties.SetName(view.WaitSwitch, $"Reconnect {label} when it's available");
-        AutomationProperties.SetName(view.WakeButton, $"Wake and reconnect {label} when it's available");
-        AutomationProperties.SetName(view.EditProfileButton, $"Edit connection {label}");
+        NameSessionControls(tab);
     }
 
     /// <summary>Applied with every snapshot: recovery lasts only while the tab stays failed.</summary>
