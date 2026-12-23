@@ -101,7 +101,7 @@ internal static partial class LiveScenarioChecks
         void KeyboardTo(System.Windows.UIElement element, string name)
         {
             element.Focus();
-            var away = LiveLabChecks.PumpUntil(() => element.IsKeyboardFocusWithin && !SessionHasKeyboard(tab.Session), TimeSpan.FromSeconds(3));
+            var away = LiveLabChecks.PumpUntil(() => element.IsKeyboardFocused && !SessionHasKeyboard(tab.Session), TimeSpan.FromSeconds(3));
             result.Note($"round {RoundFromRDPlex}, keyboard on {name} before the move", away);
             if (!away) problems.Add($"round {RoundFromRDPlex}: the keyboard didn't go to {name} before the move");
         }
