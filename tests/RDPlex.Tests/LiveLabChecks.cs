@@ -35,7 +35,7 @@ internal static class LiveLabChecks
     private static TimeSpan _phaseGrace = TimeSpan.FromSeconds(30);
 
     /// <summary>How long Environment.Exit may take before the watchdog ends the process outright.</summary>
-    private static TimeSpan _exitFallback = TimeSpan.FromSeconds(120);
+    private static TimeSpan _exitFallback = TimeSpan.FromSeconds(420);
 
     /// <summary>Undo steps for runner changes a scenario made (a stopped service, a redirected folder, a child process).
     /// The watchdog runs them before it ends a stalled run, because Environment.Exit skips every finally block.</summary>
@@ -256,12 +256,34 @@ internal static class LiveLabChecks
             File.WriteAllText(Path.Combine(outputDirectory, "stalled.txt"), report);
             Console.WriteLine($"FAIL live lab: {report}");
             Console.Out.Flush();
+            WriteNativeStacks(outputDirectory);
             RunStallCleanups();
             // Environment.Exit runs the exit handlers on this thread, and one of them may wait for the stopped thread too;
             // the fallback started above ends the process if so.
             Environment.Exit(3);
         }) { IsBackground = true, Name = "Live lab watchdog" };
         thread.Start();
+    }
+
+    /// <summary>
+    /// Hosted lab only: what every thread waits for, native frames included, from the debugger the runner image has. It only
+    /// looks (-pv) and Windows' public symbols name the frames; no memory is written to the evidence.
+    /// </summary>
+    private static void WriteNativeStacks(string outputDirectory)
+    {
+        var debugger = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Windows Kits\10\Debuggers\x64\cdb.exe");
+        if (!LabRemoteWindow.Available || !File.Exists(debugger))
+        {
+            Console.WriteLine($"NOTE no native stacks: hosted lab {LabRemoteWindow.Available}, debugger {File.Exists(debugger)}");
+            return;
+        }
+        var start = new ProcessStartInfo(debugger) { UseShellExecute = false, CreateNoWindow = true };
+        var symbols = Path.Combine(Path.GetTempPath(), "rdcm-lab-symbols");
+        foreach (var argument in new[] { "-pv", "-p", Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture), "-y", $"srv*{symbols}*https://msdl.microsoft.com/download/symbols",
+                     "-logo", Path.Combine(outputDirectory, "stalled-stacks.txt"), "-c", "~*kc 60; q" })
+            start.ArgumentList.Add(argument);
+        using var process = Process.Start(start)!;
+        if (!process.WaitForExit(TimeSpan.FromMinutes(4))) process.Kill();
     }
 
     /// <summary>
