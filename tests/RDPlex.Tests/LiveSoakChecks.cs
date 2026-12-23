@@ -445,7 +445,9 @@ internal static class LiveSoakChecks
     private static Sample Measure(Process process, int round, Stopwatch clock, int tabs, List<WeakReference> closed)
     {
         LiveLabChecks.Enter($"round {round}: measuring", TimeSpan.FromSeconds(60));
-        // Closed controls release their windows on later messages; then only what is still referenced should remain.
+        // Closed controls release their windows on later messages, and one that had just connected waits first; then only
+        // what is still referenced should remain.
+        LiveLabChecks.PumpUntil(() => SettlingControls.Count == 0, TimeSpan.FromSeconds(15));
         LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
         GC.Collect();
         GC.WaitForPendingFinalizers();

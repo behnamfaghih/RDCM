@@ -265,6 +265,16 @@ internal static class LayoutAuditMainWindow
             "a favourite's row has its star (with large text only once the window is wide enough) and the mark of its failed session " +
             $"(mark: {mark?.State ?? "none"}, star: {star.Tag} {star.Visibility}, pointer on it: {pointed}, then {failed.IsMouseOver}, keyboard in it: {failed.IsKeyboardFocusWithin})");
         Look("Home with a failed session");
+        // As with the pointer on each tab: its close button shows, also in the narrowest one.
+        var headers = HomeChecks.Descendants<TabHeaderPanel>(tabs).Where(header => header.IsVisible).ToArray();
+        Check(headers.Length > 0, "the session tabs are measured with their close buttons");
+        foreach (var header in headers) (header.IsCloseShown, header.Children[3].Opacity) = (true, 1);
+        Look("Home with the pointer on the tabs");
+        foreach (var header in headers)
+        {
+            header.ClearValue(TabHeaderPanel.IsCloseShownProperty);
+            header.Children[3].ClearValue(UIElement.OpacityProperty);
+        }
         // Go to… with the open sessions only: a longer name than its row has room for is in its tooltip.
         Invoke(window, "ShowCommandPalette", [typeof(string), typeof(bool)], "", false);
         var sessions = window.OwnedWindows.OfType<CommandPalette>().Single();

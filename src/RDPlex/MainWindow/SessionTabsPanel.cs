@@ -72,13 +72,17 @@ public sealed class SessionTabsPanel : Panel, IScrollInfo
         var before = (_viewport.Width, Step);
         var children = InternalChildren;
         var wanted = new double[children.Count];
+        var narrowest = Narrowest * TextScale.WindowFactor;
         for (var index = 0; index < children.Count; index++)
         {
             children[index].Measure(new Size(double.PositiveInfinity, available.Height));
             wanted[index] = children[index].DesiredSize.Width;
+            // With large text a state mark, a long label and the close button can need more than that together. The name
+            // can give up all of its room, they can't. One more for the whole pixels.
+            if (index > 0 && HeaderOf(children[index]) is { } header) narrowest = Math.Max(narrowest, wanted[index] - header.NameWanted + 1);
         }
         _widths = children.Count == 0 || double.IsInfinity(available.Width) ? wanted
-            : [wanted[0], .. Share(wanted[1..], available.Width - wanted[0], Narrowest * TextScale.WindowFactor).Select(OnPixel)];
+            : [wanted[0], .. Share(wanted[1..], available.Width - wanted[0], narrowest).Select(OnPixel)];
         var height = 0d;
         for (var index = 0; index < children.Count; index++)
         {
@@ -90,6 +94,14 @@ public sealed class SessionTabsPanel : Panel, IScrollInfo
         // The chosen tab stays in view in a wider or narrower window. Scrolled away by the user, it stays away.
         if (before != (_viewport.Width, Step)) _pending ??= children.OfType<TabItem>().FirstOrDefault(tab => tab.IsSelected);
         return new Size(Math.Min(extent, _viewport.Width), height);
+    }
+
+    private static TabHeaderPanel? HeaderOf(DependencyObject element)
+    {
+        if (element is TabHeaderPanel header) return header;
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(element); index++)
+            if (HeaderOf(VisualTreeHelper.GetChild(element, index)) is { } found) return found;
+        return null;
     }
 
     protected override Size ArrangeOverride(Size final)
@@ -223,13 +235,33 @@ public sealed class TabHeaderPanel : Panel
 
     public bool IsCloseShown { get => (bool)GetValue(IsCloseShownProperty); set => SetValue(IsCloseShownProperty, value); }
 
+    private double _needed;
+
+    /// <summary>The room the name asks for when the tab has no limit.</summary>
+    internal double NameWanted { get; private set; }
+
+    /// <summary>
+    /// The strip gives each tab at least the room for all but its name. A narrow tab stays as wide as it was when only that
+    /// grows (larger text, another state), so WPF wouldn't measure the strip again.
+    /// </summary>
+    private void Need(double width)
+    {
+        if (width == _needed) return;
+        _needed = width;
+        DependencyObject? parent = this;
+        while (parent is not (null or SessionTabsPanel)) parent = VisualTreeHelper.GetParent(parent);
+        (parent as SessionTabsPanel)?.InvalidateMeasure();
+    }
+
     protected override Size MeasureOverride(Size available)
     {
         var (mark, name, badge, close) = (InternalChildren[0], (FrameworkElement)InternalChildren[1], InternalChildren[2], InternalChildren[3]);
         name.MaxWidth = NameWidth;
         var unlimited = new Size(double.PositiveInfinity, available.Height);
         foreach (UIElement child in InternalChildren) child.Measure(unlimited);
+        NameWanted = name.DesiredSize.Width;
         var fixedWidth = mark.DesiredSize.Width + badge.DesiredSize.Width;
+        Need(fixedWidth + close.DesiredSize.Width);
         var all = fixedWidth + name.DesiredSize.Width + close.DesiredSize.Width;
         if (all > available.Width)
             name.Measure(new Size(Math.Max(0, available.Width - fixedWidth - (IsCloseShown ? close.DesiredSize.Width : 0)), available.Height));
