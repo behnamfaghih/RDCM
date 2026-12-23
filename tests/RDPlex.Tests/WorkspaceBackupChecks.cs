@@ -145,10 +145,10 @@ internal static partial class WorkspaceBackupChecks
         var templates = new TemplateStore(Path.Combine(fresh, "templates.json"));
         var freshSettings = settings.Load();
         var empty = WorkspaceBackupCapture.Take(profiles, settings, templates, views, profiles.Load(), views.Load(),
-            freshSettings.Appearance, false, false, [], [], [], true, false, CancellationToken.None);
+            freshSettings.Appearance, false, false, [], [], [], true, false, false, CancellationToken.None);
         Require(empty.Profiles.IsEmpty && !Directory.Exists(fresh));
         Expect<WorkspaceBackupException>(() => WorkspaceBackupCapture.Take(profiles, settings, templates, views,
-            profiles.Load(), views.Load(), freshSettings.Appearance, false, false, [], [], [], true, false, CancellationToken.None,
+            profiles.Load(), views.Load(), freshSettings.Appearance, false, false, [], [], [], true, false, false, CancellationToken.None,
             beforeSourceChecks: () =>
             {
                 Directory.CreateDirectory(fresh);
@@ -306,6 +306,6 @@ internal static partial class WorkspaceBackupChecks
         public WorkspaceBackupSnapshot Capture() => WorkspaceBackupCapture.Take(ProfileStore, SettingsStore,
             Templates, Views, [Profile], [View], Settings.Appearance, Settings.CompactConnectionList,
             Settings.SidebarCollapsed, Settings.CollapsedGroups, Settings.FavoriteProfileIds, Settings.PinnedViews ?? [],
-            Settings.ConfirmProductionConnections, Settings.ReopenSessionsAtStartup, CancellationToken.None);
+            Settings.ConfirmProductionConnections, Settings.ReopenSessionsAtStartup, Settings.ArrowKeysLeaveSession, CancellationToken.None);
     }
 }

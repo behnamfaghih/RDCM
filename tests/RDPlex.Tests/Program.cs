@@ -116,6 +116,9 @@ if (args is ["--mstsc-files", var mstscFolder])
 // The same scenarios against the owner's two test servers (D7), from the owner's PC only. Opt-in, never run by CI.
 if (args is ["--test-servers", var serverOutput, var serverChoice, .. var serverScenarios])
     return LiveTestServerChecks.Run(serverOutput, serverChoice, serverScenarios);
+// The window in the hosted lab's own remote session (LabRemoteWindow), started there by the live scenarios. Opt-in.
+if (args is ["--lab-remote-window"])
+    return LabRemoteWindow.Run();
 // The scenario watchdog's own check runs this in a child process, because the watchdog ends the process it watches.
 if (args is ["--lab-watchdog-stall", var stallFolder])
     return LiveLabChecks.StallSelfTest(stallFolder);

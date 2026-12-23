@@ -25,6 +25,7 @@ public partial class SettingsDialog : Window
     private readonly Func<string?> _openDiagnostics;
     private readonly Action<bool>? _setConfirmProduction;
     private readonly Action<bool>? _setReopenSessions;
+    private readonly Action<bool>? _setArrowKeysLeave;
     private readonly PageNavigator _pages;
     private readonly bool _ready;
 
@@ -34,10 +35,13 @@ public partial class SettingsDialog : Window
     /// <param name="setConfirmProduction">A15: applies and saves that choice; without it the option is unavailable.</param>
     /// <param name="reopenSessions">B11: whether RDCM reopens the last sessions when it starts.</param>
     /// <param name="setReopenSessions">B11: applies and saves that choice; without it the option is unavailable.</param>
+    /// <param name="arrowKeysLeave">O1: whether Ctrl+Alt+arrow keys leave a session.</param>
+    /// <param name="setArrowKeysLeave">O1: applies and saves that choice; without it the option is unavailable.</param>
     public SettingsDialog(string appearance, bool compact, Action<string> setAppearance, Action<bool> setCompact, Action<Window> showShortcuts,
         bool diagnosticLog = false, Action<bool>? setDiagnosticLog = null, Func<string?>? openDiagnostics = null,
         bool confirmProduction = true, Action<bool>? setConfirmProduction = null,
-        bool reopenSessions = false, Action<bool>? setReopenSessions = null)
+        bool reopenSessions = false, Action<bool>? setReopenSessions = null,
+        bool arrowKeysLeave = false, Action<bool>? setArrowKeysLeave = null)
     {
         _setAppearance = setAppearance;
         _setCompact = setCompact;
@@ -46,6 +50,7 @@ public partial class SettingsDialog : Window
         _openDiagnostics = openDiagnostics ?? (() => null);
         _setConfirmProduction = setConfirmProduction;
         _setReopenSessions = setReopenSessions;
+        _setArrowKeysLeave = setArrowKeysLeave;
         InitializeComponent();
         VersionText.Text = typeof(SettingsDialog).Assembly.GetName().Version?.ToString(3) ?? "";
         ThemeManager.TrackWindow(this);
@@ -62,6 +67,8 @@ public partial class SettingsDialog : Window
         ConfirmProductionBox.IsEnabled = setConfirmProduction is not null;
         ReopenSessionsBox.IsChecked = reopenSessions;
         ReopenSessionsBox.IsEnabled = setReopenSessions is not null;
+        ArrowKeysLeaveBox.IsChecked = arrowKeysLeave;
+        ArrowKeysLeaveBox.IsEnabled = setArrowKeysLeave is not null;
         if (setReopenSessions is null)
         {
             // The demo keeps nothing between starts, so it says why the option can't be changed.
@@ -104,6 +111,11 @@ public partial class SettingsDialog : Window
     private void ReopenSessions_Changed(object sender, RoutedEventArgs e)
     {
         if (_ready) _setReopenSessions?.Invoke(ReopenSessionsBox.IsChecked == true);
+    }
+
+    private void ArrowKeysLeave_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_ready) _setArrowKeysLeave?.Invoke(ArrowKeysLeaveBox.IsChecked == true);
     }
 
     private void Shortcuts_Click(object sender, RoutedEventArgs e) => _showShortcuts(this);

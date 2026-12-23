@@ -595,6 +595,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         session.SetScale(startScale);
         session.SetWindowsKeys(display?.WindowsKeys ?? WindowsKeyTarget.FullScreen);
         session.SetMonitors(display?.Monitors ?? FullScreenMonitors.Current);
+        session.SetArrowKeysLeaveSession(() => _settings.ArrowKeysLeaveSession);
         var windowsFormsHost = new SessionHost
         {
             Child = session,

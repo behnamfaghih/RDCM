@@ -152,7 +152,7 @@ internal static class SurfaceCaptures
         // A backup is refused when a file isn't the one that was read.
         settings.Load();
         WorkspaceBackupSnapshot Capture(CancellationToken cancellation) => WorkspaceBackupCapture.Take(store, settings,
-            new TemplateStore(Path.Combine(seeded, "templates.json")), views, [.. store.Load()], [.. views.Load()], "Dark", false, false, [], [], [], true, false, cancellation);
+            new TemplateStore(Path.Combine(seeded, "templates.json")), views, [.. store.Load()], [.. views.Load()], "Dark", false, false, [], [], [], true, false, false, cancellation);
         return [.. BackupStates.Select(state => (BackupName(state), (Func<Window>)(() => Backup(Capture, state))))];
     }
 
@@ -199,7 +199,7 @@ internal static class SurfaceCaptures
             ("Confirmation", () => new ChoiceDialog("Save changes to “SQL 01”?", "It has an open session to sql01.syd.example.com. Save keeps that session as it is; Save and reconnect uses the new settings now.",
                 [new("Save", "Save, and keep the open session unchanged", true), new("Save and reconnect", "Save and reconnect with the new settings"), new("Cancel", "Cancel the change")], ChoiceDialogKind.Information)),
             ("Keyboard shortcuts", () => Shortcuts(folder)),
-            ("Settings", () => new SettingsDialog("System", false, _ => { }, _ => { }, _ => { }, setConfirmProduction: _ => { }, setReopenSessions: _ => { })),
+            ("Settings", () => new SettingsDialog("System", false, _ => { }, _ => { }, _ => { }, setConfirmProduction: _ => { }, setReopenSessions: _ => { }, setArrowKeysLeave: _ => { })),
             ("Quick Connect", typical["Quick Connect"]),
             ("Connection editor", () => new ProfileDialog(sql, profiles)),
             ("New connection", () => new ProfileDialog(existingProfiles: profiles, templates: templates)),

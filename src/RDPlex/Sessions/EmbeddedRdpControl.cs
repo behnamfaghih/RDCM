@@ -989,6 +989,42 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
 
     public void SetWindowsKeys(WindowsKeyTarget target) => WindowsKeys = target;
 
+    /// <summary>
+    /// O1: whether Ctrl+Alt+arrow keys leave the session (a setting, off by default). Read before each connection this tab
+    /// makes, so a change applies from the next one.
+    /// </summary>
+    public Func<bool> ArrowKeysLeaveSession { get; private set; } = () => false;
+
+    public void SetArrowKeysLeaveSession(Func<bool> leave) => ArrowKeysLeaveSession = leave;
+
+    // The control that was last told to keep those keys, so that only it has to be told to stop.
+    private int _arrowKeysGeneration;
+
+    /// <summary>
+    /// O14: opens Windows' own Connection Information window for the connected session. What it shows is Windows' and may name
+    /// the computer, so it opens only when asked for. False when the control refuses, which is logged.
+    /// </summary>
+    public bool ShowConnectionInformation()
+    {
+        if (Snapshot.State != RdpSessionState.Connected || IsNativeDialogOpen)
+        {
+            return false;
+        }
+        try
+        {
+            return CallControl("opening the connection information", native =>
+            {
+                RdpExtendedSettings.ShowConnectionInformation(native.GetOcx() ?? throw new InvalidOperationException("The Remote Desktop control is not available."));
+                return true;
+            });
+        }
+        catch (Exception exception) when (NativeClient.IsNativeFailure(exception) || exception is ArgumentException)
+        {
+            AppLog.Warning($"Session {_controller.Identity.SessionId}: Remote Desktop didn't open the connection information (0x{exception.HResult:X8}).");
+            return false;
+        }
+    }
+
     /// <summary>B3: the monitors full screen covers, set before each connection this tab makes.</summary>
     public FullScreenMonitors Monitors { get; private set; }
 
@@ -1553,6 +1589,14 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             var spans = ConfigureMonitors((object)client, (object)advanced, identity, instance.Generation);
             ConfigureFullScreenSupport((object)client, (object)advanced, RemoteDisplayOptions.KeyboardHookMode(owner.WindowsKeys), spans);
             ConfigureRedirection((object)client);
+            // O1: said only when it's on, or was on for this control. Windows before 11 22H2 doesn't know the property, and there
+            // these keys always leave the session.
+            var arrowKeysLeave = owner.ArrowKeysLeaveSession();
+            if (arrowKeysLeave || owner._arrowKeysGeneration == instance.Generation)
+            {
+                TrySet(() => RdpExtendedSettings.SetAllowAxToContainerEvents((object)client, arrowKeysLeave), "Ctrl+Alt+arrow keys as the way out of the session");
+                owner._arrowKeysGeneration = arrowKeysLeave ? instance.Generation : 0;
+            }
             // B7: as mstsc /admin. Set on every connection, so a control that is reused after an edit doesn't keep it.
             ApplyAdminSession(identity.AdminSession,
                 value => TrySet(() => advanced.ConnectToAdministerServer = value, "the administrative session"),

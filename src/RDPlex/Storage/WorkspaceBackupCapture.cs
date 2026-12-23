@@ -12,7 +12,7 @@ internal static class WorkspaceBackupCapture
         SavedViewStore views, IReadOnlyCollection<ConnectionProfile> currentProfiles, IReadOnlyList<SavedView> currentViews,
         string appearance, bool compact, bool sidebarCollapsed, IEnumerable<string> collapsedGroups,
         IEnumerable<Guid> favourites, IEnumerable<Guid> pinnedViews, bool confirmProduction, bool reopenSessions,
-        CancellationToken cancellation, Action? beforeSourceChecks = null)
+        bool arrowKeysLeaveSession, CancellationToken cancellation, Action? beforeSourceChecks = null)
     {
         cancellation.ThrowIfCancellationRequested();
         if (currentProfiles.Count > WorkspaceBackupSnapshot.MaxProfiles)
@@ -56,7 +56,7 @@ internal static class WorkspaceBackupCapture
                     [.. favourites.Order()])
                 {
                     PinnedViews = pins.IsEmpty ? null : pins, ConfirmProductionConnections = confirmProduction ? null : false,
-                    ReopenSessionsAtStartup = reopenSessions
+                    ReopenSessionsAtStartup = reopenSessions, ArrowKeysLeaveSession = arrowKeysLeaveSession
                 });
             beforeSourceChecks?.Invoke();
             foreach (var (path, file, checkBackup) in sources)

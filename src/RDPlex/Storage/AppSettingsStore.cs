@@ -103,6 +103,14 @@ public sealed class AppSettings
     public List<Guid>? LastSessions { get; set; }
 
     /// <summary>
+    /// O1: Ctrl+Alt+arrow keys leave a windowed session instead of going to the remote computer. Off by default, as Windows
+    /// has it from Windows 11 22H2, and omitted while off, so a default file keeps its shape; 2.0 to 2.7 keep a file with it
+    /// as a newer copy. Part of workspace backups.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ArrowKeysLeaveSession { get; set; }
+
+    /// <summary>
     /// I3: when the last workspace backup from this PC was taken, for the menu and the backup window. The time only: never
     /// where the file is. Omitted until there is one, so a default file keeps its shape; 2.0 to 2.7 keep a file with it as
     /// a newer copy. It belongs to this PC, so a backup leaves it out.
