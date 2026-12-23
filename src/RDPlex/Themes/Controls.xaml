@@ -1640,14 +1640,20 @@
                             <TextBlock x:Name="Icon" Text="{TemplateBinding local:UiAssist.Icon}"
                                        Style="{StaticResource IconGlyph}" FontSize="13"
                                        Foreground="{DynamicResource SecondaryText}" />
-                            <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True"
-                                              VerticalAlignment="Center" Margin="0,0,24,0" />
+                            <StackPanel x:Name="Words" Grid.Column="1" VerticalAlignment="Center" Margin="0,5,24,5">
+                                <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
+                                <TextBlock x:Name="Detail" Text="{TemplateBinding local:UiAssist.Detail}" Style="{StaticResource CaptionText}" />
+                            </StackPanel>
                             <TextBlock x:Name="Gesture" Grid.Column="2" Text="{TemplateBinding InputGestureText}"
                                        FontSize="{DynamicResource FontSizeCaption}" VerticalAlignment="Center"
                                        Foreground="{DynamicResource TertiaryText}" />
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="local:UiAssist.Detail" Value="{x:Null}">
+                            <Setter TargetName="Detail" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Words" Property="Margin" Value="0,0,24,0" />
+                        </Trigger>
                         <!-- In High Contrast the hover colour can be the menu's own, so this is drawn as the selection there. -->
                         <Trigger Property="IsHighlighted" Value="True">
                             <Setter TargetName="Chrome" Property="local:UiAssist.IsOnSelection" Value="True" />
@@ -1659,6 +1665,7 @@
                             <Setter TargetName="Chrome" Property="TextElement.Foreground" Value="{DynamicResource DisabledText}" />
                             <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource DisabledText}" />
                             <Setter TargetName="Gesture" Property="Foreground" Value="{DynamicResource DisabledText}" />
+                            <Setter TargetName="Detail" Property="Foreground" Value="{DynamicResource DisabledText}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

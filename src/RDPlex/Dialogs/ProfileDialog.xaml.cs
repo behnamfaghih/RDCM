@@ -107,6 +107,8 @@ public partial class ProfileDialog : Window
             NameBox.TextChanged += (_, _) => { if (!_fillingName) _nameFollowsComputer = string.IsNullOrWhiteSpace(NameBox.Text); };
             // Not while the box is being emptied: a name typed in its place would land behind the computer's.
             NameBox.LostFocus += (_, _) => NameAfterComputer();
+            // What is typed next takes the filled name's place.
+            NameBox.GotFocus += (_, _) => { if (_nameFollowsComputer) NameBox.SelectAll(); };
             AutomationProperties.SetHelpText(NameBox, "The computer's name until you type another.");
         }
 

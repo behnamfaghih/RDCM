@@ -231,7 +231,7 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "session.goto", Title = "Go to session tab 1 to 8, or 9 for the last", ReferenceTitle = "Go to tab 1 to 8, or 9 for the last", Category = SessionsCategory,
+            Id = "session.goto", Title = "Go to session tab 1 to 8, or 9 for the last", ReferenceTitle = "Go to tab 1 to 8, or the last", Category = SessionsCategory,
             ShortcutText = "Ctrl+1…9", ShowInPalette = false
         });
         for (var number = 1; number <= 8; number++)
@@ -345,7 +345,7 @@ public partial class MainWindow
         _commands.Add(new AppCommand
         {
             Id = "view.filters", Title = "Add connection filters…", Category = ViewCategory, Icon = "\uE71C",
-            Keywords = "group tag favourite recent search", Execute = ShowConnectionFilters
+            Keywords = "group tag environment favourite recent search", Execute = ShowConnectionFilters
         });
         _commands.Add(new AppCommand
         {

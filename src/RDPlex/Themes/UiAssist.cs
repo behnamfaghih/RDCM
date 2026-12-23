@@ -30,7 +30,7 @@ public static class UiAssist
     public static bool GetIconOnly(DependencyObject element) => (bool)element.GetValue(IconOnlyProperty);
     public static void SetIconOnly(DependencyObject element, bool value) => element.SetValue(IconOnlyProperty, value);
 
-    /// <summary>A short text at the end of a navigation item, such as how many connections it holds.</summary>
+    /// <summary>A short text at the end of a navigation item, such as how many connections it holds, or below a menu command, such as when it was last used.</summary>
     public static readonly DependencyProperty DetailProperty = DependencyProperty.RegisterAttached(
         "Detail", typeof(string), typeof(UiAssist), new FrameworkPropertyMetadata(null));
 
