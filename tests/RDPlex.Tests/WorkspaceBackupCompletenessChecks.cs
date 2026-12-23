@@ -78,6 +78,7 @@ internal static partial class WorkspaceBackupChecks
         settings.PinnedViews = [fixture.View.Id];
         settings.ConfirmProductionConnections = false;
         settings.ReopenSessionsAtStartup = true;
+        settings.ArrowKeysLeaveSession = true;
         settings.DiagnosticLogEnabled = true;
         settings.LastSessions = [fixture.Profile.Id];
         settings.LastBackupAt = DateTimeOffset.UnixEpoch.AddDays(2);
@@ -129,8 +130,8 @@ internal static partial class WorkspaceBackupChecks
         var settings = settingsStore.Load();
         Require(settingsStore.UnrecognisedField is null, $"The recovered settings have an unknown field: {settingsStore.UnrecognisedField}.");
         Require(settings.PinnedViews?.SequenceEqual([fixture.View.Id]) == true && !settings.ConfirmProductionConnections &&
-                settings.ReopenSessionsAtStartup && settings.FavoriteProfileIds.SequenceEqual([fixture.Profile.Id]),
-            "The pinned view, the Production question or the reopening of sessions didn't come back.");
+                settings.ReopenSessionsAtStartup && settings.ArrowKeysLeaveSession && settings.FavoriteProfileIds.SequenceEqual([fixture.Profile.Id]),
+            "The pinned view, the Production question, the reopening of sessions or the way out of a session didn't come back.");
         Require(!settings.DiagnosticLogEnabled && settings.LastSessions is null && settings.LastAttempts is null && settings.LastBackupAt is null &&
                 settings.ConnectionDates is null && settings.RecentConnections.Count == 0 && settings.MainWindow is null,
             "A setting that a backup leaves out came back.");
@@ -163,8 +164,8 @@ internal static partial class WorkspaceBackupChecks
             foreach (var name in LeftOutSettings.Keys) saved.Remove(name);
             RequireSame(saved, preferences, "backup from the window");
             Require(preferences["PinnedViews"]!.AsArray().Select(pin => (Guid)pin!).SequenceEqual([second.Id, fixture.View.Id]) &&
-                    (bool?)preferences["ConfirmProductionConnections"] == false && (bool?)preferences["ReopenSessionsAtStartup"] == true,
-                "The window's backup has other pins, or the two settings the wrong way round.");
+                    (bool?)preferences["ConfirmProductionConnections"] == false && (bool?)preferences["ReopenSessionsAtStartup"] == true && (bool?)preferences["ArrowKeysLeaveSession"] == true,
+                "The window's backup has other pins, or the settings the wrong way round.");
         }
         finally
         {

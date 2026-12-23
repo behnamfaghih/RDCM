@@ -152,7 +152,9 @@ public partial class MainWindow
             _settings.ConfirmProductionConnections,
             SetConfirmProductionConnections,
             _settings.ReopenSessionsAtStartup,
-            IsDemo ? null : SetReopenSessions)
+            IsDemo ? null : SetReopenSessions,
+            _settings.ArrowKeysLeaveSession,
+            SetArrowKeysLeaveSession)
         {
             Owner = DialogOwner
         };
@@ -181,6 +183,18 @@ public partial class MainWindow
         // Turned off, nothing about open tabs is kept; turned on, the tabs open when RDCM closes are recorded then.
         if (!reopen) _settings.LastSessions = null;
         SavePreferences(reopen ? "RDPlex will reopen your sessions when it next starts" : "RDPlex won't reopen sessions when it starts");
+    }
+
+    /// <summary>O1: whether Ctrl+Alt+arrow keys leave a session, for tabs opened from now on. Saves preferences at once.</summary>
+    private void SetArrowKeysLeaveSession(bool leave)
+    {
+        if (_settings.ArrowKeysLeaveSession == leave)
+        {
+            return;
+        }
+        _settings.ArrowKeysLeaveSession = leave;
+        SavePreferences(leave ? "Ctrl+Alt+arrow keys will leave the session in new tabs"
+            : "Ctrl+Alt+arrow keys will go to the remote computer in new tabs");
     }
 
     private void SetAppearance(string appearance)

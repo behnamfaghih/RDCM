@@ -595,6 +595,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         session.SetScale(startScale);
         session.SetWindowsKeys(display?.WindowsKeys ?? WindowsKeyTarget.FullScreen);
         session.SetMonitors(display?.Monitors ?? FullScreenMonitors.Current);
+        session.SetArrowKeysLeaveSession(_settings.ArrowKeysLeaveSession);
         var windowsFormsHost = new SessionHost
         {
             Child = session,
@@ -651,22 +652,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         AllowTabDrag(tab);
 
         view.StatusTextBlock.SetBinding(TextBlock.TextProperty, new Binding(nameof(WorkspaceTab.Status)) { Source = tab });
-        AutomationProperties.SetHelpText(view.StatusTextBlock, $"{SessionLabel(tab)} session status");
 
         view.SetIdentity(SessionLabel(tab), identity);
         view.MoreButton.Click += (_, _) => ShowSessionMenu(tab, view.MoreButton);
-        AutomationProperties.SetName(view.MoreButton, $"More commands for {SessionLabel(tab)}");
         view.ProfileChangedChip.Click += (_, _) => ReconnectTab(tab);
 
         view.AppControlsButton.Tag = tab;
         view.AppControlsButton.Click += FocusApplication_Click;
-        AutomationProperties.SetName(view.AppControlsButton,
-            $"Release keyboard from {SessionLabel(tab)} remote desktop");
         tab.AppControlsButton = view.AppControlsButton;
 
         // B16: shown only while the session is in a window of its own.
         view.MoveBackButton.Click += (_, _) => MoveBackToTabs(tab);
-        AutomationProperties.SetName(view.MoveBackButton, $"Move back to tabs: {SessionLabel(tab)}");
 
         WireFullScreenButton(tab, view.FullScreenButton);
         session.FullScreenChanged += _ => Dispatcher.BeginInvoke(new Action(() => OnFullScreenChanged(tab)));
@@ -676,10 +672,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         view.PanelPrimaryButton.Click += ReconnectTab_Click;
         view.PanelCancelButton.Tag = tab;
         view.PanelCancelButton.Click += DisconnectTab_Click;
-        AutomationProperties.SetName(view.PanelCancelButton, $"Cancel connecting to {SessionLabel(tab)}");
         view.PanelCloseButton.Tag = tab;
         view.PanelCloseButton.Click += CloseTab_Click;
-        AutomationProperties.SetName(view.PanelCloseButton, $"Close tab: {SessionLabel(tab)}");
         view.StatusMessage += message => StatusText.Text = message;
         WireRecovery(tab);
 
@@ -688,7 +682,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         resolutionPicker.DisplayMemberPath = nameof(RemoteResolution.Label);
         resolutionPicker.SelectedItem = startResolution;
         resolutionPicker.Tag = tab;
-        AutomationProperties.SetName(resolutionPicker, $"Resolution for {SessionLabel(tab)} remote session");
         resolutionPicker.SelectionChanged += ResolutionPicker_SelectionChanged;
         tab.ResolutionPicker = resolutionPicker;
 
@@ -697,7 +690,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         scalePicker.DisplayMemberPath = nameof(RemoteScale.Label);
         scalePicker.SelectedItem = startScale;
         scalePicker.Tag = tab;
-        AutomationProperties.SetName(scalePicker, $"DPI scale for {SessionLabel(tab)} remote session");
         scalePicker.SelectionChanged += ScalePicker_SelectionChanged;
         tab.ScalePicker = scalePicker;
 
@@ -720,6 +712,32 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         ApplySnapshot(tab, session.Snapshot);
     }
 
+    /// <summary>
+    /// What a screen reader calls the tab's own controls, with the tab's private-safe label: as it opens, and again when it
+    /// reconnects after its connection was renamed.
+    /// </summary>
+    private static void NameSessionControls(WorkspaceTab tab)
+    {
+        var label = SessionLabel(tab);
+        if (tab.HeaderCloseButton is { } close) AutomationProperties.SetName(close, $"Close {label} session tab");
+        if (tab.FullScreenButton is { } fullScreen) AutomationProperties.SetName(fullScreen, $"Show {label} session full screen");
+        tab.NamePlaceholder?.Invoke(label);
+        if (tab.View is not { } view) return;
+        AutomationProperties.SetHelpText(view.StatusTextBlock, $"{label} session status");
+        AutomationProperties.SetName(view.MoreButton, $"More commands for {label}");
+        AutomationProperties.SetName(view.AppControlsButton, $"Release keyboard from {label} remote desktop");
+        AutomationProperties.SetName(view.MoveBackButton, $"Move back to tabs: {label}");
+        AutomationProperties.SetName(view.PanelCancelButton, $"Cancel connecting to {label}");
+        AutomationProperties.SetName(view.PanelCloseButton, $"Close tab: {label}");
+        AutomationProperties.SetName(view.ResolutionPicker, $"Resolution for {label} remote session");
+        AutomationProperties.SetName(view.ScalePicker, $"DPI scale for {label} remote session");
+        AutomationProperties.SetName(view.CancelCheckButton, $"Cancel check of the connection to {label}");
+        AutomationProperties.SetName(view.CheckConnectionButton, $"Check connection to {label}");
+        AutomationProperties.SetName(view.WaitSwitch, $"Reconnect {label} when it's available");
+        AutomationProperties.SetName(view.WakeButton, $"Wake and reconnect {label} when it's available");
+        AutomationProperties.SetName(view.EditProfileButton, $"Edit connection {label}");
+    }
+
     /// <summary>Applies a session snapshot to the tab. Snapshots arrive in order; older ones are ignored.</summary>
     private void ApplySnapshot(WorkspaceTab tab, RdpSessionSnapshot snapshot)
     {
@@ -736,6 +754,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             tab.UpdateIdentity(snapshot.Identity);
             tab.View?.SetIdentity(SessionLabel(tab), snapshot.Identity);
+            NameSessionControls(tab);
             tab.Container.ContextMenu = CreateSessionContextMenu(tab);
         }
         tab.Status = snapshot.Message;
@@ -844,8 +863,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             Tag = tab,
             ToolTip = "Close tab (Ctrl+W)"
         };
-        AutomationProperties.SetName(closeButton, $"Close {SessionLabel(tab)} session tab");
         closeButton.Click += CloseTab_Click;
+        tab.HeaderCloseButton = closeButton;
         header.Children.Add(closeButton);
         return header;
     }
@@ -1027,8 +1046,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         button.Tag = tab;
         button.Click += FullScreenTab_Click;
-        AutomationProperties.SetName(button, $"Show {SessionLabel(tab)} session full screen");
         tab.FullScreenButton = button;
+        NameSessionControls(tab);
     }
 
     /// <summary>
@@ -2076,6 +2095,10 @@ public sealed class WorkspaceTab(SessionIdentity identity, EmbeddedRdpControl se
     /// <summary>A15: the environment badge after the tab name.</summary>
     public EnvironmentBadge? HeaderBadge { get; set; }
     public SessionMark? HeaderMark { get; set; }
+    public Button? HeaderCloseButton { get; set; }
+
+    /// <summary>Puts the tab's label in the page that stands in for a session in its own window.</summary>
+    internal Action<string>? NamePlaceholder { get; set; }
     public Button? FullScreenButton { get; set; }
     public Button? AppControlsButton { get; set; }
     public ComboBox? ResolutionPicker { get; set; }

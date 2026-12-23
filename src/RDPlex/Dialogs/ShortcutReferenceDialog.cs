@@ -112,8 +112,9 @@ public sealed class ShortcutReferenceDialog : Window
         {
             category.Children.Add(new TextBlock
             {
-                Text = $"{SessionFocusRelease.LeftKeys} and {SessionFocusRelease.RightKeys} work inside a windowed remote desktop. " +
-                       $"If they don't, select Release keyboard in the session's toolbar. {SessionFullScreen.ExitKeys} leaves full screen.",
+                Text = $"{SessionFocusRelease.LeftKeys} and {SessionFocusRelease.RightKeys} leave a windowed remote desktop" +
+                       (EmbeddedRdpControl.ArrowKeysAlwaysLeave ? "" : " if that's on in Settings") +
+                       $". Release keyboard in the session's toolbar always does. {SessionFullScreen.ExitKeys} leaves full screen.",
                 Style = (Style)Application.Current.FindResource("FieldHintText")
             });
         }

@@ -332,7 +332,7 @@ Implemented in `Themes/Colors.xaml`, `Themes/Controls.xaml` and `ThemeManager.cs
 1. **⛶ Full screen** in the session toolbar, the tab menu or Go to… (only while connected; otherwise disabled with the reason in its tooltip).
 2. The session fills the monitor RDPlex is on, or every monitor when the connection's **Full screen on** preference is **All monitors**. All monitors moves the session into RDPlex's own borderless window across the monitors, with no Minimize button on the connection bar. If the remote computer gives fewer monitors, the window covers the one it gave, or RDPlex's. The control's connection bar shows the profile name. Windows key combinations go to the remote computer unless the connection's **Windows key combinations** preference is **This PC**.
 3. Ctrl+Alt+Break, or **Restore** on the connection bar, returns to the same tab without reconnecting. The session fits the tab after one display update.
-4. In windowed mode, Ctrl+Alt+Left moves focus to the connection list and Ctrl+Alt+Right to the tab strip; Narrator announces the target.
+4. In windowed mode, Ctrl+Alt+Left moves focus to the connection list and Ctrl+Alt+Right to the tab strip, once that is turned on in Settings (from 2.8; see C12 in the backlog).
 
 ### W4 — Re-organise 30 servers and undo (A3, A17, A20)
 

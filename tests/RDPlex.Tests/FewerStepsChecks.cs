@@ -38,6 +38,121 @@ internal static class FewerStepsChecks
         run("Workspace backup I3: the menu and the window say when the last backup was made, and only a finished backup counts", LastBackup);
         run("Selection I12: Clear selection beside the number clears it, on Home and beside a session", ClearSelection);
         run("Tab keys O22: Ctrl+9 goes to the last tab and Ctrl+F4 closes one, and neither acts on keys typed in a remote desktop", TabKeys);
+        run("Session names: a session that reconnects after its connection was renamed has the new name in its tab, its page, its menu and its own window", RenamedSession);
+        run("Settings O1: Ctrl+Alt+arrow keys leave a session only when turned on, which is saved at once and applies to new tabs only", ArrowKeysLeave);
+    }
+
+    private static void RenamedSession()
+    {
+        // Bound but not listening, so the connection is refused at once.
+        using var reserved = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp);
+        reserved.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0));
+        HomeChecks.WithWindow((window, _) =>
+        {
+            void Invoke(string method, Type[] types, params object[] arguments) =>
+                typeof(MainWindow).GetMethod(method, NonPublicInstance, types)!.Invoke(window, arguments);
+            Invoke("OpenTab", [typeof(ConnectionProfile)], window.Profiles.Single(profile => profile.Name == "Alpha"));
+            var tab = window.Tabs.Single();
+            try
+            {
+                Until(window, () => tab.Snapshot is { State: RdpSessionState.Failed or RdpSessionState.Disconnected } && !tab.Session.HasActiveSession);
+                void Rename(string name) => Invoke("ApplySnapshot", [typeof(WorkspaceTab), typeof(RdpSessionSnapshot)], tab,
+                    tab.Snapshot! with { Sequence = tab.Snapshot!.Sequence + 1, Identity = tab.Identity with { Name = name } });
+                void NowIs(string name, string before, string where)
+                {
+                    HomeChecks.Idle(window);
+                    var said = Said(tab).ToArray();
+                    var old = said.Where(text => text.Contains(before, StringComparison.Ordinal)).Distinct().ToArray();
+                    Check(old.Length == 0, $"{where}, nothing says “{before}” any more ({string.Join(" | ", old)})");
+                    Check(said.Count(text => text.Contains(name, StringComparison.Ordinal)) >= 15, $"{where}, the parts are named ({said.Count(text => text.Contains(name, StringComparison.Ordinal))})");
+                }
+                Rename("Echo");
+                NowIs("Echo", "Alpha", "in its tab");
+                ((CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(window)!).Get("session.newwindow").Execute();
+                HomeChecks.Idle(window);
+                Check(tab.SeparateWindow is not null, "the session is in its own window");
+                Rename("Foxtrot");
+                NowIs("Foxtrot", "Echo", "in its own window");
+            }
+            finally
+            {
+                Invoke("CloseTab", [typeof(WorkspaceTab), typeof(bool)], tab, false);
+                HomeChecks.Idle(window);
+            }
+        }, "127.0.0.1", ((System.Net.IPEndPoint)reserved.LocalEndPoint!).Port);
+    }
+
+    private static void ArrowKeysLeave()
+    {
+        using var reserved = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp);
+        reserved.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0));
+        HomeChecks.WithWindow((window, _) =>
+        {
+            var store = (AppSettingsStore)typeof(MainWindow).GetField("_settingsStore", NonPublicInstance)!.GetValue(window)!;
+            var path = store.FilePath;
+            bool InFile() => File.ReadAllText(path).Contains("ArrowKeysLeaveSession", StringComparison.Ordinal);
+            void Set(bool leave) => typeof(MainWindow).GetMethod("SetArrowKeysLeaveSession", NonPublicInstance)!.Invoke(window, [leave]);
+            Check(!InFile(), "a file without the choice is as before");
+            WorkspaceTab Open(string name)
+            {
+                typeof(MainWindow).GetMethod("OpenTab", NonPublicInstance, [typeof(ConnectionProfile)])!
+                    .Invoke(window, [window.Profiles.Single(profile => profile.Name == name)]);
+                return window.Tabs[^1];
+            }
+            try
+            {
+                var alpha = Open("Alpha");
+                Check(!alpha.Session.ArrowKeysLeaveSession, "off, the keys go to the remote computer");
+                Set(true);
+                Check(InFile() && new AppSettingsStore(path).Load().ArrowKeysLeaveSession, "turned on, it's saved at once");
+                var bravo = Open("Bravo");
+                Check(bravo.Session.ArrowKeysLeaveSession && !alpha.Session.ArrowKeysLeaveSession, "a new tab has it, the open one keeps what it had");
+                Set(false);
+                Check(!InFile() && bravo.Session.ArrowKeysLeaveSession && !Open("Charlie").Session.ArrowKeysLeaveSession, "turned off, it's gone from the file and from new tabs");
+            }
+            finally
+            {
+                foreach (var tab in window.Tabs.ToArray())
+                    typeof(MainWindow).GetMethod("CloseTab", NonPublicInstance, [typeof(WorkspaceTab), typeof(bool)])!.Invoke(window, [tab, false]);
+                HomeChecks.Idle(window);
+            }
+        }, "127.0.0.1", ((System.Net.IPEndPoint)reserved.LocalEndPoint!).Port);
+
+        var changes = new List<bool>();
+        foreach (var set in new Action<bool>?[] { null, changes.Add })
+        {
+            var dialog = new SettingsDialog("System", false, _ => { }, _ => { }, _ => { }, setArrowKeysLeave: set) { ShowActivated = false, ShowInTaskbar = false };
+            try
+            {
+                dialog.Show();
+                var option = (CheckBox)dialog.FindName("ArrowKeysLeaveBox");
+                var always = EmbeddedRdpControl.ArrowKeysAlwaysLeave;
+                Check(option.IsChecked == always && option.IsEnabled == (set is not null && !always) && changes.Count == 0, "Settings shows it off, and only where it can be saved; older Windows has no choice, and shows it on");
+                if (set is null || always) continue;
+                Check(new System.Windows.Automation.Peers.CheckBoxAutomationPeer(option).GetName() == "Leave a session with Ctrl+Alt+arrow keys" &&
+                      AutomationProperties.GetHelpText(option).Contains("The remote computer no longer gets", StringComparison.Ordinal) &&
+                      AutomationProperties.GetHelpText(option).Contains("new tabs", StringComparison.Ordinal), "it says what it costs and when it applies");
+                option.IsChecked = true;
+                option.IsChecked = false;
+                Check(changes.SequenceEqual([true, false]), "each change is applied at once");
+            }
+            finally { dialog.Close(); }
+        }
+    }
+
+    /// <summary>Everything a tab, its page, its menu and its own window say, on screen and to a screen reader.</summary>
+    private static IEnumerable<string> Said(WorkspaceTab tab)
+    {
+        var seen = new HashSet<DependencyObject>();
+        var open = new Stack<DependencyObject>(new DependencyObject?[] { tab.Container, tab.Container.Header as DependencyObject, tab.Container.Content as DependencyObject, tab.Container.ContextMenu, tab.View, tab.SeparateWindow }.OfType<DependencyObject>());
+        while (open.TryPop(out var part))
+        {
+            if (!seen.Add(part)) continue;
+            foreach (var child in LogicalTreeHelper.GetChildren(part).OfType<DependencyObject>()) open.Push(child);
+            if (part is Visual) for (var index = 0; index < VisualTreeHelper.GetChildrenCount(part); index++) open.Push(VisualTreeHelper.GetChild(part, index));
+            foreach (var text in new[] { AutomationProperties.GetName(part), AutomationProperties.GetHelpText(part), (part as FrameworkElement)?.ToolTip as string, (part as TextBlock)?.Text, (part as Window)?.Title })
+                if (!string.IsNullOrEmpty(text)) yield return text;
+        }
     }
 
     private static void EnvironmentQuery()
@@ -60,7 +175,7 @@ internal static class FewerStepsChecks
         Check(SearchQuery.Parse("env:prod").Hint is null && SearchQuery.Parse("web").Hint is null, "no hint where none is needed");
         ConnectionProfile Tagged(string tag) => new() { Name = "Server", Host = "server.example.test", Tags = [tag] };
         Check(ConnectionSearch.Matches(SearchQuery.Parse("env:uat"), Tagged("env:uat")) && ConnectionSearch.Matches(SearchQuery.Parse("env:production"), Tagged("env:production")) &&
-              ConnectionSearch.Matches(SearchQuery.Parse("env:prod"), Tagged("env:production")) && !ConnectionSearch.Matches(SearchQuery.Parse("env:test"), Tagged("env:production")) &&
+              ConnectionSearch.Matches(SearchQuery.Parse("env:prod"), Tagged("env:production")) && ConnectionSearch.Matches(SearchQuery.Parse("env:prod"), Tagged("env:prod-eu")) && !ConnectionSearch.Matches(SearchQuery.Parse("env:test"), Tagged("env:production")) &&
               !ConnectionSearch.Matches(SearchQuery.Parse("env:prod"), Tagged("env:")), "a tag written that way is still found");
 
         var folder = Directory.CreateTempSubdirectory("rdplex-env-view-");
@@ -130,6 +245,7 @@ internal static class FewerStepsChecks
         name.Select(0, 0);
         name.RaiseEvent(new RoutedEventArgs(UIElement.GotFocusEvent));
         Check(name.SelectedText == "", "a typed name is left alone");
+        ClickedName();
 
         foreach (var (label, editor) in new[]
                  {
@@ -145,6 +261,36 @@ internal static class FewerStepsChecks
             Find<TextBox>(editor, "HostBox").Text = "another.example.test";
             Find<TextBox>(editor, "NameBox").RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
             Check(Find<TextBox>(editor, "NameBox").Text == "", $"{label} isn't given a name either");
+        }
+    }
+
+    /// <summary>The first click into a filled name selects it, as Tab does; the click itself would only place the cursor.</summary>
+    private static void ClickedName()
+    {
+        var dialog = new ProfileDialog(existingProfiles: []) { WindowStartupLocation = WindowStartupLocation.CenterScreen };
+        try
+        {
+            dialog.Show();
+            dialog.Activate();
+            HomeChecks.Idle(dialog);
+            var (host, name) = (Find<TextBox>(dialog, "HostBox"), Find<TextBox>(dialog, "NameBox"));
+            host.Text = "db.example.test";
+            host.Focus();
+            bool Press()
+            {
+                var press = new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseLeftButtonDownEvent };
+                name.RaiseEvent(press);
+                return press.Handled;
+            }
+            Check(Press() && name.IsKeyboardFocusWithin && name.SelectedText == "db.example.test", $"the first click selects a filled name ({name.SelectedText})");
+            Check(!Press(), "the next click places the cursor as usual");
+        }
+        finally
+        {
+            // As it was opened, so that closing it doesn't ask about changes.
+            Find<TextBox>(dialog, "HostBox").Text = "";
+            Find<TextBox>(dialog, "NameBox").Text = "";
+            dialog.Close();
         }
     }
 
@@ -283,6 +429,9 @@ internal static class FewerStepsChecks
         PaletteItem[] items = [Item("Production", true), Item("Production", false), Item("Test", true), Item("Test", false)];
         Check(CommandPaletteSearch.Filter("env:prod", items).Select(item => (item.Kind, item.Title)).Order().SequenceEqual(
             [(PaletteItemKind.Session, "Production"), (PaletteItemKind.Connection, "Production")]), "Go to… filters open sessions by their own environment, and connections by theirs");
+        var palette = new CommandPalette([], 0);
+        Find<TextBox>(palette, "QueryBox").Text = "env:uat";
+        Check(Find<TextBlock>(palette, "NoResultsText").Text.Contains("production", StringComparison.Ordinal), "with nothing found, Go to… says what env: takes too");
     }, prepare: (profiles, _) => (profiles[0].Environment, profiles[1].Environment) = ("Production", "Staging"));
 
     private static void LastBackup() => HomeChecks.WithWindow((window, _) =>

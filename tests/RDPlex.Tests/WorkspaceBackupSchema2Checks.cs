@@ -36,7 +36,7 @@ internal static partial class WorkspaceBackupChecks
         return WorkspaceBackupCapture.Take(fixture.ProfileStore, fixture.SettingsStore, fixture.Templates, fixture.Views,
             profiles, [fixture.View], fixture.Settings.Appearance, fixture.Settings.CompactConnectionList,
             fixture.Settings.SidebarCollapsed, fixture.Settings.CollapsedGroups, fixture.Settings.FavoriteProfileIds,
-            fixture.Settings.PinnedViews ?? [], fixture.Settings.ConfirmProductionConnections, fixture.Settings.ReopenSessionsAtStartup, CancellationToken.None);
+            fixture.Settings.PinnedViews ?? [], fixture.Settings.ConfirmProductionConnections, fixture.Settings.ReopenSessionsAtStartup, fixture.Settings.ArrowKeysLeaveSession, CancellationToken.None);
     }
 
     private static void Schema2RoundTrip() => WithFolder(folder =>

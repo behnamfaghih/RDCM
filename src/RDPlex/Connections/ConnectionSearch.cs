@@ -12,7 +12,7 @@ public sealed class SearchQuery
     private readonly string[] _terms;
     private readonly Filter[] _filters;
     private enum Field { Text, Tag, Group, Environment, Favourite, Recent, Host, Port }
-    private readonly record struct Filter(Field Field, string Value, int Port, bool Flag);
+    private readonly record struct Filter(Field Field, string Value, int Port, bool Flag, string Typed = "");
 
     private SearchQuery(string[] terms, Filter[] filters, string? error)
     {
@@ -67,7 +67,7 @@ public sealed class SearchQuery
             if (field == Field.Environment)
             {
                 // I6: up to 2.7 env: was ordinary text, and saved views may hold any. What names no environment still is.
-                if (EnvironmentNamed(value) is { } environment) filters.Add(new(field, environment, 0, false));
+                if (EnvironmentNamed(value) is { } environment) filters.Add(new(field, environment, 0, false, "env:" + value));
                 else
                 {
                     terms.Add(text[start..(start + 4)] + value);
@@ -94,10 +94,6 @@ public sealed class SearchQuery
     /// <summary>The start of a name is enough, so the list narrows while it's typed. No two start alike.</summary>
     private static string? EnvironmentNamed(string text) => string.IsNullOrWhiteSpace(text) ? null :
         ProfileEnvironment.Choices.FirstOrDefault(name => name.StartsWith(text.Trim(), StringComparison.OrdinalIgnoreCase));
-
-    /// <summary>A tag such as env:production, which the same words found up to 2.7.</summary>
-    private static bool IsEnvironmentTag(string tag, string environment) =>
-        tag.StartsWith("env:", StringComparison.OrdinalIgnoreCase) && EnvironmentNamed(tag[4..]) == environment;
 
     private static SearchQuery Invalid(string message) => new([], [], message);
 
@@ -143,8 +139,9 @@ public sealed class SearchQuery
                 Field.Tag => ProfileTags.Contains(tags, filter.Value),
                 // A9: a group matches its children too; flat names still need the whole name.
                 Field.Group => GroupPath.IsWithin(group, filter.Value),
+                // Up to 2.7 the same words found tags such as env:production or env:prod-eu, so they still do.
                 Field.Environment => ProfileEnvironment.ToChoice(ProfileEnvironment.Normalize(environment)) == filter.Value ||
-                    tags?.Any(tag => IsEnvironmentTag(tag, filter.Value)) == true,
+                    tags?.Any(tag => tag.Contains(filter.Typed, StringComparison.OrdinalIgnoreCase)) == true,
                 Field.Favourite => favourite == filter.Flag,
                 Field.Recent => recent == filter.Flag,
                 Field.Host => host.Contains(filter.Value, StringComparison.OrdinalIgnoreCase),

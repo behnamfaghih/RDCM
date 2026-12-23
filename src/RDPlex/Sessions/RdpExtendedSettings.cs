@@ -137,6 +137,20 @@ public static class RdpExtendedSettings
         return value;
     }
 
+    /// <summary>
+    /// O1: whether Ctrl+Alt+arrow keys in a windowed session leave it. From Windows 11 22H2 the control sends them to the
+    /// remote computer unless this is true; then it keeps them and raises OnFocusReleased, as earlier versions always do.
+    /// Write only. Must be set before connecting.
+    /// </summary>
+    /// <exception cref="InvalidCastException">The control doesn't implement IMsRdpExtendedSettings.</exception>
+    /// <exception cref="COMException">The control rejected the value, or is older than the property.</exception>
+    /// <exception cref="ArgumentException">The control rejected the value, or is older than the property (E_INVALIDARG).</exception>
+    public static void SetAllowAxToContainerEvents(object control, bool value)
+    {
+        object allowed = value;
+        ((IMsRdpExtendedSettings)control).SetProperty("AllowAxToContainerEvents", ref allowed);
+    }
+
     internal static void ConfirmBarText(string text, string? actual)
     {
         if (!string.Equals(actual, text, StringComparison.Ordinal))

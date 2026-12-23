@@ -112,6 +112,7 @@ public partial class MainWindow
         {
             view.MoveBackButton.Visibility = Visibility.Collapsed;
             tab.Container.Content = view;
+            tab.NamePlaceholder = null;
         }
         WorkspaceTabs.SelectedItem = tab.Container;
         if (WindowState == WindowState.Minimized)
@@ -177,19 +178,16 @@ public partial class MainWindow
 
     private FrameworkElement CreateSeparatePlaceholder(WorkspaceTab tab)
     {
-        var label = SessionLabel(tab);
-        var title = new TextBlock { Text = $"{label} is in its own window", TextWrapping = TextWrapping.Wrap };
+        var title = new TextBlock { TextWrapping = TextWrapping.Wrap };
         title.SetResourceReference(StyleProperty, "TitleText");
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level1);
         var about = new TextBlock { Text = "Its tab stays here, so you can bring the window to the front or move the session back.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
         about.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryText");
         var show = new Button { Content = "Show window" };
         show.SetResourceReference(StyleProperty, "DialogAccentButton");
-        AutomationProperties.SetName(show, $"Show window: {label}");
         show.Click += (_, _) => ShowSeparateWindow(tab);
         var back = new Button { Content = "Move back to tabs" };
         back.SetResourceReference(StyleProperty, "DialogButton");
-        AutomationProperties.SetName(back, $"Move back to tabs: {label}");
         back.Click += (_, _) => MoveBackToTabs(tab);
         var actions = new ActionsPanel { Margin = new Thickness(0, 24, 0, 0) };
         actions.Children.Add(show);
@@ -210,6 +208,13 @@ public partial class MainWindow
         page.Children.Add(panel);
         scroll.Content = page;
         root.Children.Add(scroll);
+        tab.NamePlaceholder = label =>
+        {
+            title.Text = $"{label} is in its own window";
+            AutomationProperties.SetName(show, $"Show window: {label}");
+            AutomationProperties.SetName(back, $"Move back to tabs: {label}");
+        };
+        tab.NamePlaceholder(SessionLabel(tab));
         return root;
     }
 }

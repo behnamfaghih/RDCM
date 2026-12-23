@@ -21,7 +21,7 @@ internal static class LiveTestServerChecks
     private const int ExitBlocked = 4;
     // s9 stops this PC's own Remote Desktop Services, so it never runs here.
     // d2-prompt sets a user policy and runs on the hosted runner only.
-    private static readonly string[] Allowed = ["c12", "c12-bare", "s5", "s6", "s8", "b3", "b3-bare", "b3-bare-one", "s11", "s18", "s19", "e6", "e6-off", "e6-bare", "d2", "d2-bare", "tf", "b16"];
+    private static readonly string[] Allowed = ["c12", "c12-bare", "s5", "s6", "s8", "b3", "b3-bare", "b3-bare-one", "s11", "s18", "s19", "e6", "e6-off", "e6-bare", "d2", "d2-bare", "tf", "b16", "sharing", "window-end", "o1"];
     // The goal forbids signing in to a test server as an administrator. Group membership can't be seen without signing in,
     // so this refuses the well-known administrator names; the account in use is the owner's test account.
     private static readonly string[] AdministratorNames = ["administrator", "admin", "root"];

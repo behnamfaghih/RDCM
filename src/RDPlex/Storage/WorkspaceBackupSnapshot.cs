@@ -160,8 +160,12 @@ internal sealed record BackupPreferences(string Appearance, bool CompactConnecti
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ReopenSessionsAtStartup { get; init; }
 
+    /// <summary>O1: the choice that Ctrl+Alt+arrow keys leave a session; written only when on. Preferences schema 2.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ArrowKeysLeaveSession { get; init; }
+
     /// <summary>True when the payload has a member that only preferences schema 2 has.</summary>
-    internal bool UsesSchema2 => PinnedViews is not null || ConfirmProductionConnections is not null || ReopenSessionsAtStartup;
+    internal bool UsesSchema2 => PinnedViews is not null || ConfirmProductionConnections is not null || ReopenSessionsAtStartup || ArrowKeysLeaveSession;
 }
 
 internal sealed record WorkspaceBackupSnapshot(ImmutableArray<BackupProfile> Profiles, BackupTemplates Templates,

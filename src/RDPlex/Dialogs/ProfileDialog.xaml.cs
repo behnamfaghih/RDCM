@@ -109,6 +109,11 @@ public partial class ProfileDialog : Window
             NameBox.LostFocus += (_, _) => NameAfterComputer();
             // What is typed next takes the filled name's place.
             NameBox.GotFocus += (_, _) => { if (_nameFollowsComputer) NameBox.SelectAll(); };
+            NameBox.PreviewMouseLeftButtonDown += (_, e) =>
+            {
+                // The first click only gives it the keyboard; otherwise it would take the selection away again.
+                if (_nameFollowsComputer && !NameBox.IsKeyboardFocusWithin && NameBox.Focus()) e.Handled = true;
+            };
             AutomationProperties.SetHelpText(NameBox, "The computer's name until you type another.");
         }
 

@@ -30,9 +30,10 @@ public interface IFocusReleaseSource
 /// <summary>
 /// Keyboard focus release (B4, TD-06). The Remote Desktop control handles Ctrl+Alt+Left and Ctrl+Alt+Right itself (its
 /// default focus-release keys) and raises IMsTscAxEvents.OnFocusReleased (DISPID 23) with a direction; RDCM never
-/// intercepts those keys and changes no control setting. Microsoft's documentation lists the same value for both
-/// directions, so -1 for left and +1 for right is provisional until a real session confirms it (the log records each value).
-/// Any other value goes to the session's tab, the target nearest the session.
+/// intercepts those keys. From Windows 11 22H2 the control does so only when it's asked to before connecting, which is
+/// the setting O1 (<see cref="AppSettings.ArrowKeysLeaveSession"/>); otherwise the remote computer gets the keys. Real
+/// sessions gave -1 for left and 1 for right, and 2 and -2 for up and down, which the control takes together with them.
+/// Any value but left goes to the session's tab, the target nearest the session.
 /// </summary>
 public static class SessionFocusRelease
 {

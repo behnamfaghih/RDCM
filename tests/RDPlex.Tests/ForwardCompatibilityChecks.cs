@@ -1166,7 +1166,7 @@ internal static class ForwardCompatibilityChecks
         var views = new SavedViewStore(Path.Combine(folder, "savedviews.json"));
         var archive = Path.Combine(folder, "workspace.rdcmbackup");
         WorkspaceBackupArchive.Export(archive, WorkspaceBackupCapture.Take(store, settings, new TemplateStore(Path.Combine(folder, "templates.json")),
-            views, loaded, views.Load(), preferences.Appearance, false, false, [], [], [], true, false, CancellationToken.None), true, CancellationToken.None);
+            views, loaded, views.Load(), preferences.Appearance, false, false, [], [], [], true, false, false, CancellationToken.None), true, CancellationToken.None);
         Require(!ArchiveText(archive).Contains(Canary), "A workspace backup carried the unrecognised value.");
 
         var review = store.PreviewImport(loaded, WriteImport(folder, """[{"Name":"Second","Host":"fictional.example.test"}]"""));

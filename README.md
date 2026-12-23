@@ -32,7 +32,7 @@ The **Microsoft Store** version is signed by Microsoft, updated by the Store and
 
 RDCM was renamed RDPlex in 2.5, and your connections, settings and data carry over ([upgrading from RDCM](docs/INSTALL.md#upgrading-from-rdcm)).
 
-The installer is **unsigned**, so Windows may show an Unknown Publisher or SmartScreen warning. The Store version doesn't. Each release also has a no-install ZIP for trying RDPlex without installing. Upgrading, uninstalling, the ZIP and building from source are in [Install, upgrade and build](docs/INSTALL.md).
+The installer is **unsigned**, so Windows may show an Unknown Publisher or SmartScreen warning, and Smart App Control in Windows 11 can block unsigned apps ([what to do](docs/FAQ.md#smart-app-control-blocks-rdplex-what-can-i-do)). The Store version is signed. Each release also has a no-install ZIP for trying RDPlex without installing. Upgrading, uninstalling, the ZIP and building from source are in [Install, upgrade and build](docs/INSTALL.md).
 
 ## Quick start
 
@@ -45,7 +45,7 @@ To look around with fictional connections first, start `RDPlex.exe --demo` (from
 
 ## Learn more
 
-- [FAQ](docs/FAQ.md): passwords, the SmartScreen warning, moving from other tools, RD Gateway, Windows versions, backups and uninstalling
+- [FAQ](docs/FAQ.md): passwords, SmartScreen and Smart App Control, moving from other tools, RD Gateway, Windows versions, backups and uninstalling
 - [User guide](docs/USER-GUIDE.md): every feature, from importing, RD Gateway and tags to display settings, full screen and the diagnostic log
 - [Coming from mstsc](docs/USER-GUIDE.md#coming-from-mstsc) · [Coming from RDCMan](docs/USER-GUIDE.md#coming-from-rdcman) · [Coming from mRemoteNG](docs/USER-GUIDE.md#coming-from-mremoteng)
 - [Screenshots](docs/screenshots/README.md): every main surface in the dark and light themes

@@ -989,6 +989,17 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
 
     public void SetWindowsKeys(WindowsKeyTarget target) => WindowsKeys = target;
 
+    /// <summary>
+    /// O1: whether Ctrl+Alt+arrow keys leave the session (a setting, off by default). Chosen when the tab opens and kept: a
+    /// control that connected with it doesn't give it up for its next connection, even when told to (live, 23 December 2026).
+    /// </summary>
+    public bool ArrowKeysLeaveSession { get; private set; }
+
+    public void SetArrowKeysLeaveSession(bool leave) => ArrowKeysLeaveSession = leave;
+
+    /// <summary>O1: before Windows 11 22H2 these keys always leave a session, and there is no choice to make.</summary>
+    internal static bool ArrowKeysAlwaysLeave { get; } = !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621);
+
     /// <summary>B3: the monitors full screen covers, set before each connection this tab makes.</summary>
     public FullScreenMonitors Monitors { get; private set; }
 
@@ -1553,6 +1564,9 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             var spans = ConfigureMonitors((object)client, (object)advanced, identity, instance.Generation);
             ConfigureFullScreenSupport((object)client, (object)advanced, RemoteDisplayOptions.KeyboardHookMode(owner.WindowsKeys), spans);
             ConfigureRedirection((object)client);
+            // O1: older Windows doesn't know the property.
+            if (owner.ArrowKeysLeaveSession && !ArrowKeysAlwaysLeave)
+                TrySet(() => RdpExtendedSettings.SetAllowAxToContainerEvents((object)client, true), "Ctrl+Alt+arrow keys as the way out of the session");
             // B7: as mstsc /admin. Set on every connection, so a control that is reused after an edit doesn't keep it.
             ApplyAdminSession(identity.AdminSession,
                 value => TrySet(() => advanced.ConnectToAdministerServer = value, "the administrative session"),

@@ -424,7 +424,7 @@ internal static class DialogTemplateChecks
                 new("Cancel", "Cancel the change")
             ])),
             ("Keyboard shortcuts", () => SurfaceCaptures.Shortcuts(folder)),
-            ("Settings", () => new SettingsDialog("System", false, _ => { }, _ => { }, _ => { }, setConfirmProduction: _ => { }, setReopenSessions: _ => { })),
+            ("Settings", () => new SettingsDialog("System", false, _ => { }, _ => { }, _ => { }, setConfirmProduction: _ => { }, setReopenSessions: _ => { }, setArrowKeysLeave: _ => { })),
             ("Quick Connect", () => new QuickConnectDialog()),
             ("Connection editor", () => new ProfileDialog(existingProfiles: [profile], templates: [template])),
             ("Edit selected connections", () => new BulkEditDialog(
