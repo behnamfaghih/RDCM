@@ -119,6 +119,7 @@ internal static class ScreenshotTour
         new AppSettingsStore(Path.Combine(folder, "settings.json")).Save(new AppSettings
         {
             Appearance = "Dark",
+            LastBackupAt = now.AddDays(-9),
             FavoriteProfileIds = [Id("Perth branch server"), Id("SQL 01"), Id("Web 01"), Id("Payments API")],
             RecentConnections =
             [

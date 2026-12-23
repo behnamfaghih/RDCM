@@ -456,6 +456,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         HomeChecks.Keyboard);
     Run("Home selection: with several connections chosen, their number, Connect, Edit and … stand above the list, and no row offers something for itself alone",
         HomeChecks.Selection);
+    FewerStepsChecks.RunDesktop(Run);
     Run("Home tabs: a name that doesn't fit keeps its end, and the tab's tooltip has it whole", HomeChecks.TabNames);
     Run("Home: the title bar keeps dragging, double-click, the system menu and Windows' own buttons, and Windows' title bar returns when it's off", HomeChecks.TitleBar);
     Run("Capture review session page: a name that isn't found is what the page says and Edit connection its filled button, a low window keeps the buttons in view, and an address is whole or not there",
@@ -600,6 +601,7 @@ DuplicateChecks.RunAll(Run);
 FirstRunChecks.RunAll(Run);
 ProductivityChecks.RunAll(Run);
 DiscoveryChecks.RunAll(Run);
+FewerStepsChecks.RunAll(Run);
 WorkspaceBackupChecks.RunAll(Run);
 WorkspaceBackupChecks.RunSchema2(Run);
 WorkspaceBackupChecks.RunCompleteness(Run);

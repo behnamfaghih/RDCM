@@ -15,6 +15,13 @@ public partial class WorkspaceBackupDialog : Window
     private WorkspaceBackupSnapshot? _snapshot;
     private bool _choosingLocation;
     private bool _closeWhenIdle;
+    private DateTimeOffset _takenAt;
+
+    /// <summary>I3: when this PC last made a backup, said in the review.</summary>
+    internal DateTimeOffset? LastBackup { get; set; }
+
+    /// <summary>I3: called once a backup is written and checked, with the time its content is from.</summary>
+    internal Action<DateTimeOffset>? BackedUp { get; set; }
 
     internal WorkspaceBackupDialog(Func<CancellationToken, WorkspaceBackupSnapshot> capture,
         Func<Window, string?>? chooseDestination = null,
@@ -42,12 +49,13 @@ public partial class WorkspaceBackupDialog : Window
             await Dispatcher.Yield(DispatcherPriority.Background);
             operation.Token.ThrowIfCancellationRequested();
             var snapshot = _capture(operation.Token);
+            _takenAt = DateTimeOffset.Now;
             await Task.Run(() => snapshot.Validate(notesIncluded: false, readingArchive: false, operation.Token));
             operation.Token.ThrowIfCancellationRequested();
             _snapshot = snapshot;
             BackupCounts.Text = string.Join(" · ", Count(snapshot.Profiles.Length, "connection"), Count(snapshot.Templates.Templates.Length, "template"),
                 Count(snapshot.SavedViews.Views.Length, "saved view"), Count(snapshot.Preferences.FavoriteProfileIds.Length, "favourite"));
-            ShowReview("Your workspace as it was when this window opened.");
+            ShowReview($"Your workspace as it was when this window opened. {LastBackupText.For(LastBackup, DateTime.Now)}.");
             FocusManager.SetFocusedElement(this, BackupCounts);
             BackupCounts.Focus();
         }
@@ -119,6 +127,7 @@ public partial class WorkspaceBackupDialog : Window
         try
         {
             await Task.Run(() => _export(destination, snapshot, notes, passphrase, operation.Token, progress, operation.TryBeginPublication));
+            BackedUp?.Invoke(_takenAt);
             BackupHeading.Text = "Backup created";
             SavedPlace.Text = $"{System.IO.Path.GetFileName(destination)}{Environment.NewLine}{System.IO.Path.GetDirectoryName(destination)}";
             SavedPlace.Visibility = Visibility.Visible;

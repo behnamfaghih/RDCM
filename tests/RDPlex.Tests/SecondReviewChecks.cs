@@ -217,8 +217,10 @@ internal static class SecondReviewChecks
             Expect(excluded.Text.StartsWith("Notes, ", StringComparison.Ordinal) && AutomationProperties.GetName(excluded).Contains("Notes, ", StringComparison.Ordinal), $"without notes, they are named as not included ({excluded.Text})");
             notes.IsChecked = true;
             Expect(!excluded.Text.Contains("otes", StringComparison.Ordinal) && !AutomationProperties.GetName(excluded).Contains("otes", StringComparison.Ordinal), $"with notes, they aren't ({excluded.Text})");
-            Expect($"{dialog.Title}…" == commands.Get("workspace.backup").Title && (window.FindName("WorkspaceBackupMenuItem") as MenuItem)?.Header as string == commands.Get("workspace.backup").Title,
-                $"the backup has one name ({dialog.Title}, {commands.Get("workspace.backup").Title}, {(window.FindName("WorkspaceBackupMenuItem") as MenuItem)?.Header})");
+            Expect($"{dialog.Title}…" == commands.Get("workspace.backup").Title && MenuTitle() == commands.Get("workspace.backup").Title,
+                $"the backup has one name ({dialog.Title}, {commands.Get("workspace.backup").Title}, {MenuTitle()})");
+            // The date of the last one stands below it.
+            string? MenuTitle() => ((window.FindName("WorkspaceBackupMenuItem") as MenuItem)?.Header as Panel)?.Children.OfType<TextBlock>().First().Text;
             dialog.Dispatcher.BeginInvoke(() => ((Button)dialog.FindName("ChooseLocation")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)));
             for (var wait = 0; wait < 100 && ((TextBlock)dialog.FindName("BackupHeading")).Text != "Backup created"; wait++) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(50));
             var words = string.Join(" | ", HomeChecks.Descendants<TextBlock>(dialog).Where(text => text.IsVisible && text.Text.Length > 0).Select(text => text.Text)) + " | " + ((System.Windows.Controls.TextBox)dialog.FindName("SavedPlace")).Text;

@@ -605,7 +605,8 @@ internal static class HomeChecks
     private static int ClientTop(Window window) =>
         (int)Math.Round(((FrameworkElement)window.Content).PointToScreen(new Point(0, 0)).Y) - MonitorLayout.GetBounds(new WindowInteropHelper(window).Handle).Top;
 
-    internal static void WithWindow(Action<MainWindow, Func<string, WorkspaceTab>> act, string? host = null, int port = 3389)
+    internal static void WithWindow(Action<MainWindow, Func<string, WorkspaceTab>> act, string? host = null, int port = 3389,
+        Action<ConnectionProfile[], AppSettings>? prepare = null)
     {
         var folder = Directory.CreateTempSubdirectory("rdplex-home-");
         var store = new ProfileStore(Path.Combine(folder.FullName, "connections.json"));
@@ -616,9 +617,11 @@ internal static class HomeChecks
             new() { Name = "Charlie", Host = host ?? "charlie.example.test", Port = port, Group = "Sydney" },
             new() { Name = "Delta", Host = host ?? "delta.example.test", Port = port, Group = "Melbourne" }
         ];
+        var preferences = new AppSettings { Appearance = "Light", FavoriteProfileIds = [profiles[0].Id], MainWindow = WindowPlacementSettings.CenteredOn(MonitorLayout.GetMonitors()[0], 1200, 760) };
+        prepare?.Invoke(profiles, preferences);
         store.Save(profiles);
         var settings = new AppSettingsStore(Path.Combine(folder.FullName, "settings.json"));
-        settings.Save(new AppSettings { Appearance = "Light", FavoriteProfileIds = [profiles[0].Id], MainWindow = WindowPlacementSettings.CenteredOn(MonitorLayout.GetMonitors()[0], 1200, 760) });
+        settings.Save(preferences);
         var window = new MainWindow(store, settings) { ShowActivated = false, ShowInTaskbar = false };
         LayoutAuditWindows.AllowAnySize(window);
         var tabs = Find<TabControl>(window, "WorkspaceTabs");

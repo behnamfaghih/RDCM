@@ -94,6 +94,9 @@ public partial class MainWindow
         else ConnectionsList.Focus();
     }
 
+    /// <summary>I12: the keyboard goes to the search box, as whenever the last chosen row goes.</summary>
+    private void ClearSelection_Click(object sender, RoutedEventArgs e) => SelectTogether([]);
+
     private void MoreSelected_Click(object sender, RoutedEventArgs e) => OpenListMenu(MoreSelectedButton, Rect.Empty);
 
     private void UpdateSelectionAnnouncement(int count)

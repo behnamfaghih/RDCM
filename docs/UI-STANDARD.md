@@ -41,6 +41,7 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 - When a check has found the reason, the filled button follows it: a computer name that isn't found makes **Edit connection** the next step, not **Try again**.
 - A dialog has one footer: one row, one height, 8 between buttons, at the right. Cancel comes first and the main action last. The footer never wraps, stretches or scrolls.
 - A button that acts on a list, or on the item chosen in it, is with the list, not in the footer. The one thing the dialog is for, such as opening the chosen view, is the footer's main button.
+- A command in a menu may have one caption line under it for a fact that helps to decide, such as when the last backup was made. Its help text says the same.
 - When a toolbar's or a list's actions don't fit, the least used go into a **More** menu. They never go onto a second row.
 - When a row of a list gets narrow, its details go under the name. The name has its line to itself and is the last thing to be cut.
 - A compact row is one line: the name first, then the whole environment, and the address only when all of it fits.
@@ -60,7 +61,7 @@ Segoe UI Variable, or Segoe UI where Windows doesn't have it. Sizes are `Dynamic
 - Nothing scrolls at the default size at 100% to 175%, except a list whose length isn't known. On a small screen or with large text only the content scrolls; the title and the footer stay.
 - When the work area is less than 640 high, as on a 1920 × 1080 laptop at 175%, a dialog gives up space around its content before anything scrolls (`DialogSpacing`): **12** instead of 20 above the title and 16 in the footer, **16** instead of 20 inside a card, and setting rows of **60** instead of 68. A question or a message, which always fits, does so only in its footer. Text, fields and buttons keep their size.
 - A dialog about one connection, or about the chosen ones, names them: "4 connections: Web 01, Web 02 and 2 more", with all the names in the tooltip.
-- Esc cancels. Enter runs the main action, except in the connection editor: there it saves, as it always has, and Ctrl+Enter saves and connects. Focus starts on the first thing to fill in, or on the safe choice of a warning.
+- Esc cancels. Enter runs the main action, except in the connection editor: there it saves, as it always has, and Ctrl+Enter saves and connects. Focus starts on the first thing to fill in, or on the safe choice of a warning. Enter in the connection list's search box connects only to a row that is on screen, and only when it is the one left.
 - One size per kind: a question 440–480 wide, a short task 480–520, a list or a result 600–780, pages 820–964, the shortcut reference 1060.
 
 ## Colour

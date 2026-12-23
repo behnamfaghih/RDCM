@@ -558,10 +558,17 @@
                                                   Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xE777;"
                                                   ToolTip="Review and restore a connection recovery point"
                                                   AutomationProperties.Name="Restore connections" />
-                                        <MenuItem x:Name="WorkspaceBackupMenuItem" Header="Back up workspace…" Tag="workspace.backup"
+                                        <MenuItem x:Name="WorkspaceBackupMenuItem" Tag="workspace.backup"
                                                   Click="CommandMenuItem_Click" local:UiAssist.Icon="&#xE74E;"
-                                                  ToolTip="Back up workspace…"
-                                                  AutomationProperties.Name="Back up workspace" />
+                                                  ToolTip="Save connections, templates, saved views and preferences to one checked file"
+                                                  AutomationProperties.Name="Back up workspace">
+                                            <MenuItem.Header>
+                                                <StackPanel Margin="0,5">
+                                                    <TextBlock Text="Back up workspace…" />
+                                                    <TextBlock x:Name="LastBackupNote" Style="{StaticResource CaptionText}" />
+                                                </StackPanel>
+                                            </MenuItem.Header>
+                                        </MenuItem>
                                     </ContextMenu>
                                 </Button.ContextMenu>
                             </Button>
@@ -844,8 +851,8 @@
                                          TextChanged="SearchBox_TextChanged"
                                          PreviewKeyDown="SearchBox_PreviewKeyDown"
                                          AutomationProperties.Name="Search connections"
-                                         AutomationProperties.HelpText="Search names, addresses, user names, groups, tags and notes. Use Filters to narrow the list."
-                                         ToolTip="Search connections and tags (Ctrl+F)" />
+                                         AutomationProperties.HelpText="Search names, addresses, user names, groups, tags and notes. Use Filters to narrow the list. Enter connects when one connection is left, and otherwise goes to the list."
+                                         ToolTip="Search connections and tags (Ctrl+F). Enter connects when one is left." />
                                 <Button x:Name="SearchClearButton" Style="{StaticResource IconButton}"
                                         Width="24" Height="24" HorizontalAlignment="Right" Margin="0,0,5,0"
                                         local:UiAssist.Icon="&#xE711;" local:UiAssist.IconSize="10"
@@ -922,6 +929,8 @@
                                 <!-- While several connections are selected: what can be done with all of them. -->
                                 <StackPanel x:Name="SelectionTools" Orientation="Horizontal" HorizontalAlignment="Right" Visibility="Collapsed">
                                     <Decorator x:Name="HomeSelection" />
+                                    <Button x:Name="ClearSelectionButton" Style="{StaticResource IconButton}" Width="{DynamicResource IconButtonSize}" Height="{DynamicResource IconButtonSize}" Margin="0,0,4,0" local:UiAssist.Icon="&#xE8E6;" Click="ClearSelection_Click"
+                                            ToolTip="Clear selection" AutomationProperties.Name="Clear selection" />
                                     <Button x:Name="ConnectSelectedButton" Style="{StaticResource SubtleButton}" MinHeight="{DynamicResource IconButtonSize}" Content="Connect" local:UiAssist.Icon="&#xE768;" Click="ConnectSelected_Click"
                                             ToolTip="Connect to all selected connections (Ctrl+Shift+Enter)" />
                                     <Button x:Name="EditSelectedButton" Style="{StaticResource SubtleButton}" MinHeight="{DynamicResource IconButtonSize}" Content="Edit" local:UiAssist.Icon="&#xE70F;" Click="BulkEdit_Click" Margin="4,0,0,0"

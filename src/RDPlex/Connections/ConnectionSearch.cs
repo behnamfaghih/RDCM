@@ -11,7 +11,7 @@ public sealed class SearchQuery
 
     private readonly string[] _terms;
     private readonly Filter[] _filters;
-    private enum Field { Text, Tag, Group, Favourite, Recent, Host, Port }
+    private enum Field { Text, Tag, Group, Environment, Favourite, Recent, Host, Port }
     private readonly record struct Filter(Field Field, string Value, int Port, bool Flag);
 
     private SearchQuery(string[] terms, Filter[] filters, string? error)
@@ -67,6 +67,13 @@ public sealed class SearchQuery
             var flag = false;
             if (field == Field.Tag && !ProfileTags.TryNormalizeName(value, out value))
                 return Invalid("Enter a valid value for the tag filter.");
+            if (field == Field.Environment)
+            {
+                // I6: the start of a name is enough, so the list narrows while it's typed. No two start alike.
+                if (ProfileEnvironment.Choices.FirstOrDefault(name => name.StartsWith(value.Trim(), StringComparison.OrdinalIgnoreCase)) is not { } environment)
+                    return Invalid("Use production, staging, test, development or none for the env filter.");
+                value = environment;
+            }
             if (field == Field.Port && (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out port) ||
                 port is < 1 or > 65535))
                 return Invalid("Enter a port between 1 and 65535 for the port filter.");
@@ -81,7 +88,7 @@ public sealed class SearchQuery
 
     private static Field ReadField(ReadOnlySpan<char> name) => name.ToString().ToLowerInvariant() switch
     {
-        "tag" => Field.Tag, "group" => Field.Group, "fav" => Field.Favourite,
+        "tag" => Field.Tag, "group" => Field.Group, "env" => Field.Environment, "fav" => Field.Favourite,
         "recent" => Field.Recent, "host" => Field.Host, "port" => Field.Port, _ => Field.Text
     };
 
@@ -109,9 +116,9 @@ public sealed class SearchQuery
         "\"" + value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal) + "\"";
 
     internal bool Fits(ConnectionProfile profile, bool favourite, bool recent) =>
-        Fits(profile.Host, profile.Port, profile.Group, profile.Tags, favourite, recent);
+        Fits(profile.Host, profile.Port, profile.Group, profile.Tags, profile.Environment, favourite, recent);
 
-    internal bool Fits(string host, int port, string group, IReadOnlyList<string>? tags, bool favourite, bool recent)
+    internal bool Fits(string host, int port, string group, IReadOnlyList<string>? tags, string? environment, bool favourite, bool recent)
     {
         if (Error is not null) return false;
         foreach (var filter in _filters)
@@ -121,6 +128,7 @@ public sealed class SearchQuery
                 Field.Tag => ProfileTags.Contains(tags, filter.Value),
                 // A9: a group matches its children too; flat names still need the whole name.
                 Field.Group => GroupPath.IsWithin(group, filter.Value),
+                Field.Environment => ProfileEnvironment.ToChoice(ProfileEnvironment.Normalize(environment)) == filter.Value,
                 Field.Favourite => favourite == filter.Flag,
                 Field.Recent => recent == filter.Flag,
                 Field.Host => host.Contains(filter.Value, StringComparison.OrdinalIgnoreCase),

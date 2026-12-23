@@ -36,7 +36,8 @@ internal static partial class WorkspaceBackupChecks
         ["ConnectionDates"] = "history",
         ["ConnectionDatesSince"] = "history",
         ["LastAttempts"] = "history",
-        ["LastSessions"] = "history: the sessions that were open"
+        ["LastSessions"] = "history: the sessions that were open",
+        ["LastBackupAt"] = "history: when this PC last made a backup"
     };
 
     private static ConnectionProfile FullProfile() => new()
@@ -79,6 +80,7 @@ internal static partial class WorkspaceBackupChecks
         settings.ReopenSessionsAtStartup = true;
         settings.DiagnosticLogEnabled = true;
         settings.LastSessions = [fixture.Profile.Id];
+        settings.LastBackupAt = DateTimeOffset.UnixEpoch.AddDays(2);
         settings.MainWindow = new() { Width = 1200, Height = 800 };
         settings.RecordConnection(fixture.Profile.Id, DateTimeOffset.UnixEpoch.AddDays(1));
         settings.RecordAttempt(fixture.Profile.Id, DateTimeOffset.UnixEpoch.AddDays(1), ConnectionAttempt.Connected, null);
@@ -129,7 +131,7 @@ internal static partial class WorkspaceBackupChecks
         Require(settings.PinnedViews?.SequenceEqual([fixture.View.Id]) == true && !settings.ConfirmProductionConnections &&
                 settings.ReopenSessionsAtStartup && settings.FavoriteProfileIds.SequenceEqual([fixture.Profile.Id]),
             "The pinned view, the Production question or the reopening of sessions didn't come back.");
-        Require(!settings.DiagnosticLogEnabled && settings.LastSessions is null && settings.LastAttempts is null &&
+        Require(!settings.DiagnosticLogEnabled && settings.LastSessions is null && settings.LastAttempts is null && settings.LastBackupAt is null &&
                 settings.ConnectionDates is null && settings.RecentConnections.Count == 0 && settings.MainWindow is null,
             "A setting that a backup leaves out came back.");
 
