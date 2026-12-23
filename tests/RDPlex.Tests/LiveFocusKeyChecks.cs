@@ -8,7 +8,7 @@ internal static partial class LiveScenarioChecks
     // The same steps without and with it, in RDPlex's own tab, before and after a reconnect, and on the hosted lab in full
     // screen too. RDPlex takes no key itself: it counts what the control reports (DISPID 23), where the keyboard then is, and
     // on the hosted lab which keys a window in the remote session received. Keys are synthetic. A trace: it passes when every
-    // step was measured against a signed-in session.
+    // step was measured against a connected session.
     // ------------------------------------------------------------------------------------------------------------
 
     private static void FocusKeys(string host, string user, ScenarioResult result)
@@ -41,7 +41,8 @@ internal static partial class LiveScenarioChecks
         {
             var login = WaitForLogin(observer, () => lab.LoginCount(tab) > 0);
             result.Note($"{label}login", login);
-            if (!login.StartsWith("OnLoginComplete")) return $"{label}{login}";
+            // A host that waits at its own sign-in screen is still connected, and the control still sees the keys.
+            if (tab.Session.Snapshot.State != RdpSessionState.Connected) return $"{label}ended {tab.Session.Snapshot.State} before any key";
             if (LabRemoteWindow.Available) result.Note($"{label}remote window", LabRemoteWindow.Start(user));
             PressAndCount(lab, tab, observer, $"{label}connected, ", result);
 

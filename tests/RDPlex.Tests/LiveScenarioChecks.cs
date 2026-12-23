@@ -26,7 +26,7 @@ internal static partial class LiveScenarioChecks
     private const string RdpClientClassId = "{8B918B82-7985-4C24-89DF-C33AD2BBFBCD}";
     private static readonly TimeSpan LoginTimeout = TimeSpan.FromSeconds(150);
 
-    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "b7", "b10", "b3", "b3-bare", "b3-bare-one", "b12", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare", "d2", "d2-bare", "d2-prompt", "b13", "tf", "b16", "o1", "nq", "nq-bare", "nq-bad"];
+    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "b7", "b10", "b3", "b3-bare", "b3-bare-one", "b12", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare", "d2", "d2-bare", "d2-prompt", "b13", "tf", "b16", "o1", "nq", "nq-bare", "nq-bad", "nq-slow"];
 
     public static int Run(string outputDirectory, IReadOnlyList<string> names)
     {
@@ -134,6 +134,7 @@ internal static partial class LiveScenarioChecks
             case "nq": NetworkStatus(folder, host, user, result); break;
             case "nq-bare": NetworkStatusBareControl(folder, host, user, result); break;
             case "nq-bad": NetworkStatusOnABadLink(folder, host, user, result); break;
+            case "nq-slow": NetworkStatusOnASlowLink(folder, host, user, result); break;
         }
     }
 

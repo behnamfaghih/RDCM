@@ -39,6 +39,22 @@ internal sealed class LiveSlowLink : IDisposable
     public void Set(int delayMilliseconds, int kilobitsPerSecond, bool held) =>
         (_delayMilliseconds, _bytesPerSecond, _held) = (delayMilliseconds, kilobitsPerSecond * 1000 / 8, held);
 
+    /// <summary>
+    /// The time from sending Remote Desktop's opening request (X.224, 19 bytes) through this relay to the first bytes of the
+    /// answer: one round trip of the link plus the listener's own time.
+    /// </summary>
+    public async Task<TimeSpan> TimeOneExchangeAsync()
+    {
+        using var client = new TcpClient();
+        await client.ConnectAsync("localhost", Port, _stop.Token).ConfigureAwait(false);
+        await Task.Delay(500, _stop.Token).ConfigureAwait(false);
+        var started = Stopwatch.GetTimestamp();
+        await client.GetStream().WriteAsync(
+            new byte[] { 3, 0, 0, 19, 14, 0xE0, 0, 0, 0, 0, 0, 1, 0, 8, 0, 3, 0, 0, 0 }, _stop.Token).ConfigureAwait(false);
+        await client.GetStream().ReadAtLeastAsync(new byte[1], 1, cancellationToken: _stop.Token).ConfigureAwait(false);
+        return Stopwatch.GetElapsedTime(started);
+    }
+
     private async Task AcceptAsync()
     {
         try

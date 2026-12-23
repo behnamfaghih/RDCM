@@ -58,11 +58,12 @@ internal static class LabRemoteWindow
         return Started ? "started" : $"didn't start: {(error.IsCompletedSuccessfully ? error.Result.Trim() : "no answer")}";
     }
 
-    public static void Traffic(bool on)
+    /// <param name="little">A small patch instead of a large one, for a picture that changes a little.</param>
+    public static void Traffic(bool on, bool little = false)
     {
         if (!Started) return;
         var file = Path.Combine(Folder, TrafficName);
-        if (on) File.WriteAllText(file, "on");
+        if (on) File.WriteAllText(file, little ? "" : "much");
         else File.Delete(file);
     }
 
@@ -124,15 +125,16 @@ internal static class LabRemoteWindow
 
         private void DrawNoise()
         {
-            if (!File.Exists(Path.Combine(Folder, TrafficName))) return;
-            var area = new Rectangle(Point.Empty, _noise.Size);
+            var traffic = new FileInfo(Path.Combine(Folder, TrafficName));
+            if (!traffic.Exists) return;
+            var area = new Rectangle(Point.Empty, traffic.Length > 0 ? _noise.Size : new Size(32, 16));
             var data = _noise.LockBits(area, System.Drawing.Imaging.ImageLockMode.WriteOnly, _noise.PixelFormat);
             var bytes = new byte[data.Stride * data.Height];
             Random.Shared.NextBytes(bytes);
             System.Runtime.InteropServices.Marshal.Copy(bytes, 0, data.Scan0, bytes.Length);
             _noise.UnlockBits(data);
             using var graphics = CreateGraphics();
-            graphics.DrawImageUnscaled(_noise, 40, 40);
+            graphics.DrawImage(_noise, 40, 40, area, GraphicsUnit.Pixel);
         }
 
         protected override void Dispose(bool disposing)
