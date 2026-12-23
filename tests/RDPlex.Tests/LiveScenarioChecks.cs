@@ -26,7 +26,7 @@ internal static partial class LiveScenarioChecks
     private const string RdpClientClassId = "{8B918B82-7985-4C24-89DF-C33AD2BBFBCD}";
     private static readonly TimeSpan LoginTimeout = TimeSpan.FromSeconds(150);
 
-    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "b7", "b10", "b3", "b3-bare", "b3-bare-one", "b12", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare", "d2", "d2-bare", "d2-prompt", "b13", "tf", "b16"];
+    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "b7", "b10", "b3", "b3-bare", "b3-bare-one", "b12", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare", "d2", "d2-bare", "d2-prompt", "b13", "tf", "b16", "sharing", "window-end"];
 
     public static int Run(string outputDirectory, IReadOnlyList<string> names)
     {
@@ -112,6 +112,8 @@ internal static partial class LiveScenarioChecks
             case "b8": WindowsKeys(host, user, result); break;
             case "tf": TabFocus(host, user, result); break;
             case "b16": SeparateWindowSpike(host, user, result); break;
+            case "sharing": SharingSurvivesRestart(host, user, result); break;
+            case "window-end": WindowEndsWithSession(host, user, result); break;
             case "b7": AdminSession(host, user, result); break;
             case "b10": ReconnectAttempts(host, user, result); break;
             case "b3": AllMonitors(host, user, result); break;
@@ -2245,6 +2247,20 @@ internal static partial class LiveScenarioChecks
             return new Lab(folder, window, profile);
         }
 
+        /// <summary>RDPlex closed and started again on the same data. Only the new lab is to be disposed.</summary>
+        public static Lab Restart(Lab before)
+        {
+            before.Close();
+            LiveLabChecks.Enter("starting RDPlex again", TimeSpan.FromSeconds(30));
+            var folder = before._folder.FullName;
+            var window = new MainWindow(new ProfileStore(Path.Combine(folder, "connections.json")), new AppSettingsStore(Path.Combine(folder, "settings.json")))
+                { Width = 1280, Height = 800, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            window.Show();
+            window.Activate();
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
+            return new Lab(before._folder, window, before._profile);
+        }
+
         public WorkspaceTab? OpenTab()
         {
             typeof(MainWindow).GetMethod("OpenTab", NonPublicInstance, [typeof(ConnectionProfile)])!
@@ -2292,6 +2308,12 @@ internal static partial class LiveScenarioChecks
 
         public void Dispose()
         {
+            Close();
+            try { _folder.Delete(recursive: true); } catch (IOException) { }
+        }
+
+        private void Close()
+        {
             LiveLabChecks.Enter("closing RDPlex", TimeSpan.FromSeconds(60));
             foreach (var tab in Window.Tabs.ToList())
             {
@@ -2314,7 +2336,6 @@ internal static partial class LiveScenarioChecks
             }
             Window.Close();
             LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
-            try { _folder.Delete(recursive: true); } catch (IOException) { }
         }
     }
 
