@@ -85,6 +85,7 @@ internal static class LiveTestServerChecks
             return 2;
         }
         var redactor = new Redactor(entry.Host, $"test-server-{number}", user, password);
+        // The harness's own lines are fixed text and go to this console as they are; what the scenarios write is redacted.
         var console = Console.Out;
         Console.SetOut(new RedactingWriter(console, redactor));
         var finalFolder = Path.Combine(outputDirectory, $"test-server-{number}");
@@ -99,7 +100,7 @@ internal static class LiveTestServerChecks
             if (lentCredential)
             {
                 DeleteCredential($"TERMSRV/{entry.Host}", lentType);
-                Console.WriteLine($"{label}: temporary sign-in entry {(HasSavedSignIn(entry.Host) ? "STILL PRESENT" : "removed")}.");
+                console.WriteLine($"{label}: temporary sign-in entry {(HasSavedSignIn(entry.Host) ? "STILL PRESENT" : "removed")}.");
             }
             // A watchdog exit leaves the scenario trace open; close it so it can be read and deleted.
             foreach (var listener in Trace.Listeners.OfType<TextWriterTraceListener>().ToList())
@@ -113,35 +114,35 @@ internal static class LiveTestServerChecks
         };
         try
         {
-            Console.WriteLine($"{label}: sign-in from {(saved is null ? "the test-server file" : "Windows Credential Manager (RDCM-Test entry)")}.");
+            console.WriteLine($"{label}: sign-in from {(saved is null ? "the test-server file" : "Windows Credential Manager (RDCM-Test entry)")}.");
             if (!Reachable(entry.Host))
             {
-                Console.WriteLine($"BLOCKED {label}: Remote Desktop port {RdpPort} not reachable within {ReachTimeout.TotalSeconds:0} s.");
+                console.WriteLine($"BLOCKED {label}: Remote Desktop port {RdpPort} not reachable within {ReachTimeout.TotalSeconds:0} s.");
                 File.WriteAllText(Path.Combine(raw.FullName, "scenarios.json"), $"{{ \"host\": \"{label}\", \"reachable\": false }}");
                 return ExitBlocked;
             }
             if (RemoveLeftoverHarnessEntry($"TERMSRV/{entry.Host}"))
             {
-                Console.WriteLine($"{label}: removed a temporary sign-in entry left by an earlier, interrupted run.");
+                console.WriteLine($"{label}: removed a temporary sign-in entry left by an earlier, interrupted run.");
             }
             if (HasSavedSignIn(entry.Host))
             {
-                Console.WriteLine($"{label}: Windows already holds a sign-in for this server; used as it is.");
+                console.WriteLine($"{label}: Windows already holds a sign-in for this server; used as it is.");
                 if (lentType == CredTypeDomainPassword)
                 {
-                    Console.WriteLine($"BLOCKED {label}: d2 can't tell which saved sign-in the control used.");
+                    console.WriteLine($"BLOCKED {label}: d2 can't tell which saved sign-in the control used.");
                     return ExitBlocked;
                 }
             }
             else if (string.IsNullOrEmpty(user) || string.IsNullOrEmpty(password))
             {
-                Console.WriteLine($"{label}: no account or password found; the control will show the remote sign-in screen.");
+                console.WriteLine($"{label}: no account or password found; the control will show the remote sign-in screen.");
             }
             else
             {
                 var form = WriteSessionCredential($"TERMSRV/{entry.Host}", user, password, lentType);
                 lentCredential = form is not null;
-                Console.WriteLine($"{label}: temporary session-only {(lentType == CredTypeDomainPassword ? "domain-password" : "generic")} " +
+                console.WriteLine($"{label}: temporary session-only {(lentType == CredTypeDomainPassword ? "domain-password" : "generic")} " +
                                   $"sign-in entry {(lentCredential ? $"written ({form})" : "could not be written")}.");
             }
             if (!string.IsNullOrEmpty(password))
