@@ -62,6 +62,37 @@ internal static partial class LiveScenarioChecks
         }
     }
 
+    // ------------------------------------------------------------------------------------------------------------
+    // "close-early": a tab closed just after its session connected. Windows' control can stop for good when it is destroyed
+    // while the first graphics messages are still being handled (hosted Windows Server 2025, 23 December 2026).
+    // ------------------------------------------------------------------------------------------------------------
+
+    private static void ClosesEarly(string host, string user, ScenarioResult result)
+    {
+        using var lab = Lab.Open(host, user);
+        var slowest = 0L;
+        for (var round = 0; round < 15; round++)
+        {
+            var delay = new[] { 0, 100, 250, 500, 1000 }[round % 5];
+            LiveLabChecks.Enter($"close-early: round {round + 1}, connecting", TimeSpan.FromSeconds(100));
+            var tab = lab.Connect(result);
+            if (tab is null) return;
+            LiveLabChecks.Pump(TimeSpan.FromMilliseconds(delay));
+            LiveLabChecks.Enter($"close-early: round {round + 1}, closing {delay} ms after it connected", TimeSpan.FromSeconds(45));
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            CloseTab(lab, tab);
+            slowest = Math.Max(slowest, clock.ElapsedMilliseconds);
+            LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
+        }
+        LiveLabChecks.Enter("close-early: the controls that wait are destroyed", TimeSpan.FromSeconds(45));
+        if (!LiveLabChecks.PumpUntil(() => SettlingControls.Count == 0, TimeSpan.FromSeconds(20)))
+        {
+            result.Fail($"{SettlingControls.Count} controls were still waiting 20 s after the last tab closed");
+            return;
+        }
+        result.Pass($"15 tabs closed 0 to 1000 ms after they connected; RDPlex went on each time and no control was left (slowest close {slowest} ms)");
+    }
+
     private static void EditClipboard(Lab lab, RedirectionPreference preference)
     {
         var window = lab.Window;

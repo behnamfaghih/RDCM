@@ -746,6 +746,10 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         {
             return;
         }
+        if (_slot.Current is { } native)
+        {
+            native.ConnectedAt = null;
+        }
         _controller.OnNativeWindowError(exception.HResult, failedDispatch);
         UpdatePolling();
         SchedulePendingWork();
@@ -973,6 +977,10 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             return;
         }
 
+        if (_slot.Current is { } native)
+        {
+            native.ConnectedAt = Environment.TickCount64;
+        }
         if (_spanning is not null)
         {
             // B3: an auto-reconnect in full screen lays out the monitors again; as on entering, the window follows a smaller
@@ -1214,6 +1222,12 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         internal RdpLocalResources ResourceOverrides = RdpLocalResources.Defaults;
         internal IReadOnlyList<RdpResourceObservation>? InitialResources;
 
+        /// <summary>When its session last connected; null if it never did, or since it raised a native error.</summary>
+        internal long? ConnectedAt;
+
+        /// <summary>Its message-only windows, kept for the time after its session let it go.</summary>
+        internal IReadOnlyCollection<IntPtr> WorkWindows = [];
+
         /// <summary>The session may use it: its window exists and its start has been processed.</summary>
         [System.ComponentModel.Browsable(false)]
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -1245,6 +1259,40 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             if ((int)client.Connected != RdpConnectionController.NativeNotConnected)
             {
                 client.Disconnect();
+            }
+        }
+
+        /// <summary>
+        /// The slot's last step. A control that connected a moment ago is destroyed a few seconds later instead: see
+        /// <see cref="SettlingControls"/>.
+        /// </summary>
+        void IDisposable.Dispose()
+        {
+            if (!IsHandleCreated || !SettlingControls.Needed(ConnectedAt, Environment.TickCount64))
+            {
+                Dispose();
+                return;
+            }
+            try
+            {
+                SettlingControls.Keep(this, IsConnected, WorkWindows);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                AppLog.Warning($"A Remote Desktop control couldn't be set aside and is released at once (0x{exception.HResult:X8}).");
+                Dispose();
+            }
+        }
+
+        private bool IsConnected()
+        {
+            try
+            {
+                return GetOcx() is { } ocx && (int)((dynamic)ocx).Connected != RdpConnectionController.NativeNotConnected;
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                return false;
             }
         }
 
@@ -1315,6 +1363,7 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             base.OnHandleCreated(e);
             // E6: the control's work window was created with this window.
             owner._messageGuard.ClaimControlWindows();
+            WorkWindows = [.. owner._messageGuard.WorkWindows];
             owner.OnNativeHandleCreated(this);
         }
 

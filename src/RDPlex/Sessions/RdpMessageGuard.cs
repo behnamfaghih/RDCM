@@ -88,6 +88,9 @@ public sealed class RdpMessageGuard : IDisposable
         }
     }
 
+    /// <summary>Holds the work windows of a control that this guard takes over (see <see cref="SettlingControls"/>).</summary>
+    internal void HoldControlWindows(IEnumerable<IntPtr> windows) => _workWindows.UnionWith(windows);
+
     /// <summary>
     /// Call before this session's control is released. Its work windows are never claimed again, even by another
     /// session, in case one outlives the control.
