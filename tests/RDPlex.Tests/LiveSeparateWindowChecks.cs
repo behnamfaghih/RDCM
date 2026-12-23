@@ -114,6 +114,9 @@ internal static partial class LiveScenarioChecks
         System.Windows.Input.FocusManager.SetFocusedElement(used, tab.View!.PanelPrimaryButton);
         SyntheticInput.ClickCenterOf(tab.Session.Handle);
         var before = LiveLabChecks.PumpUntil(() => SessionHasKeyboard(tab.Session), TimeSpan.FromSeconds(3));
+        // The session had the keyboard from an earlier click already, so this one may still be on its way, and it would bring
+        // the session's window back in front of the next one.
+        LiveLabChecks.Pump(TimeSpan.FromMilliseconds(500));
         var remembered = System.Windows.Input.FocusManager.GetFocusedElement(used)?.GetType().Name ?? "nothing";
         var text = new System.Windows.Controls.TextBox();
         var note = new Window { Content = text, Width = 240, Height = 120, Left = used.Left, Top = used.Top, ShowInTaskbar = false };

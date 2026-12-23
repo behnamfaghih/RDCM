@@ -113,10 +113,11 @@ internal static class BulkConnectChecks
                 $"Both open, the first in the list is shown ({window.Tabs.Count} tabs; {status.Text}).");
             Require(TabOf("Web 2") is { Snapshot.State: not RdpSessionState.Created } web2,
                 $"The tab that isn't shown starts its connection too ({TabOf("Web 2")?.Snapshot?.State}).");
+            said.Clear();
             command.Execute();
             Idle(window);
-            Require(window.Tabs.Count == 2 && status.Text == "No new tabs for 2 selected connections, 2 already open.",
-                $"Open connections aren't opened again ({status.Text}).");
+            Require(window.Tabs.Count == 2 && said.Contains("No new tabs for 2 selected connections, 2 already open."),
+                $"Open connections aren't opened again ({string.Join(" | ", said)}).");
 
             // One selected: the menu item for several is unavailable.
             Select("Web 1");
@@ -158,10 +159,11 @@ internal static class BulkConnectChecks
             // More than ten new tabs asks once; cancel opens nothing. Already open ones don't count.
             window.BulkConnectPrompt = count => { asked.Add(count); return false; };
             Select([.. Enumerable.Range(1, 11).Select(index => $"Bulk {index:00}"), "Web 1"]);
+            said.Clear();
             command.Execute();
             Idle(window);
-            Require(asked.SequenceEqual(new[] { 11 }) && window.Tabs.Count == 3 && status.Text == "Didn't connect to 12 selected connections.",
-                $"Eleven new tabs ask once, cancelling opens none ({string.Join(",", asked)}; {status.Text}).");
+            Require(asked.SequenceEqual(new[] { 11 }) && window.Tabs.Count == 3 && said.Contains("Didn't connect to 12 selected connections."),
+                $"Eleven new tabs ask once, cancelling opens none ({string.Join(",", asked)}; {string.Join(" | ", said)}).");
 
             // A connection added while RDCM runs is last in Profiles but listed in its group: the list's order wins.
             window.Profiles.Add(Profile("Aardvark", "Bulk"));
