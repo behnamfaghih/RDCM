@@ -104,6 +104,40 @@ internal static class HostileFileChecks
         run("hostile files: recovery points refuse a file over 4 GiB cleanly", RecoveryOversized);
         run("hostile files: recovery points refuse wrong-type files cleanly", RecoveryWrongType);
         run("hostile files: recovery points refuse invalid UTF-8 structure cleanly and review invalid text bytes as U+FFFD", RecoveryInvalidUtf8);
+        run("hostile text: a character that files can't hold, in any text of a connection, never costs a saved connection (O26)", OddTextSaved);
+    }
+
+    // O26: elsewhere one such character emptied the connections file while the app said it had saved. Here a save either
+    // keeps every connection, with U+FFFD only for half a surrogate pair, which has no UTF-8 form, or refuses and changes nothing.
+    private static void OddTextSaved()
+    {
+        foreach (var (label, odd) in new[]
+                 {
+                     ("a null character", "\0"), ("a vertical tab", "\u000B"), ("an escape character", "\u001B[0m"), ("a noncharacter", "\uFFFF"),
+                     ("half a surrogate pair", "\uD800"), ("a line separator", "\u2028"), ("quotes and angle brackets", "\"</a>\\"), ("a very long text", new string('é', 200_000))
+                 })
+        {
+            var folder = Directory.CreateTempSubdirectory("rdcm-odd-text-");
+            try
+            {
+                var path = Path.Combine(folder.FullName, "connections.json");
+                var store = new ProfileStore(path);
+                store.Save([Fictional(1), Fictional(2)]);
+                var strange = new ConnectionProfile { Host = "odd.example.test", Name = $"Web {odd} 1", Username = $"user{odd}", Group = $"Lab {odd}", Notes = $"Note {odd} end" };
+                store.Save([Fictional(1), Fictional(2), strange]);
+                var read = new ProfileStore(path).Load();
+                string Kept(string text) => odd == "\uD800" ? text.Replace('\uD800', '\uFFFD') : text;
+                Require(read.Count == 3 && read[2].Id == strange.Id, $"With {label}, {read.Count} of 3 connections were read back.");
+                Require(read[2].Name == Kept(strange.Name) && read[2].Username == Kept(strange.Username) && read[2].Notes == Kept(strange.Notes) && read[2].Group == Kept(strange.Group!),
+                    $"With {label}, the text was read back changed.");
+                store.Save([Fictional(1), strange]);
+                Require(new ProfileStore(path).Load().Count == 2, $"With {label}, the next save lost a connection.");
+            }
+            finally
+            {
+                folder.Delete(recursive: true);
+            }
+        }
     }
 
     // connections.json, as the window loads it at startup (MainWindow.LoadProfiles): a damaged file is a JsonException
