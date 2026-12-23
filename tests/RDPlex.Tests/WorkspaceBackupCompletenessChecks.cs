@@ -106,6 +106,7 @@ internal static partial class WorkspaceBackupChecks
 
         RequireSame(native["connections.json"][0]!, entries["profiles.json"][0]!, "connection");
         RequireSame(native["templates.json"]["Templates"]![0]!, entries["templates.json"]["Templates"]![0]!, "template");
+        RequireSame(native["templates.json"], entries["templates.json"], "templates file");
         RequireSame(native["savedviews.json"]["Views"]![0]!, entries["savedviews.json"]["Views"]![0]!, "saved view");
 
         var kept = entries["preferences.json"].AsObject();
@@ -139,6 +140,34 @@ internal static partial class WorkspaceBackupChecks
         var connection = (exported is JsonArray list ? list[0] : exported["Profiles"]?[0])!.AsObject();
         connection.Remove("Address");
         RequireSame(native["connections.json"][0]!, connection, "exported connection");
+    });
+
+    /// <summary>The app's own window hands over the preferences, each in its own place, and the pins in the order pinned.</summary>
+    public static void WindowPreferences() => WithFolder(folder =>
+    {
+        var fixture = FullWorkspace(folder);
+        var second = new SavedView(Guid.NewGuid(), "Second view", "tag:SQL", ConnectionListMode.All);
+        fixture.Views.Save([fixture.View, second]);
+        fixture.Settings.PinnedViews = [second.Id, fixture.View.Id];
+        fixture.Settings.LastSessions = null;
+        fixture.SettingsStore.Save(fixture.Settings);
+        var window = new MainWindow(fixture.ProfileStore, fixture.SettingsStore);
+        try
+        {
+            var file = Path.Combine(folder, "window.rdcmbackup");
+            WorkspaceBackupArchive.Export(file, window.CaptureWorkspaceBackup(CancellationToken.None), true, CancellationToken.None);
+            var preferences = JsonNode.Parse(Data(ReadEntries(file), "preferences.json"))!.AsObject();
+            var saved = JsonNode.Parse(File.ReadAllBytes(Path.Combine(folder, "settings.json")))!.AsObject();
+            foreach (var name in LeftOutSettings.Keys) saved.Remove(name);
+            RequireSame(saved, preferences, "backup from the window");
+            Require(preferences["PinnedViews"]!.AsArray().Select(pin => (Guid)pin!).SequenceEqual([second.Id, fixture.View.Id]) &&
+                    (bool?)preferences["ConfirmProductionConnections"] == false && (bool?)preferences["ReopenSessionsAtStartup"] == true,
+                "The window's backup has other pins, or the two settings the wrong way round.");
+        }
+        finally
+        {
+            window.Close();
+        }
     });
 
     private static void TemplateAndPreferenceSchemas() => WithFolder(folder =>
@@ -190,6 +219,12 @@ internal static partial class WorkspaceBackupChecks
         var candidate = Path.Combine(folder, "candidate.rdcmbackup");
         PackEntries(candidate, good);
         WorkspaceBackupArchive.Verify(candidate, CancellationToken.None);
+        // The helpers themselves leave a good file good, so what is refused below is refused for its change.
+        foreach (var payload in new[] { "templates.json", "preferences.json" })
+        {
+            PackEntries(candidate, Descriptor(Changed(good, payload, _ => { }), payload, 2));
+            WorkspaceBackupArchive.Verify(candidate, CancellationToken.None);
+        }
 
         foreach (var payload in new[] { "templates.json", "preferences.json" })
         {
@@ -244,7 +279,7 @@ internal static partial class WorkspaceBackupChecks
             var value = member.Get!(sample);
             Require(value is not null && (value is not ICollection list || list.Count > 0) && !Equals(value, member.Get!(blank)),
                 $"The sample {what} doesn't set {member.Name}. Set it there, and keep it in the backup.");
-            if (nested && value is not string && member.PropertyType is { IsClass: true } type && type.Assembly == typeof(ConnectionProfile).Assembly)
+            if (nested && value is not string && member.PropertyType is { IsEnum: false } type && type.Assembly == typeof(ConnectionProfile).Assembly)
                 RequireFilled(value!, Activator.CreateInstance(type)!, $"{what}'s {member.Name}");
         }
     }

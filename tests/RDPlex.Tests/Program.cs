@@ -530,6 +530,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("S23 demo window: the Demo title, no jump list, only fictional connections, every data path inside the demo folder, a byte-identical stand-in data folder and the demo folder removed afterwards",
         DemoModeChecks.Desktop);
     Run("workspace backup: review, keyboard, UI Automation, mixed DPI and owner shutdown", WorkspaceBackupChecks.Desktop);
+    Run("workspace backup I8: a backup from the main window has its own preferences, with the pinned views in the order pinned", WorkspaceBackupChecks.WindowPreferences);
     Run("workspace backup D4 UI: Protect with a passphrase shows two named password fields in Tab order with the theme's input colours, refuses an empty or mismatched pair before the file picker, writes a backup only the passphrase opens, then clears both fields and writes the passphrase nowhere",
         WorkspaceBackupChecks.PassphraseDesktop);
     WorkspaceSaveChecks.RunAll(Run);
