@@ -80,10 +80,11 @@ internal static partial class LiveScenarioChecks
             if (tab is null) return;
             LiveLabChecks.Pump(TimeSpan.FromMilliseconds(delay));
             LiveLabChecks.Enter($"close-early: round {round + 1}, closing {delay} ms after it connected", TimeSpan.FromSeconds(45));
+            var before = SettlingControls.Count;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             CloseTab(lab, tab);
             slowest = Math.Max(slowest, clock.ElapsedMilliseconds);
-            if (SettlingControls.Count > 0) waited++;
+            if (SettlingControls.Count == before + 1) waited++;
             LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
         }
         LiveLabChecks.Enter("close-early: the controls that wait are destroyed", TimeSpan.FromSeconds(45));

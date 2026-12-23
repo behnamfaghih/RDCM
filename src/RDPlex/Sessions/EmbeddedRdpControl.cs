@@ -806,6 +806,10 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             return;
         }
         _faultedGeneration = faulted;
+        if (_slot.Current is { } native && native.Generation == faulted)
+        {
+            native.ConnectedAt = null;
+        }
         AppLog.Error($"Session {_controller.Identity.SessionId}: the Remote Desktop control raised a native error while {during}. " +
                      "Only its session ends.", exception);
         // Caught here, the error didn't end the guarded message it happened in (if any), so a sign-in window that message

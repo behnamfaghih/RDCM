@@ -724,9 +724,11 @@ internal static partial class LiveScenarioChecks
             TimeSpan.FromSeconds(5));
         result.Note($"{label}Ctrl+Alt+Left after returning", $"{(released ? "keyboard in RDPlex's connection list" : "keyboard didn't reach RDPlex")}; " +
                                                              $"OnFocusReleased +{observer.FocusEntries - releases}; {Describe()}");
-        return fullScreenWindowForeground && leftBy is not null && foreground && active && keyboardInSession && released ? null
+        // From Windows 11 22H2 the keys go to the remote computer unless the setting is on (O1).
+        var leaves = EmbeddedRdpControl.ArrowKeysAlwaysLeave || tab.Session.ArrowKeysLeaveSession;
+        return fullScreenWindowForeground && leftBy is not null && foreground && active && keyboardInSession && released == leaves ? null
             : $"{label}full-screen window foreground {fullScreenWindowForeground}, left by {leftBy ?? "no user exit"}, RDPlex foreground " +
-              $"{foreground} and active {active}, keyboard in the session {keyboardInSession}, Ctrl+Alt+Left reached RDPlex {released}";
+              $"{foreground} and active {active}, keyboard in the session {keyboardInSession}, Ctrl+Alt+Left reached RDPlex {released} (expected {leaves})";
     }
 
     /// <summary>
