@@ -12,7 +12,7 @@ internal static partial class LiveScenarioChecks
     // ------------------------------------------------------------------------------------------------------------
     // "sharing": what a connection shares is changed in the connection editor, saved, RDPlex is closed and started again on
     // the same data, and the control of the connected session is asked. Then again after a reconnect with a fresh control.
-    // Drives, printers and the microphone stay blocked throughout, so nothing of this PC is offered to the host.
+    // Only the clipboard is shared, in the second round. Drives, printers and the microphone stay blocked throughout.
     // ------------------------------------------------------------------------------------------------------------
 
     private const string Blocked = "clipboard False, drives False, printers False, microphone False";
@@ -107,7 +107,11 @@ internal static partial class LiveScenarioChecks
 
     private static void WindowEndsWithSession(string host, string user, ScenarioResult result)
     {
-        using var lab = Lab.Open(host, user);
+        using var lab = Lab.Open(host, user, resources: new RdpLocalResources
+        {
+            Clipboard = RedirectionPreference.Block, Drives = RedirectionPreference.Block,
+            Printers = RedirectionPreference.Block, Microphone = RedirectionPreference.Block
+        });
         var commands = (CommandRegistry)typeof(MainWindow).GetField("_commands", NonPublicInstance)!.GetValue(lab.Window)!;
         var problems = new List<string>();
         foreach (var byTab in new[] { true, false })
@@ -159,5 +163,6 @@ internal static partial class LiveScenarioChecks
         }
     }
 
-    private static int SessionWindows() => Application.Current.Windows.OfType<SessionWindow>().Count(window => window.IsVisible);
+    /// <summary>Hidden ones too: a closed window isn't among them.</summary>
+    private static int SessionWindows() => Application.Current.Windows.OfType<SessionWindow>().Count();
 }

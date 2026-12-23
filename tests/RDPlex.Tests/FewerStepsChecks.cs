@@ -116,7 +116,7 @@ internal static class FewerStepsChecks
         Check(SearchQuery.Parse("env:prod").Hint is null && SearchQuery.Parse("web").Hint is null, "no hint where none is needed");
         ConnectionProfile Tagged(string tag) => new() { Name = "Server", Host = "server.example.test", Tags = [tag] };
         Check(ConnectionSearch.Matches(SearchQuery.Parse("env:uat"), Tagged("env:uat")) && ConnectionSearch.Matches(SearchQuery.Parse("env:production"), Tagged("env:production")) &&
-              ConnectionSearch.Matches(SearchQuery.Parse("env:prod"), Tagged("env:production")) && !ConnectionSearch.Matches(SearchQuery.Parse("env:test"), Tagged("env:production")) &&
+              ConnectionSearch.Matches(SearchQuery.Parse("env:prod"), Tagged("env:production")) && ConnectionSearch.Matches(SearchQuery.Parse("env:prod"), Tagged("env:prod-eu")) && !ConnectionSearch.Matches(SearchQuery.Parse("env:test"), Tagged("env:production")) &&
               !ConnectionSearch.Matches(SearchQuery.Parse("env:prod"), Tagged("env:")), "a tag written that way is still found");
 
         var folder = Directory.CreateTempSubdirectory("rdplex-env-view-");
@@ -186,6 +186,7 @@ internal static class FewerStepsChecks
         name.Select(0, 0);
         name.RaiseEvent(new RoutedEventArgs(UIElement.GotFocusEvent));
         Check(name.SelectedText == "", "a typed name is left alone");
+        ClickedName();
 
         foreach (var (label, editor) in new[]
                  {
@@ -201,6 +202,33 @@ internal static class FewerStepsChecks
             Find<TextBox>(editor, "HostBox").Text = "another.example.test";
             Find<TextBox>(editor, "NameBox").RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
             Check(Find<TextBox>(editor, "NameBox").Text == "", $"{label} isn't given a name either");
+        }
+    }
+
+    /// <summary>The first click into a filled name selects it, as Tab does; the click itself would only place the cursor.</summary>
+    private static void ClickedName()
+    {
+        var dialog = new ProfileDialog(existingProfiles: []) { WindowStartupLocation = WindowStartupLocation.CenterScreen };
+        try
+        {
+            dialog.Show();
+            dialog.Activate();
+            HomeChecks.Idle(dialog);
+            var (host, name) = (Find<TextBox>(dialog, "HostBox"), Find<TextBox>(dialog, "NameBox"));
+            host.Text = "db.example.test";
+            host.Focus();
+            bool Press()
+            {
+                var press = new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseLeftButtonDownEvent };
+                name.RaiseEvent(press);
+                return press.Handled;
+            }
+            Check(Press() && name.IsKeyboardFocusWithin && name.SelectedText == "db.example.test", $"the first click selects a filled name ({name.SelectedText})");
+            Check(!Press(), "the next click places the cursor as usual");
+        }
+        finally
+        {
+            dialog.Close();
         }
     }
 
@@ -339,6 +367,9 @@ internal static class FewerStepsChecks
         PaletteItem[] items = [Item("Production", true), Item("Production", false), Item("Test", true), Item("Test", false)];
         Check(CommandPaletteSearch.Filter("env:prod", items).Select(item => (item.Kind, item.Title)).Order().SequenceEqual(
             [(PaletteItemKind.Session, "Production"), (PaletteItemKind.Connection, "Production")]), "Go to… filters open sessions by their own environment, and connections by theirs");
+        var palette = new CommandPalette([], 0);
+        Find<TextBox>(palette, "QueryBox").Text = "env:uat";
+        Check(Find<TextBlock>(palette, "NoResultsText").Text.Contains("production", StringComparison.Ordinal), "with nothing found, Go to… says what env: takes too");
     }, prepare: (profiles, _) => (profiles[0].Environment, profiles[1].Environment) = ("Production", "Staging"));
 
     private static void LastBackup() => HomeChecks.WithWindow((window, _) =>

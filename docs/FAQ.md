@@ -21,7 +21,7 @@ Yes. RDPlex is open source under the [MIT License](../LICENSE), with no paid edi
 
 ## Windows warns me about the installer. Is it safe?
 
-The simplest answer is the [Microsoft Store version](https://apps.microsoft.com/detail/9NQ3HGJ5HB60): it's the same RDPlex, signed by Microsoft, and SmartScreen doesn't warn about apps from the Store.
+The simplest answer is the [Microsoft Store version](https://apps.microsoft.com/detail/9NQ3HGJ5HB60): it's the same RDPlex, signed by Microsoft, and SmartScreen doesn't warn about apps from the Store. It can be some releases behind GitHub (see below).
 
 The MSI and the no-install ZIP on GitHub aren't code-signed, because a signing certificate costs money and RDPlex doesn't have one. SmartScreen may therefore show **Windows protected your PC**, and Windows may name an unknown publisher. The warning says that Windows doesn't know the file, not that something was found in it. Each new version of an unsigned file starts again without a reputation, so it can come back with every release ([Microsoft: SmartScreen reputation](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation), read on 23 December 2026). An organisation can block such files altogether.
 
@@ -40,7 +40,7 @@ The Store version is also updated by the Store and includes the .NET runtime. It
 
 ## Smart App Control blocks RDPlex. What can I do?
 
-Get RDPlex from the [Microsoft Store](https://apps.microsoft.com/detail/9NQ3HGJ5HB60). That version is signed, and your data moves over the first time it starts ([moving from the MSI](INSTALL.md#microsoft-store)).
+Get RDPlex from the [Microsoft Store](https://apps.microsoft.com/detail/9NQ3HGJ5HB60). That version is signed, so Smart App Control should let it run. The Store has RDPlex 2.5.0 since 22 December 2026. If you already use a newer version from GitHub, wait until the Store has it too: an older version can't read everything that a newer one saves.
 
 Smart App Control is a part of Windows 11 that is stricter than SmartScreen. When Microsoft's service can't tell whether an app is safe, it looks for a valid signature, and it blocks an app that has none. The MSI and the ZIP from GitHub have none. There's no **Run anyway**: Microsoft says that a single app can't be let through ([Microsoft: Smart App Control questions](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions), read on 23 December 2026).
 

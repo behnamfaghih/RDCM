@@ -120,7 +120,8 @@ public partial class CommandPalette : Window
         NoResultsText.Visibility = results.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ResultsList.Visibility = results.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         NoResultsText.Text = searchError ?? (_actionsMode ? "No matching actions."
-            : commandsOnly ? "No matching commands." : "No matching connections, sessions, saved views, or commands.");
+            : commandsOnly ? "No matching commands."
+            : SearchQuery.Parse(text).Hint ?? "No matching connections, sessions, saved views, or commands.");
         ResultCountText.Text = _actionsMode
             ? $"Actions for {_actionsFor}: {results.Count} action{(results.Count == 1 ? "" : "s")}"
             : text.Length == 0

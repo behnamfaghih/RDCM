@@ -120,6 +120,10 @@ if (args is ["--test-servers", var serverOutput, var serverChoice, .. var server
 if (args is ["--lab-watchdog-stall", var stallFolder])
     return LiveLabChecks.StallSelfTest(stallFolder);
 
+// Pictures show dates and times as Australians write them (19/12/2026), whatever computer takes them.
+if (args is ["--surfaces" or "--screenshots" or "--store-screenshots", ..])
+    System.Globalization.CultureInfo.DefaultThreadCurrentCulture = new System.Globalization.CultureInfo("en-AU", useUserOverride: false);
+
 // README screenshots only (.github/scripts/New-RdcmScreenshots.ps1 on rdcm-screenshots.yml): opens RDCM's real window with the
 // demo data set in a temporary workspace and saves PNGs of RDCM's own windows. Opt-in, never part of the ordinary suite.
 if (args is ["--surfaces", var surfaceFolder, ..])

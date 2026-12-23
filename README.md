@@ -32,7 +32,7 @@ The **Microsoft Store** version is signed by Microsoft, updated by the Store and
 
 RDCM was renamed RDPlex in 2.5, and your connections, settings and data carry over ([upgrading from RDCM](docs/INSTALL.md#upgrading-from-rdcm)).
 
-The installer is **unsigned**, so Windows may show an Unknown Publisher or SmartScreen warning, and Smart App Control in Windows 11 can block it ([what to do](docs/FAQ.md#windows-warns-me-about-the-installer-is-it-safe)). The Store version is signed. Each release also has a no-install ZIP for trying RDPlex without installing. Upgrading, uninstalling, the ZIP and building from source are in [Install, upgrade and build](docs/INSTALL.md).
+The installer is **unsigned**, so Windows may show an Unknown Publisher or SmartScreen warning, and Smart App Control in Windows 11 can block unsigned apps ([what to do](docs/FAQ.md#smart-app-control-blocks-rdplex-what-can-i-do)). The Store version is signed. Each release also has a no-install ZIP for trying RDPlex without installing. Upgrading, uninstalling, the ZIP and building from source are in [Install, upgrade and build](docs/INSTALL.md).
 
 ## Quick start
 
