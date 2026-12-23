@@ -144,16 +144,20 @@ internal static class LayoutAuditMainWindow
             tip.IsOpen = false;
             tip.Content = null;
         }
-        if (HomeChecks.Descendants<Button>(row).FirstOrDefault(button => button is { Name: "RowMoreButton", IsVisible: true }) is not { } more) return;
+        if (HomeChecks.Descendants<Button>(row).FirstOrDefault(button => button is { Name: "RowMoreButton", IsVisible: true }) is { } more) FromMenu(window, more, list.ContextMenu!, $"{where}, the row's menu", found);
+    }
+
+    /// <summary>A menu as its button opens it, and with the keyboard on its last command.</summary>
+    private static void FromMenu(MainWindow window, Button more, ContextMenu menu, string where, List<string> found)
+    {
         more.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         LayoutAuditWindows.Idle(window);
-        var menu = list.ContextMenu!;
-        Check(menu is { IsOpen: true, IsVisible: true }, "the row's menu opens");
-        found.AddRange(LayoutAudit.Problems(menu).Select(problem => $"{where}, the row's menu: {problem}"));
+        Check(menu is { IsOpen: true, IsVisible: true }, $"{where} opens");
+        found.AddRange(LayoutAudit.Problems(menu).Select(problem => $"{where}: {problem}"));
         // The item that is pointed at has to stand out from the others, so the menu keeps the window's colours.
         foreach (var role in new[] { "PopupBackground", "PanelHover", "PrimaryText" })
             Check(((System.Windows.Media.SolidColorBrush)menu.FindResource(role)).Color == ((System.Windows.Media.SolidColorBrush)Application.Current.Resources[role]).Color,
-                $"the row's menu keeps the window's {role}");
+                $"{where} keeps the window's {role}");
         // A menu taller than the screen scrolls to the command the keyboard reaches: Up in a menu that has just opened goes to the last one.
         var last = menu.Items.OfType<MenuItem>().Last(item => item is { IsVisible: true, IsEnabled: true });
         // On a busy computer the menu can open a moment before it gets the keyboard; until then no command is highlighted.
@@ -174,7 +178,7 @@ internal static class LayoutAuditMainWindow
             LayoutAuditWindows.Idle(window);
         }
         Check(last.IsHighlighted, $"the Up key goes to the menu's last command (menu open: {menu.IsOpen}, highlighted: {menu.Items.OfType<MenuItem>().FirstOrDefault(item => item.IsHighlighted)?.Header ?? "nothing"})");
-        found.AddRange(LayoutAudit.Problems(menu).Where(problem => problem.StartsWith("High Contrast", StringComparison.Ordinal)).Select(problem => $"{where}, the row's menu on its last command: {problem}"));
+        found.AddRange(LayoutAudit.Problems(menu).Where(problem => problem.StartsWith("High Contrast", StringComparison.Ordinal)).Select(problem => $"{where}, on its last command: {problem}"));
         var end = last.TranslatePoint(new System.Windows.Point(0, last.ActualHeight), menu).Y;
         Check(end > 0 && end <= menu.ActualHeight, $"the menu's last command comes into view ({end:0} of {menu.ActualHeight:0})");
         menu.IsOpen = false;
@@ -219,6 +223,8 @@ internal static class LayoutAuditMainWindow
         window.Width = usual;
         LayoutAuditWindows.Idle(window);
         FromChosenRow(window, list, $"Main window, Home ({amount} content)", found);
+        // Its last command, Back up workspace, has a second line.
+        FromMenu(window, (Button)window.FindName("MoreButton"), (ContextMenu)window.FindName("MoreMenu"), $"Main window, Home's … menu ({amount} content)", found);
         list.SelectAll();
         Look("Home with several selected");
         Choose(second);

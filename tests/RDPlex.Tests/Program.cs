@@ -20,6 +20,10 @@ if (args is ["--verify-workspace-backup", var archivePath])
 if (args is ["--decrypt-workspace-backup", var encryptedPath, var plaintextCopy])
     return WorkspaceBackupChecks.DecryptForRecovery(encryptedPath, plaintextCopy);
 
+// I8: today's backups in a published older version, and its own backups here. The dll comes from that release's ZIP.
+if (args is ["--backups-with-older-version", var olderDll, var olderBackups])
+    return WorkspaceBackupChecks.WithOlderVersion(olderDll, olderBackups);
+
 if (args is ["--workspace-save-interrupt", var interruptedPath, var readyPath])
 {
     WorkspaceSaveChecks.InterruptChild(interruptedPath, readyPath);
@@ -452,6 +456,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
         HomeChecks.Keyboard);
     Run("Home selection: with several connections chosen, their number, Connect, Edit and … stand above the list, and no row offers something for itself alone",
         HomeChecks.Selection);
+    FewerStepsChecks.RunDesktop(Run);
     Run("Home tabs: a name that doesn't fit keeps its end, and the tab's tooltip has it whole", HomeChecks.TabNames);
     Run("Home: the title bar keeps dragging, double-click, the system menu and Windows' own buttons, and Windows' title bar returns when it's off", HomeChecks.TitleBar);
     Run("Capture review session page: a name that isn't found is what the page says and Edit connection its filled button, a low window keeps the buttons in view, and an address is whole or not there",
@@ -482,7 +487,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("Seventh review words: an empty field that means something says so, closed details point to the right, and a template says what it keeps", SeventhReviewChecks.Words);
     Run("Seventh review room: the passphrase card has room around its fields, and every dialog's content reaches its bottom edge at 100% to 225%", SeventhReviewChecks.Room);
     Run("Fourth review fields: a field with a long text keeps its right edge at every width, and a tag field its arrow", FourthReviewChecks.Fields);
-    Run("Fourth review backup: it names the settings and the parts of templates that it leaves out", FourthReviewChecks.Backup);
+    Run("Fourth review backup: it names the preferences it has and what it leaves out", FourthReviewChecks.Backup);
     Run("Fourth review contrast: what a fill or a tint shows elsewhere has a line, a word or Windows' own colour in High Contrast", FourthReviewChecks.Contrast);
     Run("workspace backup: a cancelled backup goes back to its review with everything still chosen", WorkspaceBackupChecks.CancelledGoesBack);
     Run("S14 shortcut reference: the named list takes focus, Page Down and Page Up scroll it and Tab reaches Close",
@@ -526,6 +531,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("S23 demo window: the Demo title, no jump list, only fictional connections, every data path inside the demo folder, a byte-identical stand-in data folder and the demo folder removed afterwards",
         DemoModeChecks.Desktop);
     Run("workspace backup: review, keyboard, UI Automation, mixed DPI and owner shutdown", WorkspaceBackupChecks.Desktop);
+    Run("workspace backup I8: a backup from the main window has its own preferences, with the pinned views in the order pinned", WorkspaceBackupChecks.WindowPreferences);
     Run("workspace backup D4 UI: Protect with a passphrase shows two named password fields in Tab order with the theme's input colours, refuses an empty or mismatched pair before the file picker, writes a backup only the passphrase opens, then clears both fields and writes the passphrase nowhere",
         WorkspaceBackupChecks.PassphraseDesktop);
     WorkspaceSaveChecks.RunAll(Run);
@@ -595,8 +601,11 @@ DuplicateChecks.RunAll(Run);
 FirstRunChecks.RunAll(Run);
 ProductivityChecks.RunAll(Run);
 DiscoveryChecks.RunAll(Run);
+FewerStepsChecks.RunAll(Run);
 WorkspaceBackupChecks.RunAll(Run);
 WorkspaceBackupChecks.RunSchema2(Run);
+WorkspaceBackupChecks.RunCompleteness(Run);
+WorkspaceBackupChecks.RunOlderFixtures(Run);
 WorkspaceBackupChecks.RunPassphrase(Run);
 ForwardCompatibilityChecks.RunAll(Run);
 HostileFileChecks.RunAll(Run);

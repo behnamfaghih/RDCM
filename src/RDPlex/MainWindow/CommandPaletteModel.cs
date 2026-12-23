@@ -96,7 +96,7 @@ public static class CommandPaletteSearch
         if (item.SearchSession is { } session)
         {
             var tags = item.SearchProfile?.Tags;
-            if (!query.Fits(session.Host, session.Port, session.Group, tags, item.IsFavourite, item.IsRecent)) return 0;
+            if (!query.Fits(session.Host, session.Port, session.Group, tags, item.Environment, item.IsFavourite, item.IsRecent)) return 0;
             return query.Score(item.Title, [.. item.SearchFields], tags);
         }
         if (item.SearchProfile is { } profile)

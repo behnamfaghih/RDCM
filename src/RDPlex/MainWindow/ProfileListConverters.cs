@@ -156,14 +156,19 @@ public sealed class LastUsedConverter : IMultiValueConverter
             ? Describe(attempt, DateTime.Now) : "";
     }
 
-    /// <summary>"Today, 14:05", "Yesterday" or the date, in the user's own formats.</summary>
-    internal static string Describe(ConnectionAttempt attempt, DateTime now)
+    internal static string Describe(ConnectionAttempt attempt, DateTime now) => attempt.Outcome switch
     {
-        if (attempt.Outcome == ConnectionAttempt.Failed) return "Couldn't connect";
-        if (attempt.Outcome == ConnectionAttempt.Cancelled) return "Cancelled";
+        ConnectionAttempt.Failed => "Couldn't connect",
+        ConnectionAttempt.Cancelled => "Cancelled",
+        _ => When(attempt.At, now)
+    };
+
+    /// <summary>"Today, 14:05", "Yesterday" or the date, in the user's own formats.</summary>
+    internal static string When(DateTimeOffset time, DateTime now)
+    {
         try
         {
-            var at = attempt.At.ToLocalTime().DateTime;
+            var at = time.ToLocalTime().DateTime;
             return at.Date == now.Date ? $"Today, {at.ToString("t", CultureInfo.CurrentCulture)}"
                 : at.Date == now.Date.AddDays(-1) ? "Yesterday"
                 : at.ToString("d", CultureInfo.CurrentCulture);
@@ -177,6 +182,13 @@ public sealed class LastUsedConverter : IMultiValueConverter
 
     public object[] ConvertBack(object value, Type[] targetTypes, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();
+}
+
+/// <summary>I3: when this PC last made a workspace backup, in the menu and in the backup window.</summary>
+internal static class LastBackupText
+{
+    internal static string For(DateTimeOffset? at, DateTime now) =>
+        at is { } time && LastUsedConverter.When(time, now) is { Length: > 0 } when ? $"Last backup: {when}" : "No backup recorded on this PC";
 }
 
 /// <summary>A group's whole path with room around each "/", for the table's group column.</summary>

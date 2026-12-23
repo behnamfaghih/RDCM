@@ -286,7 +286,7 @@ internal static class FourthReviewChecks
         Report(failed);
     }
 
-    /// <summary>Workspace backup names the settings and the parts of templates that a backup doesn't hold.</summary>
+    /// <summary>Workspace backup says which preferences it has and what it doesn't hold.</summary>
     public static void Backup() => HomeChecks.WithWindow((window, _) =>
     {
         var failed = new List<string>();
@@ -296,11 +296,16 @@ internal static class FourthReviewChecks
             dialog.Show();
             for (var wait = 0; wait < 50 && ((UIElement)dialog.FindName("Review")).Visibility != Visibility.Visible; wait++) LiveLabChecks.Pump(TimeSpan.FromMilliseconds(100));
             var excluded = (TextBlock)dialog.FindName("ExcludedData");
-            foreach (var part in new[] { "connecting to Production", "reopening sessions", "diagnostic log", "which views are pinned", "A template's username, tags, environment, display and devices" })
-                if (!excluded.Text.Contains(part, StringComparison.Ordinal) || !AutomationProperties.GetName(excluded).Contains(part, StringComparison.Ordinal)) failed.Add($"a backup's page doesn't say \"{part}\" ({excluded.Text})");
-            // If a backup ever holds more of a template, this text has to change with it.
-            var kept = typeof(BackupTemplate).GetProperties().Select(property => property.Name).Order().ToArray();
-            if (!kept.SequenceEqual(["Group", "Id", "Name", "Port"])) failed.Add($"a backup's template now holds {string.Join(", ", kept)}, so the page has to say something else");
+            var included = (TextBlock)dialog.FindName("PortablePreferences");
+            void Says(TextBlock text, params string[] parts)
+            {
+                foreach (var part in parts)
+                    if (!text.Text.Contains(part, StringComparison.OrdinalIgnoreCase) || !AutomationProperties.GetName(text).Contains(part, StringComparison.OrdinalIgnoreCase)) failed.Add($"a backup's page doesn't say \"{part}\" ({text.Text})");
+            }
+            // WorkspaceBackupChecks.EveryFieldIsKept holds the list of what's left out; a template is whole since 2.8.
+            Says(included, "theme", "row density", "whether the list is shown", "collapsed groups", "pinned views", "asks about Production", "reopens sessions");
+            Says(excluded, "recent history", "open sessions", "window sizes and positions", "recovery points", "diagnostic log");
+            if (excluded.Text.Contains("template", StringComparison.OrdinalIgnoreCase)) failed.Add($"a backup's page says that something of a template is left out ({excluded.Text})");
         }
         finally
         {

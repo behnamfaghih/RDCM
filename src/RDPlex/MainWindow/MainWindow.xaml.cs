@@ -503,6 +503,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         return false;
     }
 
+    private void ConnectionsList_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        // I2: the Enter that came here from the search box, still held down, neither connects nor opens and closes a group.
+        if (e is { Key: Key.Enter, IsRepeat: true }) e.Handled = true;
+    }
+
     private void ConnectionsList_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None &&
@@ -881,7 +887,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             StatusText.Text = $"{SessionLabel(tab)} closes when the Windows Security window closes";
             return;
         }
-        if (confirm && tab.Session.HasActiveSession)
+        if (confirm && tab.Session is { HasActiveSession: true })
         {
             var choice = new ChoiceDialog(
                 "Close remote session",
@@ -1487,36 +1493,99 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void SearchBox_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key is not (Key.Down or Key.Up) || ConnectionsList.Items.Count == 0)
+        var enter = e.Key == Key.Enter && ShortcutModifiers() == ModifierKeys.None;
+        if (!enter && e.Key is not (Key.Down or Key.Up) || ConnectionsList.Items.Count == 0)
         {
             return;
         }
 
-        ConnectionsList.SelectedItem ??= e.Key == Key.Down ? ConnectionsList.Items[0] : ConnectionsList.Items[^1];
-        FocusSelectedConnection();
         e.Handled = true;
+        // I2: an Enter still held down, from a dialog that just closed for example, isn't meant for the search box.
+        if (enter && e.IsRepeat) return;
+        if (enter && !_searchQuery.IsEmpty && ConnectionsList.Items.Count == 1 &&
+            ConnectionsList.Items[0] is ConnectionProfile only && IsInView(only))
+        {
+            ConnectionsList.SelectedItem = only;
+            OpenTab(only);
+            return;
+        }
+        GoToList(last: e.Key == Key.Up);
+    }
+
+    /// <summary>From the search box to a row that can be seen: a chosen one, or the first or last. With none it's the collapsed group they are in.</summary>
+    private void GoToList(bool last)
+    {
+        if (ConnectionsList.SelectedItems.OfType<ConnectionProfile>().FirstOrDefault(profile => CollapsedGroupOf(profile) is null) is { } chosen)
+        {
+            FocusConnection(chosen);
+            return;
+        }
+        var rows = ConnectionsList.Items.OfType<ConnectionProfile>();
+        if ((last ? rows.Reverse() : rows).FirstOrDefault(profile => CollapsedGroupOf(profile) is null) is { } row)
+        {
+            ConnectionsList.SelectedItem = row;
+            FocusConnection(row);
+            return;
+        }
+        if (rows.FirstOrDefault() is not { } hidden || CollapsedGroupOf(hidden) is not { } group) return;
+        GroupHeader(ConnectionsList, group)?.Focus();
+        StatusText.Text = ConnectionsList.Items.Count == 1
+            ? $"“{hidden.Name}” is in the collapsed group “{GroupPath.Leaf(group)}”. Open the group to see it."
+            : "These connections are in collapsed groups. Open a group to see them.";
+    }
+
+    /// <summary>The outermost collapsed group that hides a connection's row, or null.</summary>
+    private string? CollapsedGroupOf(ConnectionProfile profile) => _profileView.GroupDescriptions
+        .Select((level, index) => level.GroupNameFromItem(profile, index, System.Globalization.CultureInfo.CurrentCulture) as string)
+        .FirstOrDefault(name => name is not null && _collapsedGroups.Contains(name));
+
+    private static System.Windows.Controls.Primitives.ToggleButton? GroupHeader(DependencyObject root, string group)
+    {
+        for (var index = 0; index < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, index);
+            if (child is System.Windows.Controls.Primitives.ToggleButton { TemplatedParent: Expander { DataContext: System.Windows.Data.CollectionViewGroup { Name: string name } } } header &&
+                string.Equals(name, group, StringComparison.OrdinalIgnoreCase)) return header;
+            if (GroupHeader(child, group) is { } found) return found;
+        }
+        return null;
+    }
+
+    /// <summary>I2: a connection's row is on screen now, without scrolling: its group is open, and the list and the window have room for it.</summary>
+    private bool IsInView(ConnectionProfile profile)
+    {
+        if (CollapsedGroupOf(profile) is not null) return false;
+        ConnectionsList.UpdateLayout();
+        if (ConnectionsList.ItemContainerGenerator.ContainerFromItem(profile) is not ListBoxItem { IsVisible: true, ActualHeight: > 0 } row) return false;
+        var middle = new System.Windows.Point(row.ActualWidth / 2, row.ActualHeight / 2);
+        for (var around = System.Windows.Media.VisualTreeHelper.GetParent(row); around is not null; around = System.Windows.Media.VisualTreeHelper.GetParent(around))
+        {
+            if (around is ScrollContentPresenter or System.Windows.Controls.ListBox or Window &&
+                !new Rect(((UIElement)around).RenderSize).Contains(row.TranslatePoint(middle, (UIElement)around))) return false;
+        }
+        return true;
+    }
+
+    private void FocusSelectedConnection()
+    {
+        if (ConnectionsList.SelectedItem is { } selected) FocusConnection(selected);
     }
 
     /// <summary>
-    /// Focuses the selected row. The list virtualizes rows, so an off-screen selection is scrolled into view
-    /// first; focusing the list itself instead would make Enter and Down act on the wrong item.
+    /// Focuses a connection's row. The list virtualizes rows, so one off screen is scrolled into view first; focusing the
+    /// list itself instead would make Enter and Down act on the wrong item.
     /// </summary>
-    private void FocusSelectedConnection(bool retry = true)
+    private void FocusConnection(object profile, bool retry = true)
     {
-        var selected = ConnectionsList.SelectedItem;
-        if (selected is null)
-        {
-            return;
-        }
-        ConnectionsList.ScrollIntoView(selected);
+        ConnectionsList.ScrollIntoView(profile);
         ConnectionsList.UpdateLayout();
-        if (ConnectionsList.ItemContainerGenerator.ContainerFromItem(selected) is ListBoxItem item)
+        if (ConnectionsList.ItemContainerGenerator.ContainerFromItem(profile) is ListBoxItem item)
         {
             item.Focus();
         }
         else if (retry)
         {
-            Dispatcher.BeginInvoke(() => FocusSelectedConnection(retry: false), System.Windows.Threading.DispatcherPriority.Loaded);
+            Dispatcher.BeginInvoke(() => FocusConnection(profile, retry: false), System.Windows.Threading.DispatcherPriority.Loaded);
         }
     }
 
@@ -1713,7 +1782,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (!_searchQuery.IsEmpty)
         {
             ShowProfileEmptyState("\uE721", "No matching connections",
-                "Try another search or remove a filter.", "Clear search", accent: false);
+                _searchQuery.Hint ?? "Try another search or remove a filter.", "Clear search", accent: false);
         }
         else if (_listMode == ConnectionListMode.Favorites)
         {

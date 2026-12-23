@@ -18,6 +18,8 @@
                     <Label Content="_Tag" Target="{Binding ElementName=FilterTagBox}" Margin="0,16,0,8" />
                     <ComboBox x:Name="FilterTagBox" IsEditable="True" MaxDropDownHeight="240" Style="{StaticResource VirtualizedFilterPicker}" AutomationProperties.Name="Tag filter" local:UiAssist.Placeholder="Any tag" />
                     <TextBlock x:Name="FilterError" Style="{StaticResource FieldErrorText}" AutomationProperties.LiveSetting="Polite" />
+                    <Label Content="_Environment" Target="{Binding ElementName=FilterEnvironmentBox}" Margin="0,16,0,8" />
+                    <ComboBox x:Name="FilterEnvironmentBox" AutomationProperties.Name="Environment filter" />
                     <CheckBox x:Name="FilterFavourites" Content="_Favourites only" Margin="0,16,0,0" />
                     <CheckBox x:Name="FilterRecent" Content="_Recently connected only" Margin="0,10,0,0" />
                 </StackPanel>

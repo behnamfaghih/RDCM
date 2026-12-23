@@ -5,6 +5,9 @@ namespace RDCM;
 
 public partial class SearchFiltersDialog : Window
 {
+    private const string AnyEnvironment = "Any environment";
+    private const string NoEnvironment = "No environment";
+
     public string Filters { get; private set; } = "";
 
     public SearchFiltersDialog(string[] groups, string[] tags)
@@ -14,6 +17,9 @@ public partial class SearchFiltersDialog : Window
         WindowPlacer.TrackDialog(this);
         FilterGroupBox.ItemsSource = groups;
         FilterTagBox.ItemsSource = tags;
+        string[] environments = [AnyEnvironment, .. ProfileEnvironment.All, NoEnvironment];
+        FilterEnvironmentBox.ItemsSource = environments;
+        FilterEnvironmentBox.SelectedIndex = 0;
         Loaded += (_, _) => FilterGroupBox.Focus();
     }
 
@@ -34,6 +40,8 @@ public partial class SearchFiltersDialog : Window
             }
             terms.Add("tag:" + SearchQuery.Quote(normalized));
         }
+        if (FilterEnvironmentBox.SelectedItem is string environment and not AnyEnvironment)
+            terms.Add("env:" + (environment == NoEnvironment ? ProfileEnvironment.NoneLabel : environment).ToLowerInvariant());
         if (FilterFavourites.IsChecked == true) terms.Add("fav:true");
         if (FilterRecent.IsChecked == true) terms.Add("recent:true");
         Filters = string.Join(' ', terms);

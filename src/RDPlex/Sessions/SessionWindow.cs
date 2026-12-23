@@ -65,7 +65,7 @@ internal sealed class SessionWindow : Window
     protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
     {
         // As in the main window: keys typed into the remote desktop are the remote computer's, and an open dropdown keeps its keys.
-        if (e.Key == Key.W && Keyboard.Modifiers == ModifierKeys.Control && !IsForRemoteOrPopup(e.OriginalSource as DependencyObject))
+        if (e.Key is Key.W or Key.F4 && Keyboard.Modifiers == ModifierKeys.Control && !IsForRemoteOrPopup(e.OriginalSource as DependencyObject))
         {
             e.Handled = true;
             CloseRequested?.Invoke();

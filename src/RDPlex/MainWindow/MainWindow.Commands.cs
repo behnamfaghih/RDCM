@@ -231,10 +231,10 @@ public partial class MainWindow
         });
         _commands.Add(new AppCommand
         {
-            Id = "session.goto", Title = "Go to session tab 1 to 9", ReferenceTitle = "Go to tab 1 to 9", Category = SessionsCategory,
+            Id = "session.goto", Title = "Go to session tab 1 to 8, or 9 for the last", ReferenceTitle = "Go to tab 1 to 8, or the last", Category = SessionsCategory,
             ShortcutText = "Ctrl+1…9", ShowInPalette = false
         });
-        for (var number = 1; number <= 9; number++)
+        for (var number = 1; number <= 8; number++)
         {
             var index = number - 1;
             _commands.Add(new AppCommand
@@ -245,6 +245,13 @@ public partial class MainWindow
                 Execute = () => SelectTabFromKeyboard(() => WorkspaceTabs.SelectedItem = Tabs[index].Container)
             });
         }
+        // O22: as in browsers, 9 is the last tab however many there are.
+        _commands.Add(new AppCommand
+        {
+            Id = "session.goto.9", Title = "Go to last session tab", Category = SessionsCategory,
+            Shortcut = new(Key.D9, ModifierKeys.Control), ShowInPalette = false, ShowInReference = false, CanExecute = () => Tabs.Count > 0,
+            Execute = () => SelectTabFromKeyboard(() => WorkspaceTabs.SelectedItem = Tabs[^1].Container)
+        });
         _commands.Add(new AppCommand
         {
             Id = "session.list", Title = "Show all open sessions…", Category = SessionsCategory, Icon = "",
@@ -300,8 +307,15 @@ public partial class MainWindow
         {
             Id = "session.close", Title = "Close current session tab", ReferenceTitle = "Close tab", Category = SessionsCategory, Icon = "\uE711",
             ActsOnCurrentSession = true,
-            Shortcut = new(Key.W, ModifierKeys.Control), CanExecute = () => CurrentTab is not null,
+            Shortcut = new(Key.W, ModifierKeys.Control), ShowInReference = false, CanExecute = () => CurrentTab is not null,
             Execute = () => CloseTab(CurrentTab!, confirm: true)
+        });
+        // O22: Windows' own key for closing a tab. The shortcut list has both keys in one line.
+        _commands.Add(new AppCommand
+        {
+            Id = "session.close.f4", Title = "Close current session tab", ReferenceTitle = "Close tab", Category = SessionsCategory, Icon = "\uE711",
+            Shortcut = new(Key.F4, ModifierKeys.Control), ShortcutText = "Ctrl+W or Ctrl+F4", ShowInPalette = false,
+            CanExecute = () => CurrentTab is not null, Execute = () => CloseTab(CurrentTab!, confirm: true)
         });
         RegisterRecoveryCommands();
         // Reference only (B4): the Remote Desktop control handles these keys and reports them; RDCM never routes them.
@@ -331,7 +345,7 @@ public partial class MainWindow
         _commands.Add(new AppCommand
         {
             Id = "view.filters", Title = "Add connection filters…", Category = ViewCategory, Icon = "\uE71C",
-            Keywords = "group tag favourite recent search", Execute = ShowConnectionFilters
+            Keywords = "group tag environment favourite recent search", Execute = ShowConnectionFilters
         });
         _commands.Add(new AppCommand
         {

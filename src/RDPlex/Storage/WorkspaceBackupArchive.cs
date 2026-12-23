@@ -31,15 +31,15 @@ internal static class WorkspaceBackupArchive
     private const string ManifestName = "manifest.json";
     private const int ManifestLimit = 64 * 1024;
 
-    private sealed record PayloadSpec(string Name, string Schema, int Limit, int MaxCount, BackupStep Serialize, BackupStep Write);
+    private sealed record PayloadSpec(string Name, string Schema, int Limit, int MaxCount, BackupStep Serialize, BackupStep Write, int MaxSchema);
     private static readonly PayloadSpec Profiles = new("profiles.json", "RDCM.Profiles", (int)ProfileStore.MaxImportBytes,
-        WorkspaceBackupSnapshot.MaxProfiles, BackupStep.SerializeProfiles, BackupStep.WriteProfiles);
+        WorkspaceBackupSnapshot.MaxProfiles, BackupStep.SerializeProfiles, BackupStep.WriteProfiles, WorkspaceBackupSnapshot.ProfilesSchemaVersion);
     private static readonly PayloadSpec Templates = new("templates.json", "RDCM.Templates", 1024 * 1024,
-        TemplateStore.MaxTemplates, BackupStep.SerializeTemplates, BackupStep.WriteTemplates);
+        TemplateStore.MaxTemplates, BackupStep.SerializeTemplates, BackupStep.WriteTemplates, WorkspaceBackupSnapshot.TemplatesSchemaVersion);
     private static readonly PayloadSpec Views = new("savedviews.json", "RDCM.SavedViews", 8 * 1024 * 1024,
-        SavedViewStore.MaxViews, BackupStep.SerializeViews, BackupStep.WriteViews);
+        SavedViewStore.MaxViews, BackupStep.SerializeViews, BackupStep.WriteViews, 1);
     private static readonly PayloadSpec Preferences = new("preferences.json", "RDCM.PortablePreferences", 2 * 1024 * 1024,
-        1, BackupStep.SerializePreferences, BackupStep.WritePreferences);
+        1, BackupStep.SerializePreferences, BackupStep.WritePreferences, WorkspaceBackupSnapshot.PreferencesSchemaVersion);
     private static readonly PayloadSpec[] Specs = [Profiles, Templates, Views, Preferences];
     private static readonly Dictionary<string, int> ZipLimits = Specs.ToDictionary(spec => spec.Name, spec => spec.Limit,
         StringComparer.Ordinal).Append(new(ManifestName, ManifestLimit)).ToDictionary();
@@ -98,9 +98,9 @@ internal static class WorkspaceBackupArchive
             {
                 Encode(Profiles, snapshot.Profiles, snapshot.Profiles.Length, includeNotes ? PayloadJson : WithoutNotesJson,
                     snapshot.ProfilesSchema(includeNotes)),
-                Encode(Templates, snapshot.Templates, snapshot.Templates.Templates.Length, PayloadJson),
-                Encode(Views, snapshot.SavedViews, snapshot.SavedViews.Views.Length, PayloadJson),
-                Encode(Preferences, snapshot.Preferences, 1, PayloadJson)
+                Encode(Templates, snapshot.Templates, snapshot.Templates.Templates.Length, PayloadJson, snapshot.TemplatesSchema),
+                Encode(Views, snapshot.SavedViews, snapshot.SavedViews.Views.Length, PayloadJson, schemaVersion: 1),
+                Encode(Preferences, snapshot.Preferences, 1, PayloadJson, snapshot.PreferencesSchema)
             };
             var productVersion = typeof(WorkspaceBackupArchive).Assembly.GetName().Version!.ToString(3);
             var manifest = new BackupManifest(Format, 1, DateTimeOffset.UtcNow, productVersion, includeNotes,
@@ -195,7 +195,7 @@ internal static class WorkspaceBackupArchive
         }
 
         (PayloadSpec Spec, BackupPayload Descriptor, ReadOnlyMemory<byte> Bytes) Encode<T>(
-            PayloadSpec spec, T value, int count, JsonSerializerOptions options, int schemaVersion = 1)
+            PayloadSpec spec, T value, int count, JsonSerializerOptions options, int schemaVersion)
         {
             Reach(spec.Serialize);
             var data = Serialize(value, options, spec.Limit, cancellation);
@@ -288,7 +288,7 @@ internal static class WorkspaceBackupArchive
         {
             if (!byName.TryGetValue(spec.Name, out var payload) ||
                 payload.Schema != spec.Schema || payload.Bytes != zip.Length(spec.Name) ||
-                payload.SchemaVersion != 1 && !(ReferenceEquals(spec, Profiles) && payload.SchemaVersion is >= 2 and <= WorkspaceBackupSnapshot.ProfilesSchemaVersion) ||
+                payload.SchemaVersion < 1 || payload.SchemaVersion > spec.MaxSchema ||
                 payload.Count < 0 || payload.Count > spec.MaxCount || payload.Sha256?.Length != 64)
                 throw VerificationError();
         }
@@ -299,8 +299,10 @@ internal static class WorkspaceBackupArchive
             ReadPayload<BackupSavedViews>(Views),
             ReadPayload<BackupPreferences>(Preferences));
         snapshot.Validate(manifest.NotesIncluded, readingArchive: true, cancellation);
-        // D11/D12: schema 1 profiles never carry the schema 2 members, and a schema 2 descriptor needs at least one.
-        if (snapshot.ProfilesSchema(manifest.NotesIncluded) != byName[Profiles.Name].SchemaVersion) throw VerificationError();
+        // D11/D12, I8: a payload never carries members of a later schema than it says, and needs at least one of the schema it says.
+        if (snapshot.ProfilesSchema(manifest.NotesIncluded) != byName[Profiles.Name].SchemaVersion ||
+            snapshot.TemplatesSchema != byName[Templates.Name].SchemaVersion ||
+            snapshot.PreferencesSchema != byName[Preferences.Name].SchemaVersion) throw VerificationError();
         if (snapshot.Profiles.Length != byName[Profiles.Name].Count ||
             snapshot.Templates.Templates.Length != byName[Templates.Name].Count ||
             snapshot.SavedViews.Views.Length != byName[Views.Name].Count || byName[Preferences.Name].Count != 1)
@@ -363,11 +365,14 @@ internal static class WorkspaceBackupArchive
     {
         if (reader.CurrentDepth == 2 && spec == Profiles && reader.ValueTextEquals("Tags"u8))
             return ProfileTags.MaxCount;
+        if (reader.CurrentDepth == 3 && spec == Templates && reader.ValueTextEquals("Tags"u8))
+            return ProfileTags.MaxCount;
         if (reader.CurrentDepth != 1) return -1;
         if (spec == Templates && reader.ValueTextEquals("Templates"u8)) return spec.MaxCount;
         if (spec == Views && reader.ValueTextEquals("Views"u8)) return spec.MaxCount;
         if (spec == Preferences && reader.ValueTextEquals("CollapsedGroups"u8)) return AppSettings.MaxCollapsedGroups;
         if (spec == Preferences && reader.ValueTextEquals("FavoriteProfileIds"u8)) return WorkspaceBackupSnapshot.MaxProfiles;
+        if (spec == Preferences && reader.ValueTextEquals("PinnedViews"u8)) return AppSettings.MaxPinnedViews;
         return -1;
     }
 

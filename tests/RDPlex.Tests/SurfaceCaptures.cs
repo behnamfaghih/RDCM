@@ -152,7 +152,7 @@ internal static class SurfaceCaptures
         // A backup is refused when a file isn't the one that was read.
         settings.Load();
         WorkspaceBackupSnapshot Capture(CancellationToken cancellation) => WorkspaceBackupCapture.Take(store, settings,
-            new TemplateStore(Path.Combine(seeded, "templates.json")), views, [.. store.Load()], [.. views.Load()], "Dark", false, false, [], [], cancellation);
+            new TemplateStore(Path.Combine(seeded, "templates.json")), views, [.. store.Load()], [.. views.Load()], "Dark", false, false, [], [], [], true, false, cancellation);
         return [.. BackupStates.Select(state => (BackupName(state), (Func<Window>)(() => Backup(Capture, state))))];
     }
 
@@ -290,6 +290,7 @@ internal static class SurfaceCaptures
         Shoot(seeded, "Main window - largest", 1920, 1040, window => { Select(window, "Build agent 01"); return null; });
         Shoot(seeded, "Main window - smallest", 1, 1, window => { Select(window, "SQL 01"); return null; });
         Shoot(seeded, "Main window - several selected", 1280, 800, window => { Select(window, "Build agent 01", "Build agent 02", "Domain controller 01"); return null; });
+        Shoot(seeded, "Main window - several selected beside a session", 1280, 800, window => { Fail(window); Select(window, "Build agent 01", "Build agent 02", "Domain controller 01"); return null; });
         // A 1920 x 1080 laptop at 175%.
         Shoot(seeded, "Main window - laptop", 1097, 617, window => { Select(window, "Build agent 01"); return null; });
         Shoot(seeded, "Main window - search", 1280, 800, window => { ((TextBox)window.FindName("SearchBox")).Text = "tag:web syd"; return null; });

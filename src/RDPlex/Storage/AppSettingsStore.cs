@@ -89,7 +89,7 @@ public sealed class AppSettings
     /// <summary>
     /// B11: when RDCM starts, reopen the saved connections that had tabs when it last closed. Off by default and omitted
     /// while off, so a default file keeps its shape; 2.0 to 2.3.0 keep a file with it as a newer copy, and 1.5.3 ignores
-    /// it and drops it on save. Not part of workspace backups.
+    /// it and drops it on save. Part of workspace backups from 2.8 (I8).
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ReopenSessionsAtStartup { get; set; }
@@ -101,6 +101,14 @@ public sealed class AppSettings
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<Guid>? LastSessions { get; set; }
+
+    /// <summary>
+    /// I3: when the last workspace backup from this PC was taken, for the menu and the backup window. The time only: never
+    /// where the file is. Omitted until there is one, so a default file keeps its shape; 2.0 to 2.7 keep a file with it as
+    /// a newer copy. It belongs to this PC, so a backup leaves it out.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? LastBackupAt { get; set; }
 
     /// <summary>B11: ids in tab order, without empty or repeated ids, at most the limit; none is null.</summary>
     public static List<Guid>? NormalizeSessions(IEnumerable<Guid>? ids) =>

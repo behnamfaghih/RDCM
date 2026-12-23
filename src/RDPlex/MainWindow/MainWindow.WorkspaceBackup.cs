@@ -22,6 +22,12 @@ public partial class MainWindow
         var dialog = createDialog?.Invoke(CaptureWorkspaceBackup) ?? new WorkspaceBackupDialog(CaptureWorkspaceBackup);
         // It stays open while other windows are used, so it belongs to the main window, not to a session window that can close.
         dialog.Owner = this;
+        dialog.LastBackup = _settings.LastBackupAt;
+        dialog.BackedUp = takenAt =>
+        {
+            _settings.LastBackupAt = takenAt;
+            SavePreferences();
+        };
         _workspaceBackupDialog = dialog;
         dialog.Closed += (_, _) =>
         {
@@ -39,7 +45,8 @@ public partial class MainWindow
         if (!_profilesLoaded || _workspaceProfilesSkipped)
             throw WorkspaceBackupSnapshot.Invalid("Some connections could not be loaded. Resolve the connection recovery or validation issue before backing up.");
         return WorkspaceBackupCapture.Take(_store, _settingsStore, _templateStore, _savedViewStore, Profiles, _savedViews,
-            _settings.Appearance, IsCompactList, _settings.SidebarCollapsed, _collapsedGroups, _favoriteIds, cancellation);
+            _settings.Appearance, IsCompactList, _settings.SidebarCollapsed, _collapsedGroups, _favoriteIds,
+            _settings.PinnedViews ?? [], _settings.ConfirmProductionConnections, _settings.ReopenSessionsAtStartup, cancellation);
     }
 
     private bool DeferCloseForWorkspaceBackup(CancelEventArgs e)

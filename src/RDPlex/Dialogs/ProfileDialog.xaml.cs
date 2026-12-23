@@ -21,6 +21,10 @@ public partial class ProfileDialog : Window
     private readonly string _newName = "New connection";
     private string _initialValues = "";
 
+    /// <summary>I1: a new connection is named after its computer until a name is typed; clearing the name turns that back on.</summary>
+    private bool _nameFollowsComputer;
+    private bool _fillingName;
+
     public ConnectionProfile Profile { get; private set; } = new();
     public bool ConnectAfterSave { get; private set; }
 
@@ -95,9 +99,17 @@ public partial class ProfileDialog : Window
             NotesBox.Text = Profile.Notes;
             foreach (var tag in Profile.Tags ?? []) TagsField.Tags.Add(tag);
         }
-        else if (_templates.Count > 0)
+        else
         {
-            TemplatePanel.Visibility = Visibility.Visible;
+            if (_templates.Count > 0) TemplatePanel.Visibility = Visibility.Visible;
+            _nameFollowsComputer = true;
+            HostBox.TextChanged += (_, _) => NameAfterComputer();
+            NameBox.TextChanged += (_, _) => { if (!_fillingName) _nameFollowsComputer = string.IsNullOrWhiteSpace(NameBox.Text); };
+            // Not while the box is being emptied: a name typed in its place would land behind the computer's.
+            NameBox.LostFocus += (_, _) => NameAfterComputer();
+            // What is typed next takes the filled name's place.
+            NameBox.GotFocus += (_, _) => { if (_nameFollowsComputer) NameBox.SelectAll(); };
+            AutomationProperties.SetHelpText(NameBox, "The computer's name until you type another.");
         }
 
         SetResourcePreferences(Profile.LocalResources ?? RdpLocalResources.Defaults);
@@ -159,6 +171,14 @@ public partial class ProfileDialog : Window
             first.Focus();
             first.SelectAll();
         };
+    }
+
+    private void NameAfterComputer()
+    {
+        if (!_nameFollowsComputer) return;
+        _fillingName = true;
+        NameBox.Text = HostBox.Text.Trim();
+        _fillingName = false;
     }
 
     // Uses the import review's identity (ProfileIdentity): same computer, port and username as another saved profile.
@@ -407,6 +427,7 @@ public partial class ProfileDialog : Window
 
     private void Save(bool connect)
     {
+        NameAfterComputer();
         var tagsValid = TagsField.Commit();
         ResourcesError.Text = "";
         foreach (var (input, error) in _fields)

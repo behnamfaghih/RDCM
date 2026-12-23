@@ -36,9 +36,9 @@
                     <StackPanel>
                         <TextBlock x:Name="BackupCounts" Style="{StaticResource BodyStrongText}" TextWrapping="Wrap"
                                    Focusable="True" FocusVisualStyle="{StaticResource FocusRing}" />
-                        <TextBlock x:Name="PortablePreferences" Margin="0,2,0,0" Text="And your preferences: theme, row density, whether the list is shown and collapsed groups."
+                        <TextBlock x:Name="PortablePreferences" Margin="0,2,0,0" Text="And your preferences: theme, row density, whether the list is shown, collapsed groups, pinned views, and whether RDPlex asks about Production and reopens sessions."
                                    Style="{StaticResource CaptionText}" TextWrapping="Wrap" Focusable="True" FocusVisualStyle="{StaticResource FocusRing}"
-                                   AutomationProperties.Name="Preferences included. Theme, row density, whether the list is shown and collapsed groups." />
+                                   AutomationProperties.Name="Preferences included. Theme, row density, whether the list is shown, collapsed groups, pinned views, and whether RDPlex asks about Production and reopens sessions." />
                         <TextBlock Text="Not included" Style="{StaticResource BodyStrongText}" Margin="0,8,0,2" AutomationProperties.HeadingLevel="Level2" />
                         <TextBlock x:Name="ExcludedData"
                                    Style="{StaticResource CaptionText}" TextWrapping="Wrap" Focusable="True" FocusVisualStyle="{StaticResource FocusRing}" />

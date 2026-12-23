@@ -145,10 +145,10 @@ internal static partial class WorkspaceBackupChecks
         var templates = new TemplateStore(Path.Combine(fresh, "templates.json"));
         var freshSettings = settings.Load();
         var empty = WorkspaceBackupCapture.Take(profiles, settings, templates, views, profiles.Load(), views.Load(),
-            freshSettings.Appearance, false, false, [], [], CancellationToken.None);
+            freshSettings.Appearance, false, false, [], [], [], true, false, CancellationToken.None);
         Require(empty.Profiles.IsEmpty && !Directory.Exists(fresh));
         Expect<WorkspaceBackupException>(() => WorkspaceBackupCapture.Take(profiles, settings, templates, views,
-            profiles.Load(), views.Load(), freshSettings.Appearance, false, false, [], [], CancellationToken.None,
+            profiles.Load(), views.Load(), freshSettings.Appearance, false, false, [], [], [], true, false, CancellationToken.None,
             beforeSourceChecks: () =>
             {
                 Directory.CreateDirectory(fresh);
@@ -270,12 +270,7 @@ internal static partial class WorkspaceBackupChecks
 
     private sealed class WorkspaceFixture
     {
-        public ConnectionProfile Profile { get; } = new()
-        {
-            Name = "Fictional workstation", Host = "workstation.example.test", Group = "Lab", Port = 3390,
-            Username = "LAB\\Fictional", Tags = ["SQL", "Lab"], Notes = "Fictional note",
-            LocalResources = new() { Clipboard = RedirectionPreference.Block }
-        };
+        public ConnectionProfile Profile { get; }
         public AppSettings Settings { get; }
         public ConnectionTemplate Template { get; set; } = new(Guid.NewGuid(), "Lab template", 3390, "Lab");
         public SavedView View { get; set; } = new(Guid.NewGuid(), "Zero results", "tag:Missing", ConnectionListMode.All);
@@ -284,8 +279,14 @@ internal static partial class WorkspaceBackupChecks
         public TemplateStore Templates { get; }
         public SavedViewStore Views { get; }
 
-        public WorkspaceFixture(string folder)
+        public WorkspaceFixture(string folder, ConnectionProfile? profile = null)
         {
+            Profile = profile ?? new()
+            {
+                Name = "Fictional workstation", Host = "workstation.example.test", Group = "Lab", Port = 3390,
+                Username = "LAB\\Fictional", Tags = ["SQL", "Lab"], Notes = "Fictional note",
+                LocalResources = new() { Clipboard = RedirectionPreference.Block }
+            };
             ProfileStore = new(Path.Combine(folder, "connections.json"));
             SettingsStore = new(Path.Combine(folder, "settings.json"));
             Templates = new(Path.Combine(folder, "templates.json"));
@@ -304,6 +305,7 @@ internal static partial class WorkspaceBackupChecks
 
         public WorkspaceBackupSnapshot Capture() => WorkspaceBackupCapture.Take(ProfileStore, SettingsStore,
             Templates, Views, [Profile], [View], Settings.Appearance, Settings.CompactConnectionList,
-            Settings.SidebarCollapsed, Settings.CollapsedGroups, Settings.FavoriteProfileIds, CancellationToken.None);
+            Settings.SidebarCollapsed, Settings.CollapsedGroups, Settings.FavoriteProfileIds, Settings.PinnedViews ?? [],
+            Settings.ConfirmProductionConnections, Settings.ReopenSessionsAtStartup, CancellationToken.None);
     }
 }
