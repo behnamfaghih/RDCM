@@ -20,6 +20,10 @@ if (args is ["--verify-workspace-backup", var archivePath])
 if (args is ["--decrypt-workspace-backup", var encryptedPath, var plaintextCopy])
     return WorkspaceBackupChecks.DecryptForRecovery(encryptedPath, plaintextCopy);
 
+// I8: today's backups in a published older version, and its own backups here. The dll comes from that release's ZIP.
+if (args is ["--backups-with-older-version", var olderDll, var olderBackups])
+    return WorkspaceBackupChecks.WithOlderVersion(olderDll, olderBackups);
+
 if (args is ["--workspace-save-interrupt", var interruptedPath, var readyPath])
 {
     WorkspaceSaveChecks.InterruptChild(interruptedPath, readyPath);
@@ -482,7 +486,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("Seventh review words: an empty field that means something says so, closed details point to the right, and a template says what it keeps", SeventhReviewChecks.Words);
     Run("Seventh review room: the passphrase card has room around its fields, and every dialog's content reaches its bottom edge at 100% to 225%", SeventhReviewChecks.Room);
     Run("Fourth review fields: a field with a long text keeps its right edge at every width, and a tag field its arrow", FourthReviewChecks.Fields);
-    Run("Fourth review backup: it names the settings and the parts of templates that it leaves out", FourthReviewChecks.Backup);
+    Run("Fourth review backup: it names the preferences it has and what it leaves out", FourthReviewChecks.Backup);
     Run("Fourth review contrast: what a fill or a tint shows elsewhere has a line, a word or Windows' own colour in High Contrast", FourthReviewChecks.Contrast);
     Run("workspace backup: a cancelled backup goes back to its review with everything still chosen", WorkspaceBackupChecks.CancelledGoesBack);
     Run("S14 shortcut reference: the named list takes focus, Page Down and Page Up scroll it and Tab reaches Close",
@@ -597,6 +601,8 @@ ProductivityChecks.RunAll(Run);
 DiscoveryChecks.RunAll(Run);
 WorkspaceBackupChecks.RunAll(Run);
 WorkspaceBackupChecks.RunSchema2(Run);
+WorkspaceBackupChecks.RunCompleteness(Run);
+WorkspaceBackupChecks.RunOlderFixtures(Run);
 WorkspaceBackupChecks.RunPassphrase(Run);
 ForwardCompatibilityChecks.RunAll(Run);
 HostileFileChecks.RunAll(Run);

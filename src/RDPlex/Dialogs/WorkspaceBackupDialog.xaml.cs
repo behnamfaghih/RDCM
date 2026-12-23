@@ -254,8 +254,8 @@ public partial class WorkspaceBackupDialog : Window
 
     private void ShowExcluded()
     {
-        ExcludedData.Text = $"{(IncludeNotes.IsChecked == true ? "Recent" : "Notes, recent")} history, open sessions, window positions, recovery points and which views are pinned. A template's username, tags, environment, display and devices. " +
-            "The settings for connecting to Production, reopening sessions and the diagnostic log. RDPlex never stores passwords, so a backup has none.";
+        ExcludedData.Text = $"{(IncludeNotes.IsChecked == true ? "Recent" : "Notes, recent")} history, open sessions, window sizes and positions, recovery points and the diagnostic log with its setting. " +
+            "RDPlex never stores passwords, so a backup has none.";
         System.Windows.Automation.AutomationProperties.SetName(ExcludedData, $"Not included. {ExcludedData.Text}");
     }
 

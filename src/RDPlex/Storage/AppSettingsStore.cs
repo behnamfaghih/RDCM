@@ -89,7 +89,7 @@ public sealed class AppSettings
     /// <summary>
     /// B11: when RDCM starts, reopen the saved connections that had tabs when it last closed. Off by default and omitted
     /// while off, so a default file keeps its shape; 2.0 to 2.3.0 keep a file with it as a newer copy, and 1.5.3 ignores
-    /// it and drops it on save. Not part of workspace backups.
+    /// it and drops it on save. Part of workspace backups from 2.8 (I8).
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ReopenSessionsAtStartup { get; set; }

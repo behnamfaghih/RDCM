@@ -11,7 +11,8 @@ internal static class WorkspaceBackupCapture
     public static WorkspaceBackupSnapshot Take(ProfileStore profiles, AppSettingsStore settings, TemplateStore templates,
         SavedViewStore views, IReadOnlyCollection<ConnectionProfile> currentProfiles, IReadOnlyList<SavedView> currentViews,
         string appearance, bool compact, bool sidebarCollapsed, IEnumerable<string> collapsedGroups,
-        IEnumerable<Guid> favourites, CancellationToken cancellation, Action? beforeSourceChecks = null)
+        IEnumerable<Guid> favourites, IEnumerable<Guid> pinnedViews, bool confirmProduction, bool reopenSessions,
+        CancellationToken cancellation, Action? beforeSourceChecks = null)
     {
         cancellation.ThrowIfCancellationRequested();
         if (currentProfiles.Count > WorkspaceBackupSnapshot.MaxProfiles)
@@ -46,11 +47,17 @@ internal static class WorkspaceBackupCapture
             }
 
             var allTemplates = templateFile is null ? [] : TemplateStore.ReadForWorkspace(templateFile);
+            // A pin whose view was removed stays in the settings until pins are next saved, and is ignored everywhere.
+            var pins = pinnedViews.Where(id => currentViews.Any(view => view.Id == id)).ToImmutableArray();
             var snapshot = new WorkspaceBackupSnapshot(portableProfiles.MoveToImmutable(),
-                new(1, [.. allTemplates.Select(template => new BackupTemplate(template.Id, template.Name, template.Port, template.Group))]),
+                new(1, [.. allTemplates.Select(BackupTemplate.Capture)]),
                 new(1, [.. currentViews.Select(view => new BackupSavedView(view.Id, view.Name, view.Search, view.Mode))]),
                 new(appearance, compact, sidebarCollapsed, [.. collapsedGroups.Order(StringComparer.OrdinalIgnoreCase)],
-                    [.. favourites.Order()]));
+                    [.. favourites.Order()])
+                {
+                    PinnedViews = pins.IsEmpty ? null : pins, ConfirmProductionConnections = confirmProduction ? null : false,
+                    ReopenSessionsAtStartup = reopenSessions
+                });
             beforeSourceChecks?.Invoke();
             foreach (var (path, file, checkBackup) in sources)
                 ConfirmSource(path, file, checkBackup);

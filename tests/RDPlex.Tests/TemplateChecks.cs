@@ -29,7 +29,7 @@ internal static class TemplateChecks
             Members);
         run("S17 template checkpoint: the first save with a new member keeps the 1.5.3-format file byte for byte, once, beside it; plain saves, new files and files that already have new members keep none",
             Checkpoint);
-        run("S17 template downgrade: a 1.5.3-style strict reader rejects the richer file but reads its backup and the checkpoint; a member newer than this version still recovers from the backup; workspace backups keep four template members",
+        run("S17 template downgrade: a 1.5.3-style strict reader rejects the richer file but reads its backup and the checkpoint; a member newer than this version still recovers from the backup",
             Downgrade);
         run("S17 apply template: only the values a template sets change, addresses, ports, names and notes stay, tags are added, a matching selection can't be applied, a stale review is refused, and Apply saves a recovery point first",
             ApplyPlan);
@@ -240,10 +240,6 @@ internal static class TemplateChecks
         later.Save([recovered]);
         var kept = Directory.GetFiles(folder, "templates.json.corrupt-*");
         Check(kept.Length == 1 && File.ReadAllBytes(kept[0]).SequenceEqual(newer), "saving keeps the newer file byte for byte as a separate copy");
-
-        var members = typeof(BackupTemplate).GetProperties(BindingFlags.Instance | BindingFlags.Public)
-            .Select(property => property.Name).Order(StringComparer.Ordinal);
-        Check(members.SequenceEqual(LegacyMembers), "workspace backups keep their four template members (TD-01 rule 4)");
     });
 
     private static void ApplyPlan() => WithFolder(folder =>

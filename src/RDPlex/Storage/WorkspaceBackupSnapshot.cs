@@ -97,12 +97,72 @@ internal sealed record BackupLocalResources(RedirectionPreference Clipboard, Red
     };
 }
 
-internal sealed record BackupTemplate(Guid Id, string Name, int Port, string Group);
+/// <summary>
+/// A connection template as templates.json stores it. I8: Username, Tags, LocalResources, Display and Environment are
+/// templates schema 2, each absent when the template doesn't set it; RDPlex 2.7 and older left them out of a backup.
+/// </summary>
+internal sealed record BackupTemplate(Guid Id, string Name, int Port, string Group)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Username { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ImmutableArray<string>? Tags { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BackupLocalResources? LocalResources { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ProfileDisplay? Display { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Environment { get; init; }
+
+    /// <summary>True when the payload has a member that only templates schema 2 has.</summary>
+    internal bool UsesSchema2 => Username is not null || Tags is not null || LocalResources is not null || Display is not null ||
+                                 Environment is not null;
+
+    public static BackupTemplate Capture(ConnectionTemplate source) => new(source.Id, source.Name, source.Port, source.Group)
+    {
+        Username = source.Username, Tags = source.Tags?.ToImmutableArray(), LocalResources = BackupLocalResources.From(source.LocalResources),
+        Display = source.Display, Environment = source.Environment
+    };
+
+    /// <summary>The template as RDPlex loads it from templates.json, so a recovered payload means the same.</summary>
+    internal ConnectionTemplate ToNative() => new(Id, Name, Port, Group)
+    {
+        Username = Username, Tags = Tags, LocalResources = LocalResources?.ToNative(), Display = Display, Environment = Environment
+    };
+
+    /// <summary>Whether the file holds exactly what templates.json would, so a restore reads it unchanged.</summary>
+    internal bool IsAsStored(ConnectionTemplate native) =>
+        string.Equals(native.Username, Username, StringComparison.Ordinal) &&
+        (Tags is { } tags ? native.Tags is { } kept && tags.SequenceEqual(kept, StringComparer.Ordinal) : native.Tags is null) &&
+        BackupLocalResources.From(native.LocalResources) == LocalResources && native.Display == Display &&
+        string.Equals(native.Environment, Environment, StringComparison.Ordinal);
+}
+
 internal sealed record BackupSavedView(Guid Id, string Name, string Search, ConnectionListMode Mode);
 internal sealed record BackupTemplates(int Version, ImmutableArray<BackupTemplate> Templates);
 internal sealed record BackupSavedViews(int Version, ImmutableArray<BackupSavedView> Views);
 internal sealed record BackupPreferences(string Appearance, bool CompactConnectionList, bool SidebarCollapsed,
-    ImmutableArray<string> CollapsedGroups, ImmutableArray<Guid> FavoriteProfileIds);
+    ImmutableArray<string> CollapsedGroups, ImmutableArray<Guid> FavoriteProfileIds)
+{
+    /// <summary>I8: the pinned saved views in their order, by id; absent when none. Every one is a view of this backup. Preferences schema 2.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ImmutableArray<Guid>? PinnedViews { get; init; }
+
+    /// <summary>I8: written, as false, only when RDPlex doesn't ask before connecting to Production, as settings.json has it. Preferences schema 2.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? ConfirmProductionConnections { get; init; }
+
+    /// <summary>I8: the choice to reopen sessions at start-up; written only when on. Which sessions were open isn't in a backup. Preferences schema 2.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ReopenSessionsAtStartup { get; init; }
+
+    /// <summary>True when the payload has a member that only preferences schema 2 has.</summary>
+    internal bool UsesSchema2 => PinnedViews is not null || ConfirmProductionConnections is not null || ReopenSessionsAtStartup;
+}
 
 internal sealed record WorkspaceBackupSnapshot(ImmutableArray<BackupProfile> Profiles, BackupTemplates Templates,
     BackupSavedViews SavedViews, BackupPreferences Preferences)
@@ -122,6 +182,16 @@ internal sealed record WorkspaceBackupSnapshot(ImmutableArray<BackupProfile> Pro
     public int ProfilesSchema(bool notesIncluded) =>
         Profiles.Any(profile => profile.UsesSchema4) ? 4 : Profiles.Any(profile => profile.UsesSchema3) ? 3
             : Profiles.Any(profile => profile.UsesSchema2(notesIncluded)) ? 2 : 1;
+
+    /// <summary>
+    /// I8: schema 2 of the templates and of the preferences, written in the same way: only when one of their members is set,
+    /// so a file without them is as RDPlex 2.7 and older write it. Those versions refuse a file with them.
+    /// </summary>
+    public const int TemplatesSchemaVersion = 2;
+    public const int PreferencesSchemaVersion = 2;
+    public int TemplatesSchema => Templates.Templates.Any(template => template.UsesSchema2) ? 2 : 1;
+    public int PreferencesSchema => Preferences.UsesSchema2 ? 2 : 1;
+
     // The native profile editor does not cap these free-text fields. Bound their portable UTF-8 representation.
     public const int MaxTextBytes = 64 * 1024;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
@@ -205,11 +275,13 @@ internal sealed record WorkspaceBackupSnapshot(ImmutableArray<BackupProfile> Pro
             cancellation.ThrowIfCancellationRequested();
             if (template is null || template.Name is null || template.Group is null ||
                 template.Name != template.Name.Trim() || template.Group != template.Group.Trim() ||
-                !ids.Add(template.Id) || !names.Add(template.Name.Trim()) ||
-                ConnectionTemplate.Validate(new(template.Id, template.Name, template.Port, template.Group)) is not null)
+                !ids.Add(template.Id) || !names.Add(template.Name.Trim()) || template.Tags is { IsDefaultOrEmpty: true } ||
+                template.ToNative() is var native && (ConnectionTemplate.Validate(native) is not null || !template.IsAsStored(native)))
                 throw Invalid("A connection template is invalid or duplicated. Open Manage connection templates and check the list.");
             CheckText(template.Name);
             CheckText(template.Group);
+            if (template.Username is not null) CheckText(template.Username);
+            foreach (var tag in template.Tags ?? []) CheckText(tag, ProfileTags.MaxLength * 4);
         }
 
         ids.Clear();
@@ -224,6 +296,13 @@ internal sealed record WorkspaceBackupSnapshot(ImmutableArray<BackupProfile> Pro
             CheckText(view.Name);
             CheckText(view.Search);
         }
+
+        // The ids are those of the views now. Settings that are at their default aren't written, as in settings.json.
+        if (Preferences.PinnedViews is { } pins &&
+            (pins.IsDefaultOrEmpty || pins.Length > AppSettings.MaxPinnedViews || pins.Distinct().Count() != pins.Length || !pins.All(ids.Contains)))
+            throw Invalid("A pinned view does not refer to a unique saved view in this workspace. Open Saved Views and check the list.");
+        if (Preferences.ConfirmProductionConnections is true)
+            throw Invalid("The workspace preferences are invalid.");
     }
 
     private static void CheckText(string? value, int maxBytes = MaxTextBytes)

@@ -39,7 +39,8 @@ public partial class MainWindow
         if (!_profilesLoaded || _workspaceProfilesSkipped)
             throw WorkspaceBackupSnapshot.Invalid("Some connections could not be loaded. Resolve the connection recovery or validation issue before backing up.");
         return WorkspaceBackupCapture.Take(_store, _settingsStore, _templateStore, _savedViewStore, Profiles, _savedViews,
-            _settings.Appearance, IsCompactList, _settings.SidebarCollapsed, _collapsedGroups, _favoriteIds, cancellation);
+            _settings.Appearance, IsCompactList, _settings.SidebarCollapsed, _collapsedGroups, _favoriteIds,
+            _settings.PinnedViews ?? [], _settings.ConfirmProductionConnections, _settings.ReopenSessionsAtStartup, cancellation);
     }
 
     private bool DeferCloseForWorkspaceBackup(CancelEventArgs e)

@@ -152,7 +152,7 @@ internal static class SurfaceCaptures
         // A backup is refused when a file isn't the one that was read.
         settings.Load();
         WorkspaceBackupSnapshot Capture(CancellationToken cancellation) => WorkspaceBackupCapture.Take(store, settings,
-            new TemplateStore(Path.Combine(seeded, "templates.json")), views, [.. store.Load()], [.. views.Load()], "Dark", false, false, [], [], cancellation);
+            new TemplateStore(Path.Combine(seeded, "templates.json")), views, [.. store.Load()], [.. views.Load()], "Dark", false, false, [], [], [], true, false, cancellation);
         return [.. BackupStates.Select(state => (BackupName(state), (Func<Window>)(() => Backup(Capture, state))))];
     }
 

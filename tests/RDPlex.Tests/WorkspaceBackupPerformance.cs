@@ -47,7 +47,7 @@ internal static partial class WorkspaceBackupChecks
                     var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
                     var captureStart = stopwatch.Elapsed.TotalMilliseconds;
                     var snapshot = WorkspaceBackupCapture.Take(profiles, settings, templates, views, inventory,
-                        definitions, "Light", false, false, [], preferences.FavoriteProfileIds, CancellationToken.None);
+                        definitions, "Light", false, false, [], preferences.FavoriteProfileIds, [], true, false, CancellationToken.None);
                     var capture = stopwatch.Elapsed.TotalMilliseconds - captureStart;
                     WorkspaceBackupArchive.Export(path, snapshot, notes, CancellationToken.None,
                         checkpoint: (step, _) => times[step] = stopwatch.Elapsed.TotalMilliseconds);
