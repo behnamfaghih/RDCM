@@ -104,11 +104,11 @@ internal static class HostileFileChecks
         run("hostile files: recovery points refuse a file over 4 GiB cleanly", RecoveryOversized);
         run("hostile files: recovery points refuse wrong-type files cleanly", RecoveryWrongType);
         run("hostile files: recovery points refuse invalid UTF-8 structure cleanly and review invalid text bytes as U+FFFD", RecoveryInvalidUtf8);
-        run("hostile text: a character that files can't hold, in any text of a connection, never costs a saved connection (O26)", OddTextSaved);
+        run("hostile text: a character that files can't hold, in the name, user name, group or notes of a connection, never costs a saved connection (O26)", OddTextSaved);
     }
 
-    // O26: elsewhere one such character emptied the connections file while the app said it had saved. Here a save either
-    // keeps every connection, with U+FFFD only for half a surrogate pair, which has no UTF-8 form, or refuses and changes nothing.
+    // O26: elsewhere one such character emptied the connections file while the app said it had saved. Here a save
+    // keeps every connection and its text, with U+FFFD only for half a surrogate pair, which has no UTF-8 form. A tag with one is refused and nothing is written.
     private static void OddTextSaved()
     {
         foreach (var (label, odd) in new[]
@@ -132,6 +132,16 @@ internal static class HostileFileChecks
                     $"With {label}, the text was read back changed.");
                 store.Save([Fictional(1), strange]);
                 Require(new ProfileStore(path).Load().Count == 2, $"With {label}, the next save lost a connection.");
+                var before = File.ReadAllBytes(path);
+                try
+                {
+                    store.Save([Fictional(1), strange, new ConnectionProfile { Host = "tag.example.test", Name = "Tagged", Tags = [$"tag{odd}x"] }]);
+                    Require(new ProfileStore(path).Load().Count == 3, $"With {label} in a tag, a connection was lost.");
+                }
+                catch (InvalidDataException)
+                {
+                    Require(File.ReadAllBytes(path).SequenceEqual(before), $"With {label} in a tag, the refused save changed the file.");
+                }
             }
             finally
             {

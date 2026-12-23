@@ -2655,6 +2655,8 @@ void RunDpiTests()
                 RdpExtendedSettings.SetUseMultimon(control, false);
                 ((IMsRdpClientNonScriptable5)control).GetUseMultimon(out allMonitors);
                 Assert(!allMonitors);
+                // O1: this Windows knows the property; before 11 22H2 it doesn't, and RDPlex never sets it there.
+                if (!EmbeddedRdpControl.ArrowKeysAlwaysLeave) RdpExtendedSettings.SetAllowAxToContainerEvents(control, true);
                 // B3: all monitors is container-handled with the Minimize button hidden; one monitor puts both back.
                 dynamic advanced = ((dynamic)control).AdvancedSettings9;
                 advanced.ConnectionBarShowMinimizeButton = false;

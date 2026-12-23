@@ -497,7 +497,7 @@ public partial class MainWindow
     /// Ctrl+Tab, Ctrl+Shift+Tab and Ctrl+1 to 9 leave keyboard focus on the tab they select when it was in the tabs, as
     /// Go to… does, rather than on the first button of the tab's toolbar, where WPF would put it (and a typed Space or Enter
     /// would open the connection security details). They don't send the keyboard into the session: Ctrl+Tab typed there
-    /// belongs to the remote desktop, so a keyboard user could go no further, and not every host lets Ctrl+Alt+Left or Right
+    /// belongs to the remote desktop, so a keyboard user could go no further, unless Settings lets Ctrl+Alt+Left and Right
     /// bring the keyboard back. A click on a tab sends it (<see cref="FocusSessionAfterTabClick"/>).
     /// </summary>
     private void SelectTabFromKeyboard(Action select)

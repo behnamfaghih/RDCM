@@ -150,6 +150,8 @@ internal static class LayoutAuditMainWindow
     /// <summary>A menu as its button opens it, and with the keyboard on its last command.</summary>
     private static void FromMenu(MainWindow window, Button more, ContextMenu menu, string where, List<string> found)
     {
+        // The real mouse pointer may rest where the menu opens, and would highlight what is under it in the keyboard's place.
+        menu.IsHitTestVisible = false;
         more.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         LayoutAuditWindows.Idle(window);
         Check(menu is { IsOpen: true, IsVisible: true }, $"{where} opens");
@@ -182,6 +184,7 @@ internal static class LayoutAuditMainWindow
         var end = last.TranslatePoint(new System.Windows.Point(0, last.ActualHeight), menu).Y;
         Check(end > 0 && end <= menu.ActualHeight, $"the menu's last command comes into view ({end:0} of {menu.ActualHeight:0})");
         menu.IsOpen = false;
+        menu.IsHitTestVisible = true;
         LayoutAuditWindows.Idle(window);
     }
 

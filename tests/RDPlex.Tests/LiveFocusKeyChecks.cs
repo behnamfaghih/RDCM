@@ -19,7 +19,7 @@ internal static partial class LiveScenarioChecks
             if (FocusKeysWith(leave, problems, host, user, result) is { } problem) problems.Add(problem);
         }
         result.Note("refused by the control", TraceText().Contains("didn't accept Ctrl+Alt+arrow", StringComparison.Ordinal));
-        if (problems.Count == 0) result.Pass("with the setting on, Ctrl+Alt+Left ended in the connection list and Ctrl+Alt+Right on the tab, before and after a reconnect, and ordinary keys stayed in the session (synthetic keys)");
+        if (problems.Count == 0) result.Pass((EmbeddedRdpControl.ArrowKeysAlwaysLeave ? "this Windows has no choice, so the setting itself wasn't exercised; " : "") + "with the setting on, Ctrl+Alt+Left ended in the connection list and Ctrl+Alt+Right on the tab, before and after a reconnect, and ordinary keys stayed in the session (synthetic keys)");
         else result.Fail(string.Join("; ", problems));
     }
 
