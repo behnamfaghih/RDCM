@@ -170,6 +170,10 @@ internal static class ScreenshotTour
 
                 Modal<ProfileReviewDialog>(() => window.ImportFiles(files), review =>
                 {
+                    // The exact duplicate, so the picture shows the choice there is for it.
+                    var rows = (System.Windows.Controls.ListBox)review.FindName("ChangeRows");
+                    rows.SelectedIndex = 2;
+                    rows.ScrollIntoView(rows.SelectedItem);
                     Pump(TimeSpan.FromSeconds(1));
                     Shot($"import-review-{suffix}", window, review);
                 });
@@ -397,15 +401,23 @@ internal static class ScreenshotTour
                 $"RDPlex's window is on a monitor at {dpi.PixelsPerInchX:0} DPI; screenshots are taken at 100% (96 DPI) only.");
     }
 
-    /// <summary>Sizes the window so its visible frame (without the invisible resize borders) is exactly the tour's frame size.</summary>
+    /// <summary>
+    /// Sizes the window so its visible frame (without the invisible resize borders) is exactly the tour's frame size, in the
+    /// middle of its monitor: WPF doesn't repaint what is off the screen, so a part there would keep the previous theme.
+    /// </summary>
     private static void FitFrame(Window window)
     {
         var handle = new WindowInteropHelper(window).Handle;
         var (outer, frame) = Bounds(handle);
         window.Width = _frameWidth + (outer.Width - frame.Width);
         window.Height = _frameHeight + (outer.Height - frame.Height);
+        var area = MonitorLayout.MonitorNearest(MonitorLayout.GetBounds(handle))!.WorkArea;
+        window.Left = area.Left + (area.Width - window.Width) / 2;
+        window.Top = area.Top + (area.Height - window.Height) / 2;
         Pump(TimeSpan.FromSeconds(1));
         (_, frame) = Bounds(handle);
+        if (frame.Left < area.Left || frame.Top < area.Top || frame.Right > area.Right || frame.Bottom > area.Bottom)
+            throw new InvalidOperationException($"RDPlex's window ({frame}) isn't fully on its monitor's work area ({area}).");
         if (frame.Width != _frameWidth || frame.Height != _frameHeight)
             throw new InvalidOperationException($"RDPlex's window is {frame.Width} × {frame.Height}, not {_frameWidth} × {_frameHeight}.");
     }
@@ -544,9 +556,12 @@ internal static class ScreenshotTour
             using (var graphics = Drawing.Graphics.FromImage(canvas))
             {
                 graphics.Clear(Drawing.Color.Transparent);
-                foreach (var (bitmap, frame) in captures)
+                for (var index = 0; index < captures.Count; index++)
                 {
-                    graphics.DrawImageUnscaled(bitmap, frame.Left - left, frame.Top - top);
+                    var (bitmap, frame) = captures[index];
+                    var at = new Drawing.Rectangle(new Drawing.Point(frame.Left - left, frame.Top - top), frame.Size);
+                    if (index > 0 && windows[index].WindowStyle != WindowStyle.None) DrawFramed(graphics, bitmap, at);
+                    else graphics.DrawImageUnscaled(bitmap, at.Location);
                 }
             }
             var path = Path.Combine(_output, name + ".png");
@@ -557,6 +572,58 @@ internal static class ScreenshotTour
         finally
         {
             foreach (var (bitmap, _) in captures) bitmap.Dispose();
+        }
+    }
+
+    /// <summary>Windows draws a window's shadow, thin border and round corners on the screen itself, so PrintWindow leaves them out and
+    /// a dialog would run into the window behind it. They are drawn here as Windows 11 shows them.</summary>
+    private static void DrawFramed(Drawing.Graphics graphics, Drawing.Bitmap picture, Drawing.Rectangle at)
+    {
+        const int radius = 8, spread = 28, drop = 10, darkest = 46;
+        var bounds = graphics.VisibleClipBounds;
+        using (var shadow = new Drawing.Bitmap((int)bounds.Width, (int)bounds.Height, Drawing.Imaging.PixelFormat.Format32bppPArgb))
+        {
+            using (var shade = Drawing.Graphics.FromImage(shadow))
+            {
+                // Each ring replaces the one around it, so the shadow gets darker towards the window without adding up.
+                shade.CompositingMode = Drawing.Drawing2D.CompositingMode.SourceCopy;
+                for (var ring = spread; ring >= 0; ring--)
+                {
+                    var nearness = 1 - ring / (spread + 1.0);
+                    using var brush = new Drawing.SolidBrush(Drawing.Color.FromArgb((int)Math.Round(darkest * nearness * nearness), 0, 0, 0));
+                    var around = Drawing.Rectangle.Inflate(at, ring, ring);
+                    around.Offset(0, drop);
+                    using var path = Rounded(around, radius + ring);
+                    shade.FillPath(brush, path);
+                }
+            }
+            graphics.DrawImageUnscaled(shadow, 0, 0);
+        }
+        graphics.SmoothingMode = Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        // So that whole pixels stay whole: the window's own picture is copied exactly.
+        graphics.PixelOffsetMode = Drawing.Drawing2D.PixelOffsetMode.Half;
+        using (var inside = Rounded(at, radius))
+        using (var brush = new Drawing.TextureBrush(picture))
+        {
+            brush.TranslateTransform(at.X, at.Y);
+            graphics.FillPath(brush, inside);
+        }
+        using var border = new Drawing.Pen(Drawing.Color.FromArgb(110, 0x75, 0x75, 0x75));
+        using var edge = Rounded(new Drawing.RectangleF(at.X + 0.5f, at.Y + 0.5f, at.Width - 1, at.Height - 1), radius);
+        graphics.DrawPath(border, edge);
+        graphics.SmoothingMode = Drawing.Drawing2D.SmoothingMode.Default;
+        graphics.PixelOffsetMode = Drawing.Drawing2D.PixelOffsetMode.Default;
+
+        static Drawing.Drawing2D.GraphicsPath Rounded(Drawing.RectangleF area, int corner)
+        {
+            var path = new Drawing.Drawing2D.GraphicsPath();
+            var size = 2 * corner;
+            path.AddArc(area.Left, area.Top, size, size, 180, 90);
+            path.AddArc(area.Right - size, area.Top, size, size, 270, 90);
+            path.AddArc(area.Right - size, area.Bottom - size, size, size, 0, 90);
+            path.AddArc(area.Left, area.Bottom - size, size, size, 90, 90);
+            path.CloseFigure();
+            return path;
         }
     }
 
@@ -683,7 +750,7 @@ internal static class ScreenshotTour
             var column = shown.X - left - 40;
             var title = Text("RDPlex", 76, FontWeights.Bold, Colors.White, column);
             context.DrawText(title, new Point(left - 2, 92));
-            var subtitle = Text("Remote Desktop sessions in tabs", 26, FontWeights.SemiBold, Color.FromRgb(0x9C, 0xC8, 0xFF), column);
+            var subtitle = Text("Remote Desktop sessions in tabs", 24, FontWeights.SemiBold, Color.FromRgb(0x9C, 0xC8, 0xFF), column);
             context.DrawText(subtitle, new Point(left, 92 + title.Height + 4));
             var pitch = Text("Saved Remote Desktop connections and their sessions in one window, every session in a tab. " +
                              "Windows signs you in; RDPlex never stores passwords.", 21, FontWeights.Normal, Color.FromRgb(0xDD, 0xE3, 0xEC), column);

@@ -574,5 +574,19 @@ internal static class LayoutAuditWindows
         SendMessage(new WindowInteropHelper(window).Handle, WmDpiChanged, dpi | dpi << 16, ref rect);
     }
 
+    [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hwnd, out NativeRect rect);
+    [DllImport("user32.dll")] private static extern int GetDpiForWindow(IntPtr hwnd);
+
+    /// <summary>
+    /// Windows draws a title bar and border for the monitor the window is really on, whatever scale it was told. This is how
+    /// much higher they would be at <paramref name="dpi"/>, in the window's own units; the content has that much less room there.
+    /// </summary>
+    public static double MissingFrame(Window window, int dpi)
+    {
+        var handle = new WindowInteropHelper(window).Handle;
+        GetClientRect(handle, out var client);
+        return (Bounds(window).Height - client.Bottom) * (96d / GetDpiForWindow(handle) - 96d / dpi);
+    }
+
     public static void Idle(Window window) => window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, window.UpdateLayout);
 }

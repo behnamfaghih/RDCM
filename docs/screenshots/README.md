@@ -6,11 +6,11 @@ RDPlex's own window with a fictional organisation's 26 connections, in the dark 
 
 ## Overview
 
-Nested groups with environment labels, favourites, recent connections and three pinned saved views, and four session tabs. The branch offices' addresses are documentation addresses that never answer, so their tabs are honestly still connecting.
+Home: favourites as cards, groups and three pinned saved views at the left, and every connection with its address, group, environment and last use. Four sessions are open in the tabs. The branch offices' addresses are documentation addresses that never answer, so their tabs are honestly still connecting.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="overview-dark.png">
-  <img src="overview-light.png" alt="RDPlex with grouped connections and four session tabs, the selected one connecting to Perth branch server">
+  <img src="overview-light.png" alt="RDPlex's Home with favourites, groups and the list of connections, and four sessions open in tabs">
 </picture>
 
 [Dark](overview-dark.png) · [Light](overview-light.png)
@@ -88,11 +88,11 @@ A connection labelled Production asks before it connects. The question can be tu
 
 ## Failure and recovery
 
-The print server's name doesn't resolve. The tab says what Remote Desktop reported, **Check connection** adds what it found (the name wasn't found, so port 3389 wasn't checked), and **Reconnect when available** keeps checking and reconnects the same tab once the computer answers.
+The print server's name doesn't resolve. **Check connection** found that out, so port 3389 wasn't checked. **Reconnect when it's available** is switched on: RDPlex keeps checking and reconnects the same tab once the computer answers. **What Windows reported** opens Remote Desktop's own explanation.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="failure-recovery-dark.png">
-  <img src="failure-recovery-light.png" alt="A failed tab with the Check connection result, Try again, Close tab, and Reconnect when available waiting with Cancel">
+  <img src="failure-recovery-light.png" alt="A failed session waiting for its computer: the name wasn't found and the port wasn't checked, with Try again, Edit connection, and Reconnect when it's available switched on">
 </picture>
 
 [Dark](failure-recovery-dark.png) · [Light](failure-recovery-light.png)
@@ -112,6 +112,6 @@ The print server's name doesn't resolve. The tab says what Remote Desktop report
 
 - **Script:** [`New-RdcmScreenshots.ps1`](../../.github/scripts/New-RdcmScreenshots.ps1) runs `RDPlex.Tests.exe --screenshots <folder>` ([`ScreenshotTour.cs`](../../tests/RDPlex.Tests/ScreenshotTour.cs)). It imports the data set into a new temporary folder through RDPlex's own JSON import, adds the favourites, recent connections and pinned saved views, and opens RDPlex's real window with a visible frame of 1280 × 800 on a display at 100 % (it refuses any other scale).
 - **Data:** [`demo-profiles.json`](demo-profiles.json), an invented organisation: host names under `example.com`, `example.net` and `.test`, and addresses only from the documentation ranges 192.0.2.0/24, 198.51.100.0/24 and 203.0.113.0/24. No real host, account or password.
-- **Runner:** the manual workflow [`rdcm-screenshots.yml`](../../.github/workflows/rdcm-screenshots.yml) on a GitHub-hosted Windows Server 2022 runner with the display at 1920 × 1080 and 100 %, run 50214539219 on 18 December 2026. The two Go to… pictures come from run 50624970065 on 20 December 2026, after Go to… gained **Check connection to selected connections**; that run's other pictures were unchanged. The dark overview, the dark failure recovery picture and the social preview come from run 50628231465 on 20 December 2026, after the title bar fix (C14); that run's other pictures were unchanged apart from the text caret in add-several-dark. The run checks that the main window's title bar is dark in each dark picture and light in each light picture.
-- **What is captured:** RDPlex's own windows only (PrintWindow), a dialog composed over its main window at its real position. No remote desktop is shown: every connection is fictional, so each tab shows the state RDPlex really reached.
+- **Runner:** the manual workflow [`rdcm-screenshots.yml`](../../.github/workflows/rdcm-screenshots.yml) on a GitHub-hosted Windows Server 2025 runner, which has the title bar of Windows 11, with the display at 1920 × 1080 and 100 %, run 51194702704. The run checks that the main window's title bar is dark in each dark picture and light in each light picture.
+- **What is captured:** RDPlex's own windows only (PrintWindow), a dialog composed over its main window at its real position, with the thin border, round corners and shadow that Windows 11 draws around a window. No remote desktop is shown: every connection is fictional, so each tab shows the state RDPlex really reached.
 - [`docs/social-preview.png`](../social-preview.png) (1280 × 640) is composed by the run that made the dark overview.

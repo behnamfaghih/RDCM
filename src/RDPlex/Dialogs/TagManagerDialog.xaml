@@ -6,7 +6,7 @@
         ShowInTaskbar="False" Style="{StaticResource AppWindowStyle}">
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <StackPanel Margin="24,20,24,16">
+        <StackPanel Margin="{DynamicResource DialogHeadMargin}">
             <TextBlock Text="Manage tags" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
             <TextBlock x:Name="TagManagerStatus" Style="{StaticResource CaptionText}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
         </StackPanel>

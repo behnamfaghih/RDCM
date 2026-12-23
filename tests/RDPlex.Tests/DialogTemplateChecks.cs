@@ -23,7 +23,6 @@ internal static class DialogTemplateChecks
     private const BindingFlags NonPublicInstance = BindingFlags.Instance | BindingFlags.NonPublic;
     private const double Tolerance = 0.51;
     private const double DialogMargin = 24;
-    private const double TitleTop = 20;
 
     // Copy rule 2: buttons name their outcome, so a footer never says only OK, Yes or No.
     private static readonly string[] VagueLabels = ["OK", "Yes", "No"];
@@ -503,6 +502,10 @@ internal static class DialogTemplateChecks
         var root = (FrameworkElement)window.Content;
         var all = Logical(window).ToArray();
 
+        // On a short screen, such as this one at 175%, a dialog gives up space around its content (DialogSpacing). A message always fits.
+        var isShort = monitor.WorkArea.Height / (monitor.Dpi.Value / 96d) < DialogSpacing.ShortScreen;
+        var (titleTop, footerSpace) = (isShort && window is not ChoiceDialog ? 12 : 20, isShort ? 12 : 16);
+
         // A 22/28 SemiBold heading, 24 DIP from the left edge and 20 from the top. A message starts with its icon, and the two
         // editors with their connection or template tile.
         var heading = all.OfType<TextBlock>().FirstOrDefault(text => AutomationProperties.GetHeadingLevel(text) == AutomationHeadingLevel.Level1)
@@ -514,19 +517,19 @@ internal static class DialogTemplateChecks
         {
             var at = heading.TranslatePoint(new Point(), root);
             var left = window is ChoiceDialog ? all.OfType<Glyph>().First().TranslatePoint(new Point(), root).X : at.X;
-            Check(Math.Abs(at.Y - TitleTop) <= Tolerance && Math.Abs(left - DialogMargin) <= Tolerance,
-                $"{context}: the content starts at ({left:0.##}, {at.Y:0.##}) DIP, not (24, 20)");
+            Check(Math.Abs(at.Y - titleTop) <= Tolerance && Math.Abs(left - DialogMargin) <= Tolerance,
+                $"{context}: the content starts at ({left:0.##}, {at.Y:0.##}) DIP, not (24, {titleTop})");
         }
 
-        // One footer band at the bottom, full width, with 24/16 padding, a divider and the header background.
+        // One footer band at the bottom, full width, with 24/16 padding (24/12 on a short screen), a divider and the header background.
         var footerStyle = window.FindResource("DialogFooter");
         var footers = all.OfType<Border>().Where(border => ReferenceEquals(border.Style, footerStyle)).ToArray();
         Check(footers.Length == 1, $"{context}: one footer band with the DialogFooter style, found {footers.Length}");
         var footer = footers[0];
-        Check(footer.Padding == new Thickness(24, 16, 24, 16) && footer.BorderThickness == new Thickness(0, 1, 0, 0) &&
+        Check(footer.Padding == new Thickness(24, footerSpace, 24, footerSpace) && footer.BorderThickness == new Thickness(0, 1, 0, 0) &&
               ReferenceEquals(footer.Background, window.FindResource("HeaderBackground")) &&
               ReferenceEquals(footer.BorderBrush, window.FindResource("DividerBrush")),
-            $"{context}: the footer band has 24/16 padding, a top divider and the header background");
+            $"{context}: the footer band has 24/{footerSpace} padding, a top divider and the header background");
         var band = Bounds(footer, root);
         Check(Math.Abs(band.Left) <= Tolerance && Math.Abs(band.Width - root.ActualWidth) <= Tolerance &&
               Math.Abs(band.Bottom - root.ActualHeight) <= Tolerance,

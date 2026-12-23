@@ -89,7 +89,10 @@ internal static class SecondReviewChecks
         {
             foreach (var text in HomeChecks.Descendants<TextBlock>(row).Where(text => text.IsVisible && text.Opacity > 0 && text.Text.Length > 0 && text.Text.Trim() != item.Title))
             {
+                // Measured as it's drawn: Windows fits letters to pixels, so its width depends on the scale.
                 var whole = new TextBlock { Text = text.Text, FontSize = text.FontSize, FontFamily = text.FontFamily, FontWeight = text.FontWeight };
+                System.Windows.Media.TextOptions.SetTextFormattingMode(whole, System.Windows.Media.TextOptions.GetTextFormattingMode(text));
+                System.Windows.Media.VisualTreeHelper.SetRootDpi(whole, System.Windows.Media.VisualTreeHelper.GetDpi(text));
                 whole.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 Expect(text.RenderSize.Width >= whole.DesiredSize.Width - 1, $"Go to…, {item.Title}: '{text.Text}' is cut ({text.RenderSize.Width:0} of {whole.DesiredSize.Width:0})");
             }

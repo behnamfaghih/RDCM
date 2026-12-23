@@ -210,23 +210,26 @@ public sealed class TagField : StackPanel
     private sealed class ChipPanel : Panel
     {
         private const double Gap = 4;
-        private const double SmallestInput = 96;
+        private static double SmallestInput => 96 * TextScale.Factor;
+        private double _measuredWidth;
 
         protected override Size MeasureOverride(Size available)
         {
             var width = double.IsInfinity(available.Width) ? 320 : available.Width;
+            _measuredWidth = width;
             foreach (UIElement child in InternalChildren) child.Measure(new Size(width, double.PositiveInfinity));
             // It takes the width it's given. Asking for all of it would round up, and the field's right edge would be cut.
-            return new Size(Math.Min(SmallestInput, width), Place(width, arrange: false));
+            return new Size(Math.Min(SmallestInput, width), Place(width, width, arrange: false));
         }
 
         protected override Size ArrangeOverride(Size final)
         {
-            Place(final.Width, arrange: true);
+            // The place can be a little wider than it was measured. The rows stay as they were counted, or one could be left empty.
+            Place(Math.Min(_measuredWidth, final.Width), final.Width, arrange: true);
             return final;
         }
 
-        private double Place(double width, bool arrange)
+        private double Place(double width, double end, bool arrange)
         {
             double x = 0, y = 0;
             var row = InternalChildren.Count == 0 ? 0 : InternalChildren.OfType<UIElement>().Max(child => child.DesiredSize.Height);
@@ -240,7 +243,10 @@ public sealed class TagField : StackPanel
                     x = 0;
                     y += row + Gap;
                 }
-                if (arrange) child.Arrange(new Rect(x, y, last ? Math.Max(0, width - x) : needed, row));
+                // The text scrolls inside the rest of its row. Asking for its whole length would cut off the field's arrow.
+                var given = last ? Math.Max(0, end - x) : needed;
+                if (arrange) child.Arrange(new Rect(x, y, given, row));
+                else if (last) child.Measure(new Size(Math.Max(0, given - 1), double.PositiveInfinity));
                 x += needed + Gap;
             }
             return y + row;

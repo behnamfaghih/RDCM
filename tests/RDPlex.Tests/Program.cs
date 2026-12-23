@@ -433,6 +433,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("Layout audit other windows: in simulated layouts a session window opens inside its monitor, keeps a snapped size and fits after its monitor is unplugged; Go to stays on its owner's monitor",
         LayoutAuditChecks.SimulatedWindows);
     Run("Layout audit dialog owners: a dialog opened while a session window is in use belongs to that window", LayoutAuditChecks.DialogOwners);
+    Run("Layout audit short screen: a dialog gives up space around its content below 640 units, and has it again on a higher screen", LayoutAuditChecks.ShortScreens);
     Run("Layout audit dialogs: every dialog with empty, typical and very long content, at 100 to 200%, at its smallest, default and largest size: buttons in one even row, no cut-off text or overlap, labels in line, the main button in view, forms that fit",
         LayoutAuditChecks.Dialogs);
     Run("Layout audit appearances: every dialog and page in Dark, in High Contrast's colours and at Windows' largest text size keeps the same rules",
@@ -480,6 +481,7 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("Sixth review controls: a field or button that can't be used is faint with its hint and edge in every theme, and Export's last card keeps its distance from the footer", SixthReviewChecks.Controls);
     Run("Seventh review words: an empty field that means something says so, closed details point to the right, and a template says what it keeps", SeventhReviewChecks.Words);
     Run("Seventh review room: the passphrase card has room around its fields, and every dialog's content reaches its bottom edge at 100% to 225%", SeventhReviewChecks.Room);
+    Run("Fourth review fields: a field with a long text keeps its right edge at every width, and a tag field its arrow", FourthReviewChecks.Fields);
     Run("Fourth review backup: it names the settings and the parts of templates that it leaves out", FourthReviewChecks.Backup);
     Run("Fourth review contrast: what a fill or a tint shows elsewhere has a line, a word or Windows' own colour in High Contrast", FourthReviewChecks.Contrast);
     Run("workspace backup: a cancelled backup goes back to its review with everything still chosen", WorkspaceBackupChecks.CancelledGoesBack);

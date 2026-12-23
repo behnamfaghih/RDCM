@@ -99,6 +99,11 @@ internal static class ThirdReviewChecks
                     var stars = HomeChecks.Descendants<Button>(list).Where(button => button is { Name: "HomeFavoriteButton", RenderSize.Width: > 0 }).Select(button => Math.Round(button.TranslatePoint(default, list).X)).Distinct().ToArray();
                     if (stars.Length == 0 || stars.Max() - stars.Min() > 1) failed.Add($"at {size:0.##} and {width} wide the stars don't line up ({string.Join(", ", stars)})");
                 }
+                foreach (var button in HomeChecks.Descendants<Button>(list).Where(button => button.Name == "RowConnectButton"))
+                {
+                    var name = AutomationProperties.GetName(button);
+                    if (!name.StartsWith((string)button.Content, StringComparison.Ordinal)) failed.Add($"the button \"{button.Content}\" has another name for a screen reader, \"{name}\"");
+                }
             }));
         }
         Report(failed);

@@ -28,7 +28,8 @@ public sealed class ShortcutReferenceDialog : Window
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        var header = new StackPanel { Margin = new Thickness(24, 20, 24, 0) };
+        var header = new StackPanel();
+        header.SetResourceReference(MarginProperty, "DialogHeadMargin");
         var heading = new TextBlock
         {
             Text = "Keyboard shortcuts",
@@ -60,10 +61,10 @@ public sealed class ShortcutReferenceDialog : Window
             Focusable = true
         };
         // A scroll bar stands in the margin. Narrower columns would wrap their text, and could need the bar only because it's there.
-        const double margin = 24, scrollBar = 10;
+        const double margin = 24, scrollBar = 10, end = 4;
         var beside = new DataTrigger { Binding = new System.Windows.Data.Binding(nameof(ScrollViewer.ComputedVerticalScrollBarVisibility)) { Source = scroll }, Value = Visibility.Visible };
-        beside.Setters.Add(new Setter(MarginProperty, new Thickness(margin, 0, margin - scrollBar, 16)));
-        list.Style = new Style(typeof(CategoryPanel)) { Setters = { new Setter(MarginProperty, new Thickness(margin, 0, margin, 16)) }, Triggers = { beside } };
+        beside.Setters.Add(new Setter(MarginProperty, new Thickness(margin, 0, margin - scrollBar, end)));
+        list.Style = new Style(typeof(CategoryPanel)) { Setters = { new Setter(MarginProperty, new Thickness(margin, 0, margin, end)) }, Triggers = { beside } };
         scroll.SetResourceReference(FocusVisualStyleProperty, "FocusRingInset");
         AutomationProperties.SetName(scroll, "Keyboard shortcut list");
         Grid.SetRow(scroll, 1);
@@ -89,12 +90,14 @@ public sealed class ShortcutReferenceDialog : Window
 
     private static StackPanel CreateCategory(string name, IReadOnlyList<AppCommand> commands)
     {
+        // The space below each one keeps the next apart; the list has its own below the last.
         var category = new StackPanel();
+        category.SetResourceReference(MarginProperty, "CategoryMargin");
         var header = new TextBlock
         {
             Text = name,
             Style = (Style)Application.Current.FindResource("BodyStrongText"),
-            Margin = new Thickness(0, 16, 0, 8)
+            Margin = new Thickness(0, 0, 0, 8)
         };
         AutomationProperties.SetHeadingLevel(header, AutomationHeadingLevel.Level2);
         category.Children.Add(header);
@@ -172,7 +175,9 @@ public sealed class ShortcutReferenceDialog : Window
             foreach (UIElement child in InternalChildren) child.Measure(new System.Windows.Size(_columnWidth, double.PositiveInfinity));
             var heights = InternalChildren.Cast<UIElement>().Select(child => child.DesiredSize.Height).ToArray();
             _columnOf = Arrangements(heights.Length, columns).MinBy(columnOf => Tallest(heights, columnOf)) ?? [];
-            return new System.Windows.Size(available.Width, Tallest(heights, _columnOf));
+            // Nothing comes after the last category, so its space isn't counted.
+            var after = InternalChildren.OfType<FrameworkElement>().Select(child => child.Margin.Bottom).DefaultIfEmpty().Max();
+            return new System.Windows.Size(available.Width, Math.Max(0, Tallest(heights, _columnOf) - after));
         }
 
         protected override System.Windows.Size ArrangeOverride(System.Windows.Size final)

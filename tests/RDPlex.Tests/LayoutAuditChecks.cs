@@ -440,7 +440,7 @@ internal static class LayoutAuditChecks
                 {
                     Simulate(monitors);
                     var area = monitor.WorkArea;
-                    var session = new SessionWindow(new SessionView(), "Finance database", null) { ShowActivated = false, ShowInTaskbar = false };
+                    var session = new SessionWindow(new SessionView(), "Finance database", null) { Width = 960, Height = 640, ShowActivated = false, ShowInTaskbar = false };
                     WindowPlacer.Track(session, _ => new System.Drawing.Point(area.Right - 200, area.Bottom - 120));
                     LayoutAuditWindows.AllowAnySize(session);
                     try
@@ -643,6 +643,8 @@ internal static class LayoutAuditChecks
                 {
                     MonitorLayout.Simulated = new(OneScreen(96), _ => { });
                     var window = create();
+                    // Before it opens: the screen this PC really has may leave it less.
+                    var opensAt = new Size(window.Width, window.Height);
                     window.ShowActivated = false;
                     window.ShowInTaskbar = false;
                     window.WindowStartupLocation = WindowStartupLocation.Manual;
@@ -653,7 +655,7 @@ internal static class LayoutAuditChecks
                         SurfaceCaptures.Prepare(window);
                         LayoutAuditWindows.Idle(window);
                         var found = new List<string>();
-                        Audit(window, name, amount, scales, found);
+                        Audit(window, name, amount, scales, found, opensAt: opensAt);
                         problems.AddRange(found.Select(problem => appearance + problem));
                     }
                     finally
@@ -670,48 +672,102 @@ internal static class LayoutAuditChecks
         }
     }
 
-    /// <summary>A 1920 x 1080 screen at a scale, whatever the PC running the checks has.</summary>
-    internal static MonitorDescription[] OneScreen(int dpi) => [new(new(0, 0, 1920, 1080), new(0, 0, 1920, 1032), new Dpi(dpi), true)];
+    /// <summary>
+    /// On a short screen a dialog has less space around its content, and all of it again on a higher one. The text and the
+    /// controls keep their size.
+    /// </summary>
+    public static void ShortScreens()
+    {
+        var wrong = new List<string>();
+        var profile = new ConnectionProfile { Name = "SQL 01", Host = "sql01.example.test" };
+        MonitorLayout.Simulated = new(OneScreen(96), _ => { });
+        var dialog = new ProfileDialog(profile, [profile]) { ShowActivated = false, ShowInTaskbar = false };
+        LayoutAuditWindows.AllowAnySize(dialog);
+        try
+        {
+            dialog.Show();
+            ((System.Windows.Controls.ListBox)dialog.FindName("PageList")).SelectedIndex = 2;
+            foreach (var dpi in new[] { 96, 168, 144, 192, 96 })
+            {
+                MonitorLayout.Simulated = new(OneScreen(dpi), _ => { });
+                for (var attempt = 0; attempt < 2; attempt++) // this PC's own monitor may send its scale in between
+                {
+                    LayoutAuditWindows.SetDpi(dialog, dpi);
+                    LayoutAuditWindows.WorkAreaChanged(dialog);
+                }
+                var isShort = dpi >= 168;
+                var footer = HomeChecks.Descendants<System.Windows.Controls.Border>(dialog).Single(border => ReferenceEquals(border.Style, dialog.FindResource("DialogFooter")));
+                var row = HomeChecks.Descendants<SettingRow>(dialog).First(row => row.IsVisible);
+                var button = HomeChecks.Descendants<System.Windows.Controls.Button>(footer).First(button => button.IsVisible);
+                var seen = (footer.Padding.Top, Row: Math.Round(row.ActualHeight), Button: Math.Round(button.ActualHeight));
+                // A row's two lines can need a little more than its least height, depending on the font and the scale.
+                if (seen.Top != (isShort ? 12 : 16) || seen.Row is < 60 or > 70 || seen.Row < 66 != isShort || seen.Button != 36) wrong.Add($"at {dpi * 100 / 96}%: {seen}");
+            }
+        }
+        finally
+        {
+            dialog.Close();
+            MonitorLayout.Simulated = null;
+        }
+        Report("dialogs with the wrong space for their screen", wrong);
+    }
 
-    internal static void Audit(Window window, string name, Amount amount, int[] scales, List<string> problems, bool formMustFit = true)
+    /// <summary>
+    /// A 1920 x 1080 screen at a scale, whatever the PC running the checks has. Windows 11's taskbar is 48 high at 100% and
+    /// grows with the scale, so a larger scale leaves less room in two ways.
+    /// </summary>
+    internal static MonitorDescription[] OneScreen(int dpi) => [new(new(0, 0, 1920, 1080), new(0, 0, 1920, 1080 - 48 * dpi / 96), new Dpi(dpi), true)];
+
+    internal static void Audit(Window window, string name, Amount amount, int[] scales, List<string> problems, bool formMustFit = true, Size? opensAt = null)
     {
         ConfirmAppearance(name);
-        var (width, height) = (window.Width, window.Height);
+        var (width, height, minimum) = (opensAt?.Width ?? window.Width, opensAt?.Height ?? window.Height, window.MinHeight);
         var fixedSize = window.ResizeMode is ResizeMode.NoResize or ResizeMode.CanMinimize;
+        // A window whose size the user can't change has one all the same, unless its content decides.
+        var hasSize = !fixedSize || (window.SizeToContent == SizeToContent.Manual && !double.IsNaN(width) && !double.IsNaN(height));
         var pages = window.FindName("PageList") as System.Windows.Controls.ListBox;
         foreach (var dpi in scales)
         {
             // The largest size is a 1920 x 1080 screen's work area at this scale; the height limit every dialog has applies.
-            var (screenWidth, screenHeight) = (1920 * 96d / dpi, 1032 * 96d / dpi);
-            MonitorLayout.Simulated = new(OneScreen(dpi), _ => { });
+            // Heights are less by what Windows' own title bar would take more at that scale.
+            var screen = OneScreen(dpi);
+            var (screenWidth, screenHeight) = (screen[0].WorkArea.Width * 96d / dpi, screen[0].WorkArea.Height * 96d / dpi);
+            MonitorLayout.Simulated = new(screen, _ => { });
             LayoutAuditWindows.SetDpi(window, dpi);
             LayoutAuditWindows.WorkAreaChanged(window);
+            var frame = LayoutAuditWindows.MissingFrame(window, dpi);
+            var highest = screenHeight - Math.Max(0, frame);
             foreach (var size in fixedSize ? ["default"] : new[] { "default", "smallest", "largest" })
             {
-                window.MaxHeight = screenHeight;
-                if (!fixedSize)
+                void Resize()
                 {
-                    (window.Width, window.Height) = size switch
+                    (window.MinHeight, window.MaxHeight) = (Math.Clamp(minimum - frame, 0, highest), highest);
+                    if (hasSize)
                     {
-                        "smallest" => (window.MinWidth, window.MinHeight),
-                        "largest" => (screenWidth, screenHeight),
-                        _ => (Math.Min(width, screenWidth), Math.Min(height, screenHeight))
-                    };
+                        (window.Width, window.Height) = size switch
+                        {
+                            "smallest" => (window.MinWidth, window.MinHeight),
+                            "largest" => (screenWidth, highest),
+                            _ => (Math.Min(width, screenWidth), Math.Min(height - frame, highest))
+                        };
+                    }
+                    LayoutAuditWindows.Idle(window);
                 }
-                LayoutAuditWindows.Idle(window);
+                Resize();
                 if (System.Windows.Media.VisualTreeHelper.GetDpi(window).PixelsPerInchX != dpi)
                 {
-                    // This PC's own monitor under the window sent its scale.
+                    // This PC's own monitor under the window sent its scale, and the window took its limits from that.
                     LayoutAuditWindows.SetDpi(window, dpi);
-                    LayoutAuditWindows.Idle(window);
+                    LayoutAuditWindows.WorkAreaChanged(window);
+                    Resize();
                     Check(System.Windows.Media.VisualTreeHelper.GetDpi(window).PixelsPerInchX == dpi, $"{name} is measured at {dpi * 100 / 96}%");
                 }
                 // A form fits without scrolling at its default size up to 175%; a list of unknown length may scroll. With
                 // Windows' largest text a form may need more than the screen has.
                 var pagesMustFit = formMustFit && size == "default" && dpi <= 168 && amount != Amount.Long && TextScale.Factor == 1;
                 var before = new Size(window.ActualWidth, window.ActualHeight);
-                Check(fixedSize || (Math.Abs(before.Width - window.Width) <= 1 && Math.Abs(before.Height - window.Height) <= 1 &&
-                      (size != "largest" || (before.Width >= screenWidth - 1 && before.Height >= screenHeight - 1))),
+                Check(!hasSize || (Math.Abs(before.Width - window.Width) <= 1 && Math.Abs(before.Height - window.Height) <= 1 &&
+                      (size != "largest" || (before.Width >= screenWidth - 1 && before.Height >= highest - 1))),
                     $"{name} is measured at its {size} size at {dpi * 100 / 96}%: {window.Width:0}x{window.Height:0}, not {before.Width:0}x{before.Height:0}");
                 for (var page = 0; page < Math.Max(1, pages?.Items.Count ?? 1); page++)
                 {
@@ -740,8 +796,8 @@ internal static class LayoutAuditChecks
         // As it was, so that the next state of the same window, or a window it opens, starts from its own default size.
         MonitorLayout.Simulated = new(OneScreen(96), _ => { });
         LayoutAuditWindows.SetDpi(window, 96);
-        window.MaxHeight = 1032;
-        if (!fixedSize) (window.Width, window.Height) = (width, height);
+        (window.MinHeight, window.MaxHeight) = (minimum, OneScreen(96)[0].WorkArea.Height);
+        if (hasSize) (window.Width, window.Height) = (width, height);
         LayoutAuditWindows.Idle(window);
         ConfirmAppearance(name);
     }

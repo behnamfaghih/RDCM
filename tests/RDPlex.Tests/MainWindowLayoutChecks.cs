@@ -187,10 +187,12 @@ internal static class MainWindowLayoutChecks
         Idle(owner);
         var sections = Find<Panel>(owner, "ConnectionSections");
         var previousRight = 0.0;
+        // A third of the row isn't a whole number of pixels at every scale, so WPF may round two edges one pixel past each other.
+        var pixel = 1 / VisualTreeHelper.GetDpi(owner).DpiScaleX + Tolerance;
         foreach (var section in new[] { "ShowAllButton", "ShowFavoritesButton", "ShowRecentButton" })
         {
             var bounds = Bounds(Find<RadioButton>(owner, section), sections);
-            Check(bounds.Width > 0 && bounds.Left >= previousRight - Tolerance && bounds.Right <= sections.ActualWidth + Tolerance,
+            Check(bounds.Width > 0 && bounds.Left >= previousRight - pixel && bounds.Right <= sections.ActualWidth + Tolerance,
                 $"{section} fits its row in a 240 DIP pane");
             previousRight = bounds.Right;
         }

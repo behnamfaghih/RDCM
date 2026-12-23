@@ -17,6 +17,14 @@ on:
         description: 'Type disposable-runner to allow display changes on the hosted runner'
         required: true
         type: string
+      percents:
+        description: 'Scales to test'
+        type: string
+        default: '100 150 175'
+      matching:
+        description: 'Only the checks whose names contain one of these texts, separated by | (empty: the whole suite, which is the gate)'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -27,7 +35,8 @@ concurrency:
 
 jobs:
   scale:
-    name: Suite at 100, 150 and 175 % (windows-2022)
+    # A run with a filter or other scales is for finding a fault. Its name and its evidence say so.
+    name: ${{ (inputs.matching || (inputs.percents && inputs.percents != '100 150 175')) && 'PARTIAL, not the gate (windows-2022)' || 'Suite at 100, 150 and 175 % (windows-2022)' }}
     if: github.event_name == 'pull_request' || inputs.confirm == 'disposable-runner'
     runs-on: windows-2022
     timeout-minutes: 45
@@ -45,6 +54,10 @@ jobs:
         run: dotnet build .\tests\RDPlex.Tests\RDPlex.Tests.csproj -c Release --nologo
       - name: Run the suite at each scale
         timeout-minutes: 35
+        env:
+          # Passed through env, never interpolated into the script; pull requests use the defaults.
+          SCALES: ${{ inputs.percents || '100 150 175' }}
+          MATCHING: ${{ inputs.matching || '' }}
         run: |
           if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Hosted runners only.' }
           $log = Join-Path $env:RUNNER_TEMP 'rdcm-display-scale'
@@ -52,31 +65,39 @@ jobs:
           $exe = '.\tests\RDPlex.Tests\bin\Release\net10.0-windows\RDPlex.Tests.exe'
           $results = @()
           ./.github/scripts/Set-RdcmDisplayScale.ps1 | Tee-Object -FilePath (Join-Path $log 'displays-initial.txt')
-          foreach ($percent in 100, 150, 175) {
+          $percents = @($env:SCALES -split '\s+' | Where-Object { $_ })
+          if ($percents.Count -eq 0) { throw 'No scales.' }
+          foreach ($percent in $percents) { if ($percent -notmatch '^(100|125|150|175)$') { throw 'Bad scale.' } }
+          foreach ($percent in $percents) {
             $set = ./.github/scripts/Set-RdcmDisplayScale.ps1 -Percent $percent -Width 1920 -Height 1080 *>&1 | Out-String
             $setExit = $LASTEXITCODE
             Write-Host $set
             $output = ''
             $exit = $null
             if ($setExit -eq 0) {
-              $output = & $exe *>&1 | Out-String
-              $exit = $LASTEXITCODE
+              $exit = 0
+              foreach ($part in $env:MATCHING -split '\|') {
+                $env:RDCM_CHECKS_MATCHING = $part
+                $output += & $exe *>&1 | Out-String
+                $exit = [Math]::Max($exit, [Math]::Abs($LASTEXITCODE))
+              }
               Set-Content -LiteralPath (Join-Path $log "suite-$percent.log") -Value $output -Encoding utf8
             }
-            $passed = [regex]::Match($output, 'Passed (\d+) (?:RDCM|RDPlex) checks').Groups[1].Value
+            $passed = 0
+            foreach ($match in [regex]::Matches($output, 'Passed (\d+) (?:RDCM|RDPlex) checks')) { $passed += [int]$match.Groups[1].Value }
             $dpi = @([regex]::Matches($output, 'dpi=(\d+)') | ForEach-Object { [int]$_.Groups[1].Value } | Sort-Object -Unique)
             $failures = @(($output -split "`r?`n") | Where-Object { $_ -match '^FAIL' })
-            $results += [ordered]@{ percent = $percent; scaleSet = $setExit -eq 0; setOutput = $set.Trim(); suiteExit = $exit
+            $results += [ordered]@{ percent = $percent; onlyMatching = $env:MATCHING; scaleSet = $setExit -eq 0; setOutput = $set.Trim(); suiteExit = $exit
                                     passed = $passed; dpiSeen = $dpi; failures = $failures }
             Write-Host "SCALE $percent %: set $($setExit -eq 0), suite exit $exit, passed $passed, dpi $($dpi -join '/'), failures $($failures.Count)"
           }
           $results | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $log 'summary.json') -Encoding utf8
-          if ($results | Where-Object { -not $_.scaleSet -or $_.suiteExit -ne 0 }) { exit 1 }
+          if ($results | Where-Object { -not $_.scaleSet -or $_.suiteExit -ne 0 -or $_.passed -eq 0 }) { exit 1 }
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rdplex-display-scale-${{ github.run_id }}-${{ github.run_attempt }}
+          name: rdplex-display-scale${{ (inputs.matching || (inputs.percents && inputs.percents != '100 150 175')) && '-partial' || '' }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/rdcm-display-scale/
           if-no-files-found: warn
           retention-days: 14

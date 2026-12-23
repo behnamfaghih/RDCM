@@ -58,7 +58,7 @@ internal static class DiscoveryDesktopChecks
                     Modal<SavedViewEditorDialog>(dialog, () => Invoke(Find<Button>(dialog, "SaveCurrentButton")), editor =>
                     {
                         Check(Find<TextBox>(editor, "ViewSearchBox").Text == search.Text, "save current preview");
-                        Check(Find<TextBlock>(editor, "ViewSortText").Text == "Order: by name, or by group beside a session.", "sort preview");
+                        Check(Find<TextBlock>(editor, "ViewSortText").Text == "Order: by name, or by group in the list beside a session.", "sort preview");
                         Find<TextBox>(editor, "ViewNameBox").Text = "Database view";
                         Invoke(Find<Button>(editor, "SaveViewButton"));
                     });

@@ -55,7 +55,7 @@ This update renames the app from RDCM to RDPlex, a name reserved for this app. T
 
 No account or sign-in is needed to use RDPlex.
 
-To try it without a Remote Desktop host: choose New connection (Ctrl+N), type a name such as test.example.com and save. Double-click the connection: a tab opens, tries to connect and then shows what went wrong, with Check connection and Reconnect when available. Other features need no host: search, Go to... (Ctrl+Shift+P), environment labels, import of .rdp files, Add several connections (for example web[01-03].example.com), Check workspace and the F1 shortcut list.
+To try it without a Remote Desktop host: choose New connection (Ctrl+N), type a name such as test.example.com and save. Double-click the connection: a tab opens, tries to connect and then shows what went wrong, with Check connection and Reconnect when it's available. Other features need no host: search, Go to... (Ctrl+Shift+P), environment labels, import of .rdp files, Add several connections (for example web[01-03].example.com), Check workspace and the F1 shortcut list.
 
 To see a live session: add a connection to any Windows computer or VM that accepts Remote Desktop connections. Windows Security asks for the sign-in; RDPlex never sees or stores the password.
 

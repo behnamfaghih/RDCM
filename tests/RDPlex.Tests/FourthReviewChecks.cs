@@ -200,6 +200,92 @@ internal static class FourthReviewChecks
         }
     }
 
+    /// <summary>
+    /// A field with a long text takes the width it has. Asking for a rounded-up unit more, or for the whole text, would lose its
+    /// right edge or a tag field's arrow.
+    /// </summary>
+    public static void Fields()
+    {
+        var failed = new List<string>();
+        const string text = "A long text that is wider than the field it's in, whatever the size of the text, so it scrolls inside";
+        foreach (var size in new[] { 1, TextScale.Largest }) LayoutAuditChecks.With("Light", size, () =>
+        {
+            TagField Tags(string typed)
+            {
+                var field = new TagField();
+                foreach (var tag in new[] { "payments", "sql" }) field.Insert(tag);
+                field.Input.Items.Add("production");
+                field.Input.Text = typed;
+                return field;
+            }
+            var fields = new (string Name, FrameworkElement Field)[]
+            {
+                ("a text field", new TextBox { Text = text }), ("a password field", new PasswordBox { Password = text }),
+                ("a list with a typed text", new ComboBox { IsEditable = true, Text = text }),
+                ("a list", new ComboBox { Items = { text }, SelectedIndex = 0 }),
+                ("an empty tag field", Tags("")), ("a tag field", Tags("production-reporting-east"))
+            };
+            var page = new Grid { ColumnDefinitions = { new(), new() { Width = new GridLength(16) }, new() } };
+            foreach (var (_, field) in fields)
+            {
+                // Under its label, beside another field, as in a form.
+                page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                foreach (var (column, content) in new (int, UIElement)[] { (0, new TextBox { Text = text }), (2, field) })
+                {
+                    var place = new StackPanel { Children = { new TextBlock { Text = "Label" }, content } };
+                    Grid.SetColumn(place, column);
+                    Grid.SetRow(place, page.RowDefinitions.Count - 1);
+                    page.Children.Add(place);
+                }
+            }
+            var window = new Window { Style = (Style)Application.Current.FindResource("AppWindowStyle"), Content = page, Height = 700, ShowActivated = false, ShowInTaskbar = false };
+            LayoutAuditWindows.AllowAnySize(window);
+            try
+            {
+                window.Show();
+                foreach (var (dpi, width) in from dpi in new[] { 96, 120, 144, 168 } from width in Enumerable.Range(600, 8) select (dpi, width))
+                {
+                    page.Width = width;
+                    HomeChecks.Idle(window);
+                    LayoutAuditWindows.SetDpi(window, dpi);
+                    foreach (var (name, field) in fields)
+                    {
+                        var shown = field is TagField tags ? tags.Input : field;
+                        if (System.Windows.Controls.Primitives.LayoutInformation.GetLayoutClip(shown) is { } clip)
+                            failed.Add($"{name} on a page {width} wide at {dpi * 100 / 96}%, text size {size}: {shown.ActualWidth:0.#} wide, of which {clip.Bounds.Width:0.#} is seen");
+                    }
+                    failed.AddRange(LayoutAudit.Problems(page).Where(problem => problem.StartsWith("border", StringComparison.Ordinal)).Select(problem => $"a page {width} wide at {dpi * 100 / 96}%, text size {size}: {problem}"));
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+        // The field is as high as its rows at every width, also just after a tag has moved to the next one.
+        var host = new Window { Style = (Style)Application.Current.FindResource("AppWindowStyle"), Width = 600, Height = 400, ShowActivated = false, ShowInTaskbar = false };
+        var narrow = new TagField { HorizontalAlignment = System.Windows.HorizontalAlignment.Left };
+        foreach (var tag in new[] { "customer portal", "iis", "web" }) narrow.Insert(tag);
+        host.Content = narrow;
+        try
+        {
+            host.Show();
+            for (var width = 180; width < 420; width++)
+            {
+                narrow.Width = width;
+                narrow.UpdateLayout();
+                var rows = (System.Windows.Controls.Panel)VisualTreeHelper.GetParent(narrow.Input);
+                var end = narrow.Input.TranslatePoint(new System.Windows.Point(0, narrow.Input.ActualHeight), rows).Y;
+                if (rows.ActualHeight - end > 4) failed.Add($"a tag field {width} wide is {rows.ActualHeight:0.#} high inside, and its last row ends at {end:0.#}");
+            }
+        }
+        finally
+        {
+            host.Close();
+        }
+        Report(failed);
+    }
+
     /// <summary>Workspace backup names the settings and the parts of templates that a backup doesn't hold.</summary>
     public static void Backup() => HomeChecks.WithWindow((window, _) =>
     {

@@ -109,6 +109,9 @@
     <sys:Double x:Key="HeaderButtonHeight">36</sys:Double>
     <sys:Double x:Key="HomeNavigationWidth">256</sys:Double>
     <sys:Double x:Key="PanelMaxWidth">560</sys:Double>
+    <sys:Double x:Key="EmptyTextWidth">400</sys:Double>
+    <sys:Double x:Key="ToolTipMaxWidth">380</sys:Double>
+    <sys:Double x:Key="ToolTipTextWidth">340</sys:Double>
     <GridLength x:Key="EnvironmentWidth">128</GridLength>
     <GridLength x:Key="NarrowEnvironmentWidth">104</GridLength>
     <sys:Double x:Key="RowStatusWidth">118</sys:Double>
@@ -126,6 +129,15 @@
     <sys:Double x:Key="Space4">16</sys:Double>
     <sys:Double x:Key="Space5">24</sys:Double>
     <sys:Double x:Key="Space6">32</sys:Double>
+
+    <!-- Dialogs. On a short screen, such as 1920 x 1080 at 175%, a dialog takes smaller ones (DialogSpacing). -->
+    <Thickness x:Key="DialogHeadMargin">24,20,24,16</Thickness>
+    <Thickness x:Key="FormHeadMargin">24,20,24,12</Thickness>
+    <Thickness x:Key="DialogFooterPadding">24,16</Thickness>
+    <Thickness x:Key="CardPadding">24,20</Thickness>
+    <sys:Double x:Key="EditorHeadHeight">56</sys:Double>
+    <sys:Double x:Key="SettingRowHeight">68</sys:Double>
+    <Thickness x:Key="CategoryMargin">0,0,0,16</Thickness>
 
     <!-- Sizes -->
     <sys:Double x:Key="ControlHeight">36</sys:Double>

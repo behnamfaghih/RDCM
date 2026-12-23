@@ -169,7 +169,7 @@ To open a view in one click, select it in **Saved views…** and choose **Pin** 
 
 Use **Manage tags…** in **Go to…** to rename or remove a tag across connections. RDPlex shows usage and saves a verified connection recovery point before the change. Saved views keep the filter values you entered. If you rename or remove a tag or group used by a view, edit the view to use the new value.
 
-Tags travel with connection exports and recovery points. These files can contain sensitive operational labels. Saved views stay in the local `savedviews.json` file with a separate `.bak` backup. Back up these files separately to move your views or recover them later.
+Tags travel with connection exports and recovery points. These files can contain sensitive operational labels. Saved views stay in the local `savedviews.json` file with a separate `.bak` backup. To move your views or recover them later, use **Back up workspace…**, which includes them.
 
 ## Other versions and kept files
 

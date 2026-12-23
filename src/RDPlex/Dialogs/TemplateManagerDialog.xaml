@@ -8,7 +8,7 @@
     <!-- Named elements and handlers must match TemplateManagerDialog.xaml.cs; RDPlex.Tests compares them with the compiled class. -->
     <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <DockPanel Margin="24,20,24,16">
+        <DockPanel Margin="{DynamicResource DialogHeadMargin}">
             <Button x:Name="NewTemplateButton" DockPanel.Dock="Right" Content="New template" Click="New_Click" Style="{StaticResource DialogButton}"
                     local:UiAssist.Icon="&#xE710;" VerticalAlignment="Center" Margin="16,0,0,0" AutomationProperties.Name="New template" />
             <StackPanel>

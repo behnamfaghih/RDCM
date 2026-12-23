@@ -26,20 +26,20 @@ internal static class WindowFocus
     /// <summary>
     /// Each time the window is used again: when the element it remembers can't have the keyboard any more, or is a tab that
     /// isn't the selected one now (WPF would select it), <paramref name="instead"/> gets it. When the remote desktop of
-    /// <paramref name="session"/> had the keyboard and the same one is still shown, WPF gives it back to that one, whatever
-    /// element the window remembers from before.
+    /// <paramref name="session"/> had the keyboard, WPF gives it back to that one, whatever element the window remembers from
+    /// before; if that desktop isn't shown any more, <paramref name="instead"/> gets it, or no element at all would.
     /// </summary>
     public static void Track(Window window, Func<SessionView?> session, Func<UIElement?> instead)
     {
         SessionView? left = null;
         // No element has the keyboard while a remote desktop has it, and none any more when the window is being minimised.
-        window.Deactivated += (_, _) => left = Keyboard.FocusedElement is null or HwndHost ? session() : null;
+        window.Deactivated += (_, _) => left = Keyboard.FocusedElement is null or HwndHost && session() is { ShowsDesktop: true } shown ? shown : null;
         window.Activated += (_, _) =>
         {
             var before = left;
             left = null;
             if (before is { ShowsDesktop: true } && ReferenceEquals(before, session())) return;
-            if (FocusManager.GetFocusedElement(window) is UIElement remembered &&
+            if (before is not null || FocusManager.GetFocusedElement(window) is UIElement remembered &&
                 (remembered is TabItem { IsSelected: false } || !remembered.IsEnabled || !remembered.IsVisible))
             {
                 instead()?.Focus();

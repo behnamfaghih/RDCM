@@ -8,7 +8,7 @@
          an .rdp import, and a recovery point is saved before they are added. -->
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <StackPanel Margin="24,20,24,16">
+        <StackPanel Margin="{DynamicResource DialogHeadMargin}">
             <TextBlock Text="Add several connections" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
             <TextBlock Text="You review the new connections before anything is saved. Windows handles the sign-in." Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,4,0,0" />
         </StackPanel>
