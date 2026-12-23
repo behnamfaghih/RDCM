@@ -71,6 +71,7 @@ internal static partial class LiveScenarioChecks
     {
         using var lab = Lab.Open(host, user);
         var slowest = 0L;
+        var waited = 0;
         for (var round = 0; round < 15; round++)
         {
             var delay = new[] { 0, 100, 250, 500, 1000 }[round % 5];
@@ -82,12 +83,18 @@ internal static partial class LiveScenarioChecks
             var clock = System.Diagnostics.Stopwatch.StartNew();
             CloseTab(lab, tab);
             slowest = Math.Max(slowest, clock.ElapsedMilliseconds);
+            if (SettlingControls.Count > 0) waited++;
             LiveLabChecks.Pump(TimeSpan.FromSeconds(2));
         }
         LiveLabChecks.Enter("close-early: the controls that wait are destroyed", TimeSpan.FromSeconds(45));
         if (!LiveLabChecks.PumpUntil(() => SettlingControls.Count == 0, TimeSpan.FromSeconds(20)))
         {
             result.Fail($"{SettlingControls.Count} controls were still waiting 20 s after the last tab closed");
+            return;
+        }
+        if (waited != 15)
+        {
+            result.Fail($"only {waited} of 15 controls waited before they were destroyed");
             return;
         }
         result.Pass($"15 tabs closed 0 to 1000 ms after they connected; RDPlex went on each time and no control was left (slowest close {slowest} ms)");

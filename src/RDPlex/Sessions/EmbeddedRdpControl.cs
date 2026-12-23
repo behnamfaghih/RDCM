@@ -868,6 +868,18 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
     }
 
     /// <summary>
+    /// This control generation has just connected, also when its session had been cancelled meanwhile: it isn't destroyed
+    /// right away (see <see cref="SettlingControls"/>).
+    /// </summary>
+    internal void NoteConnected(int generation)
+    {
+        if (!_disposed && _slot.Current is { } native && native.Generation == generation)
+        {
+            native.ConnectedAt = Environment.TickCount64;
+        }
+    }
+
+    /// <summary>
     /// Answers the control's OnAutoReconnecting question synchronously. A released generation, or any error, is told
     /// to stop.
     /// </summary>
@@ -878,6 +890,8 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             LogStaleEvent(generation);
             return false;
         }
+        // A control that is reconnecting ignores a disconnect; only destroying it ends that, so it never waits.
+        _slot.Current!.ConnectedAt = null;
         try
         {
             return _controller.OnNativeAutoReconnectDecision(attempt);
@@ -977,10 +991,7 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             return;
         }
 
-        if (_slot.Current is { } native)
-        {
-            native.ConnectedAt = Environment.TickCount64;
-        }
+        NoteConnected(ControlGeneration);
         if (_spanning is not null)
         {
             // B3: an auto-reconnect in full screen lays out the monitors again; as on entering, the window follows a smaller
@@ -1222,7 +1233,7 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         internal RdpLocalResources ResourceOverrides = RdpLocalResources.Defaults;
         internal IReadOnlyList<RdpResourceObservation>? InitialResources;
 
-        /// <summary>When its session last connected; null if it never did, or since it raised a native error.</summary>
+        /// <summary>When it last connected; null if it never did, while it reconnects, and since it raised a native error.</summary>
         internal long? ConnectedAt;
 
         /// <summary>Its message-only windows, kept for the time after its session let it go.</summary>
@@ -1324,7 +1335,8 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
                         (width, height) => target.Owner?.OnRemoteDesktopSizeChanged(generation, width, height),
                         entered => target.Owner?.OnNativeFullScreenEvent(generation, entered),
                         direction => target.Owner?.OnNativeFocusReleased(generation, direction),
-                        () => target.Owner?.OnNativeFullScreenRequested(generation)),
+                        () => target.Owner?.OnNativeFullScreenRequested(generation),
+                        () => target.Owner?.NoteConnected(generation)),
                     typeof(IMsTscAxEvents));
                 owner._controller.NativeEventsAvailable = true;
             }
