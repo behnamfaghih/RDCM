@@ -78,6 +78,15 @@ Yes, from RDCM 2.4, per connection: the gateway's name and port, bypass for loca
 
 RDPlex is developed and tested on Windows 11, and its automated checks run on Windows Server 2022 in CI. Windows 10 isn't part of regular testing, so please report anything that doesn't work there. There's no Arm64 build, and RDPlex hasn't been tested on Windows on Arm.
 
+## How fast does it start, and how much memory does it use?
+
+Measured on one PC (Intel Core i7-13650HX, 32 GB of memory, Windows 11 Pro) with RDPlex 2.8.0, eight connections in the list and no open session:
+
+- **Start:** usually 1.2 seconds until the window answers, between 0.8 and 1.5 seconds in 10 starts. The first start before them took 1.4 seconds.
+- **Memory:** 84 MB after 10 seconds, as in Task Manager's **Memory** column. With what it shares with other programs, it's 188 MB.
+
+Your PC will differ, and each open session adds to it. [Measure-RdcmStartup.ps1](../.github/scripts/Measure-RdcmStartup.ps1) does the measuring, if you want to compare.
+
 ## Where is my data, and how do I back it up?
 
 Everything RDPlex saves is in one folder for your Windows account:
