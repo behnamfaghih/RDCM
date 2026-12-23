@@ -16,6 +16,12 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
     private const int TransitionPollInterval = 250;
     private const int SteadyPollInterval = 1000;
 
+    /// <summary>
+    /// O1, off in the application: asks the control, before it connects, to report Ctrl+Alt+arrow keys to RDPlex instead of
+    /// sending them to the remote computer. Only the live scenarios turn it on.
+    /// </summary>
+    internal static bool RequestFocusReleaseEvents { get; set; }
+
     private readonly RdpConnectionController _controller;
     private readonly RdpControlSlot<NativeRdpControl> _slot;
     private readonly RemoteDisplayCoordinator _display;
@@ -1553,6 +1559,10 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             var spans = ConfigureMonitors((object)client, (object)advanced, identity, instance.Generation);
             ConfigureFullScreenSupport((object)client, (object)advanced, RemoteDisplayOptions.KeyboardHookMode(owner.WindowsKeys), spans);
             ConfigureRedirection((object)client);
+            if (RequestFocusReleaseEvents)
+            {
+                TrySet(() => RdpExtendedSettings.SetAllowAxToContainerEvents((object)client, true), "Ctrl+Alt+arrow as a way out of the session");
+            }
             // B7: as mstsc /admin. Set on every connection, so a control that is reused after an edit doesn't keep it.
             ApplyAdminSession(identity.AdminSession,
                 value => TrySet(() => advanced.ConnectToAdministerServer = value, "the administrative session"),
