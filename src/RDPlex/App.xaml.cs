@@ -118,6 +118,7 @@ public partial class App : System.Windows.Application
     {
         _connectRequests?.Dispose();
         _instanceGuard?.Dispose();
+        SettlingControls.WaitForAll();
         _demo?.Dispose();
         _fatalErrors?.Dispose();
         base.OnExit(e);

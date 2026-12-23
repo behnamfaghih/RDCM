@@ -50,14 +50,20 @@ public sealed class RdpClientEventSink(
     Action<int, int>? remoteDesktopSizeChanged = null,
     Action<bool>? fullScreenChanged = null,
     Action<int>? focusReleased = null,
-    Action? fullScreenRequested = null)
+    Action? fullScreenRequested = null,
+    Action? connected = null)
     : IMsTscAxEvents
 {
     // AutoReconnectContinueState.autoReconnectContinueStop
     public const int AutoReconnectContinueStop = 1;
 
     public void OnConnecting() => dispatch(controller => controller.OnNativeConnecting());
-    public void OnConnected() => dispatch(controller => controller.OnNativeConnected());
+    public void OnConnected()
+    {
+        connected?.Invoke();
+        dispatch(controller => controller.OnNativeConnected());
+    }
+
     public void OnLoginComplete() { }
     public void OnDisconnected(int discReason) => dispatch(controller => controller.OnNativeDisconnected(discReason));
     public void OnFatalError(int errorCode) => dispatch(controller => controller.OnNativeFatalError(errorCode));

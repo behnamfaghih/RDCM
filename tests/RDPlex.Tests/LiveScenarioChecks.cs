@@ -26,7 +26,7 @@ internal static partial class LiveScenarioChecks
     private const string RdpClientClassId = "{8B918B82-7985-4C24-89DF-C33AD2BBFBCD}";
     private static readonly TimeSpan LoginTimeout = TimeSpan.FromSeconds(150);
 
-    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "b7", "b10", "b3", "b3-bare", "b3-bare-one", "b12", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare", "d2", "d2-bare", "d2-prompt", "b13", "tf", "b16", "sharing", "window-end", "o1"];
+    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "b7", "b10", "b3", "b3-bare", "b3-bare-one", "b12", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare", "d2", "d2-bare", "d2-prompt", "b13", "tf", "b16", "sharing", "window-end", "o1", "close-early"];
 
     public static int Run(string outputDirectory, IReadOnlyList<string> names)
     {
@@ -113,6 +113,7 @@ internal static partial class LiveScenarioChecks
             case "tf": TabFocus(host, user, result); break;
             case "b16": SeparateWindowSpike(host, user, result); break;
             case "sharing": SharingSurvivesRestart(host, user, result); break;
+            case "close-early": ClosesEarly(host, user, result); break;
             case "window-end": WindowEndsWithSession(host, user, result); break;
             case "o1": FocusKeys(host, user, result); break;
             case "b7": AdminSession(host, user, result); break;
@@ -723,9 +724,11 @@ internal static partial class LiveScenarioChecks
             TimeSpan.FromSeconds(5));
         result.Note($"{label}Ctrl+Alt+Left after returning", $"{(released ? "keyboard in RDPlex's connection list" : "keyboard didn't reach RDPlex")}; " +
                                                              $"OnFocusReleased +{observer.FocusEntries - releases}; {Describe()}");
-        return fullScreenWindowForeground && leftBy is not null && foreground && active && keyboardInSession && released ? null
+        // From Windows 11 22H2 the keys go to the remote computer unless the setting is on (O1).
+        var leaves = EmbeddedRdpControl.ArrowKeysAlwaysLeave || tab.Session.ArrowKeysLeaveSession;
+        return fullScreenWindowForeground && leftBy is not null && foreground && active && keyboardInSession && released == leaves ? null
             : $"{label}full-screen window foreground {fullScreenWindowForeground}, left by {leftBy ?? "no user exit"}, RDPlex foreground " +
-              $"{foreground} and active {active}, keyboard in the session {keyboardInSession}, Ctrl+Alt+Left reached RDPlex {released}";
+              $"{foreground} and active {active}, keyboard in the session {keyboardInSession}, Ctrl+Alt+Left reached RDPlex {released} (expected {leaves})";
     }
 
     /// <summary>

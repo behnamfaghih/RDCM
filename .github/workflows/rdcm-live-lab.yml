@@ -132,7 +132,7 @@ jobs:
         # Keys and clicks are synthetic (SendInput). s19 points this runner's Local AppData known folder at a temporary
         # folder while it runs (restored afterwards). s9 stops and starts Remote Desktop Services, so it runs last.
         run: |
-          $names = @('c12', 'c12-bare', 's5', 's6', 's6-bare', 's8', 'b8', 'b7', 'b10', 'b3', 'b12', 's11', 's18', 's19', 'sharing', 'window-end', 'o1', 's9')
+          $names = @('c12', 'c12-bare', 's5', 's6', 's6-bare', 's8', 'b8', 'b7', 'b10', 'b3', 'b12', 's11', 's18', 's19', 'sharing', 'window-end', 'o1', 'close-early', 's9')
           if ($env:LAB_SCENARIOS) { $names = @($env:LAB_SCENARIOS -split '\s+' | Where-Object { $_ }) }
           foreach ($name in $names) { if ($name -notmatch '^[a-z0-9-]{1,20}$') { throw "Bad scenario name." } }
           & .\tests\RDPlex.Tests\bin\Release\net10.0-windows\RDPlex.Tests.exe --live-scenarios (Join-Path $env:LAB_LOG 'scenarios') @names

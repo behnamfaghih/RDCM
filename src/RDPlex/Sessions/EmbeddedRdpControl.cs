@@ -746,6 +746,10 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         {
             return;
         }
+        if (_slot.Current is { } native)
+        {
+            native.ConnectedAt = null;
+        }
         _controller.OnNativeWindowError(exception.HResult, failedDispatch);
         UpdatePolling();
         SchedulePendingWork();
@@ -802,6 +806,10 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             return;
         }
         _faultedGeneration = faulted;
+        if (_slot.Current is { } native && native.Generation == faulted)
+        {
+            native.ConnectedAt = null;
+        }
         AppLog.Error($"Session {_controller.Identity.SessionId}: the Remote Desktop control raised a native error while {during}. " +
                      "Only its session ends.", exception);
         // Caught here, the error didn't end the guarded message it happened in (if any), so a sign-in window that message
@@ -864,6 +872,18 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
     }
 
     /// <summary>
+    /// This control generation has just connected, also when its session had been cancelled meanwhile: it isn't destroyed
+    /// right away (see <see cref="SettlingControls"/>).
+    /// </summary>
+    internal void NoteConnected(int generation)
+    {
+        if (!_disposed && _slot.Current is { } native && native.Generation == generation)
+        {
+            native.ConnectedAt = Environment.TickCount64;
+        }
+    }
+
+    /// <summary>
     /// Answers the control's OnAutoReconnecting question synchronously. A released generation, or any error, is told
     /// to stop.
     /// </summary>
@@ -874,6 +894,8 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             LogStaleEvent(generation);
             return false;
         }
+        // A control that is reconnecting ignores a disconnect; only destroying it ends that, so it never waits.
+        _slot.Current!.ConnectedAt = null;
         try
         {
             return _controller.OnNativeAutoReconnectDecision(attempt);
@@ -973,6 +995,7 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             return;
         }
 
+        NoteConnected(ControlGeneration);
         if (_spanning is not null)
         {
             // B3: an auto-reconnect in full screen lays out the monitors again; as on entering, the window follows a smaller
@@ -1214,6 +1237,12 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
         internal RdpLocalResources ResourceOverrides = RdpLocalResources.Defaults;
         internal IReadOnlyList<RdpResourceObservation>? InitialResources;
 
+        /// <summary>When it last connected; null if it never did, while it reconnects, and since it raised a native error.</summary>
+        internal long? ConnectedAt;
+
+        /// <summary>Its message-only windows, kept for the time after its session let it go.</summary>
+        internal IReadOnlyCollection<IntPtr> WorkWindows = [];
+
         /// <summary>The session may use it: its window exists and its start has been processed.</summary>
         [System.ComponentModel.Browsable(false)]
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -1248,6 +1277,40 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             }
         }
 
+        /// <summary>
+        /// The slot's last step. A control that connected a moment ago is destroyed a few seconds later instead: see
+        /// <see cref="SettlingControls"/>.
+        /// </summary>
+        void IDisposable.Dispose()
+        {
+            if (!IsHandleCreated || !SettlingControls.Needed(ConnectedAt, Environment.TickCount64))
+            {
+                Dispose();
+                return;
+            }
+            try
+            {
+                SettlingControls.Keep(this, IsConnected, WorkWindows);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                AppLog.Warning($"A Remote Desktop control couldn't be set aside and is released at once (0x{exception.HResult:X8}).");
+                Dispose();
+            }
+        }
+
+        private bool IsConnected()
+        {
+            try
+            {
+                return GetOcx() is { } ocx && (int)((dynamic)ocx).Connected != RdpConnectionController.NativeNotConnected;
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                return false;
+            }
+        }
+
         public void DetachEvents()
         {
             // The native control can keep its event sink after Unadvise, and through it the whole session, tab and native
@@ -1276,7 +1339,8 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
                         (width, height) => target.Owner?.OnRemoteDesktopSizeChanged(generation, width, height),
                         entered => target.Owner?.OnNativeFullScreenEvent(generation, entered),
                         direction => target.Owner?.OnNativeFocusReleased(generation, direction),
-                        () => target.Owner?.OnNativeFullScreenRequested(generation)),
+                        () => target.Owner?.OnNativeFullScreenRequested(generation),
+                        () => target.Owner?.NoteConnected(generation)),
                     typeof(IMsTscAxEvents));
                 owner._controller.NativeEventsAvailable = true;
             }
@@ -1315,6 +1379,7 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             base.OnHandleCreated(e);
             // E6: the control's work window was created with this window.
             owner._messageGuard.ClaimControlWindows();
+            WorkWindows = [.. owner._messageGuard.WorkWindows];
             owner.OnNativeHandleCreated(this);
         }
 

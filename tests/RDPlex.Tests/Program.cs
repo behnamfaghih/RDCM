@@ -494,6 +494,9 @@ SidebarLayoutChecks.RunOnDispatcher(() =>
     Run("Seventh review words: an empty field that means something says so, closed details point to the right, and a template says what it keeps", SeventhReviewChecks.Words);
     Run("Seventh review room: the passphrase card has room around its fields, and every dialog's content reaches its bottom edge at 100% to 225%", SeventhReviewChecks.Room);
     Run("Fourth review fields: a field with a long text keeps its right edge at every width, and a tag field its arrow", FourthReviewChecks.Fields);
+    Run("Just-connected control: which ones wait before they are destroyed", SettlingControlsChecks.Recent);
+    Run("Just-connected control: it waits without being shown, and closing RDPlex waits for it", SettlingControlsChecks.Kept);
+    Run("Just-connected control: closing the tab or replacing the real control leaves it waiting", SettlingControlsChecks.RealControl);
     Run("Fourth review backup: it names the preferences it has and what it leaves out", FourthReviewChecks.Backup);
     Run("Fourth review contrast: what a fill or a tint shows elsewhere has a line, a word or Windows' own colour in High Contrast", FourthReviewChecks.Contrast);
     Run("workspace backup: a cancelled backup goes back to its review with everything still chosen", WorkspaceBackupChecks.CancelledGoesBack);
