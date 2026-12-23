@@ -10,8 +10,8 @@ using System.Text;
 /// Credential Manager entry <c>RDCM-Test/&lt;host&gt;</c> when one exists, otherwise from "RDP For Test.txt" at the repository
 /// root (never committed). The harness lends it to the Remote Desktop control through a temporary session-only
 /// <c>TERMSRV/&lt;host&gt;</c> entry, tagged as its own, and deletes that entry afterwards; RDCM itself never sees a password.
-/// Nothing it writes or prints names a server or an account: console and files pass through a redactor, and screenshots are
-/// off because a tab there shows the remote desktop.
+/// Nothing it writes or prints names a server or an account: what the scenarios print and write passes through a redactor,
+/// the harness's own lines are fixed text, and screenshots are off because a tab there shows the remote desktop.
 /// </summary>
 internal static class LiveTestServerChecks
 {
@@ -85,6 +85,7 @@ internal static class LiveTestServerChecks
             return 2;
         }
         var redactor = new Redactor(entry.Host, $"test-server-{number}", user, password);
+        // The harness's own lines are fixed text and go to this console as they are; what the scenarios write is redacted.
         var console = Console.Out;
         Console.SetOut(new RedactingWriter(console, redactor));
         var finalFolder = Path.Combine(outputDirectory, $"test-server-{number}");
@@ -98,8 +99,8 @@ internal static class LiveTestServerChecks
             LiveScenarioChecks.SecretProbe = null;
             if (lentCredential)
             {
-                DeleteCredential($"TERMSRV/{entry.Host}", lentType);
-                Console.WriteLine($"{label}: temporary sign-in entry {(HasSavedSignIn(entry.Host) ? "STILL PRESENT" : "removed")}.");
+                DeleteCredential($"TERMSRV/{entry.Host}", lentType, console);
+                console.WriteLine($"{label}: temporary sign-in entry {(HasSavedSignIn(entry.Host) ? "STILL PRESENT" : "removed")}.");
             }
             // A watchdog exit leaves the scenario trace open; close it so it can be read and deleted.
             foreach (var listener in Trace.Listeners.OfType<TextWriterTraceListener>().ToList())
@@ -107,41 +108,41 @@ internal static class LiveTestServerChecks
                 Trace.Listeners.Remove(listener);
                 listener.Close();
             }
-            CopyRedacted(raw, finalFolder, redactor);
+            CopyRedacted(raw, finalFolder, redactor, console);
             DeleteScenarioProfiles(started);
             if (!_stalled) Console.SetOut(console);
         };
         try
         {
-            Console.WriteLine($"{label}: sign-in from {(saved is null ? "the test-server file" : "Windows Credential Manager (RDCM-Test entry)")}.");
+            console.WriteLine($"{label}: sign-in from {(saved is null ? "the test-server file" : "Windows Credential Manager (RDCM-Test entry)")}.");
             if (!Reachable(entry.Host))
             {
-                Console.WriteLine($"BLOCKED {label}: Remote Desktop port {RdpPort} not reachable within {ReachTimeout.TotalSeconds:0} s.");
+                console.WriteLine($"BLOCKED {label}: Remote Desktop port {RdpPort} not reachable within {ReachTimeout.TotalSeconds:0} s.");
                 File.WriteAllText(Path.Combine(raw.FullName, "scenarios.json"), $"{{ \"host\": \"{label}\", \"reachable\": false }}");
                 return ExitBlocked;
             }
             if (RemoveLeftoverHarnessEntry($"TERMSRV/{entry.Host}"))
             {
-                Console.WriteLine($"{label}: removed a temporary sign-in entry left by an earlier, interrupted run.");
+                console.WriteLine($"{label}: removed a temporary sign-in entry left by an earlier, interrupted run.");
             }
             if (HasSavedSignIn(entry.Host))
             {
-                Console.WriteLine($"{label}: Windows already holds a sign-in for this server; used as it is.");
+                console.WriteLine($"{label}: Windows already holds a sign-in for this server; used as it is.");
                 if (lentType == CredTypeDomainPassword)
                 {
-                    Console.WriteLine($"BLOCKED {label}: d2 can't tell which saved sign-in the control used.");
+                    console.WriteLine($"BLOCKED {label}: d2 can't tell which saved sign-in the control used.");
                     return ExitBlocked;
                 }
             }
             else if (string.IsNullOrEmpty(user) || string.IsNullOrEmpty(password))
             {
-                Console.WriteLine($"{label}: no account or password found; the control will show the remote sign-in screen.");
+                console.WriteLine($"{label}: no account or password found; the control will show the remote sign-in screen.");
             }
             else
             {
                 var form = WriteSessionCredential($"TERMSRV/{entry.Host}", user, password, lentType);
                 lentCredential = form is not null;
-                Console.WriteLine($"{label}: temporary session-only {(lentType == CredTypeDomainPassword ? "domain-password" : "generic")} " +
+                console.WriteLine($"{label}: temporary session-only {(lentType == CredTypeDomainPassword ? "domain-password" : "generic")} " +
                                   $"sign-in entry {(lentCredential ? $"written ({form})" : "could not be written")}.");
             }
             if (!string.IsNullOrEmpty(password))
@@ -230,7 +231,7 @@ internal static class LiveTestServerChecks
         }
     }
 
-    private static void CopyRedacted(DirectoryInfo raw, string finalFolder, Redactor redactor)
+    private static void CopyRedacted(DirectoryInfo raw, string finalFolder, Redactor redactor, TextWriter console)
     {
         Directory.CreateDirectory(finalFolder);
         foreach (var file in raw.EnumerateFiles("*", SearchOption.AllDirectories))
@@ -244,7 +245,7 @@ internal static class LiveTestServerChecks
             }
             catch (IOException exception)
             {
-                Console.WriteLine($"test servers: {file.Name} couldn't be copied ({exception.GetType().Name}).");
+                console.WriteLine($"test servers: {file.Name} couldn't be copied ({exception.GetType().Name}).");
             }
         }
         try
@@ -253,7 +254,7 @@ internal static class LiveTestServerChecks
         }
         catch (IOException exception)
         {
-            Console.WriteLine($"test servers: the raw output couldn't be deleted ({exception.GetType().Name}); delete %TEMP%\\rdcm-test-server-raw-* by hand.");
+            console.WriteLine($"test servers: the raw output couldn't be deleted ({exception.GetType().Name}); delete %TEMP%\\rdcm-test-server-raw-* by hand.");
         }
     }
 
@@ -473,10 +474,10 @@ internal static class LiveTestServerChecks
         }
     }
 
-    private static void DeleteCredential(string target, int type)
+    private static void DeleteCredential(string target, int type, TextWriter console)
     {
         if (!CredDelete(target, type, 0))
-            Console.WriteLine($"test servers: removing the temporary sign-in entry failed (error {Marshal.GetLastWin32Error()}).");
+            console.WriteLine($"test servers: removing the temporary sign-in entry failed (error {Marshal.GetLastWin32Error()}).");
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

@@ -155,6 +155,7 @@ internal static class FifthReviewChecks
             editor.Activate();
             // The mouse pointer may rest over a field, which would light its edge up without the cursor.
             editor.IsHitTestVisible = false;
+            System.Windows.Input.Mouse.Synchronize();
             foreach (var field in new FrameworkElement[] { (TextBox)editor.FindName("NameBox"), (ComboBox)editor.FindName("GroupBox"), HomeChecks.Descendants<TagField>(editor).Single() })
             {
                 double Edge() => HomeChecks.Descendants<Border>(field).Where(border => border.IsVisible && border.BorderBrush is SolidColorBrush { Color: var colour } && colour == SystemColors.HighlightColor)

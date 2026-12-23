@@ -15,6 +15,7 @@ internal static partial class LiveScenarioChecks
     // ------------------------------------------------------------------------------------------------------------
 
     private const int SpikeRounds = 5;
+    private const int RoundFromRDPlex = 2;
 
     private static void SeparateWindowSpike(string host, string user, ScenarioResult result)
     {
@@ -36,8 +37,13 @@ internal static partial class LiveScenarioChecks
         result.Note("monitors", string.Join("; ", monitors.Select(monitor => $"{monitor.Bounds.Width}x{monitor.Bounds.Height} at {monitor.Dpi.Percent}%")));
         // RDPlex is the program in use from here on. Windows lets no program in the background bring its window forward, and
         // a scenario that runs alone starts there.
-        ClickSession(tab);
+        var clicked = ClickSession(tab);
         result.Note("before the moves", DescribeKeyboard(window, tab.Session));
+        if (!clicked)
+        {
+            result.Fail("the first click didn't give the session the keyboard, so the moves weren't tested");
+            return;
+        }
         var (handles0, gdi0, user0) = SpikeResources();
         var updates0 = display.UpdatesSent;
         var problems = new List<string>();
@@ -47,6 +53,8 @@ internal static partial class LiveScenarioChecks
         {
             LiveLabChecks.Enter($"b16: round {round} out", TimeSpan.FromSeconds(60));
             var target = round % 2 == 1 ? other : mainMonitor;
+            // As from the tab's menu: the keyboard is in RDPlex, not in the session, when the move begins.
+            if (round == RoundFromRDPlex) KeyboardTo(tab.Container!, "the tab");
             commands.Get("session.newwindow").Execute();
             LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
             if (tab.SeparateWindow is not { } separate)
@@ -73,6 +81,7 @@ internal static partial class LiveScenarioChecks
             if (round == 1) LeaveAndReturn(separate, tab, "its own window", result, problems);
 
             LiveLabChecks.Enter($"b16: round {round} back", TimeSpan.FromSeconds(60));
+            if (round == RoundFromRDPlex) KeyboardTo(tab.View!.MoveBackButton, "Move back to tabs");
             commands.Get("session.backtotabs").Execute();
             LiveLabChecks.Pump(TimeSpan.FromSeconds(4));
             var mainHandle = new WindowInteropHelper(window).Handle;
@@ -87,6 +96,14 @@ internal static partial class LiveScenarioChecks
                 problems.Add($"round {round} back: {backState}");
             }
             if (round == 1) LeaveAndReturn(window, tab, "the main window", result, problems);
+        }
+
+        void KeyboardTo(System.Windows.UIElement element, string name)
+        {
+            element.Focus();
+            var away = LiveLabChecks.PumpUntil(() => element.IsKeyboardFocused && !SessionHasKeyboard(tab.Session), TimeSpan.FromSeconds(3));
+            result.Note($"round {RoundFromRDPlex}, keyboard on {name} before the move", away);
+            if (!away) problems.Add($"round {RoundFromRDPlex}: the keyboard didn't go to {name} before the move");
         }
 
         var (handles1, gdi1, user1) = SpikeResources();

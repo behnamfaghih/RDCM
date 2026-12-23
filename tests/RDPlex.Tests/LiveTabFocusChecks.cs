@@ -57,6 +57,8 @@ internal static partial class LiveScenarioChecks
         {
             ClickSession(window, a);
             LiveLabChecks.PumpUntil(InA, TimeSpan.FromSeconds(3));
+            // A had the keyboard already, perhaps, and then the click is still on its way.
+            LiveLabChecks.Pump(TimeSpan.FromMilliseconds(500));
         }
         // As in S11: Ctrl+Alt+Right needs the control's focus-release event, which not every host raises; then Release keyboard.
         bool ReleaseFromA()
