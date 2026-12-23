@@ -997,6 +997,9 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
 
     public void SetArrowKeysLeaveSession(Func<bool> leave) => ArrowKeysLeaveSession = leave;
 
+    /// <summary>O1: before Windows 11 22H2 these keys always leave a session, and there is no choice to make.</summary>
+    internal static bool ArrowKeysAlwaysLeave { get; } = !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621);
+
     // The control that was last told to keep those keys, so that only it has to be told to stop.
     private int _arrowKeysGeneration;
 
@@ -1589,9 +1592,8 @@ public sealed class EmbeddedRdpControl : Panel, IFullScreenTarget, IFocusRelease
             var spans = ConfigureMonitors((object)client, (object)advanced, identity, instance.Generation);
             ConfigureFullScreenSupport((object)client, (object)advanced, RemoteDisplayOptions.KeyboardHookMode(owner.WindowsKeys), spans);
             ConfigureRedirection((object)client);
-            // O1: said only when it's on, or was on for this control. Windows before 11 22H2 doesn't know the property, and there
-            // these keys always leave the session.
-            var arrowKeysLeave = owner.ArrowKeysLeaveSession();
+            // O1: said only when it's on, or was on for this control. Older Windows doesn't know the property.
+            var arrowKeysLeave = !ArrowKeysAlwaysLeave && owner.ArrowKeysLeaveSession();
             if (arrowKeysLeave || owner._arrowKeysGeneration == instance.Generation)
             {
                 TrySet(() => RdpExtendedSettings.SetAllowAxToContainerEvents((object)client, arrowKeysLeave), "Ctrl+Alt+arrow keys as the way out of the session");

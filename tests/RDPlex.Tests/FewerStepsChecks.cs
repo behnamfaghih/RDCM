@@ -39,6 +39,7 @@ internal static class FewerStepsChecks
         run("Selection I12: Clear selection beside the number clears it, on Home and beside a session", ClearSelection);
         run("Tab keys O22: Ctrl+9 goes to the last tab and Ctrl+F4 closes one, and neither acts on keys typed in a remote desktop", TabKeys);
         run("Session names: a session that reconnects after its connection was renamed has the new name in its tab, its page, its menu and its own window", RenamedSession);
+        run("Settings O1: Ctrl+Alt+arrow keys leave a session only when turned on, which is saved at once and applies to tabs that are already open when they next connect", ArrowKeysLeave);
     }
 
     private static void RenamedSession()
@@ -79,6 +80,57 @@ internal static class FewerStepsChecks
                 HomeChecks.Idle(window);
             }
         }, "127.0.0.1", ((System.Net.IPEndPoint)reserved.LocalEndPoint!).Port);
+    }
+
+    private static void ArrowKeysLeave()
+    {
+        using var reserved = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp);
+        reserved.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0));
+        HomeChecks.WithWindow((window, _) =>
+        {
+            var store = (AppSettingsStore)typeof(MainWindow).GetField("_settingsStore", NonPublicInstance)!.GetValue(window)!;
+            var path = store.FilePath;
+            bool InFile() => File.ReadAllText(path).Contains("ArrowKeysLeaveSession", StringComparison.Ordinal);
+            void Set(bool leave) => typeof(MainWindow).GetMethod("SetArrowKeysLeaveSession", NonPublicInstance)!.Invoke(window, [leave]);
+            Check(!InFile(), "a file without the choice is as before");
+            typeof(MainWindow).GetMethod("OpenTab", NonPublicInstance, [typeof(ConnectionProfile)])!
+                .Invoke(window, [window.Profiles.Single(profile => profile.Name == "Alpha")]);
+            var tab = window.Tabs.Single();
+            try
+            {
+                Check(!tab.Session.ArrowKeysLeaveSession(), "off, the keys go to the remote computer");
+                Set(true);
+                Check(tab.Session.ArrowKeysLeaveSession() && InFile() && new AppSettingsStore(path).Load().ArrowKeysLeaveSession, "turned on, it's saved and the open tab has it for its next connection");
+                Set(false);
+                Check(!tab.Session.ArrowKeysLeaveSession() && !InFile(), "turned off, it's gone from both");
+            }
+            finally
+            {
+                typeof(MainWindow).GetMethod("CloseTab", NonPublicInstance, [typeof(WorkspaceTab), typeof(bool)])!.Invoke(window, [tab, false]);
+                HomeChecks.Idle(window);
+            }
+        }, "127.0.0.1", ((System.Net.IPEndPoint)reserved.LocalEndPoint!).Port);
+
+        var changes = new List<bool>();
+        foreach (var set in new Action<bool>?[] { null, changes.Add })
+        {
+            var dialog = new SettingsDialog("System", false, _ => { }, _ => { }, _ => { }, setArrowKeysLeave: set) { ShowActivated = false, ShowInTaskbar = false };
+            try
+            {
+                dialog.Show();
+                var option = (CheckBox)dialog.FindName("ArrowKeysLeaveBox");
+                var always = EmbeddedRdpControl.ArrowKeysAlwaysLeave;
+                Check(option.IsChecked == always && option.IsEnabled == (set is not null && !always) && changes.Count == 0, "Settings shows it off, and only where it can be saved; older Windows has no choice, and shows it on");
+                if (set is null || always) continue;
+                Check(new System.Windows.Automation.Peers.CheckBoxAutomationPeer(option).GetName() == "Leave a session with Ctrl+Alt+arrow keys" &&
+                      AutomationProperties.GetHelpText(option).Contains("The remote computer no longer gets", StringComparison.Ordinal) &&
+                      AutomationProperties.GetHelpText(option).Contains("the next time a session connects", StringComparison.Ordinal), "it says what it costs and when it applies");
+                option.IsChecked = true;
+                option.IsChecked = false;
+                Check(changes.SequenceEqual([true, false]), "each change is applied at once");
+            }
+            finally { dialog.Close(); }
+        }
     }
 
     /// <summary>Everything a tab, its page, its menu and its own window say, on screen and to a screen reader.</summary>
@@ -228,6 +280,9 @@ internal static class FewerStepsChecks
         }
         finally
         {
+            // As it was opened, so that closing it doesn't ask about changes.
+            Find<TextBox>(dialog, "HostBox").Text = "";
+            Find<TextBox>(dialog, "NameBox").Text = "";
             dialog.Close();
         }
     }

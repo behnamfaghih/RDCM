@@ -318,7 +318,7 @@ public partial class MainWindow
             CanExecute = () => CurrentTab is not null, Execute = () => CloseTab(CurrentTab!, confirm: true)
         });
         RegisterRecoveryCommands();
-        // Reference only (B4): the Remote Desktop control handles these keys and reports them; RDCM never routes them.
+        // Reference only (B4): the Remote Desktop control handles these keys, when Settings lets it, and reports them; RDCM never routes them.
         _commands.Add(new AppCommand
         {
             Id = "session.release.left", Title = "From a windowed remote desktop, move focus to the connection list", ReferenceTitle = "Go to connection list",

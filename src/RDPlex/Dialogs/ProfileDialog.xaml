@@ -183,8 +183,8 @@
                         <!-- B8: as mstsc's "Apply Windows key combinations"; set before each connection in the new tab. -->
                         <local:SettingRow Icon="&#xE765;" Title="_Windows key combinations" Description="Where Alt+Tab and similar keys go">
                             <local:SegmentedList x:Name="DisplayWindowsKeys" DisplayMemberPath="Label" AutomationProperties.Name="Windows key combinations"
-                                                 ToolTip="With Remote computer, press Ctrl+Alt+Left or Ctrl+Alt+Right where the remote computer reports them, or use Release keyboard, to return to RDPlex."
-                                                 AutomationProperties.HelpText="Where shortcuts such as Alt+Tab and the Windows key go while you work in the session. Full screen only is the default. With Remote computer, press Ctrl+Alt+Left or Ctrl+Alt+Right where the remote computer reports them, or use Release keyboard, to return to RDPlex." />
+                                                 ToolTip="With Remote computer, use Release keyboard in the session's toolbar to return to RDPlex, or Ctrl+Alt+Left once it's turned on in Settings."
+                                                 AutomationProperties.HelpText="Where shortcuts such as Alt+Tab and the Windows key go while you work in the session. Full screen only is the default. With Remote computer, use Release keyboard in the session's toolbar to return to RDPlex, or Ctrl+Alt+Left once it's turned on in Settings." />
                         </local:SettingRow>
                         <TextBlock Text="Used when a new tab opens. The session toolbar can still change resolution and scale in that tab." Style="{StaticResource FieldHintText}" />
                     </StackPanel>

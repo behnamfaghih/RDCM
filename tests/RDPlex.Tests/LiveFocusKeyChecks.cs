@@ -14,16 +14,18 @@ internal static partial class LiveScenarioChecks
     private static void FocusKeys(string host, string user, ScenarioResult result)
     {
         var problems = new List<string>();
+        // How often the arrow keys left with the setting off: never from Windows 11 22H2, every time before it.
+        var leftWithout = 0;
         foreach (var leave in new[] { false, true })
         {
-            if (FocusKeysWith(leave, problems, host, user, result) is { } problem) problems.Add(problem);
+            if (FocusKeysWith(leave, problems, ref leftWithout, host, user, result) is { } problem) problems.Add(problem);
         }
         result.Note("refused by the control", TraceText().Contains("didn't accept Ctrl+Alt+arrow", StringComparison.Ordinal));
         if (problems.Count == 0) result.Pass("with the setting on, Ctrl+Alt+Left ended in the connection list and Ctrl+Alt+Right on the tab, before and after a reconnect, and ordinary keys stayed in the session (synthetic keys)");
         else result.Fail(string.Join("; ", problems));
     }
 
-    private static string? FocusKeysWith(bool leave, List<string> problems, string host, string user, ScenarioResult result)
+    private static string? FocusKeysWith(bool leave, List<string> problems, ref int leftWithout, string host, string user, ScenarioResult result)
     {
         var label = leave ? "on: " : "off: ";
         using var lab = Lab.Open(host, user, settings: new AppSettings { ArrowKeysLeaveSession = leave });
@@ -39,23 +41,41 @@ internal static partial class LiveScenarioChecks
             if (LabRemoteWindow.Available) result.Note($"{label}remote window", LabRemoteWindow.Start(user));
             PressAndCount(lab, tab, observer, $"{label}connected, ", result, leave, problems);
 
-            LiveLabChecks.Enter("o1: reconnecting", TimeSpan.FromSeconds(150));
-            var logins = lab.LoginCount(tab);
-            tab.Session.DisconnectSession();
-            LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Disconnected or RdpSessionState.Failed, TimeSpan.FromSeconds(60));
-            observer.Dispose();
-            tab.ReconnectTarget!.ReconnectWithIdentity(null);
-            if (!LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State == RdpSessionState.Connected, TimeSpan.FromSeconds(90)))
-                return $"{label}the reconnect didn't reach Connected ({tab.Session.Snapshot.State})";
-            observer = new RawObserver(Ocx(tab.Session)!);
-            result.Note($"{label}login after the reconnect", WaitForLogin(observer, () => lab.LoginCount(tab) > logins));
+            if (!Again(ref observer)) return $"{label}the reconnect didn't reach Connected ({tab.Session.Snapshot.State})";
             PressAndCount(lab, tab, observer, $"{label}reconnected, ", result, leave, problems);
             if (LabRemoteWindow.Available) PressInFullScreen(lab, tab, observer, $"{label}full screen, ", result);
+            if (!leave)
+            {
+                leftWithout = observer.FocusEntries;
+                return tab.Session.Snapshot.State == RdpSessionState.Connected ? null : $"{label}ended {tab.Session.Snapshot.State}";
+            }
+
+            // Turned off again in the same tab: from the next connection the keys do what they did without the setting.
+            typeof(MainWindow).GetMethod("SetArrowKeysLeaveSession", NonPublicInstance)!.Invoke(lab.Window, [false]);
+            var generation = tab.Session.ControlGeneration;
+            if (!Again(ref observer)) return $"{label}the last reconnect didn't reach Connected ({tab.Session.Snapshot.State})";
+            PressAndCount(lab, tab, observer, "turned off again: ", result, leave: false, problems);
+            result.Note("turned off again: releases", $"{observer.FocusEntries} (without the setting {leftWithout}), control {generation} -> {tab.Session.ControlGeneration}");
+            if (leftWithout == 0 && observer.FocusEntries > 0) problems.Add($"turned off again, the keys still left the session {observer.FocusEntries} times");
             return tab.Session.Snapshot.State == RdpSessionState.Connected ? null : $"{label}ended {tab.Session.Snapshot.State}";
         }
         finally
         {
             observer.Dispose();
+        }
+
+        bool Again(ref RawObserver watching)
+        {
+            LiveLabChecks.Enter("o1: reconnecting", TimeSpan.FromSeconds(150));
+            var logins = lab.LoginCount(tab);
+            tab.Session.DisconnectSession();
+            LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State is RdpSessionState.Disconnected or RdpSessionState.Failed, TimeSpan.FromSeconds(60));
+            watching.Dispose();
+            tab.ReconnectTarget!.ReconnectWithIdentity(null);
+            var connected = LiveLabChecks.PumpUntil(() => tab.Session.Snapshot.State == RdpSessionState.Connected, TimeSpan.FromSeconds(90));
+            watching = new RawObserver(Ocx(tab.Session)!);
+            if (connected) result.Note($"{label}login after a reconnect", WaitForLogin(watching, () => lab.LoginCount(tab) > logins));
+            return connected;
         }
     }
 

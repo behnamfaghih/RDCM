@@ -44,7 +44,7 @@
                                       AutomationProperties.HelpText="Off by default. When RDPlex starts, it reconnects the saved connections that had tabs when it last closed, up to 20. Quick Connect sessions aren't reopened, and RDPlex still asks before connecting to Production."
                                       Checked="ReopenSessions_Changed" Unchecked="ReopenSessions_Changed" />
                         </local:SettingRow>
-                        <local:SettingRow Icon="&#xE765;" Title="_Leave a session with Ctrl+Alt+arrow keys"
+                        <local:SettingRow x:Name="ArrowKeysLeaveRow" Icon="&#xE765;" Title="_Leave a session with Ctrl+Alt+arrow keys"
                                           Description="Left goes to the connection list, Right to the tab. The remote computer no longer gets them">
                             <CheckBox x:Name="ArrowKeysLeaveBox" Style="{StaticResource Switch}" AutomationProperties.Name="Leave a session with Ctrl+Alt+arrow keys"
                                       ToolTip="Off by default. Applies the next time a session connects."

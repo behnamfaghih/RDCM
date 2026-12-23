@@ -69,6 +69,16 @@ public partial class SettingsDialog : Window
         ReopenSessionsBox.IsEnabled = setReopenSessions is not null;
         ArrowKeysLeaveBox.IsChecked = arrowKeysLeave;
         ArrowKeysLeaveBox.IsEnabled = setArrowKeysLeave is not null;
+        if (EmbeddedRdpControl.ArrowKeysAlwaysLeave)
+        {
+            const string always = "On this version of Windows, they always do.";
+            ArrowKeysLeaveBox.IsChecked = true;
+            ArrowKeysLeaveBox.IsEnabled = false;
+            ArrowKeysLeaveBox.ToolTip = always;
+            ToolTipService.SetShowOnDisabled(ArrowKeysLeaveBox, true);
+            System.Windows.Automation.AutomationProperties.SetHelpText(ArrowKeysLeaveBox, always);
+            ArrowKeysLeaveRow.Description = always;
+        }
         if (setReopenSessions is null)
         {
             // The demo keeps nothing between starts, so it says why the option can't be changed.
