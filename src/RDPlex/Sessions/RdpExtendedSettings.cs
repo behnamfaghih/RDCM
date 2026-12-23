@@ -151,16 +151,6 @@ public static class RdpExtendedSettings
         ((IMsRdpExtendedSettings)control).SetProperty("AllowAxToContainerEvents", ref allowed);
     }
 
-    /// <summary>O14: opens Windows' own Connection Information window for the connected session. Write only.</summary>
-    /// <exception cref="InvalidCastException">The control doesn't implement IMsRdpExtendedSettings.</exception>
-    /// <exception cref="COMException">The control refused, for example because nothing is connected.</exception>
-    /// <exception cref="ArgumentException">The control is older than the property (E_INVALIDARG).</exception>
-    public static void ShowConnectionInformation(object control)
-    {
-        object show = true;
-        ((IMsRdpExtendedSettings)control).SetProperty("ShowConnectionInformation", ref show);
-    }
-
     internal static void ConfirmBarText(string text, string? actual)
     {
         if (!string.Equals(actual, text, StringComparison.Ordinal))

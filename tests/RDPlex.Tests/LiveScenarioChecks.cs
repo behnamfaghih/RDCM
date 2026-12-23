@@ -26,7 +26,7 @@ internal static partial class LiveScenarioChecks
     private const string RdpClientClassId = "{8B918B82-7985-4C24-89DF-C33AD2BBFBCD}";
     private static readonly TimeSpan LoginTimeout = TimeSpan.FromSeconds(150);
 
-    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "b7", "b10", "b3", "b3-bare", "b3-bare-one", "b12", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare", "d2", "d2-bare", "d2-prompt", "b13", "tf", "b16", "sharing", "window-end", "o1", "info"];
+    public static readonly string[] Names = ["c12", "c12-bare", "s5", "s6", "s6-bare", "s8", "b8", "b7", "b10", "b3", "b3-bare", "b3-bare-one", "b12", "s9", "s11", "s18", "s19", "g10", "e6", "e6-off", "e6-bare", "d2", "d2-bare", "d2-prompt", "b13", "tf", "b16", "sharing", "window-end", "o1"];
 
     public static int Run(string outputDirectory, IReadOnlyList<string> names)
     {
@@ -115,7 +115,6 @@ internal static partial class LiveScenarioChecks
             case "sharing": SharingSurvivesRestart(host, user, result); break;
             case "window-end": WindowEndsWithSession(host, user, result); break;
             case "o1": FocusKeys(host, user, result); break;
-            case "info": ConnectionInformation(folder, host, user, result); break;
             case "b7": AdminSession(host, user, result); break;
             case "b10": ReconnectAttempts(host, user, result); break;
             case "b3": AllMonitors(host, user, result); break;
@@ -2230,6 +2229,8 @@ internal static partial class LiveScenarioChecks
             AppSettings? settings = null, bool adminSession = false, ProfileGateway? gateway = null, int? reconnectAttempts = null)
         {
             LiveLabChecks.Enter("opening RDPlex", TimeSpan.FromSeconds(30));
+            // Runs any scenario with "Leave a session with Ctrl+Alt+arrow keys" on (O1).
+            if (settings is null && Environment.GetEnvironmentVariable("RDCM_LIVE_ARROW_KEYS") == "1") settings = new AppSettings { ArrowKeysLeaveSession = true };
             var folder = Directory.CreateTempSubdirectory("rdcm-live-scenario-");
             var profile = new ConnectionProfile { Name = name, Host = host, Port = 3389, Username = user, Group = "Lab",
                 Display = display, Environment = environment, LocalResources = resources, AdminSession = adminSession, Gateway = gateway,

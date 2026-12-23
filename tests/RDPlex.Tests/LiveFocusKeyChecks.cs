@@ -14,18 +14,16 @@ internal static partial class LiveScenarioChecks
     private static void FocusKeys(string host, string user, ScenarioResult result)
     {
         var problems = new List<string>();
-        // How often the arrow keys left with the setting off: never from Windows 11 22H2, every time before it.
-        var leftWithout = 0;
         foreach (var leave in new[] { false, true })
         {
-            if (FocusKeysWith(leave, problems, ref leftWithout, host, user, result) is { } problem) problems.Add(problem);
+            if (FocusKeysWith(leave, problems, host, user, result) is { } problem) problems.Add(problem);
         }
         result.Note("refused by the control", TraceText().Contains("didn't accept Ctrl+Alt+arrow", StringComparison.Ordinal));
         if (problems.Count == 0) result.Pass("with the setting on, Ctrl+Alt+Left ended in the connection list and Ctrl+Alt+Right on the tab, before and after a reconnect, and ordinary keys stayed in the session (synthetic keys)");
         else result.Fail(string.Join("; ", problems));
     }
 
-    private static string? FocusKeysWith(bool leave, List<string> problems, ref int leftWithout, string host, string user, ScenarioResult result)
+    private static string? FocusKeysWith(bool leave, List<string> problems, string host, string user, ScenarioResult result)
     {
         var label = leave ? "on: " : "off: ";
         using var lab = Lab.Open(host, user, settings: new AppSettings { ArrowKeysLeaveSession = leave });
@@ -44,19 +42,6 @@ internal static partial class LiveScenarioChecks
             if (!Again(ref observer)) return $"{label}the reconnect didn't reach Connected ({tab.Session.Snapshot.State})";
             PressAndCount(lab, tab, observer, $"{label}reconnected, ", result, leave, problems);
             if (LabRemoteWindow.Available) PressInFullScreen(lab, tab, observer, $"{label}full screen, ", result);
-            if (!leave)
-            {
-                leftWithout = observer.FocusEntries;
-                return tab.Session.Snapshot.State == RdpSessionState.Connected ? null : $"{label}ended {tab.Session.Snapshot.State}";
-            }
-
-            // Turned off again in the same tab: from the next connection the keys do what they did without the setting.
-            typeof(MainWindow).GetMethod("SetArrowKeysLeaveSession", NonPublicInstance)!.Invoke(lab.Window, [false]);
-            var generation = tab.Session.ControlGeneration;
-            if (!Again(ref observer)) return $"{label}the last reconnect didn't reach Connected ({tab.Session.Snapshot.State})";
-            PressAndCount(lab, tab, observer, "turned off again: ", result, leave: false, problems);
-            result.Note("turned off again: releases", $"{observer.FocusEntries} (without the setting {leftWithout}), control {generation} -> {tab.Session.ControlGeneration}");
-            if (leftWithout == 0 && observer.FocusEntries > 0) problems.Add($"turned off again, the keys still left the session {observer.FocusEntries} times");
             return tab.Session.Snapshot.State == RdpSessionState.Connected ? null : $"{label}ended {tab.Session.Snapshot.State}";
         }
         finally
@@ -135,9 +120,7 @@ internal static partial class LiveScenarioChecks
             LiveLabChecks.Pump(TimeSpan.FromSeconds(1));
             PressOne(name, chord, tab, observer, label, result, () => $"still full screen {tab.Session.IsFullScreen}; {DescribeKeyboard(main, tab.Session.Handle)}");
         }
-        SyntheticInput.Chord([Keys.Control, Keys.Alt, Keys.Cancel]);
-        var left = LiveLabChecks.PumpUntil(() => !tab.Session.IsFullScreen, TimeSpan.FromSeconds(15));
-        result.Note($"{label}Ctrl+Alt+Break left it", left);
-        if (!left) (typeof(EmbeddedRdpControl).GetField("_fullScreen", NonPublicInstance)!.GetValue(tab.Session) as SessionFullScreen)?.RequestExit();
+        (typeof(EmbeddedRdpControl).GetField("_fullScreen", NonPublicInstance)!.GetValue(tab.Session) as SessionFullScreen)?.RequestExit();
+        LiveLabChecks.PumpUntil(() => !tab.Session.IsFullScreen, TimeSpan.FromSeconds(15));
     }
 }

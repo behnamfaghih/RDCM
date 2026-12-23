@@ -185,7 +185,7 @@ public partial class MainWindow
         SavePreferences(reopen ? "RDPlex will reopen your sessions when it next starts" : "RDPlex won't reopen sessions when it starts");
     }
 
-    /// <summary>O1: whether Ctrl+Alt+arrow keys leave a session, from the next time one connects. Saves preferences at once.</summary>
+    /// <summary>O1: whether Ctrl+Alt+arrow keys leave a session, for tabs opened from now on. Saves preferences at once.</summary>
     private void SetArrowKeysLeaveSession(bool leave)
     {
         if (_settings.ArrowKeysLeaveSession == leave)
@@ -193,8 +193,8 @@ public partial class MainWindow
             return;
         }
         _settings.ArrowKeysLeaveSession = leave;
-        SavePreferences(leave ? "Ctrl+Alt+arrow keys will leave a session, from the next time it connects"
-            : "Ctrl+Alt+arrow keys will go to the remote computer, from the next time a session connects");
+        SavePreferences(leave ? "Ctrl+Alt+arrow keys will leave the session in new tabs"
+            : "Ctrl+Alt+arrow keys will go to the remote computer in new tabs");
     }
 
     private void SetAppearance(string appearance)

@@ -45,10 +45,10 @@
                                       Checked="ReopenSessions_Changed" Unchecked="ReopenSessions_Changed" />
                         </local:SettingRow>
                         <local:SettingRow x:Name="ArrowKeysLeaveRow" Icon="&#xE765;" Title="_Leave a session with Ctrl+Alt+arrow keys"
-                                          Description="When on, the remote computer doesn't get them. Applies on reconnect">
+                                          Description="When on, the remote computer doesn't get them. Applies to new tabs">
                             <CheckBox x:Name="ArrowKeysLeaveBox" Style="{StaticResource Switch}" AutomationProperties.Name="Leave a session with Ctrl+Alt+arrow keys"
                                       ToolTip="Ctrl+Alt+Left goes to the connection list, Ctrl+Alt+Right to the session's tab. Off by default."
-                                      AutomationProperties.HelpText="Off by default. When on, Ctrl+Alt+Left in a session goes to the connection list, and Ctrl+Alt with another arrow key goes to the session's tab. The remote computer no longer gets these four key combinations, except in full screen. Applies the next time a session connects."
+                                      AutomationProperties.HelpText="Off by default. When on, Ctrl+Alt+Left in a session goes to the connection list, and Ctrl+Alt with another arrow key goes to the session's tab. The remote computer no longer gets these four key combinations, except in full screen. Applies to new tabs."
                                       Checked="ArrowKeysLeave_Changed" Unchecked="ArrowKeysLeave_Changed" />
                         </local:SettingRow>
                     </StackPanel>
